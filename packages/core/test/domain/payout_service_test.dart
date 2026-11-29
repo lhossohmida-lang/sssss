@@ -40,13 +40,15 @@ void main() {
 
   tearDown(() => env.close());
 
-  /// ينسّب تلميذاً ويسجّل حضوره في أول [present] حصة وغيابه في الباقي.
+  /// ينسّب تلميذاً ويسجّل حضوره في أول [present] حصة، ثم [excused] غياباً برخصة، ثم [absent]
+  /// غياباً دون رخصة؛ وما بعدها بلا تسجيل (حصص لم تنعقد له).
   Future<void> student(
     String id, {
     required int present,
     String discountType = 'none',
     int discountValue = 0,
     int excused = 0,
+    int absent = 0,
   }) async {
     await env.student(id: id);
     await env.enroll(
@@ -55,7 +57,7 @@ void main() {
       discountType: discountType,
       discountValue: discountValue,
     );
-    for (var n = 1; n <= 8; n++) {
+    for (var n = 1; n <= present + excused + absent && n <= 8; n++) {
       final status = n <= present
           ? 'present'
           : (n <= present + excused ? 'excused' : 'absent');
@@ -139,12 +141,27 @@ void main() {
     expect(payout.pending, 0);
   });
 
-  test('الغياب برخصة أو بدونها لا يُحسب للأستاذ', () async {
+  test('الغياب برخصة لا يُحسب للأستاذ', () async {
     await student('s1', present: 5, excused: 2);
     await pay('s1', 2000);
     final line = (await payouts.compute('g1', 1)).lines.single;
     expect(line.attended, 5);
     expect(line.earned, 630); // 1000 × 5 ÷ 8 = 625 ← 630
+  });
+
+  test('الغياب دون رخصة: يأخذ الأستاذ أجره إن دفع التلميذ حقه', () async {
+    await student('s1', present: 5, excused: 1, absent: 2);
+    await pay('s1', 2000);
+    final line = (await payouts.compute('g1', 1)).lines.single;
+    expect(line.attended, 7); // 5 حاضر + 2 غائب دون رخصة
+    expect(line.earned, 880); // 1000 × 7 ÷ 8 = 875 ← 880
+  });
+
+  test('غاب ولم يدفع: نصيب الغياب معلّق حتى يدفع', () async {
+    await student('s1', present: 0, absent: 4);
+    final line = (await payouts.compute('g1', 1)).lines.single;
+    expect(line.earned, 0);
+    expect(line.pending, 500);
   });
 
   test('تلميذ لم يدفع: لا نصيب للأستاذ حتى يدفع', () async {

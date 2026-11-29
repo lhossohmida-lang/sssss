@@ -16,8 +16,13 @@ Future<AppRuntime> openDetails(
 
   /// بيانات إضافية تُكتب قبل فتح التفاصيل (دفعات أو حصص مراجعة مثلاً).
   Future<void> Function(AppDatabase db, GroupRow group)? seed,
+  FakePdfPresenter? pdfPresenter,
 }) async {
-  final runtime = await openGroups(tester, account: account);
+  final runtime = await openGroups(
+    tester,
+    account: account,
+    pdfPresenter: pdfPresenter,
+  );
   final db = runtime.db;
   await runDb(tester, () async {
     await GroupService(

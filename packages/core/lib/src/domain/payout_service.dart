@@ -116,7 +116,8 @@ abstract final class PayoutRules {
   }
 
   /// نصيب الأستاذ من تلميذ:
-  /// `rate × min(الحصص المحضورة، الحصص المغطاة) ÷ حصص الدورة`.
+  /// `rate × min(الحصص المحسوبة، الحصص المغطاة) ÷ حصص الدورة`. [attended] الحصص المحسوبة: ما حضره
+  /// وما غاب عنه دون رخصة.
   static PayoutLine line({
     required String studentId,
     required int ratePerStudent,
@@ -142,8 +143,9 @@ abstract final class PayoutRules {
 
 /// خلاص الأساتذة.
 ///
-/// الأستاذ يأخذ نصيبه عن الحصص التي حضرها التلميذ **ودُفعت قيمتها**.
-/// الغياب (برخصة أو بدونها) لا يُحسب له. ما لم يُدفع بعد يبقى معلّقاً
+/// الأستاذ يأخذ نصيبه عن الحصص التي انعقدت للتلميذ (حضرها أو غاب عنها دون رخصة)
+/// **ودُفعت قيمتها**: من دفع حقه وغاب يأخذ الأستاذ أجره عنه. الغياب برخصة لا يُحسب له
+/// (يأخذ التلميذ رصيده في الدورة التالية). ما لم يُدفع بعد يبقى معلّقاً
 /// ويُصرف في خلاص لاحق (`release`) عندما يدفع التلميذ.
 ///
 /// - نصيب الأستاذ عن تلميذ هو مبلغ الفوج، إلا إن عُيِّن له مبلغ آخر عند انتسابه (`teacherAmount`):
@@ -190,7 +192,9 @@ class PayoutService {
           'FROM attendance a JOIN sessions s ON s.id = a.session_id '
           'WHERE s.group_id = ? '
           "AND s.deleted_at IS NULL AND s.status <> 'cancelled' "
-          "AND a.deleted_at IS NULL AND a.status = 'present' "
+          // الحاضر والغائب دون رخصة يُحسبان للأستاذ متى دُفعت الحصة؛ الغائب برخصة لا يُحسب
+          // (يأخذ التلميذ رصيده في الدورة التالية).
+          "AND a.deleted_at IS NULL AND a.status IN ('present', 'absent') "
           'GROUP BY a.student_id, s.cycle_number',
           variables: [Variable<String>(groupId)],
           readsFrom: {db.attendance, db.sessions},

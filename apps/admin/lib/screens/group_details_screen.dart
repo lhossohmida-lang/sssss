@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
@@ -282,6 +283,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (canSeePayouts) GroupMoneyCard(grid: grid),
+                  if (canSeePayouts) PrintGroupSheetButton(grid: grid),
                   if (canPast) ClearGroupAttendanceButton(grid: grid),
                 ],
               )
@@ -477,7 +479,7 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                   const SizedBox(height: ClaySpacing.sm),
                   Text(
                     'وللأستاذ ${Money.format(money.teacherPending)} معلّقة حتى يدفع '
-                    'التلاميذ ما حضروه.',
+                    'التلاميذ حصصهم.',
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 ],
@@ -551,6 +553,139 @@ class ClearGroupAttendanceButton extends ConsumerWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// «طباعة ورقة الفوج»: شبكة حضور الدورة المعروضة، وما دفعه كل تلميذ، وما يأخذه الأستاذ عنه ومجموعه.
+class PrintGroupSheetButton extends ConsumerStatefulWidget {
+  const PrintGroupSheetButton({required this.grid, super.key});
+
+  final GroupGrid grid;
+
+  @override
+  ConsumerState<PrintGroupSheetButton> createState() =>
+      _PrintGroupSheetButtonState();
+}
+
+class _PrintGroupSheetButtonState extends ConsumerState<PrintGroupSheetButton> {
+  bool _busy = false;
+
+  /// يجمع بيانات الورقة من الشبكة والمستحقات والخلاص.
+  static Future<GroupSheetData> collect(WidgetRef ref, GroupGrid grid) async {
+    final group = grid.group;
+    final cycle = grid.cycleNumber;
+    final item = ref.read(groupItemProvider(group.id));
+    final settings = await ref.read(settingsServiceProvider).load();
+    final payout = await ref
+        .read(payoutServiceProvider)
+        .compute(group.id, cycle);
+    final money = await ref
+        .read(payoutServiceProvider)
+        .groupMoney(group.id, cycle);
+    final dues = {
+      for (final due
+          in await ref
+              .read(duesServiceProvider)
+              .cycleDues(groupId: group.id, cycleNumber: cycle))
+        due.studentId: due,
+    };
+    final earned = {for (final l in payout.lines) l.studentId: l.earned};
+    final sessions = [
+      for (final s in grid.sessions)
+        if (SessionStatus.fromCode(s.status).countsInCycle) s,
+    ];
+    String mark(AttendanceStatus? status) => switch (status) {
+      AttendanceStatus.present => 'ح',
+      AttendanceStatus.absent => 'غ',
+      AttendanceStatus.excused => 'ر',
+      null => '',
+    };
+    final rows = <GroupSheetRow>[
+      for (final student in grid.students)
+        GroupSheetRow(
+          name: student.name,
+          marks: [for (final s in sessions) mark(student.cells[s.id])],
+          paidSessions: {
+            for (var i = 0; i < sessions.length; i++)
+              if (student.paidFor(sessions[i].id, i) ?? false) i,
+          },
+          present: student.countIn(sessions, AttendanceStatus.present),
+          paid: dues[student.studentId]?.paid ?? 0,
+          teacherAmount: earned[student.studentId] ?? 0,
+          note: student.leftGroup
+              ? 'غادر'
+              : (dues[student.studentId]?.exempt ?? false)
+              ? 'مجاني'
+              : '',
+        ),
+    ];
+    final now = DateTime.now();
+    return GroupSheetData(
+      schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
+      title: item == null
+          ? 'الفوج ${group.number}'
+          : '${item.subjectName} · الفوج ${group.number}',
+      subtitle: item == null
+          ? ''
+          : '${item.teacherName} · ${item.scheduleText}',
+      cycleNumber: cycle,
+      sessionLabels: [
+        for (var i = 0; i < sessions.length; i++)
+          '${i + 1}\n${sessions[i].date.substring(8)}/${sessions[i].date.substring(5, 7)}',
+      ],
+      rows: rows,
+      paidTotal: money.paid,
+      teacherTotal: money.teacher,
+      teacherPending: money.teacherPending,
+      dateText:
+          '${DateKey.of(now)} '
+          '${now.hour.toString().padLeft(2, '0')}:'
+          '${now.minute.toString().padLeft(2, '0')}',
+    );
+  }
+
+  Future<void> _print() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final data = await collect(ref, widget.grid);
+      final font = await rootBundle.load(
+        'packages/school_ui/assets/fonts/Cairo.ttf',
+      );
+      final bytes = await GroupSheetPdf.build(
+        data,
+        fontData: font.buffer.asUint8List(
+          font.offsetInBytes,
+          font.lengthInBytes,
+        ),
+      );
+      if (!mounted) return;
+      await ref
+          .read(pdfPresenterProvider)
+          .show(
+            context,
+            bytes: bytes,
+            fileName:
+                'group-${widget.grid.group.number}-cycle-${widget.grid.cycleNumber}.pdf',
+            title: 'ورقة ${data.title}',
+          );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ClaySpacing.md),
+      child: ClayButton(
+        label: 'طباعة ورقة الفوج',
+        icon: ClayIcons.print,
+        kind: ClayButtonKind.secondary,
+        loading: _busy,
+        onPressed: _print,
       ),
     );
   }

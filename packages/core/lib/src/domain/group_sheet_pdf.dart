@@ -1,0 +1,306 @@
+import 'dart:typed_data';
+
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import 'money.dart';
+
+/// تلميذ في ورقة الفوج: حالته في كل حصة، وما دفعه، وما يأخذه الأستاذ عنه.
+class GroupSheetRow {
+  const GroupSheetRow({
+    required this.name,
+    required this.marks,
+    required this.paidSessions,
+    required this.present,
+    required this.paid,
+    required this.teacherAmount,
+    this.note = '',
+  });
+
+  final String name;
+
+  /// علامة كل حصة بترتيبها: «ح» حاضر، «غ» غائب، «ر» برخصة، و«» بلا تسجيل.
+  final List<String> marks;
+
+  /// ترتيب الحصص المدفوعة (تُلوَّن بالأزرق).
+  final Set<int> paidSessions;
+  final int present;
+  final int paid;
+
+  /// ما يأخذه الأستاذ عنه في هذه الدورة.
+  final int teacherAmount;
+
+  /// ملاحظة قصيرة (مجاني، غادر الفوج...).
+  final String note;
+}
+
+/// بيانات ورقة الفوج للطباعة.
+class GroupSheetData {
+  const GroupSheetData({
+    required this.schoolName,
+    required this.title,
+    required this.subtitle,
+    required this.cycleNumber,
+    required this.sessionLabels,
+    required this.rows,
+    required this.paidTotal,
+    required this.teacherTotal,
+    required this.teacherPending,
+    required this.dateText,
+  });
+
+  final String schoolName;
+
+  /// «رياضيات · الفوج 1».
+  final String title;
+
+  /// الأستاذ والمواعيد.
+  final String subtitle;
+  final int cycleNumber;
+
+  /// عنوان كل حصة: رقمها وتاريخها.
+  final List<String> sessionLabels;
+  final List<GroupSheetRow> rows;
+  final int paidTotal;
+  final int teacherTotal;
+  final int teacherPending;
+
+  /// تاريخ الطباعة.
+  final String dateText;
+
+  int get adminTotal => paidTotal - teacherTotal;
+}
+
+/// ورقة الفوج A4 أفقياً: شبكة الحضور، وما دفعه كل تلميذ، وما يأخذه الأستاذ عن كل تلميذ ومجموعه.
+abstract final class GroupSheetPdf {
+  static final PdfPageFormat format = PdfPageFormat.a4.landscape.copyWith(
+    marginLeft: 10 * PdfPageFormat.mm,
+    marginRight: 10 * PdfPageFormat.mm,
+    marginTop: 10 * PdfPageFormat.mm,
+    marginBottom: 10 * PdfPageFormat.mm,
+  );
+
+  static final PdfColor _ink = PdfColor.fromHex('#1E2433');
+  static final PdfColor _accent = PdfColor.fromHex('#4F52C9');
+  static final PdfColor _muted = PdfColor.fromHex('#5A6378');
+  static final PdfColor _line = PdfColor.fromHex('#C9CEDB');
+  static final PdfColor _paid = PdfColor.fromHex('#D6E4FF');
+  static final PdfColor _head = PdfColor.fromHex('#EEF0F7');
+
+  /// يبني الورقة. [fontData] خط Cairo للعربية.
+  static Future<Uint8List> build(
+    GroupSheetData data, {
+    required Uint8List fontData,
+  }) async {
+    final font = pw.Font.ttf(ByteData.sublistView(fontData));
+    final doc = pw.Document(
+      title: '${data.title} · الدورة ${data.cycleNumber}',
+      author: data.schoolName,
+      theme: pw.ThemeData.withFont(base: font, bold: font),
+    );
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: format,
+        textDirection: pw.TextDirection.rtl,
+        header: (context) => _header(data),
+        footer: (context) => pw.Align(
+          alignment: pw.Alignment.centerLeft,
+          child: pw.Text(
+            '${context.pageNumber} / ${context.pagesCount}',
+            style: pw.TextStyle(color: _muted, fontSize: 8),
+          ),
+        ),
+        build: (context) => [
+          _table(data),
+          pw.SizedBox(height: 10),
+          _totals(data),
+          pw.SizedBox(height: 6),
+          pw.Text(
+            'ح حاضر · غ غائب · ر غائب برخصة · الخانة الزرقاء حصة مدفوعة. '
+            'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
+            style: pw.TextStyle(color: _muted, fontSize: 8),
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  static pw.Widget _header(GroupSheetData data) => pw.Padding(
+    padding: const pw.EdgeInsets.only(bottom: 8),
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                '${data.title} · الدورة ${data.cycleNumber}',
+                style: pw.TextStyle(
+                  color: _accent,
+                  fontSize: 16,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.Text(
+                data.subtitle,
+                style: pw.TextStyle(color: _muted, fontSize: 9),
+              ),
+            ],
+          ),
+        ),
+        pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.end,
+          children: [
+            pw.Text(
+              data.schoolName,
+              style: pw.TextStyle(
+                color: _ink,
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.Directionality(
+              textDirection: pw.TextDirection.ltr,
+              child: pw.Text(
+                data.dateText,
+                style: pw.TextStyle(color: _muted, fontSize: 8),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  static pw.Widget _cell(
+    String text, {
+    PdfColor? fill,
+    bool bold = false,
+    double size = 8,
+    pw.Alignment align = pw.Alignment.center,
+  }) => pw.Container(
+    color: fill,
+    alignment: align,
+    padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+    child: pw.Text(
+      text,
+      style: pw.TextStyle(
+        color: _ink,
+        fontSize: size,
+        fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+      ),
+    ),
+  );
+
+  static pw.Widget _table(GroupSheetData data) {
+    final n = data.sessionLabels.length;
+    // جدول PDF يُرسم من اليسار دائماً: تُبنى الأعمدة بالترتيب العربي (الاسم، الحصص، المجاميع) ثم
+    // تُقلب، فيظهر الاسم يميناً والحصة الأولى بجانبه.
+    final widths = <pw.TableColumnWidth>[
+      const pw.FixedColumnWidth(110),
+      for (var i = 0; i < n; i++) const pw.FlexColumnWidth(),
+      const pw.FixedColumnWidth(34),
+      const pw.FixedColumnWidth(58),
+      const pw.FixedColumnWidth(62),
+    ].reversed.toList();
+    List<pw.Widget> rtl(List<pw.Widget> cells) => cells.reversed.toList();
+    return pw.Table(
+      border: pw.TableBorder.all(color: _line, width: 0.5),
+      columnWidths: {for (var i = 0; i < widths.length; i++) i: widths[i]},
+      children: [
+        pw.TableRow(
+          repeat: true,
+          decoration: pw.BoxDecoration(color: _head),
+          children: rtl([
+            _cell('التلميذ', bold: true, align: pw.Alignment.centerRight),
+            for (final label in data.sessionLabels)
+              _cell(label, bold: true, size: 7),
+            _cell('حضر', bold: true),
+            _cell('دفع', bold: true),
+            _cell('للأستاذ', bold: true),
+          ]),
+        ),
+        for (final row in data.rows)
+          pw.TableRow(
+            children: rtl([
+              _cell(
+                row.note.isEmpty ? row.name : '${row.name} (${row.note})',
+                align: pw.Alignment.centerRight,
+              ),
+              for (var i = 0; i < n; i++)
+                _cell(
+                  i < row.marks.length ? row.marks[i] : '',
+                  fill: row.paidSessions.contains(i) ? _paid : null,
+                  bold: true,
+                ),
+              _cell('${row.present}'),
+              _cell(Money.format(row.paid)),
+              _cell(Money.format(row.teacherAmount), bold: true),
+            ]),
+          ),
+        pw.TableRow(
+          decoration: pw.BoxDecoration(color: _head),
+          children: rtl([
+            _cell(
+              'المجموع (${data.rows.length} تلميذ)',
+              bold: true,
+              align: pw.Alignment.centerRight,
+            ),
+            for (var i = 0; i < n; i++) _cell(''),
+            _cell(''),
+            _cell(Money.format(data.paidTotal), bold: true),
+            _cell(Money.format(data.teacherTotal), bold: true),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _totals(GroupSheetData data) {
+    pw.Widget box(String label, int amount, PdfColor color) => pw.Expanded(
+      child: pw.Container(
+        padding: const pw.EdgeInsets.all(8),
+        margin: const pw.EdgeInsets.symmetric(horizontal: 4),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: color, width: 1.2),
+          borderRadius: pw.BorderRadius.circular(6),
+        ),
+        child: pw.Column(
+          children: [
+            pw.Text(label, style: pw.TextStyle(color: _muted, fontSize: 9)),
+            pw.Text(
+              Money.format(amount),
+              style: pw.TextStyle(
+                color: _ink,
+                fontSize: 14,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Row(
+          children: [
+            box('دفع التلاميذ', data.paidTotal, _line),
+            box('يأخذ الأستاذ', data.teacherTotal, _accent),
+            box('حق المدير', data.adminTotal, _line),
+          ],
+        ),
+        if (data.teacherPending > 0)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 4),
+            child: pw.Text(
+              'وللأستاذ ${Money.format(data.teacherPending)} معلّقة حتى يدفع التلاميذ حصصهم.',
+              style: pw.TextStyle(color: _muted, fontSize: 9),
+            ),
+          ),
+      ],
+    );
+  }
+}

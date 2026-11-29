@@ -220,7 +220,8 @@ void main() {
       final computed = await payouts.compute('g1', 1);
       final lines = {for (final l in computed.lines) l.studentId: l};
       expect(lines['s1']!.attended, 2);
-      expect(lines['s2']!.attended, 1);
+      // غاب s2 دون رخصة في الأولى وحضر الثانية: الحصتان محسوبتان للأستاذ.
+      expect(lines['s2']!.attended, 2);
     });
 
     test('الحصص القادمة تُغلق بعدها بالتوقيت العادي وتكتمل الدورة', () async {
