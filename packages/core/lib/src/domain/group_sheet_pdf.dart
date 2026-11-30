@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'money.dart';
+import 'pdf_text.dart';
 
 /// تلميذ في ورقة الفوج: حالته في كل حصة، وما دفعه، وما يأخذه الأستاذ عنه.
 class GroupSheetRow {
@@ -105,8 +106,8 @@ abstract final class GroupSheetPdf {
         header: (context) => _header(data),
         footer: (context) => pw.Align(
           alignment: pw.Alignment.centerLeft,
-          child: pw.Text(
-            '${context.pageNumber} / ${context.pagesCount}',
+          child: PdfText.of(
+            '${context.pageNumber}/${context.pagesCount}',
             style: pw.TextStyle(color: _muted, fontSize: 8),
           ),
         ),
@@ -115,7 +116,7 @@ abstract final class GroupSheetPdf {
           pw.SizedBox(height: 10),
           _totals(data),
           pw.SizedBox(height: 6),
-          pw.Text(
+          PdfText.of(
             'ح حاضر · غ غائب · ر غائب برخصة · الخانة الزرقاء حصة مدفوعة. '
             'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
             style: pw.TextStyle(color: _muted, fontSize: 8),
@@ -135,7 +136,7 @@ abstract final class GroupSheetPdf {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(
+              PdfText.of(
                 '${data.title} · الدورة ${data.cycleNumber}',
                 style: pw.TextStyle(
                   color: _accent,
@@ -143,7 +144,7 @@ abstract final class GroupSheetPdf {
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
-              pw.Text(
+              PdfText.of(
                 data.subtitle,
                 style: pw.TextStyle(color: _muted, fontSize: 9),
               ),
@@ -153,7 +154,7 @@ abstract final class GroupSheetPdf {
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
-            pw.Text(
+            PdfText.of(
               data.schoolName,
               style: pw.TextStyle(
                 color: _ink,
@@ -163,7 +164,7 @@ abstract final class GroupSheetPdf {
             ),
             pw.Directionality(
               textDirection: pw.TextDirection.ltr,
-              child: pw.Text(
+              child: PdfText.of(
                 data.dateText,
                 style: pw.TextStyle(color: _muted, fontSize: 8),
               ),
@@ -184,7 +185,7 @@ abstract final class GroupSheetPdf {
     color: fill,
     alignment: align,
     padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-    child: pw.Text(
+    child: PdfText.of(
       text,
       style: pw.TextStyle(
         color: _ink,
@@ -269,8 +270,8 @@ abstract final class GroupSheetPdf {
         ),
         child: pw.Column(
           children: [
-            pw.Text(label, style: pw.TextStyle(color: _muted, fontSize: 9)),
-            pw.Text(
+            PdfText.of(label, style: pw.TextStyle(color: _muted, fontSize: 9)),
+            PdfText.of(
               Money.format(amount),
               style: pw.TextStyle(
                 color: _ink,
@@ -295,7 +296,7 @@ abstract final class GroupSheetPdf {
         if (data.teacherPending > 0)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 4),
-            child: pw.Text(
+            child: PdfText.of(
               'وللأستاذ ${Money.format(data.teacherPending)} معلّقة حتى يدفع التلاميذ حصصهم.',
               style: pw.TextStyle(color: _muted, fontSize: 9),
             ),

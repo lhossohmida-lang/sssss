@@ -144,7 +144,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
 
   Future<void> _submit() async {
     if (_saving) return;
-    final price = int.tryParse(_price.text.trim());
+    final price = Num.tryParse(_price.text);
     if (price == null) {
       setState(() => _errors = {SubjectService.fieldPrice: 'أدخل سعر الشهر'});
       return;
@@ -304,7 +304,7 @@ class _RoomDialogState extends State<_RoomDialog> {
 
   Future<void> _submit() async {
     if (_saving) return;
-    final capacity = int.tryParse(_capacity.text.trim());
+    final capacity = Num.tryParse(_capacity.text);
     if (capacity == null) {
       setState(() => _errors = {RoomService.fieldCapacity: 'أدخل السعة'});
       return;

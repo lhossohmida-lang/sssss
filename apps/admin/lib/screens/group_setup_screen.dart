@@ -447,7 +447,7 @@ class _AddStudentFormState extends ConsumerState<_AddStudentForm> {
 
   Future<void> _submit({required bool another}) async {
     if (_busy) return;
-    final amount = int.tryParse(_partial.text.trim()) ?? 0;
+    final amount = Num.tryParse(_partial.text) ?? 0;
     if (_payment == CyclePaymentChoice.partial && amount <= 0) {
       setState(
         () => _errors = {GroupSetupService.fieldAmount: 'أدخل المبلغ المسدَّد'},
@@ -702,7 +702,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
 
   Future<void> _submit() async {
     if (_busy) return;
-    final amount = int.tryParse(_amount.text.trim()) ?? 0;
+    final amount = Num.tryParse(_amount.text) ?? 0;
     setState(() {
       _busy = true;
       _error = null;

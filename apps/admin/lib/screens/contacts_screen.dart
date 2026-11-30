@@ -521,7 +521,7 @@ class _SelectCountDialogState extends State<SelectCountDialog> {
   }
 
   void _submit() {
-    final value = int.tryParse(_count.text.trim());
+    final value = Num.tryParse(_count.text);
     if (value == null || value < 1 || value > widget.max) {
       setState(() => _error = 'اكتب عدداً من 1 إلى ${widget.max}');
       return;

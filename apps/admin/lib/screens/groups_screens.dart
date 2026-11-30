@@ -537,10 +537,10 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   ];
 
   int? get _rateValue =>
-      _rate.text.trim().isEmpty ? null : int.tryParse(_rate.text.trim());
+      _rate.text.trim().isEmpty ? null : Num.tryParse(_rate.text);
 
   int? get _priceValue =>
-      _price.text.trim().isEmpty ? null : int.tryParse(_price.text.trim());
+      _price.text.trim().isEmpty ? null : Num.tryParse(_price.text);
 
   /// يفحص الجدول بعد مهلة قصيرة من آخر تعديل، فتظهر التعارضات لحظياً.
   void _scheduleCheck() {
@@ -559,7 +559,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           subjectId: subjectId,
           teacherId: teacherId,
           roomId: _roomId,
-          sessionsPerCycle: int.tryParse(_cycle.text.trim()) ?? 0,
+          sessionsPerCycle: Num.tryParse(_cycle.text) ?? 0,
           ratePerStudent: _rateValue,
           monthlyPrice: _priceValue,
           slots: _noSchedule ? const [] : _inputs(),
@@ -686,7 +686,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       }
     }
     final now = _dayOf(DateTime.now());
-    final targetValue = int.tryParse(_target.text.trim());
+    final targetValue = Num.tryParse(_target.text);
     if (_waiting && !_editing) {
       final targetError = GroupService.waitingTargetError(targetValue);
       if (targetError != null) {
@@ -737,7 +737,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           subjectId: groupSubject,
           teacherId: teacherId,
           roomId: _roomId,
-          sessionsPerCycle: int.tryParse(_cycle.text.trim()) ?? 0,
+          sessionsPerCycle: Num.tryParse(_cycle.text) ?? 0,
           monthlyPrice: _priceValue,
           ratePerStudent: _rateValue,
           waitingTarget: targetValue!,
@@ -747,7 +747,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           subjectId: groupSubject,
           teacherId: teacherId,
           roomId: _roomId,
-          sessionsPerCycle: int.tryParse(_cycle.text.trim()) ?? 0,
+          sessionsPerCycle: Num.tryParse(_cycle.text) ?? 0,
           monthlyPrice: _priceValue,
           ratePerStudent: _rateValue,
           slots: _inputs(),
@@ -1605,8 +1605,8 @@ class _ReviewSessionFormScreenState
     if (_saving) return;
     final subjectId = _subjectId;
     final teacherId = _teacherId;
-    final fee = int.tryParse(_fee.text.trim());
-    final rate = int.tryParse(_rate.text.trim());
+    final fee = Num.tryParse(_fee.text);
+    final rate = Num.tryParse(_rate.text);
     final missing = {
       if (subjectId == null) GroupService.fieldSubject: 'اختر المادة',
       if (_needsLevel(subjectId) && _levelId == null)

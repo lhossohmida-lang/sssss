@@ -123,7 +123,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }) {
       final text = c.text.trim();
       if (text.isEmpty && allowEmpty) return 0;
-      final value = int.tryParse(text);
+      final value = Num.tryParse(text);
       if (value == null) errors[key] = 'أدخل رقماً صحيحاً';
       return value;
     }
@@ -547,7 +547,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
 /// «= 4 ساعات» تحت حقل دقائق، مع [hint] عن معناه.
 String _minutesHelper(String raw, String hint) {
-  final minutes = int.tryParse(raw.trim());
+  final minutes = Num.tryParse(raw);
   if (minutes == null) return hint;
   return '$hint (= ${durationText(minutes)})';
 }

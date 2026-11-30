@@ -264,7 +264,7 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
     super.dispose();
   }
 
-  int _number(TextEditingController c) => int.tryParse(c.text.trim()) ?? 0;
+  int _number(TextEditingController c) => Num.tryParse(c.text) ?? 0;
 
   Future<void> _submit() async {
     if (_saving) return;

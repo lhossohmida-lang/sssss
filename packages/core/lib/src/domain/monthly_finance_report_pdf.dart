@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'money.dart';
 import 'monthly_finance_report.dart';
+import 'pdf_text.dart';
 
 /// بيانات التقرير المالي الشهري قبل تنسيقه للطباعة.
 class MonthlyFinanceReportPdfData {
@@ -42,7 +43,7 @@ abstract final class MonthlyFinanceReportPdf {
         margin: const pw.EdgeInsets.all(28),
         footer: (context) => pw.Align(
           alignment: pw.Alignment.center,
-          child: pw.Text(
+          child: PdfText.of(
             'صفحة ${context.pageNumber} من ${context.pagesCount}',
             style: const pw.TextStyle(fontSize: 8),
           ),
@@ -105,7 +106,7 @@ abstract final class MonthlyFinanceReportPdf {
             child: pw.Row(
               children: [
                 pw.Expanded(
-                  child: pw.Text(
+                  child: PdfText.of(
                     'الصافي (المقبوضات - الخارج)',
                     style: const pw.TextStyle(
                       fontSize: 13,
@@ -113,7 +114,7 @@ abstract final class MonthlyFinanceReportPdf {
                     ),
                   ),
                 ),
-                pw.Text(
+                PdfText.of(
                   Money.format(data.report.netAmount),
                   style: pw.TextStyle(
                     fontSize: 16,
@@ -125,7 +126,7 @@ abstract final class MonthlyFinanceReportPdf {
             ),
           ),
           pw.SizedBox(height: 12),
-          pw.Text(
+          PdfText.of(
             'احتُسبت المقبوضات بتاريخ تسجيل الوصل، والمصاريف بتاريخها، '
             'وخلاص الأساتذة بتاريخ تسليم المال.',
             style: pw.TextStyle(
@@ -142,17 +143,17 @@ abstract final class MonthlyFinanceReportPdf {
   static pw.Widget _header(MonthlyFinanceReportPdfData data) => pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
-      pw.Text(
+      PdfText.of(
         data.schoolName.trim().isEmpty ? 'اسم المدرسة' : data.schoolName,
         style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
       ),
-      if (data.schoolAddress.trim().isNotEmpty) pw.Text(data.schoolAddress),
-      if (data.schoolPhone.trim().isNotEmpty) pw.Text(data.schoolPhone),
+      if (data.schoolAddress.trim().isNotEmpty) PdfText.of(data.schoolAddress),
+      if (data.schoolPhone.trim().isNotEmpty) PdfText.of(data.schoolPhone),
       pw.SizedBox(height: 12),
       pw.Row(
         children: [
           pw.Expanded(
-            child: pw.Text(
+            child: PdfText.of(
               'التقرير المالي الشهري',
               style: pw.TextStyle(
                 color: PdfColor.fromHex('#4F52C9'),
@@ -161,11 +162,11 @@ abstract final class MonthlyFinanceReportPdf {
               ),
             ),
           ),
-          pw.Text('الفترة: ${_monthName(data.report.month)}'),
+          PdfText.of('الفترة: ${_monthName(data.report.month)}'),
         ],
       ),
       pw.SizedBox(height: 4),
-      pw.Text(
+      PdfText.of(
         'أُنشئ في ${_date(data.generatedAt)}',
         style: pw.TextStyle(fontSize: 8, color: PdfColor.fromHex('#5A6378')),
       ),
@@ -175,7 +176,7 @@ abstract final class MonthlyFinanceReportPdf {
 
   static pw.Widget _sectionTitle(String value) => pw.Padding(
     padding: const pw.EdgeInsets.only(bottom: 6),
-    child: pw.Text(
+    child: PdfText.of(
       value,
       style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
     ),
@@ -216,7 +217,7 @@ abstract final class MonthlyFinanceReportPdf {
       for (var i = 0; i < cells.length; i++)
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-          child: pw.Text(
+          child: PdfText.of(
             cells[i],
             style: pw.TextStyle(
               fontSize: 9,

@@ -519,7 +519,7 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
   }
 
   void _submit() {
-    final amount = int.tryParse(_amount.text.trim());
+    final amount = Num.tryParse(_amount.text);
     if (_categoryId == null) {
       setState(() => _error = 'أضف نوع مصروف أولاً');
       return;

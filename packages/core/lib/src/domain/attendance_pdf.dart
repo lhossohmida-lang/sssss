@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'date_key.dart';
 import 'enums.dart';
 import 'group_service.dart';
+import 'pdf_text.dart';
 
 /// سطر تلميذ في سجل حضور حصة.
 class AttendanceSheetRow {
@@ -88,7 +89,7 @@ abstract final class AttendancePdf {
         margin: const pw.EdgeInsets.all(28),
         footer: (context) => pw.Align(
           alignment: pw.Alignment.center,
-          child: pw.Text(
+          child: PdfText.of(
             'صفحة ${context.pageNumber} من ${context.pagesCount}',
             style: const pw.TextStyle(fontSize: 8),
           ),
@@ -108,14 +109,14 @@ abstract final class AttendancePdf {
   static pw.Widget _header(AttendanceSheetData data) => pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
-      pw.Text(
+      PdfText.of(
         data.schoolName.trim().isEmpty ? 'المدرسة' : data.schoolName,
         style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
       ),
-      if (data.schoolAddress.trim().isNotEmpty) pw.Text(data.schoolAddress),
-      if (data.schoolPhone.trim().isNotEmpty) pw.Text(data.schoolPhone),
+      if (data.schoolAddress.trim().isNotEmpty) PdfText.of(data.schoolAddress),
+      if (data.schoolPhone.trim().isNotEmpty) PdfText.of(data.schoolPhone),
       pw.SizedBox(height: 10),
-      pw.Text(
+      PdfText.of(
         'سجل حضور حصة',
         style: pw.TextStyle(
           color: _accent,
@@ -124,15 +125,15 @@ abstract final class AttendancePdf {
         ),
       ),
       pw.SizedBox(height: 6),
-      pw.Text(
+      PdfText.of(
         '${data.subjectName} · الفوج ${data.groupNumber}',
         style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
       ),
-      pw.Text(
+      PdfText.of(
         'الأستاذ: ${data.teacherName}'
         '${data.roomName == null ? '' : ' · القاعة: ${data.roomName}'}',
       ),
-      pw.Text(
+      PdfText.of(
         '${GroupService.weekdayName(DateKey.weekday(data.date))} ${data.date}'
         ' · ${DateKey.formatMinutes(data.startMinutes)}'
         '–${DateKey.formatMinutes(data.endMinutes)}'
@@ -140,7 +141,7 @@ abstract final class AttendancePdf {
         '${data.sessionNumber == null ? '' : ' · الحصة ${data.sessionNumber}'}',
       ),
       pw.SizedBox(height: 4),
-      pw.Text(
+      PdfText.of(
         'أُنشئت هذه النسخة في ${_stamp(data.generatedAt)} ولا تُحدَّث بعد ذلك.',
         style: pw.TextStyle(fontSize: 8, color: _muted),
       ),
@@ -148,7 +149,7 @@ abstract final class AttendancePdf {
     ],
   );
 
-  static pw.Widget _summary(AttendanceSheetData data) => pw.Text(
+  static pw.Widget _summary(AttendanceSheetData data) => PdfText.of(
     'حاضر ${data.count(AttendanceStatus.present)} · '
     'غائب ${data.count(AttendanceStatus.absent)} · '
     'غائب برخصة ${data.count(AttendanceStatus.excused)} · '
@@ -196,7 +197,7 @@ abstract final class AttendancePdf {
       for (var i = 0; i < cells.length; i++)
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-          child: pw.Text(
+          child: PdfText.of(
             cells[i],
             style: pw.TextStyle(
               fontSize: 10,

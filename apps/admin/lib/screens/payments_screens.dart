@@ -299,7 +299,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
             groupId: item.groupId,
             cycleNumber: item.cycleNumber,
             periodKey: item.periodKey,
-            amount: int.tryParse(_amount.text.trim()) ?? 0,
+            amount: Num.tryParse(_amount.text) ?? 0,
             note: _note.text,
           );
       ref.invalidate(payablesProvider(studentId));

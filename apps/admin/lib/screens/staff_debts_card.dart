@@ -204,7 +204,7 @@ class _EntryRow extends StatelessWidget {
             ),
           ),
           Text(
-            '${isPayment ? '−' : '+'} ${Money.format(entry.amount)}',
+            Money.signed(isPayment ? -entry.amount : entry.amount),
             style: text.titleSmall!.copyWith(
               color: isPayment ? p.status.success : p.status.danger,
             ),
@@ -274,7 +274,7 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
 
   Future<void> _submit() async {
     if (_saving) return;
-    final amount = int.tryParse(_amount.text.trim());
+    final amount = Num.tryParse(_amount.text);
     if (amount == null) {
       setState(() => _errors = {'amount': 'اكتب المبلغ بالأرقام'});
       return;

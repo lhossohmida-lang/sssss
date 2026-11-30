@@ -107,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('استلام المال').last);
     await tester.pumpAndSettle();
-    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
     expect(find.text('استلام المال · المدفوعات'), findsOneWidget);
     expect(find.text('تعديل · التلاميذ'), findsNothing);
 

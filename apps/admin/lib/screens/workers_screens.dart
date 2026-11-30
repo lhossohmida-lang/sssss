@@ -119,8 +119,8 @@ class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen> {
       _errors = const {};
     });
     final service = ref.read(workerServiceProvider);
-    final full = int.tryParse(_full.text.trim()) ?? 0;
-    final half = int.tryParse(_half.text.trim()) ?? 0;
+    final full = Num.tryParse(_full.text) ?? 0;
+    final half = Num.tryParse(_half.text) ?? 0;
     try {
       if (_editing) {
         await service.update(

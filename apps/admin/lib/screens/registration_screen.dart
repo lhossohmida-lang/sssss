@@ -35,7 +35,7 @@ class ChoiceDraft {
   /// المبلغ الذي كتبه المدير للأستاذ، أو `null` إن لم يكتب شيئاً.
   int? get customTeacherAmount => teacherAmount.text.trim().isEmpty
       ? null
-      : int.tryParse(teacherAmount.text.trim());
+      : Num.tryParse(teacherAmount.text);
 
   void dispose() {
     price.dispose();
@@ -89,7 +89,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     levelId: _levelId,
     date: DateKey.of(DateTime.now()),
     usesTransport: _transport,
-    transportPrice: int.tryParse(_transportPrice.text.trim()) ?? 0,
+    transportPrice: Num.tryParse(_transportPrice.text) ?? 0,
     transportLineId: _lineId,
     choices: [
       for (final c in _choices)
@@ -100,7 +100,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             preferredTeacherId: c.preferredTeacherId,
             // السعر سعر الفوج الذي عُيِّن عند إنشائه: تأخذه الخدمة منه.
             discountType: c.discountType,
-            discountValue: int.tryParse(c.discount.text.trim()) ?? 0,
+            discountValue: Num.tryParse(c.discount.text) ?? 0,
             bearer: c.discountType == DiscountType.none
                 ? DiscountBearer.school
                 : c.bearer,
@@ -214,18 +214,18 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     var groupsNet = 0;
     for (final c in _choices) {
       if (c.subjectId == null || c.groupId == null) continue;
-      final price = int.tryParse(c.price.text.trim()) ?? 0;
+      final price = Num.tryParse(c.price.text) ?? 0;
       groupCount++;
       groupsNet += price < 0
           ? 0
           : Pricing.netPrice(
               price: price,
               discountType: c.discountType,
-              discountValue: int.tryParse(c.discount.text.trim()) ?? 0,
+              discountValue: Num.tryParse(c.discount.text) ?? 0,
             );
     }
     final transportMonthly = _transport
-        ? (int.tryParse(_transportPrice.text.trim()) ?? 0)
+        ? (Num.tryParse(_transportPrice.text) ?? 0)
         : 0;
 
     Widget section(String title, List<Widget> children) => Padding(
@@ -489,8 +489,8 @@ class SubjectChoiceCard extends ConsumerWidget {
         : ref.watch(subjectTeachersProvider(subjectId)).value ??
               const <TeacherRow>[];
     const gap = SizedBox(height: ClaySpacing.md);
-    final price = int.tryParse(draft.price.text.trim()) ?? 0;
-    final discountValue = int.tryParse(draft.discount.text.trim()) ?? 0;
+    final price = Num.tryParse(draft.price.text) ?? 0;
+    final discountValue = Num.tryParse(draft.discount.text) ?? 0;
     final net = price < 0
         ? 0
         : Pricing.netPrice(

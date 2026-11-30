@@ -537,7 +537,7 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
             lastName: _last.text,
             levelId: _levelId,
             usesTransport: _transport,
-            transportPrice: int.tryParse(_transportPrice.text.trim()) ?? 0,
+            transportPrice: Num.tryParse(_transportPrice.text) ?? 0,
             transportLineId: _lineId,
           );
       final photo = _photo;
@@ -704,7 +704,7 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
           studentId: widget.student.id,
           groupId: groupId,
           discountType: _draft.discountType,
-          discountValue: int.tryParse(_draft.discount.text.trim()) ?? 0,
+          discountValue: Num.tryParse(_draft.discount.text) ?? 0,
           bearer: _draft.discountType == DiscountType.none
               ? DiscountBearer.school
               : _draft.bearer,
@@ -848,7 +848,7 @@ class _EnrolmentTermsFormState extends ConsumerState<EnrolmentTermsForm> {
             studentId: widget.info.enrolment.studentId,
             groupId: widget.info.enrolment.groupId,
             discountType: _draft.discountType,
-            discountValue: int.tryParse(_draft.discount.text.trim()) ?? 0,
+            discountValue: Num.tryParse(_draft.discount.text) ?? 0,
             bearer: _draft.discountType == DiscountType.none
                 ? DiscountBearer.school
                 : _draft.bearer,

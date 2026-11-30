@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'money.dart';
+import 'pdf_text.dart';
 
 /// بيانات وصل الاستلام.
 class ReceiptData {
@@ -90,7 +91,7 @@ abstract final class ReceiptPdf {
         pw.Row(
           children: [
             pw.Expanded(
-              child: pw.Text(
+              child: PdfText.of(
                 'وصل استلام',
                 style: pw.TextStyle(
                   color: _accent,
@@ -101,7 +102,7 @@ abstract final class ReceiptPdf {
             ),
             pw.Directionality(
               textDirection: pw.TextDirection.ltr,
-              child: pw.Text(
+              child: PdfText.of(
                 data.receiptNumber,
                 style: pw.TextStyle(
                   color: _ink,
@@ -117,7 +118,7 @@ abstract final class ReceiptPdf {
           textDirection: pw.TextDirection.ltr,
           child: pw.Align(
             alignment: pw.Alignment.centerRight,
-            child: pw.Text(
+            child: PdfText.of(
               data.dateText,
               style: pw.TextStyle(color: _muted, fontSize: 10),
             ),
@@ -137,12 +138,12 @@ abstract final class ReceiptPdf {
           child: pw.Row(
             children: [
               pw.Expanded(
-                child: pw.Text(
+                child: PdfText.of(
                   'المبلغ المستلَم',
                   style: pw.TextStyle(color: _muted, fontSize: 12),
                 ),
               ),
-              pw.Text(
+              PdfText.of(
                 Money.format(data.amount),
                 style: pw.TextStyle(
                   color: _ink,
@@ -170,11 +171,11 @@ abstract final class ReceiptPdf {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(
+                  PdfText.of(
                     'المستلِم',
                     style: pw.TextStyle(color: _muted, fontSize: 10),
                   ),
-                  pw.Text(
+                  PdfText.of(
                     data.receivedByName,
                     style: pw.TextStyle(
                       color: _ink,
@@ -185,7 +186,7 @@ abstract final class ReceiptPdf {
                   pw.SizedBox(height: 26),
                   pw.Container(width: 120, height: 0.8, color: _line),
                   pw.SizedBox(height: 3),
-                  pw.Text(
+                  PdfText.of(
                     'التوقيع والختم',
                     style: pw.TextStyle(color: _muted, fontSize: 9),
                   ),
@@ -228,7 +229,7 @@ abstract final class ReceiptPdf {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(
+                PdfText.of(
                   data.schoolName,
                   maxLines: 2,
                   style: pw.TextStyle(
@@ -238,7 +239,7 @@ abstract final class ReceiptPdf {
                   ),
                 ),
                 if (data.schoolAddress.isNotEmpty)
-                  pw.Text(
+                  PdfText.of(
                     data.schoolAddress,
                     maxLines: 2,
                     style: pw.TextStyle(color: _muted, fontSize: 9),
@@ -246,7 +247,7 @@ abstract final class ReceiptPdf {
                 if (data.schoolPhone.isNotEmpty)
                   pw.Directionality(
                     textDirection: pw.TextDirection.ltr,
-                    child: pw.Text(
+                    child: PdfText.of(
                       data.schoolPhone,
                       style: pw.TextStyle(color: _muted, fontSize: 9),
                     ),
@@ -267,13 +268,13 @@ abstract final class ReceiptPdf {
         children: [
           pw.SizedBox(
             width: 105,
-            child: pw.Text(
+            child: PdfText.of(
               label,
               style: pw.TextStyle(color: _muted, fontSize: 11),
             ),
           ),
           pw.Expanded(
-            child: pw.Text(
+            child: PdfText.of(
               value,
               style: pw.TextStyle(
                 color: _ink,

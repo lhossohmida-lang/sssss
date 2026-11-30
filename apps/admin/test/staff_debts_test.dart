@@ -113,7 +113,7 @@ void main() {
     await settle(tester);
     expect(find.text('دين قائم'), findsOneWidget);
     expect(find.text(Money.format(50000)), findsWidgets);
-    expect(find.text('+ ${Money.format(50000)}'), findsOneWidget);
+    expect(find.text(Money.signed(50000)), findsOneWidget);
 
     // التسديد يملأ المتبقي افتراضياً؛ نغيّره إلى جزء منه.
     await tester.tap(find.widgetWithText(ClayButton, 'تسديد'));
@@ -126,7 +126,7 @@ void main() {
     await tester.tap(find.widgetWithText(ClayButton, 'تسجيل التسديد'));
     await settle(tester);
     expect(find.text(Money.format(30000)), findsWidgets);
-    expect(find.text('− ${Money.format(20000)}'), findsOneWidget);
+    expect(find.text(Money.signed(-20000)), findsOneWidget);
 
     final db = runtime.db;
     final expenses = await (db.select(

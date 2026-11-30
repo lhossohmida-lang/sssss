@@ -58,7 +58,7 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
   }
 
   Future<void> _saveThreshold() async {
-    final value = int.tryParse(_threshold.text.trim());
+    final value = Num.tryParse(_threshold.text);
     if (value == null) {
       setState(() => _error = 'أدخل رقماً صحيحاً');
       return;

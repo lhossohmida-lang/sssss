@@ -283,7 +283,7 @@ class _AuditLogPageView extends StatelessWidget {
                 onPressed: onPrevious,
                 icon: const Icon(Icons.chevron_left_rounded),
               ),
-              Text('${page.page + 1} / ${page.pageCount}'),
+              Text('${page.page + 1}/${page.pageCount}'),
               IconButton(
                 tooltip: 'الأقدم',
                 onPressed: onNext,
