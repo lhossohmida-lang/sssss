@@ -15,6 +15,16 @@ typedef GridCellTap = void Function(SessionRow session, GridStudent student);
 /// ضغطة على عنوان حصة (لفتح ورقة حضورها).
 typedef GridSessionTap = void Function(SessionRow session);
 
+/// ضغطة على اسم تلميذ في شبكة شهر [grid] (بطاقته في الفوج: دفعاته وتسديده).
+typedef GridStudentTap = void Function(GroupGrid grid, GridStudent student);
+
+/// لون التلميذ المجاني في الشبكة (R9): برتقالي على الإدارة، وبنفسجي على الأستاذ، ورمادي لا أحد.
+Color freeKindColor(FreeKind kind) => switch (kind) {
+  FreeKind.school => const Color(0xFFE67E22),
+  FreeKind.teacher => const Color(0xFF8E44AD),
+  FreeKind.none => const Color(0xFF8A8F98),
+};
+
 /// هل تُعدَّل خانات هذه الحصة؟ كل حصة غير ملغاة، ماضية أو قادمة ([today] للتوافق).
 bool gridSessionEditable(SessionRow s, String today) =>
     SessionStatus.fromCode(s.status).countsInCycle;
@@ -27,6 +37,8 @@ class GroupGridView extends ConsumerStatefulWidget {
     this.header = const [],
     this.onCellTap,
     this.onSessionTap,
+    this.onDateTap,
+    this.onStudentTap,
     this.belowCycle,
     super.key,
   });
@@ -40,8 +52,14 @@ class GroupGridView extends ConsumerStatefulWidget {
   /// الإدارة: تغيير حضور تلميذ في حصة مضت أو حصة اليوم بضغط خانته. `null` (الأستاذ): للعرض فقط.
   final GridCellTap? onCellTap;
 
-  /// الإدارة: فتح ورقة حضور الحصة بضغط عنوانها.
+  /// الإدارة: فتح ورقة حضور الحصة بضغط رقمها.
   final GridSessionTap? onSessionTap;
+
+  /// الإدارة: تغيير تاريخ الحصة بضغط تاريخها في عنوان عمودها (R2).
+  final GridSessionTap? onDateTap;
+
+  /// الإدارة: بطاقة التلميذ في الفوج بضغط اسمه (R8).
+  final GridStudentTap? onStudentTap;
 
   @override
   ConsumerState<GroupGridView> createState() => _GroupGridViewState();
@@ -77,6 +95,14 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
                     _cycle = cycle == g.group.currentCycleNumber ? null : cycle,
               ),
             ),
+            _CycleStrip(
+              groupId: widget.groupId,
+              selected: g.cycleNumber,
+              onChanged: (cycle) => setState(
+                () =>
+                    _cycle = cycle == g.group.currentCycleNumber ? null : cycle,
+              ),
+            ),
             const SizedBox(height: ClaySpacing.md),
             ?widget.belowCycle?.call(g),
             if (g.sessions.isEmpty)
@@ -91,25 +117,41 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
                 icon: ClayIcons.students,
               )
             else ...[
-              if (widget.onCellTap != null)
+              if (g.isFuture)
                 Padding(
                   padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                   child: Text(
-                    'اضغط خانة تلميذ لتغيير حضوره أو دفع حصته، في حصة مضت أو قادمة (ولو أُغلقت)، أو رقم '
-                    'الحصة لفتح ورقة حضورها.',
+                    'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج، ولا يُسجَّل فيه حضور حتى يبدأ. '
+                    'يمكن الدفع له مسبقاً من اسم التلميذ.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                )
+              else if (widget.onCellTap != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+                  child: Text(
+                    'اضغط خانة تلميذ لتغيير حضوره أو دفع حصته، في حصة مضت أو قادمة (ولو أُغلقت)، ورقم '
+                    'الحصة لفتح ورقة حضورها، وتاريخها لتغييره، واسم التلميذ لبطاقته ودفعاته.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
               AttendanceGridTable(
                 grid: g,
-                onCellTap: widget.onCellTap,
-                onSessionTap: widget.onSessionTap,
+                // شهر لم يبدأ: لا حضور ولا ورقة حصة ولا تغيير تاريخ؛ اسم التلميذ وحده (للدفع المسبق).
+                onCellTap: g.isFuture ? null : widget.onCellTap,
+                onSessionTap: g.isFuture ? null : widget.onSessionTap,
+                onDateTap: g.isFuture ? null : widget.onDateTap,
+                onStudentTap: widget.onStudentTap,
               ),
             ],
             const SizedBox(height: ClaySpacing.lg),
             _Legend(
               showPayment: g.students.any((s) => s.coveredSessions != null),
               showReview: g.reviewSessions.isNotEmpty,
+              free: {
+                for (final s in g.students)
+                  if (s.free != null) s.free!,
+              },
             ),
           ],
         );
@@ -143,7 +185,11 @@ class _CycleBar extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  grid.isCurrent ? 'الدورة $cycle (الحالية)' : 'الدورة $cycle',
+                  grid.isCurrent
+                      ? 'الدورة $cycle (الحالية)'
+                      : grid.isFuture
+                      ? 'الدورة $cycle (لم تبدأ)'
+                      : 'الدورة $cycle',
                   textAlign: TextAlign.center,
                   style: text.titleMedium,
                 ),
@@ -152,7 +198,10 @@ class _CycleBar extends StatelessWidget {
             IconButton(
               tooltip: 'الدورة التالية',
               icon: const Icon(Icons.chevron_right_rounded),
-              onPressed: cycle < current ? () => onChanged(cycle + 1) : null,
+              // الأشهر القادمة أيضاً (R5): بمواعيدها المتوقَّعة.
+              onPressed: cycle < current + GroupGridQueries.maxAhead
+                  ? () => onChanged(cycle + 1)
+                  : null,
             ),
           ],
         ),
@@ -164,10 +213,100 @@ class _CycleBar extends StatelessWidget {
         ),
         const SizedBox(height: ClaySpacing.xs),
         Text(
-          'انعقدت ${grid.heldSessions} من ${grid.group.sessionsPerCycle} حصة',
+          grid.isFuture
+              ? grid.sessions.isEmpty
+                    ? 'لم تبدأ بعد'
+                    : 'تبدأ ${_short(grid.sessions.first.date)}'
+              : 'انعقدت ${grid.heldSessions} من ${grid.group.sessionsPerCycle} حصة',
           style: text.bodySmall,
         ),
       ],
+    );
+  }
+}
+
+String _short(String key) {
+  final p = key.split('-');
+  return '${p[2]}/${p[1]}';
+}
+
+/// رزنامة أشهر الفوج (R5): ما مضى والحالي وشهران قادمان، لكلٍ تاريخ أول حصصه وآخرها. الضغط يفتحه.
+class _CycleStrip extends ConsumerWidget {
+  const _CycleStrip({
+    required this.groupId,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String groupId;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spans = ref.watch(groupCycleSpansProvider(groupId)).value ?? const [];
+    if (spans.length < 2) return const SizedBox.shrink();
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: ClaySpacing.sm),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final span in spans)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: ClaySpacing.xs),
+                child: InkWell(
+                  key: ValueKey('cycle-chip-${span.number}'),
+                  borderRadius: BorderRadius.circular(ClayRadius.md),
+                  onTap: () => onChanged(span.number),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: ClaySpacing.sm,
+                      vertical: ClaySpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: span.number == selected ? p.accent : p.surface,
+                      borderRadius: BorderRadius.circular(ClayRadius.md),
+                      border: Border.all(
+                        color: span.state == CycleState.current
+                            ? p.accent
+                            : p.outline,
+                        width: span.state == CycleState.current ? 2 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          span.state == CycleState.future
+                              ? 'الدورة ${span.number} (قادمة)'
+                              : 'الدورة ${span.number}',
+                          style: text.labelMedium!.copyWith(
+                            color: span.number == selected
+                                ? p.onAccent
+                                : p.text,
+                          ),
+                        ),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            '${_short(span.from)}–${_short(span.to)}',
+                            style: text.labelSmall!.copyWith(
+                              color: span.number == selected
+                                  ? p.onAccent
+                                  : p.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -179,12 +318,16 @@ class AttendanceGridTable extends StatelessWidget {
     required this.grid,
     this.onCellTap,
     this.onSessionTap,
+    this.onDateTap,
+    this.onStudentTap,
     super.key,
   });
 
   final GroupGrid grid;
   final GridCellTap? onCellTap;
   final GridSessionTap? onSessionTap;
+  final GridSessionTap? onDateTap;
+  final GridStudentTap? onStudentTap;
 
   static const double nameWidth = 150;
   static const double cellWidth = 56;
@@ -224,41 +367,63 @@ class AttendanceGridTable extends StatelessWidget {
     Widget header(SessionRow s) {
       final cancelled = !SessionStatus.fromCode(s.status).countsInCycle;
       final open = onSessionTap;
-      final box = SizedBox(
+      final move = onDateTap;
+      final editable = gridSessionEditable(s, today);
+      Widget number = Text(
+        cancelled ? '—' : '${s.sessionNumber ?? ''}',
+        style: text.labelLarge!.copyWith(
+          color: cancelled ? p.textMuted : p.text,
+        ),
+      );
+      if (open != null && editable) {
+        number = InkWell(
+          key: ValueKey('grid-session-${s.id}'),
+          onTap: () => open(s),
+          child: SizedBox(
+            width: cellWidth,
+            child: Center(child: number),
+          ),
+        );
+      }
+      Widget date = Directionality(
+        textDirection: TextDirection.ltr,
+        child: Text(
+          _shortDate(s.date),
+          style: text.labelSmall!.copyWith(
+            decoration: cancelled
+                ? TextDecoration.lineThrough
+                : move != null && editable
+                ? TextDecoration.underline
+                : null,
+            color: move != null && editable && !cancelled ? p.accent : null,
+          ),
+        ),
+      );
+      if (move != null && editable) {
+        date = Tooltip(
+          message: 'تغيير تاريخ الحصة',
+          child: InkWell(
+            key: ValueKey('grid-date-${s.id}'),
+            onTap: () => move(s),
+            child: SizedBox(
+              width: cellWidth,
+              child: Center(child: date),
+            ),
+          ),
+        );
+      }
+      return SizedBox(
         width: cellWidth,
         height: headerHeight,
         child: Semantics(
           label: cancelled
               ? 'حصة ملغاة ${_shortDate(s.date)}'
               : 'حصة ${s.sessionNumber ?? ''} ${_shortDate(s.date)}',
-          excludeSemantics: true,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                cancelled ? '—' : '${s.sessionNumber ?? ''}',
-                style: text.labelLarge!.copyWith(
-                  color: cancelled ? p.textMuted : p.text,
-                ),
-              ),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  _shortDate(s.date),
-                  style: text.labelSmall!.copyWith(
-                    decoration: cancelled ? TextDecoration.lineThrough : null,
-                  ),
-                ),
-              ),
-            ],
+            children: [number, const SizedBox(height: 2), date],
           ),
         ),
-      );
-      if (open == null || !gridSessionEditable(s, today)) return box;
-      return InkWell(
-        key: ValueKey('grid-session-${s.id}'),
-        onTap: () => open(s),
-        child: box,
       );
     }
 
@@ -331,6 +496,9 @@ class AttendanceGridTable extends StatelessWidget {
                     cellWidth: cellWidth,
                     today: today,
                     onCellTap: onCellTap,
+                    onStudentTap: onStudentTap == null
+                        ? null
+                        : (student) => onStudentTap!(grid, student),
                   ),
                 ),
               ),
@@ -377,11 +545,13 @@ class _GridRow extends StatelessWidget {
     required this.cellWidth,
     required this.today,
     this.onCellTap,
+    this.onStudentTap,
   });
 
   final GridStudent student;
   final String today;
   final GridCellTap? onCellTap;
+  final ValueChanged<GridStudent>? onStudentTap;
 
   /// حصص الدورة العامة (للمجموع)، و[columns] كل أعمدة الشبكة بترتيبها الزمني.
   final List<SessionRow> sessions;
@@ -449,8 +619,37 @@ class _GridRow extends StatelessWidget {
       );
       if (!cancelled) position++;
     }
+    // R9: سطر التلميذ المجاني واسمه بلون نوعه.
+    final free = student.free;
+    final freeColor = free == null ? null : freeKindColor(free);
+    Widget name = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          student.leftGroup ? '${student.name} (غادر)' : student.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: text.bodyMedium!.copyWith(
+            color: student.leftGroup ? p.textMuted : freeColor ?? p.text,
+            fontWeight: freeColor == null ? null : FontWeight.w600,
+            decoration: onStudentTap == null ? null : TextDecoration.underline,
+            decorationColor: freeColor ?? p.textMuted,
+          ),
+        ),
+      ),
+    );
+    final open = onStudentTap;
+    if (open != null) {
+      name = InkWell(
+        key: ValueKey('grid-student-${student.studentId}'),
+        onTap: () => open(student),
+        child: name,
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
+        color: freeColor?.withValues(alpha: 0.12),
         border: Border(
           bottom: BorderSide(color: p.outline.withValues(alpha: 0.4)),
         ),
@@ -459,16 +658,10 @@ class _GridRow extends StatelessWidget {
         children: [
           SizedBox(
             width: AttendanceGridTable.nameWidth,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
-              child: Text(
-                student.leftGroup ? '${student.name} (غادر)' : student.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodyMedium!.copyWith(
-                  color: student.leftGroup ? p.textMuted : p.text,
-                ),
-              ),
+            height: AttendanceGridTable.rowHeight,
+            child: Semantics(
+              label: free?.label,
+              child: name,
             ),
           ),
           ...cells,
@@ -591,7 +784,14 @@ class _Cell extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend({this.showPayment = false, this.showReview = false});
+  const _Legend({
+    this.showPayment = false,
+    this.showReview = false,
+    this.free = const {},
+  });
+
+  /// أنواع المجاني الظاهرة في الشبكة (R9).
+  final Set<FreeKind> free;
 
   /// هل تُحسب المدفوعات؟ فيُشرح لونا المربعين.
   final bool showPayment;
@@ -621,6 +821,27 @@ class _Legend extends StatelessWidget {
             label: 'م: حصة مراجعة من دورة من حضرها',
             tone: ClayTone.info,
           ),
+        for (final kind in FreeKind.values)
+          if (free.contains(kind))
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: ClaySpacing.sm,
+                vertical: 2,
+              ),
+              decoration: BoxDecoration(
+                color: freeKindColor(kind).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(ClayRadius.sm),
+              ),
+              child: Text(
+                'سطر ${switch (kind) {
+                  FreeKind.school => 'برتقالي',
+                  FreeKind.teacher => 'بنفسجي',
+                  FreeKind.none => 'رمادي',
+                }}: ${kind.label}',
+                style: Theme.of(context).textTheme.labelMedium!
+                    .copyWith(color: freeKindColor(kind)),
+              ),
+            ),
       ],
     );
   }

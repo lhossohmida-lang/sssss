@@ -558,6 +558,10 @@ final groupGridProvider = StreamProvider.autoDispose
     .family<GroupGrid?, GroupGridKey>(
       (ref, key) => GroupGridQueries(
         ref.watch(runtimeProvider).db,
+        cycles: CycleService(
+          ref.watch(runtimeProvider).db,
+          ref.watch(runtimeProvider).writer,
+        ),
         // المدفوعات لا تصل الأستاذ: لونا «مدفوعة» و«حضر ولم يدفع» للإدارة وحدها.
         dues: ref.watch(runtimeProvider).app == AppIdentity.admin
             ? DuesService(
@@ -567,6 +571,35 @@ final groupGridProvider = StreamProvider.autoDispose
             : null,
       ).watch(key.groupId, cycleNumber: key.cycle),
     );
+
+/// أشهر الفوج كرزنامة (R5): ما مضى والحالي وشهران قادمان بتواريخها.
+final groupCycleSpansProvider = StreamProvider.autoDispose
+    .family<List<CycleSpan>, String>((ref, groupId) {
+      final runtime = ref.watch(runtimeProvider);
+      final queries = GroupGridQueries(
+        runtime.db,
+        cycles: CycleService(runtime.db, runtime.writer),
+      );
+      return runtime.db
+          .customSelect(
+            'SELECT 1',
+            readsFrom: {runtime.db.sessions, runtime.db.groups},
+          )
+          .watch()
+          .asyncMap((_) => queries.spans(groupId));
+    });
+
+/// تغيير تاريخ حصة وتحريك ما بعدها (R2–R4).
+final Provider<SessionRescheduleService> sessionRescheduleServiceProvider =
+    Provider<SessionRescheduleService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return SessionRescheduleService(
+        runtime.db,
+        runtime.writer,
+        CycleService(runtime.db, runtime.writer),
+        payouts: ref.watch(payoutServiceProvider),
+      );
+    });
 
 /// معلومات مجموعة واحدة (للعنوان وأزرار الشاشة).
 final groupItemProvider = Provider.autoDispose.family<GroupItem?, String>((

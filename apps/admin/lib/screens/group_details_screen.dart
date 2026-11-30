@@ -223,6 +223,124 @@ class GroupDetailsScreen extends ConsumerWidget {
     }
   }
 
+  /// تغيير تاريخ حصة من عنوان عمودها (R2)، أو أول حصة للفوج (R4): يُختار اليوم، وتُعرض الحصص التي
+  /// تتحرك معها حسب أيام الفوج (R3)، ثم تُطبَّق بعد التأكيد.
+  static Future<void> changeSessionDate(
+    BuildContext context,
+    WidgetRef ref,
+    SessionRow session, {
+    String title = 'تغيير تاريخ الحصة',
+  }) async {
+    final service = ref.read(sessionRescheduleServiceProvider);
+    final current = DateKey.parse(session.date);
+    final picked = await showDatePicker(
+      context: context,
+      helpText: title,
+      initialDate: current,
+      firstDate: current.subtract(const Duration(days: 730)),
+      lastDate: current.add(const Duration(days: 365)),
+    );
+    if (picked == null || !context.mounted) return;
+    final toDate = DateKey.of(picked);
+    if (toDate == session.date) return;
+    final ReschedulePlan plan;
+    try {
+      plan = await service.plan(session.id, toDate: toDate);
+    } on StateError catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message.toString())));
+      return;
+    }
+    if (!context.mounted || plan.changed.isEmpty) return;
+    final today = DateKey.of(DateTime.now());
+    String short(String key) => SessionRescheduleService.shortDate(key);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                plan.changed.length == 1
+                    ? 'تتغيّر هذه الحصة وحدها:'
+                    : 'تتحرك معها الحصص التي بعدها حسب أيام الفوج:',
+              ),
+              const SizedBox(height: ClaySpacing.sm),
+              for (final shift in plan.changed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
+                  child: Text(
+                    'الحصة ${shift.session.sessionNumber ?? ''} '
+                    '(الدورة ${shift.session.cycleNumber}): '
+                    '${short(shift.session.date)} ← ${short(shift.date)}'
+                    '${shift.startMinutes != shift.session.startMinutes ? ' ${DateKey.formatMinutes(shift.startMinutes)}' : ''}'
+                    '${shift.hasAttendance ? ' · فيها حضور يبقى معها' : ''}',
+                    key: ValueKey('shift-${shift.session.id}'),
+                  ),
+                ),
+              if (plan.changed.any(
+                (s) =>
+                    s.session.closedAt == null && s.date.compareTo(today) < 0,
+              )) ...[
+                const SizedBox(height: ClaySpacing.sm),
+                const Text(
+                  'ما صار قبل اليوم يُغلق دون تسجيل غياب ولا رسائل، ويُسجَّل حضوره من الشبكة.',
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('تغيير التاريخ'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await service.apply(session.id, toDate: toDate, now: DateTime.now());
+    } on StateError catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message.toString())));
+      return;
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          plan.changed.length == 1
+              ? 'غُيّر تاريخ الحصة إلى ${short(toDate)}'
+              : 'غُيّرت تواريخ ${plan.changed.length} حصص',
+        ),
+      ),
+    );
+  }
+
+  /// تاريخ أول حصة للفوج (R4).
+  Future<void> _changeFirstDate(BuildContext context, WidgetRef ref) async {
+    final first = await ref
+        .read(sessionRescheduleServiceProvider)
+        .firstSession(groupId);
+    if (!context.mounted) return;
+    if (first == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('لا حصص لهذا الفوج بعد')));
+      return;
+    }
+    await changeSessionDate(context, ref, first, title: 'تاريخ أول حصة للفوج');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
@@ -277,6 +395,9 @@ class GroupDetailsScreen extends ConsumerWidget {
             : null,
         onSessionTap: canRoster
             ? (session) => context.push('/attendance/${session.id}')
+            : null,
+        onDateTap: canEdit
+            ? (session) => changeSessionDate(context, ref, session)
             : null,
         belowCycle: canSeePayouts || canPast
             ? (grid) => Column(
@@ -374,6 +495,16 @@ class GroupDetailsScreen extends ConsumerWidget {
                         kind: ClayButtonKind.secondary,
                         expand: true,
                         onPressed: () => _addGuest(context, ref),
+                      ),
+                    ],
+                    if (canEdit && waiting == null && !item.group.isReview) ...[
+                      const SizedBox(height: ClaySpacing.md),
+                      ClayButton(
+                        label: 'تاريخ أول حصة',
+                        icon: ClayIcons.schedule,
+                        kind: ClayButtonKind.secondary,
+                        expand: true,
+                        onPressed: () => _changeFirstDate(context, ref),
                       ),
                     ],
                     if (canSetup) ...[

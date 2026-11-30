@@ -267,7 +267,7 @@ void main() {
     expect(find.text('لا تلاميذ في هذا الفوج'), findsOneWidget);
   });
 
-  appTest('الدورة الأولى لا سابقة لها ولا لاحقة', (tester) async {
+  appTest('الدورة الأولى لا سابقة لها، واللاحقة شهر لم يبدأ (R5)', (tester) async {
     tester.view.physicalSize = const Size(900, 1400);
     await openDetails(tester);
     final prev = tester.widget<IconButton>(
@@ -277,7 +277,7 @@ void main() {
       find.widgetWithIcon(IconButton, Icons.chevron_right_rounded),
     );
     expect(prev.onPressed, isNull);
-    expect(next.onPressed, isNull);
+    expect(next.onPressed, isNotNull);
   });
 
   appTest('التنقل إلى دورة سابقة وعودة إلى الحالية', (tester) async {
@@ -296,7 +296,8 @@ void main() {
 
     await tester.tap(find.byTooltip('الدورة السابقة'));
     await tester.pumpAndSettle();
-    expect(find.text('الدورة 1'), findsOneWidget);
+    // عنوان الشريط وشريحتها في رزنامة الأشهر.
+    expect(find.text('الدورة 1'), findsNWidgets(2));
     expect(find.text('سمير بن علي'), findsOneWidget);
 
     await tester.tap(find.byTooltip('الدورة التالية'));

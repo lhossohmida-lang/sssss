@@ -72,6 +72,9 @@ class DuesService {
       paymentVars.add(Variable<int>(cycleNumber));
     }
     final variables = <Variable<Object>>[
+      // شهر قادم مطلوب بعينه (دفع مسبق): يُحسب التلميذ ملزَماً به كالشهر الحالي. دون طلبه لا
+      // تظهر الأشهر القادمة في المستحقات.
+      Variable<int>(cycleNumber ?? 0),
       ...liabilityVars,
       ...creditVars,
       ...paymentVars,
@@ -85,7 +88,7 @@ WITH RECURSIVE liability(student_id, group_id, cycle, last_cycle, price,
                          discount_type, discount_value) AS (
   SELECT gs.student_id, gs.group_id, gs.joined_at_cycle_number,
          CASE
-           WHEN gs.left_at IS NULL THEN g.current_cycle_number
+           WHEN gs.left_at IS NULL THEN MAX(g.current_cycle_number, ?)
            ELSE MIN(
              g.current_cycle_number,
              COALESCE(

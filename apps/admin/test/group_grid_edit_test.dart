@@ -187,4 +187,108 @@ void main() {
     expect(presenter.shown.single.fileName, 'group-1-cycle-1.pdf');
     expect(String.fromCharCodes(presenter.shown.single.bytes.take(5)), '%PDF-');
   });
+
+  group('R2–R5: تواريخ الحصص والأشهر من صفحة الفوج', () {
+    Future<List<SessionRow>> liveSessions(AppRuntime runtime) {
+      final db = runtime.db;
+      return (db.select(db.sessions)
+            ..where((s) => s.deletedAt.isNull())
+            ..orderBy([(s) => OrderingTerm(expression: s.date)]))
+          .get();
+    }
+
+    /// يختار اليوم [day] من الشهر المعروض في نافذة التاريخ ثم «حسناً».
+    Future<void> pickDay(WidgetTester tester, String day) async {
+      final picker = find.byType(DatePickerDialog);
+      expect(picker, findsOneWidget);
+      await tester.tap(find.descendant(of: picker, matching: find.text(day)));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: picker, matching: find.byType(TextButton)).last,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    appTest('R2/R3: تاريخ الحصة في رأس عمودها يُغيَّر وتتحرك ما بعدها', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 1400);
+      final runtime = await openDetails(tester);
+      await tester.pumpAndSettle();
+      final before = await runDb(tester, () => liveSessions(runtime));
+      // الحصة الثانية (14/11) تتأخر أسبوعاً: كل ما بعدها يتأخر أسبوعاً حسب أيام الفوج.
+      await tester.tap(find.byKey(ValueKey('grid-date-${before[1].id}')));
+      await tester.pumpAndSettle();
+      await pickDay(tester, '21');
+      expect(find.textContaining('14/11 ← 21/11'), findsOneWidget);
+      expect(find.textContaining('21/11 ← 28/11'), findsOneWidget);
+      await tester.tap(find.text('تغيير التاريخ'));
+      await tester.pumpAndSettle();
+      final after = await runDb(tester, () => liveSessions(runtime));
+      expect(
+        [for (final s in after.take(3)) s.date],
+        ['2026-11-07', '2026-11-21', '2026-11-28'],
+      );
+      expect(after, hasLength(before.length));
+      // رقم الحصة ما زال يفتح ورقة حضورها.
+      expect(
+        find.byKey(ValueKey('grid-session-${after[1].id}')),
+        findsOneWidget,
+      );
+    });
+
+    appTest('R4: زر «تاريخ أول حصة» يغيّر أول حصة وتتحرك الدورة معها', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 1400);
+      final runtime = await openDetails(tester);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('تاريخ أول حصة'));
+      await tester.tap(find.text('تاريخ أول حصة'));
+      await tester.pumpAndSettle();
+      await pickDay(tester, '14');
+      expect(find.textContaining('07/11 ← 14/11'), findsOneWidget);
+      await tester.tap(find.text('تغيير التاريخ'));
+      await tester.pumpAndSettle();
+      final after = await runDb(tester, () => liveSessions(runtime));
+      expect(after.first.date, '2026-11-14');
+      expect(after[1].date, '2026-11-21');
+    });
+
+    appTest('R5: الدورة القادمة بمواعيدها المتوقَّعة، بلا حضور فيها', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 1400);
+      await openDetails(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cycle-chip-2')), findsOneWidget);
+      await tester.tap(find.byTooltip('الدورة التالية'));
+      await tester.pumpAndSettle();
+      expect(find.text('الدورة 2 (لم تبدأ)'), findsOneWidget);
+      expect(find.textContaining('شهر لم يبدأ بعد'), findsOneWidget);
+      // الدورة 1: ثمانية أسابيع من 07/11 إلى 26/12؛ الثانية تبدأ 02/01.
+      expect(find.text('02/01'), findsOneWidget);
+      // لا خانات تُضغط ولا تواريخ تُغيَّر في شهر لم يبدأ.
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('grid-cell-'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('grid-date-'),
+        ),
+        findsNothing,
+      );
+      // ويعود إلى الحالية من الرزنامة.
+      await tester.tap(find.byKey(const ValueKey('cycle-chip-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('الدورة 1 (الحالية)'), findsOneWidget);
+    });
+  });
 }

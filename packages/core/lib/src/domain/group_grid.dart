@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
+import 'cycle_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
@@ -8,6 +9,27 @@ import 'pricing.dart';
 
 /// خلية في شبكة الحضور: حالة التلميذ في حصة، أو `null` إن لم تُسجَّل.
 typedef GridCells = Map<String, AttendanceStatus>;
+
+/// من يتحمّل ثمن التلميذ المجاني في فوج (R7/R9): على الإدارة (الأستاذ يأخذ حقه من مال المدرسة)، أو على
+/// الأستاذ (لا يأخذ عنه شيئاً ويُخصم من حقه نصيب المدرسة)، أو لا يُحسب على أحد.
+enum FreeKind {
+  school('مجاني على الإدارة'),
+  teacher('مجاني على الأستاذ'),
+  none('مجاني لا يُحسب على أحد');
+
+  const FreeKind(this.label);
+
+  final String label;
+
+  /// نوع المجاني من الانتساب: إعفاء كامل، ونصيب الأستاذ يميّزه (`null` على الإدارة، و0 لا أحد،
+  /// والسالب على الأستاذ). `null` لمن يدفع.
+  static FreeKind? of(String discountType, int? teacherAmount) {
+    if (discountType != 'exempt') return null;
+    if (teacherAmount == null || teacherAmount > 0) return FreeKind.school;
+    if (teacherAmount == 0) return FreeKind.none;
+    return FreeKind.teacher;
+  }
+}
 
 /// تلميذ في شبكة الدورة مع حالاته في حصصها.
 class GridStudent {
@@ -21,7 +43,11 @@ class GridStudent {
     this.reviewSessionIds = const {},
     this.paidSessionIds,
     this.creditSessionIds,
+    this.free,
   });
+
+  /// نوع المجاني في هذا الفوج، أو `null` لمن يدفع.
+  final FreeKind? free;
 
   /// معرّفات حصص الدورة المدفوعة؛ `null` إن لم تُحسب بالمعرّفات (فتُحسب بالترتيب من [coveredSessions]).
   final Set<String>? paidSessionIds;
@@ -115,6 +141,10 @@ class GroupGrid {
   /// هل هذه الدورة الحالية للمجموعة؟
   bool get isCurrent => cycleNumber == group.currentCycleNumber;
 
+  /// شهر لم يبدأ بعد (R5): حصصه مواعيد متوقَّعة من أيام الفوج لا صفوف في القاعدة، فلا يُسجَّل فيه
+  /// حضور، ويُدفع له مسبقاً.
+  bool get isFuture => cycleNumber > group.currentCycleNumber;
+
   /// الحصص المحسوبة (غير الملغاة).
   int get countedSessions => sessions
       .where((s) => SessionStatus.fromCode(s.status).countsInCycle)
@@ -133,10 +163,15 @@ class GroupGrid {
 /// استعلام شبكة الحضور لدورة من دورات مجموعة، باستعلامات مجمّعة لا لكل خلية.
 class GroupGridQueries {
   /// [dues] يُمرَّر في تطبيق الإدارة وحده (المدفوعات لا تصل الأستاذ)، فتُحسب حصص كل تلميذ المدفوعة.
-  GroupGridQueries(this.db, {this.dues});
+  /// [cycles] لعرض الأشهر التي لم تبدأ بمواعيدها المتوقَّعة.
+  GroupGridQueries(this.db, {this.dues, this.cycles});
 
   final AppDatabase db;
   final DuesService? dues;
+  final CycleService? cycles;
+
+  /// أقصى عدد أشهر قادمة يُعرض.
+  static const int maxAhead = 12;
 
   /// الشبكة، وتتحدث مع كل تغيّر في الحصص أو الحضور أو الانتساب. يعيد `null`
   /// إن لم توجد المجموعة. [cycleNumber] الافتراضي هو الدورة الحالية.
@@ -166,24 +201,126 @@ class GroupGridQueries {
     if (group == null) return null;
     final cycle = cycleNumber ?? group.currentCycleNumber;
 
-    final sessions =
-        await (db.select(db.sessions)
-              ..where(
-                (s) =>
-                    s.groupId.equals(groupId) &
-                    s.cycleNumber.equals(cycle) &
-                    s.deletedAt.isNull(),
-              )
-              ..orderBy([
-                (s) => OrderingTerm(expression: s.date),
-                (s) => OrderingTerm(expression: s.startMinutes),
-              ]))
-            .get();
+    final sessions = cycle > group.currentCycleNumber
+        ? await planned(group, cycle)
+        : await _sessionsOf(groupId, cycle);
+    return _build(group, cycle, sessions);
+  }
+
+  Future<List<SessionRow>> _sessionsOf(String groupId, int cycle) async {
+    return await (db.select(db.sessions)
+          ..where(
+            (s) =>
+                s.groupId.equals(groupId) &
+                s.cycleNumber.equals(cycle) &
+                s.deletedAt.isNull(),
+          )
+          ..orderBy([
+            (s) => OrderingTerm(expression: s.date),
+            (s) => OrderingTerm(expression: s.startMinutes),
+          ]))
+        .get();
+  }
+
+  /// مواعيد شهر لم يبدأ (بعد [GroupRow.currentCycleNumber]) من الجدول الأسبوعي، بعد آخر حصص الشهر
+  /// الحالي والأشهر التي قبله، دون كتابة شيء. معرّفاتها `planned-…` لا صفوف لها.
+  Future<List<SessionRow>> planned(GroupRow group, int cycle) async {
+    final service = cycles;
+    final ahead = cycle - group.currentCycleNumber;
+    if (service == null || ahead <= 0 || ahead > maxAhead) return const [];
+    final last = await db
+        .customSelect(
+          'SELECT MAX(date) AS d FROM sessions WHERE group_id = ? '
+          'AND deleted_at IS NULL',
+          variables: [Variable<String>(group.id)],
+          readsFrom: {db.sessions},
+        )
+        .getSingle();
+    final lastDate = last.read<String?>('d');
+    final from = lastDate == null
+        ? DateKey.of(DateTime.now())
+        : DateKey.next(lastDate);
+    final size = group.sessionsPerCycle;
+    final all = await service.occurrences(
+      group.id,
+      fromDate: from,
+      count: size * ahead,
+    );
+    final mine = all.skip(size * (ahead - 1)).toList();
+    return [
+      for (var i = 0; i < mine.length; i++)
+        SessionRow(
+          id: 'planned-$cycle-$i',
+          createdAt: 0,
+          updatedAt: 0,
+          groupId: group.id,
+          cycleNumber: cycle,
+          date: mine[i].date,
+          startMinutes: mine[i].startMinutes,
+          endMinutes: mine[i].endMinutes,
+          roomId: mine[i].roomId,
+          status: SessionStatus.normal.code,
+          sessionNumber: i + 1,
+        ),
+    ];
+  }
+
+  /// أشهر الفوج كرزنامة: ما مضى منها والحالي بتواريخ حصصها، و[ahead] أشهر قادمة بتواريخها المتوقَّعة.
+  Future<List<CycleSpan>> spans(String groupId, {int ahead = 2}) async {
+    final group =
+        await (db.select(db.groups)
+              ..where((g) => g.id.equals(groupId) & g.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (group == null) return const [];
+    final rows = await db
+        .customSelect(
+          'SELECT cycle_number AS c, MIN(date) AS f, MAX(date) AS t '
+          'FROM sessions WHERE group_id = ? AND deleted_at IS NULL '
+          "AND status <> 'cancelled' GROUP BY cycle_number ORDER BY cycle_number",
+          variables: [Variable<String>(groupId)],
+          readsFrom: {db.sessions},
+        )
+        .get();
+    final spans = <CycleSpan>[
+      for (final row in rows)
+        if (row.read<int>('c') <= group.currentCycleNumber)
+          CycleSpan(
+            number: row.read<int>('c'),
+            from: row.read<String>('f'),
+            to: row.read<String>('t'),
+            state: row.read<int>('c') == group.currentCycleNumber
+                ? CycleState.current
+                : CycleState.past,
+          ),
+    ];
+    for (var k = 1; k <= ahead; k++) {
+      final cycle = group.currentCycleNumber + k;
+      final sessions = await planned(group, cycle);
+      if (sessions.isEmpty) break;
+      spans.add(
+        CycleSpan(
+          number: cycle,
+          from: sessions.first.date,
+          to: sessions.last.date,
+          state: CycleState.future,
+        ),
+      );
+    }
+    return spans;
+  }
+
+  Future<GroupGrid?> _build(
+    GroupRow group,
+    int cycle,
+    List<SessionRow> sessions,
+  ) async {
+    final groupId = group.id;
 
     // التلاميذ: من انتسب حتى هذه الدورة، ومن غادر وله حضور فيها.
     final studentRows = await db
         .customSelect(
-          'SELECT s.id, s.first_name, s.last_name, gs.left_at FROM students s '
+          'SELECT s.id, s.first_name, s.last_name, gs.left_at, '
+          'gs.discount_type, gs.teacher_amount FROM students s '
           'JOIN group_students gs ON gs.student_id = s.id '
           'WHERE gs.group_id = ? AND gs.deleted_at IS NULL '
           'AND s.deleted_at IS NULL AND gs.joined_at_cycle_number <= ? '
@@ -358,6 +495,10 @@ class GroupGridQueries {
                 '${row.read<String>('last_name')}',
             cells: byStudent[row.read<String>('id')] ?? const {},
             leftGroup: row.read<int?>('left_at') != null,
+            free: FreeKind.of(
+              row.read<String>('discount_type'),
+              row.read<int?>('teacher_amount'),
+            ),
             coveredSessions: dueByStudent[row.read<String>('id')]
                 ?.coveredSessions(group.sessionsPerCycle),
             creditSessions:
@@ -378,4 +519,24 @@ class GroupGridQueries {
       ],
     );
   }
+}
+
+/// حال شهر من أشهر الفوج.
+enum CycleState { past, current, future }
+
+/// شهر في رزنامة الفوج: رقمه وتاريخ أول حصصه وآخرها.
+class CycleSpan {
+  const CycleSpan({
+    required this.number,
+    required this.from,
+    required this.to,
+    required this.state,
+  });
+
+  final int number;
+
+  /// `YYYY-MM-DD`.
+  final String from;
+  final String to;
+  final CycleState state;
 }
