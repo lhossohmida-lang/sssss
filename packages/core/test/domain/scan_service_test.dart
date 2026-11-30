@@ -84,6 +84,22 @@ void main() {
       expect(result.outcome, ScanOutcome.unknown);
     });
 
+    test('البحث بالاسم أو ببداية الرمز لمن تعذّر مسح بطاقته', () async {
+      final worker = scanner.search('سمير');
+      expect(worker.map((r) => r.code), [workerQr]);
+      expect(
+        scanner.search('تلميذ').map((r) => r.owner.id),
+        containsAll(['s1', 's2']),
+      );
+      // التاء المربوطة والهمزة لا تمنعان العثور على الاسم.
+      expect(scanner.search('تلميذ S1').map((r) => r.owner.id), ['s1']);
+      expect(scanner.search('s-aaa').map((r) => r.code), [studentQr]);
+      expect(scanner.search('  '), isEmpty);
+      // الرمز المختار يُعالج كأي مسح.
+      final result = await scanner.scan(worker.single.code, now: at(8, 0));
+      expect(result.owner?.id, 'w1');
+    });
+
     test('الرمز يُقبل بحروف صغيرة ومسافات', () async {
       final result = await scanner.scan(' s-aaaaaaaaaa ', now: at(10, 0));
       expect(result.owner?.id, 's1');

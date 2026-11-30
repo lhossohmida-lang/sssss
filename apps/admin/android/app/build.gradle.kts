@@ -64,6 +64,11 @@ flutter {
     source = "../.."
 }
 
+dependencies {
+    // ماسح الباركود الأصلي في الهاتف (خدمات Google Play): يقرّب وحده ويقرأ الرموز الصغيرة والمقلوبة.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+}
+
 // إشعارات الدفع (Firebase): إضافة google-services تقرأ app/google-services.json وتولّد منه إعداد
 // Firebase. دون الملف لا تُطبَّق الإضافة فيُبنى التطبيق كما كان وتبقى الإشعارات معطّلة
 // (FIREBASE_PUSH_ENABLED). الملف يضعه مسار البناء من الأسرار ويحجبه .gitignore.

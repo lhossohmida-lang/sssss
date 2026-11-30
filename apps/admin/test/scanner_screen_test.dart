@@ -1,6 +1,8 @@
 import 'package:admin/admin_tabs.dart';
 import 'package:admin/screens/scanner_screen.dart';
+import 'package:admin/screens/system_scanner.dart';
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
+import 'package:flutter/material.dart' hide Table;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
@@ -131,6 +133,8 @@ openScanner(
   bool camera = true,
   TestAccount account = _owner,
   Duration indexRefresh = const Duration(seconds: 10),
+  SystemBarcodeScanner? system,
+  List<FakeQrSource>? cameras,
 }) async {
   final source = camera ? FakeQrSource() : null;
   final feedback = RecordingScanFeedback();
@@ -148,8 +152,20 @@ openScanner(
             ScannerScreen(indexRefreshAfter: indexRefresh),
       ),
     ],
-    qrCamera: source == null ? null : () => source,
+    qrCamera: source == null
+        ? null
+        : () {
+            if (cameras == null) return source;
+            final fresh = FakeQrSource();
+            cameras.add(fresh);
+            return fresh;
+          },
     scanFeedback: feedback,
+    overrides: [
+      systemBarcodeScannerProvider.overrideWithValue(
+        system ?? const _NoSystemScanner(),
+      ),
+    ],
   );
   await loginWith(tester, account.email, account.password);
   await seedScannerData(tester, runtime);
@@ -276,8 +292,74 @@ void main() {
     expect(find.text('لا حصة له الآن'), findsNWidgets(2));
   });
 
+  appTest('بطاقة تالفة: البحث بالاسم يسجّل الحضور كالمسح', (tester) async {
+    await openScanner(tester);
+    await tester.tap(find.byTooltip('بحث بالاسم أو كتابة الرمز'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'سمير');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('سمير بن علي').last);
+    await tester.pumpAndSettle();
+    expect(find.text('حاضر'), findsWidgets);
+  });
+
+  appTest('لا رسالة لماسح الهاتف الأصلي حيث لا يوجد', (tester) async {
+    await openScanner(tester);
+    expect(find.text('ماسح الهاتف'), findsNothing);
+  });
+
+  appTest('الهاتف: رسالة ماسح الهاتف الأصلي، والرموز تُعالج ثم تعود الكاميرا', (
+    tester,
+  ) async {
+    final system = _FakeSystemScanner(['S-SAMIR00001', 'T-KAMAL00001']);
+    final cameras = <FakeQrSource>[];
+    final env = await openScanner(tester, system: system, cameras: cameras);
+    expect(find.textContaining('ماسح الباركود الأصلي'), findsOneWidget);
+    expect(cameras, hasLength(1));
+    await tester.tap(find.widgetWithText(ClayButton, 'ماسح الهاتف'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await tester.pumpAndSettle();
+    // الكاميرا حُرّرت للماسح الأصلي ثم عادت بعد إغلاقه.
+    expect(cameras.first.disposed, isTrue);
+    expect(cameras, hasLength(2));
+    expect(system.opened, 3);
+    expect(find.text('سمير بن علي'), findsWidgets);
+    expect(find.text('دخول الأستاذ'), findsWidgets);
+    expect(env.fb.events, ['success', 'success']);
+  });
+
   appTest('من لا يملك صلاحية الماسح لا يرى القسم', (tester) async {
     await openScanner(tester, account: _noScanner);
     expect(find.text('الماسح'), findsNothing);
   });
+}
+
+/// لا ماسح أصلي (Windows والاختبارات).
+class _NoSystemScanner implements SystemBarcodeScanner {
+  const _NoSystemScanner();
+
+  @override
+  bool get available => false;
+
+  @override
+  Future<String?> scan() async => null;
+}
+
+/// ماسح الهاتف الأصلي الوهمي: يعيد الرموز بالترتيب ثم «أُغلق».
+class _FakeSystemScanner implements SystemBarcodeScanner {
+  _FakeSystemScanner(this.codes);
+
+  final List<String> codes;
+  int opened = 0;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<String?> scan() async {
+    opened++;
+    return codes.isEmpty ? null : codes.removeAt(0);
+  }
 }

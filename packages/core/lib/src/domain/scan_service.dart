@@ -197,6 +197,32 @@ class ScanService {
     }
   }
 
+  /// يبحث في الفهرس عن تلميذ أو أستاذ أو عامل باسمه أو ببداية رمزه، لمن تعذّر مسح بطاقته (بطاقة
+  /// تالفة أو منسية). يعيد الرمز الذي يُمرَّر إلى [scan] وصاحبه، مرتبين بالاسم.
+  List<({String code, QrEntry owner})> search(String query, {int limit = 30}) {
+    final folded = _fold(query);
+    if (folded.isEmpty) return const [];
+    final prefix = query.trim().toUpperCase();
+    final found = <({String code, QrEntry owner})>[
+      for (final MapEntry(key: code, value: owner) in _index.entries)
+        if (owner.kind != QrOwnerKind.guest &&
+            (_fold(owner.name).contains(folded) ||
+                (prefix.length >= 3 && code.startsWith(prefix))))
+          (code: code, owner: owner),
+    ]..sort((a, b) => a.owner.name.compareTo(b.owner.name));
+    return found.take(limit).toList();
+  }
+
+  /// يوحّد الهمزات والتاء المربوطة والألف المقصورة ويحذف التشكيل، فيُوجد الاسم كيفما كُتب.
+  static String _fold(String text) => text
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp('[ً-ْ]'), '')
+      .replaceAll(RegExp('[أإآ]'), 'ا')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ى', 'ي')
+      .replaceAll(RegExp(r'\s+'), ' ');
+
   /// يعالج رمزاً ممسوحاً في الوقت [now].
   Future<ScanResult> scan(String raw, {required DateTime now}) async {
     final parsed = QrCodes.parse(raw);

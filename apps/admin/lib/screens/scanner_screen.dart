@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
+
+import 'system_scanner.dart';
 
 /// سجل مسح في قائمة الجلسة.
 class ScanEntry {
@@ -36,7 +39,7 @@ Color scanToneColor(ClayPalette p, ClayTone tone) => switch (tone) {
   ClayTone.neutral => p.accent,
 };
 
-/// ماسح المدخل على الهاتف: الكاميرا تبقى شغّالة، وكل رمز يُعالج فوراً
+/// ماسح الهاتف: الكاميرا تبقى شغّالة، وكل رمز يُعالج فوراً
 /// ويُعرض أخضر (حاضر) أو برتقالياً (عليه مستحقات) أو أحمر (لا حصة له) مع
 /// صوت واهتزاز، ويسجَّل في قائمة أسفل الشاشة.
 class ScannerScreen extends ConsumerStatefulWidget {
@@ -57,12 +60,16 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
 
   late final ScanService _service = ref.read(scanServiceProvider);
   late final ScanFeedback _feedback = ref.read(scanFeedbackProvider);
+  late final SystemBarcodeScanner _system = ref.read(
+    systemBarcodeScannerProvider,
+  );
   QrCodeSource? _source;
   StreamSubscription<String>? _subscription;
   Future<void> _queue = Future<void>.value();
   DateTime _indexLoadedAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _ready = false;
   bool _disposed = false;
+  bool _systemOpen = false;
 
   ScanEntry? _last;
   QrEntry? _lastOwner;
@@ -76,16 +83,29 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
 
   Future<void> _start() async {
     await _loadIndex();
+    await _startCamera();
+    if (mounted) setState(() => _ready = true);
+  }
+
+  Future<void> _startCamera() async {
     final factory = ref.read(qrCameraFactoryProvider);
-    if (_disposed || factory == null) {
-      if (mounted) setState(() => _ready = true);
-      return;
-    }
+    if (_disposed || factory == null) return;
     final source = factory();
     _source = source;
     _subscription = source.codes.listen(_enqueue);
     await source.start();
-    if (mounted) setState(() => _ready = true);
+    if (mounted) setState(() {});
+  }
+
+  /// يحرّر الكاميرا (ماسح الهاتف الأصلي يحتاجها).
+  Future<void> _stopCamera() async {
+    final source = _source;
+    final subscription = _subscription;
+    _source = null;
+    _subscription = null;
+    if (mounted) setState(() {});
+    unawaited(subscription?.cancel());
+    await source?.dispose();
   }
 
   Future<void> _loadIndex() async {
@@ -126,6 +146,52 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     });
   }
 
+  /// ماسح الهاتف الأصلي: يُفتح مرة بعد مرة (رمز بعد رمز) حتى يغلقه المستخدم.
+  Future<void> _useSystemScanner() async {
+    if (_systemOpen) return;
+    setState(() => _systemOpen = true);
+    await _stopCamera();
+    try {
+      while (mounted && !_disposed) {
+        final code = await _system.scan();
+        if (code == null || code.trim().isEmpty) break;
+        _enqueue(code);
+        await _queue;
+        // تظهر النتيجة ويُسمع صوتها قبل فتح الماسح للرمز التالي.
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تعذّر فتح ماسح الهاتف (${error.message ?? error.code}). '
+              'استعمل الكاميرا هنا.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (!_disposed) {
+        await _startCamera();
+        if (mounted) setState(() => _systemOpen = false);
+      }
+    }
+  }
+
+  /// بطاقة تالفة أو منسية: البحث بالاسم أو كتابة الرمز.
+  Future<void> _manualEntry() async {
+    await _loadIndex();
+    if (!mounted) return;
+    final code = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _ManualScanSheet(service: _service),
+    );
+    if (code != null && code.trim().isNotEmpty) _enqueue(code);
+  }
+
   @override
   void dispose() {
     _disposed = true;
@@ -138,19 +204,37 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
   Widget build(BuildContext context) {
     final source = _source;
     return Scaffold(
-      appBar: const ClayAppBar(title: 'الماسح', showBack: true),
+      appBar: ClayAppBar(
+        title: 'الماسح',
+        showBack: true,
+        actions: [
+          IconButton(
+            tooltip: 'بحث بالاسم أو كتابة الرمز',
+            icon: const Icon(ClayIcons.search),
+            onPressed: () => unawaited(_manualEntry()),
+          ),
+        ],
+      ),
       body: !_ready
           ? const ClayLoadingView()
           : Column(
               children: [
+                if (_system.available)
+                  _SystemScannerBanner(
+                    busy: _systemOpen,
+                    onUse: () => unawaited(_useSystemScanner()),
+                  ),
                 Expanded(
                   flex: 5,
                   child: source == null
-                      ? const ClayEmptyView(
-                          title: 'الكاميرا غير متاحة على هذا الجهاز',
-                          message:
-                              'استعمل ماسح الهاتف، أو قارئ الباركود الموصول '
-                              'بالحاسوب: يعمل في كل الشاشات',
+                      ? ClayEmptyView(
+                          title: _systemOpen
+                              ? 'ماسح الهاتف مفتوح'
+                              : 'الكاميرا غير متاحة على هذا الجهاز',
+                          message: _systemOpen
+                              ? 'أغلقه للعودة إلى كاميرا التطبيق'
+                              : 'استعمل ماسح الهاتف، أو قارئ الباركود الموصول '
+                                    'بالحاسوب: يعمل في كل الشاشات',
                           icon: ClayIcons.scan,
                         )
                       : ClipRect(child: source.buildPreview(context)),
@@ -161,6 +245,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                   child: _history.isEmpty
                       ? const ClayEmptyView(
                           title: 'وجّه الكاميرا نحو الرمز',
+                          message:
+                              'بطاقة تالفة أو منسية؟ ابحث بالاسم من زر البحث '
+                              'في الأعلى',
                           icon: ClayIcons.scan,
                         )
                       : ListView.builder(
@@ -175,6 +262,135 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// رسالة الهاتف: ماسح الهاتف الأصلي يقرأ الرموز الصغيرة والمقلوبة ويقرّب وحده.
+class _SystemScannerBanner extends StatelessWidget {
+  const _SystemScannerBanner({required this.busy, required this.onUse});
+
+  final bool busy;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: p.surfacePressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: ClaySpacing.md,
+          vertical: ClaySpacing.sm,
+        ),
+        child: Row(
+          children: [
+            Icon(ClayIcons.scan, color: p.accent),
+            const SizedBox(width: ClaySpacing.sm),
+            Expanded(
+              child: Text(
+                'جرّب ماسح الباركود الأصلي في هاتفك: يقرّب وحده ويقرأ الرموز '
+                'الصغيرة والمقلوبة بسرعة.',
+                style: text.bodySmall,
+              ),
+            ),
+            const SizedBox(width: ClaySpacing.sm),
+            ClayButton(
+              label: busy ? 'مفتوح' : 'ماسح الهاتف',
+              icon: ClayIcons.scan,
+              onPressed: busy ? null : onUse,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// البحث عن صاحب بطاقة بالاسم، أو كتابة رمزه.
+class _ManualScanSheet extends StatefulWidget {
+  const _ManualScanSheet({required this.service});
+
+  final ScanService service;
+
+  @override
+  State<_ManualScanSheet> createState() => _ManualScanSheetState();
+}
+
+class _ManualScanSheetState extends State<_ManualScanSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final results = widget.service.search(_query);
+    final insets = MediaQuery.viewInsetsOf(context);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: ClaySpacing.screenPadding,
+        right: ClaySpacing.screenPadding,
+        bottom: insets.bottom + ClaySpacing.md,
+      ),
+      child: SizedBox(
+        height: 420,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'بحث بالاسم أو كتابة الرمز',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: ClaySpacing.sm),
+            TextField(
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'اسم التلميذ أو الأستاذ أو العامل، أو رمز البطاقة',
+                prefixIcon: Icon(ClayIcons.search),
+              ),
+              textInputAction: TextInputAction.done,
+              onChanged: (value) => setState(() => _query = value),
+              onSubmitted: (value) {
+                final exact = results.length == 1 ? results.single.code : value;
+                Navigator.of(context).pop(exact.trim());
+              },
+            ),
+            const SizedBox(height: ClaySpacing.sm),
+            Expanded(
+              child: _query.trim().isEmpty
+                  ? const ClayEmptyView(
+                      title: 'اكتب بداية الاسم',
+                      icon: ClayIcons.search,
+                    )
+                  : results.isEmpty
+                  ? const ClayEmptyView(
+                      title: 'لا أحد بهذا الاسم',
+                      message: 'اضغط «تم» لتجربة النص رمزاً',
+                      icon: ClayIcons.search,
+                    )
+                  : ListView(
+                      children: [
+                        for (final r in results)
+                          ClayListTile(
+                            title: r.owner.name,
+                            subtitle: switch (r.owner.kind) {
+                              QrOwnerKind.student => 'تلميذ',
+                              QrOwnerKind.teacher => 'أستاذ',
+                              QrOwnerKind.worker => 'عامل',
+                              QrOwnerKind.guest => 'ضيف',
+                            },
+                            leading: ClayAvatar(
+                              name: r.owner.name,
+                              image: scanPhoto(r.owner),
+                              size: 40,
+                            ),
+                            onTap: () => Navigator.of(context).pop(r.code),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

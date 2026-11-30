@@ -11,6 +11,9 @@ import android.os.Build
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import android.speech.tts.TextToSpeech
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -34,6 +37,13 @@ class MainActivity : FlutterActivity() {
                     "startForegroundService" -> startSmsService(result)
                     "stopForegroundService" -> stopSmsService(result)
                     "send" -> send(call, result)
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SCANNER_CHANNEL_NAME)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "scan" -> scanWithSystemScanner(result)
                     else -> result.notImplemented()
                 }
             }
@@ -72,6 +82,29 @@ class MainActivity : FlutterActivity() {
             } else {
                 completePendingSpeech("لا تتوفر لغة عربية في محرك النطق")
             }
+        }
+    }
+
+    /**
+     * ماسح الباركود الأصلي (خدمات Google Play): واجهته الخاصة، يقرّب وحده حين يكون الرمز صغيراً أو
+     * بعيداً، ويقرأ كل الأنواع بأي اتجاه. لا يحتاج صلاحية الكاميرا للتطبيق. يعيد الرمز، أو null
+     * إن أغلقه المستخدم.
+     */
+    private fun scanWithSystemScanner(result: MethodChannel.Result) {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+            .enableAutoZoom()
+            .build()
+        try {
+            GmsBarcodeScanning.getClient(this, options)
+                .startScan()
+                .addOnSuccessListener { barcode -> result.success(barcode.rawValue) }
+                .addOnCanceledListener { result.success(null) }
+                .addOnFailureListener { error ->
+                    result.error("scanner_unavailable", error.message ?: "ماسح الهاتف غير متاح", null)
+                }
+        } catch (error: RuntimeException) {
+            result.error("scanner_unavailable", error.message ?: "ماسح الهاتف غير متاح", null)
         }
     }
 
@@ -308,6 +341,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL_NAME = "dz.school.admin/sms"
         private const val TTS_CHANNEL_NAME = "dz.school.assistant/tts"
+        private const val SCANNER_CHANNEL_NAME = "dz.school.admin/system_scanner"
         private const val SMS_PERMISSION_REQUEST = 7201
         private const val SENT_ACTION = "dz.school.admin.SMS_SENT"
         private val PHONE_PATTERN = Regex("^\\+213[567][0-9]{8}$")

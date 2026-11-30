@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
@@ -48,6 +49,7 @@ Future<AppRuntime> bootApp(
   QrCodeSource Function()? usbReader,
   ScanFeedback? scanFeedback,
   Widget? appOverlay,
+  List<Override> overrides = const [],
   bool sessionCloser = false,
   bool tutorialWelcome = false,
   SchoolResetGateway? schoolReset,
@@ -86,6 +88,7 @@ Future<AppRuntime> bootApp(
           usbReaderFactoryProvider.overrideWithValue(usbReader),
         if (scanFeedback != null)
           scanFeedbackProvider.overrideWithValue(scanFeedback),
+        ...overrides,
       ],
       child: SchoolApp(tabs: tabs, pages: pages, appOverlay: appOverlay),
     ),
