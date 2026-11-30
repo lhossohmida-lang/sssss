@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_ui/school_ui.dart';
@@ -153,6 +154,131 @@ void main() {
     await type(tester, 'S-AAAAAAAAAA');
     expect(codes, hasLength(1));
     await source.dispose();
+  });
+
+  group('حماية الحقل المركَّز: أرقام الرمز لا تبقى فيه', () {
+    late TextEditingController field;
+    late KeyboardWedgeSource guarded;
+    late List<String> scanned;
+
+    Future<void> pumpField(WidgetTester tester) async {
+      field = TextEditingController(text: 'abc')
+        ..selection = const TextSelection.collapsed(offset: 3);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: TextField(controller: field, autofocus: true)),
+        ),
+      );
+      await tester.pump();
+      guarded = KeyboardWedgeSource(clock: () => now, guardFocusedField: true);
+      scanned = [];
+      guarded.codes.listen(scanned.add);
+      await guarded.start();
+    }
+
+    /// يضغط مفتاح [ch] بعد [gap]؛ وإن لم يستهلكه القارئ كتبه «النظام» في الحقل كما يحدث فعلاً.
+    Future<bool> press(
+      WidgetTester tester,
+      String ch, {
+      Duration gap = const Duration(milliseconds: 10),
+    }) async {
+      now = now.add(gap);
+      final handled = await tester.sendKeyDownEvent(keyOf(ch), character: ch);
+      if (!handled) {
+        field.value = field.value.replaced(field.selection, ch);
+      }
+      await tester.sendKeyUpEvent(keyOf(ch));
+      return handled;
+    }
+
+    Future<bool> enter(
+      WidgetTester tester, {
+      Duration gap = const Duration(milliseconds: 10),
+    }) async {
+      now = now.add(gap);
+      final handled = await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      return handled;
+    }
+
+    testWidgets('مسح والمؤشر في حقل: الحقل يبقى كما كان والرمز يُقرأ', (
+      tester,
+    ) async {
+      await pumpField(tester);
+      final consumed = <bool>[];
+      for (final ch in '1234567890'.split('')) {
+        consumed.add(await press(tester, ch));
+      }
+      // الحرف الأول لا يُعرف عنده أنه رمز فيصل إلى الحقل، وما بعده يُستهلك.
+      expect(consumed.first, isFalse);
+      expect(consumed.skip(1), everyElement(isTrue));
+      expect(await enter(tester), isTrue);
+      expect(scanned, ['1234567890']);
+      expect(field.text, 'abc');
+      expect(field.selection, const TextSelection.collapsed(offset: 3));
+      await guarded.dispose();
+    });
+
+    testWidgets('كتابة إنسان عادية لا تُمس ولا تُعدّ رمزاً', (tester) async {
+      await pumpField(tester);
+      for (final ch in 'hello12'.split('')) {
+        expect(
+          await press(tester, ch, gap: const Duration(milliseconds: 150)),
+          isFalse,
+        );
+      }
+      expect(
+        await enter(tester, gap: const Duration(milliseconds: 150)),
+        isFalse,
+      );
+      expect(scanned, isEmpty);
+      expect(field.text, 'abchello12');
+      await guarded.dispose();
+    });
+
+    testWidgets(
+      'حرفان سريعان من إنسان ثم حرف بطيء: لا يضيع شيء والترتيب صحيح',
+      (tester) async {
+        await pumpField(tester);
+        await press(tester, 'x', gap: const Duration(milliseconds: 300));
+        // يصل بعد 15 ج.ث فيُستهلك مؤقتاً...
+        expect(
+          await press(tester, 'y', gap: const Duration(milliseconds: 15)),
+          isTrue,
+        );
+        // ...ثم يُعاد قبل الحرف التالي.
+        await press(tester, 'z', gap: const Duration(milliseconds: 90));
+        expect(field.text, 'abcxyz');
+        expect(scanned, isEmpty);
+        await guarded.dispose();
+      },
+    );
+
+    testWidgets('حرفان سريعان ثم توقف: الحرف المستهلك يعود بعد لحظة', (
+      tester,
+    ) async {
+      await pumpField(tester);
+      await press(tester, 'x', gap: const Duration(milliseconds: 300));
+      await press(tester, 'y', gap: const Duration(milliseconds: 15));
+      expect(field.text, 'abcx');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(field.text, 'abcxy');
+      await guarded.dispose();
+    });
+
+    testWidgets('قارئ بلا Enter: يُقبل الرمز بعد توقفه ويُعاد الحقل', (
+      tester,
+    ) async {
+      await pumpField(tester);
+      for (final ch in 's-abcdefgh'.split('')) {
+        await press(tester, ch);
+      }
+      expect(scanned, isEmpty);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(scanned, ['s-abcdefgh']);
+      expect(field.text, 'abc');
+      await guarded.dispose();
+    });
   });
 
   group('usKeyboardCharacter: المفتاح الفعلي كلوحة إنجليزية', () {

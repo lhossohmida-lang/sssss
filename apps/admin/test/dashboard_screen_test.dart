@@ -144,13 +144,7 @@ void main() {
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
     }
-    for (final label in [
-      'تسجيل تلميذ',
-      'تسجيل دفعة',
-      'الماسح',
-      'الحضور',
-      'شاشة المدخل',
-    ]) {
+    for (final label in ['تسجيل تلميذ', 'تسجيل دفعة', 'الماسح', 'الحضور']) {
       expect(find.widgetWithText(ClayButton, label), findsOneWidget);
     }
   });

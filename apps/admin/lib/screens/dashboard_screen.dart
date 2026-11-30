@@ -96,12 +96,6 @@ class DashboardScreen extends ConsumerWidget {
           label: 'الحضور',
           path: '/attendance',
         ),
-      if (use(PermissionModule.scanner, PermissionAction.use))
-        const _Quick(
-          icon: ClayIcons.students,
-          label: 'شاشة المدخل',
-          path: '/entrance',
-        ),
     ];
 
     Widget body(DashboardStats s) {

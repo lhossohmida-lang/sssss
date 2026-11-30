@@ -49,7 +49,6 @@ void main() {
       '/settings',
       '/payments/new',
       '/scanner',
-      '/entrance',
     ];
   }
 

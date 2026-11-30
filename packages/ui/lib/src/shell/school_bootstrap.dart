@@ -76,6 +76,7 @@ class SchoolBootstrap extends StatefulWidget {
     this.pages = const [],
     this.cameraFactory,
     this.wrapApp,
+    this.appOverlay,
     this.overrides = const [],
     this.bakedConfig,
     this.store,
@@ -95,6 +96,9 @@ class SchoolBootstrap extends StatefulWidget {
 
   /// يلفّ التطبيق المُشغَّل (مثل نسخ Drive الاحتياطي في الإدارة).
   final Widget Function(Widget app)? wrapApp;
+
+  /// طبقة فوق كل الصفحات بعد الدخول (بطاقة المسح في الإدارة).
+  final Widget? appOverlay;
 
   /// تجاوزات Riverpod إضافية لكل وقت تشغيل (تُستعمل في الاختبارات).
   final List<Override> overrides;
@@ -385,7 +389,11 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   Widget build(BuildContext context) {
     final runtime = _runtime;
     if (_phase == _Phase.running && runtime != null) {
-      Widget app = SchoolApp(tabs: widget.tabs, pages: widget.pages);
+      Widget app = SchoolApp(
+        tabs: widget.tabs,
+        pages: widget.pages,
+        appOverlay: widget.appOverlay,
+      );
       final wrap = widget.wrapApp;
       if (wrap != null) app = wrap(app);
       return _SchoolConnectionScope(

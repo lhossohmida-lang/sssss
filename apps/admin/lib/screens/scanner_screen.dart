@@ -149,8 +149,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                       ? const ClayEmptyView(
                           title: 'الكاميرا غير متاحة على هذا الجهاز',
                           message:
-                              'استعمل ماسح الهاتف أو شاشة المدخل في '
-                              'الحاسوب',
+                              'استعمل ماسح الهاتف، أو قارئ الباركود الموصول '
+                              'بالحاسوب: يعمل في كل الشاشات',
                           icon: ClayIcons.scan,
                         )
                       : ClipRect(child: source.buildPreview(context)),

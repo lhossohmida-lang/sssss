@@ -89,12 +89,19 @@ final Map<PhysicalKeyboardKey, (String, String)> _usSymbols = {
   PhysicalKeyboardKey.numpadDecimal: ('.', '.'),
 };
 
-/// قارئ رموز USB: يعمل كلوحة مفاتيح تكتب الرمز بسرعة ثم Enter.
+/// قارئ رموز USB أو Bluetooth: يعمل كلوحة مفاتيح تكتب الرمز بسرعة ثم Enter.
 ///
-/// يستمع لأحداث لوحة المفاتيح العامة، فيعمل أياً كان العنصر المركَّز. تُفرَّق
-/// كتابة القارئ (أحرف متلاحقة في أجزاء من الثانية) عن كتابة الإنسان: فاصل أكبر
-/// من [maxGap] بين حرفين يمسح ما تجمّع. ولا يُعدّ رمزاً ما قلّ عن [minLength].
-/// الـ Enter الذي يُتمّ رمزاً صالحاً يُستهلك فلا ينشّط زراً مركَّزاً.
+/// يستمع لأحداث لوحة المفاتيح العامة، فيعمل أياً كان العنصر المركَّز. تُفرَّق كتابة القارئ عن كتابة
+/// الإنسان بالسرعة: يُقبل رمزاً ما بلغ [minLength] حرفاً، ولم يزد فاصل بين حرفين فيه على [maxGap]،
+/// ولم يزد متوسط فواصله على [maxAverageGap] (القارئ يكتب حرفاً كل بضعة أجزاء من الثانية، والإنسان
+/// أبطأ بكثير). فاصل أكبر من [maxGap] يبدأ رمزاً جديداً. الـ Enter (أو Tab) الذي يُتمّ رمزاً صالحاً
+/// يُستهلك فلا ينشّط زراً مركَّزاً ولا يرسل نموذجاً. والقارئ الذي لا يرسل Enter يُقبل رمزه بعد
+/// [maxGap] من آخر حرف.
+///
+/// مع [guardFocusedField] لا تبقى أحرف الرمز في الحقل الذي فيه المؤشر: كل حرف يصل بعد سابقه بأقل
+/// من [burstGap] يُستهلك فلا يكتبه النظام، والحرف الأول (الذي لا يُعرف عنده أنه رمز) يُمحى حين
+/// يكتمل الرمز بإعادة الحقل إلى ما كان عليه قبله. وإن تبيّن أن الأحرف المستهلكة كتابةُ إنسان سريعة
+/// لم تكتمل رمزاً، أُعيدت إلى الحقل في موضعها وبترتيبها.
 ///
 /// تُقرأ **المفاتيح الفعلية كأنها لوحة إنجليزية** ([usKeyboardCharacter]) لا الحروف التي يترجمها
 /// النظام، فيُقرأ الرمز كما هو ولو كانت لغة الإدخال عربية أو فرنسية.
@@ -102,17 +109,31 @@ class KeyboardWedgeSource implements QrCodeSource {
   KeyboardWedgeSource({
     this.maxGap = const Duration(milliseconds: 120),
     this.minLength = 6,
+    this.maxAverageGap = const Duration(milliseconds: 60),
+    this.burstGap = const Duration(milliseconds: 40),
+    this.guardFocusedField = false,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final Duration maxGap;
   final int minLength;
+  final Duration maxAverageGap;
+  final Duration burstGap;
+  final bool guardFocusedField;
   final DateTime Function() _clock;
 
   final StreamController<String> _controller =
       StreamController<String>.broadcast();
   final StringBuffer _buffer = StringBuffer();
+
+  /// الأحرف المستهلكة كما كان النظام سيكتبها (تُعاد إلى الحقل إن لم تكن رمزاً).
+  final StringBuffer _held = StringBuffer();
   DateTime? _lastKey;
+  DateTime? _lastChar;
+  Duration _gapTotal = Duration.zero;
+  int _gapCount = 0;
+  FocusedTextSnapshot? _snapshot;
+  Timer? _settle;
   bool _listening = false;
 
   @override
@@ -133,27 +154,67 @@ class KeyboardWedgeSource implements QrCodeSource {
   Future<void> dispose() async {
     if (_listening) HardwareKeyboard.instance.removeHandler(_onKey);
     _listening = false;
+    _settle?.cancel();
+    _settle = null;
     await _controller.close();
   }
+
+  static final Set<LogicalKeyboardKey> _terminators = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.tab,
+  };
+
+  static final Set<LogicalKeyboardKey> _modifiers = {
+    LogicalKeyboardKey.shiftLeft,
+    LogicalKeyboardKey.shiftRight,
+    LogicalKeyboardKey.capsLock,
+    LogicalKeyboardKey.altRight,
+  };
 
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     final now = _clock();
     final last = _lastKey;
-    if (last != null && now.difference(last) > maxGap) _buffer.clear();
+    if (last != null && now.difference(last) > maxGap) _reset(release: true);
     _lastKey = now;
 
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter) {
-      final code = _buffer.toString().trim();
-      _buffer.clear();
-      if (code.length >= minLength) {
-        _controller.add(code);
+    if (_terminators.contains(key)) {
+      if (_completes()) {
+        _emit();
         return true;
       }
+      _reset(release: true);
       return false;
     }
+    final character = _characterOf(event);
+    if (character == null) {
+      // Shift يرافق أحرف القارئ الكبيرة؛ غيره (حذف، أسهم...) يُنهي ما تجمّع.
+      if (!_modifiers.contains(key)) _reset(release: true);
+      return false;
+    }
+    final previous = _lastChar;
+    if (previous == null) {
+      _snapshot = guardFocusedField ? FocusedTextSnapshot.capture() : null;
+    } else {
+      _gapTotal += now.difference(previous);
+      _gapCount++;
+    }
+    _lastChar = now;
+    _buffer.write(character);
+    _armSettle();
+    final fast = previous != null && now.difference(previous) <= burstGap;
+    if (guardFocusedField && fast) {
+      _held.write(event.character ?? '');
+      return true;
+    }
+    // حرف بطيء بعد أحرف مستهلكة: تُعاد تلك أولاً فيبقى الترتيب.
+    _releaseHeld();
+    return false;
+  }
+
+  String? _characterOf(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     var character = usKeyboardCharacter(
       event.physicalKey,
@@ -168,13 +229,110 @@ class KeyboardWedgeSource implements QrCodeSource {
         typed.codeUnitAt(0) < 127) {
       character = typed;
     }
-    if (character != null && character.codeUnitAt(0) > 32) {
-      _buffer.write(character);
+    if (character == null || character.isEmpty) return null;
+    return character.codeUnitAt(0) > 32 ? character : null;
+  }
+
+  /// هل ما تجمّع رمز قارئ؟ طول كافٍ ومتوسط فواصل لا يقدر عليه إنسان.
+  bool _completes() {
+    if (_buffer.toString().trim().length < minLength || _gapCount == 0) {
+      return false;
     }
-    return false;
+    final average = _gapTotal ~/ _gapCount;
+    return average <= maxAverageGap;
+  }
+
+  void _emit() {
+    final code = _buffer.toString().trim();
+    final snapshot = _snapshot;
+    _held.clear();
+    _reset(release: false);
+    // الحرف الأول كتبه النظام في الحقل قبل أن يُعرف أنه رمز: يعود الحقل إلى ما كان عليه.
+    snapshot?.restore();
+    _controller.add(code);
+  }
+
+  void _armSettle() {
+    _settle?.cancel();
+    _settle = Timer(maxGap, () {
+      _settle = null;
+      if (_completes()) {
+        _emit();
+      } else {
+        _reset(release: true);
+      }
+    });
+  }
+
+  void _releaseHeld() {
+    if (_held.isEmpty) return;
+    final text = _held.toString();
+    _held.clear();
+    if (text.isNotEmpty) FocusedTextSnapshot.insertIntoFocused(text);
+  }
+
+  void _reset({required bool release}) {
+    if (release) _releaseHeld();
+    _held.clear();
+    _buffer.clear();
+    _lastChar = null;
+    _gapTotal = Duration.zero;
+    _gapCount = 0;
+    _snapshot = null;
+    _settle?.cancel();
+    _settle = null;
   }
 }
 
-/// مصنع قارئ USB؛ الافتراضي لوحة المفاتيح الفعلية، وتبدّله الاختبارات.
+/// الحقل النصي المركَّز وقيمته لحظة بدء الكتابة، لإعادته إليها بعد رمز ممسوح.
+class FocusedTextSnapshot {
+  FocusedTextSnapshot._(this._field, this.value);
+
+  final EditableTextState _field;
+
+  /// النص والتحديد قبل أول حرف.
+  final TextEditingValue value;
+
+  /// الحقل الذي فيه المؤشر الآن، إن كان حقلاً نصياً.
+  static EditableTextState? focusedField() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null || !context.mounted) return null;
+    if (context is StatefulElement && context.state is EditableTextState) {
+      return context.state as EditableTextState;
+    }
+    return context.findAncestorStateOfType<EditableTextState>();
+  }
+
+  static FocusedTextSnapshot? capture() {
+    final field = focusedField();
+    if (field == null) return null;
+    return FocusedTextSnapshot._(field, field.textEditingValue);
+  }
+
+  /// يعيد الحقل إلى قيمته المحفوظة (ويُبلغ `onChanged` إن تغيّر نصه).
+  void restore() {
+    if (!_field.mounted || _field.textEditingValue == value) return;
+    _field.userUpdateTextEditingValue(value, SelectionChangedCause.keyboard);
+  }
+
+  /// يكتب [text] في الحقل المركَّز مكان التحديد، كما لو كتبه المستخدم.
+  static void insertIntoFocused(String text) {
+    final field = focusedField();
+    if (field == null || field.widget.readOnly) return;
+    final current = field.textEditingValue;
+    final selection = current.selection.isValid
+        ? current.selection
+        : TextSelection.collapsed(offset: current.text.length);
+    field.userUpdateTextEditingValue(
+      current.replaced(selection, text),
+      SelectionChangedCause.keyboard,
+    );
+  }
+}
+
+/// مصنع قارئ USB؛ الافتراضي لوحة المفاتيح الفعلية مع حماية الحقل المركَّز، وتبدّله الاختبارات.
 final Provider<QrCodeSource Function()> usbReaderFactoryProvider =
-    Provider<QrCodeSource Function()>((ref) => KeyboardWedgeSource.new);
+    Provider<QrCodeSource Function()>(
+      (ref) =>
+          () => KeyboardWedgeSource(guardFocusedField: true),
+    );

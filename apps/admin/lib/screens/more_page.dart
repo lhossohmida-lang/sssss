@@ -86,13 +86,6 @@ const List<MoreEntry> moreEntries = [
     requires: PermissionModule.scanner,
   ),
   MoreEntry(
-    label: 'شاشة المدخل',
-    icon: ClayIcons.students,
-    path: '/entrance',
-    section: MoreSection.teaching,
-    requires: PermissionModule.scanner,
-  ),
-  MoreEntry(
     label: 'دليل الهواتف',
     icon: Icons.contacts_outlined,
     path: '/contacts',

@@ -9,7 +9,6 @@ import 'screens/contacts_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/drive_screen.dart';
 import 'screens/dues_screen.dart';
-import 'screens/entrance_screen.dart';
 import 'screens/expenses_screen.dart';
 import 'screens/fees_screen.dart';
 import 'screens/group_details_screen.dart';
@@ -260,12 +259,6 @@ final List<AppPage> adminPages = [
     requires: PermissionModule.payments,
     builder: (context, state) =>
         PaymentDetailsScreen(paymentId: state.pathParameters['id']!),
-  ),
-  AppPage(
-    path: '/entrance',
-    requires: PermissionModule.scanner,
-    action: PermissionAction.use,
-    builder: (context, state) => const EntranceScreen(),
   ),
   AppPage(
     path: '/scanner',

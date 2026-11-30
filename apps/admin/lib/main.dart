@@ -5,6 +5,7 @@ import 'package:school_ui/school_ui.dart';
 
 import 'admin_tabs.dart';
 import 'screens/drive_screen.dart';
+import 'screens/global_scan_host.dart';
 import 'screens/sms_auto_sender.dart';
 
 Future<void> main() async {
@@ -14,8 +15,10 @@ Future<void> main() async {
       app: AppIdentity.admin,
       tabs: adminTabs,
       pages: adminPages,
-      // مسح الكاميرا على Android؛ على Windows قارئ USB وشاشة المدخل (2.16).
+      // مسح الكاميرا على Android وiPhone؛ وقارئ الباركود في كل الشاشات (R15).
       cameraFactory: cameraScanningSupported ? MobileScannerSource.new : null,
+      // قارئ الباركود (USB أو Bluetooth) يعمل في كل الشاشات، وبطاقة المسح فوق الشاشة الحالية.
+      appOverlay: const GlobalScanHost(),
       // النسخ الاحتياطي لـDrive، وإرسال الرسائل القصيرة تلقائياً من هاتف Android.
       wrapApp: (app) =>
           DriveBackupLifecycle(child: SmsAutoSenderLifecycle(child: app)),

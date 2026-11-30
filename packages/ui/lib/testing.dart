@@ -47,6 +47,7 @@ Future<AppRuntime> bootApp(
   QrCodeSource Function()? qrCamera,
   QrCodeSource Function()? usbReader,
   ScanFeedback? scanFeedback,
+  Widget? appOverlay,
   bool sessionCloser = false,
   bool tutorialWelcome = false,
   SchoolResetGateway? schoolReset,
@@ -86,7 +87,7 @@ Future<AppRuntime> bootApp(
         if (scanFeedback != null)
           scanFeedbackProvider.overrideWithValue(scanFeedback),
       ],
-      child: SchoolApp(tabs: tabs, pages: pages),
+      child: SchoolApp(tabs: tabs, pages: pages, appOverlay: appOverlay),
     ),
   );
   await tester.pump(const Duration(seconds: 1));

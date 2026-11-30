@@ -302,12 +302,21 @@ class TabPlaceholder extends StatelessWidget {
 /// يُركَّب داخل `ProviderScope` يمرِّر [runtimeProvider]. وللمستخدم الخروج
 /// من أي شاشة: خروجه يعيده إلى الدخول عبر إعادة توجيه الموجِّه.
 class SchoolApp extends ConsumerStatefulWidget {
-  const SchoolApp({required this.tabs, this.pages = const [], super.key});
+  const SchoolApp({
+    required this.tabs,
+    this.pages = const [],
+    this.appOverlay,
+    super.key,
+  });
 
   final List<AppTab> tabs;
 
   /// صفحات بملء الشاشة خارج التبويبات.
   final List<AppPage> pages;
+
+  /// طبقة خاصة بالتطبيق فوق كل الصفحات والنوافذ (بطاقة المسح في تطبيق الإدارة). لا تمنع
+  /// اللمس خارج ما ترسمه.
+  final Widget? appOverlay;
 
   @override
   ConsumerState<SchoolApp> createState() => _SchoolAppState();
@@ -340,10 +349,18 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
     ref.watch(updateControllerProvider);
     // بطاقة التحديث فوق كل شيء، من شاشة الدخول إلى الصفحات المفتوحة. وفي نسخة الويب يتحدّث التطبيق وحده
     // (عامل الخدمة)، فتحل محلها بطاقة التثبيت على الشاشة الرئيسية.
+    final layers = <Widget>[
+      if (!kIsWeb) const UpdateOverlay(),
+      if (widget.appOverlay != null) widget.appOverlay!,
+    ];
     return ClayApp(
       app: _runtime.app,
       routerConfig: _router,
-      overlay: kIsWeb ? null : const UpdateOverlay(),
+      overlay: layers.isEmpty
+          ? null
+          : layers.length == 1
+          ? layers.single
+          : Stack(fit: StackFit.expand, children: layers),
       footer: kIsWeb ? const PwaInstallOverlay() : null,
     );
   }
