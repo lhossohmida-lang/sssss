@@ -43,6 +43,7 @@ class GroupSetupStudent {
     this.paidSessions = 0,
     this.firstSession,
     this.discountType = DiscountType.none,
+    this.discountValue = 0,
     this.bearer = DiscountBearer.school,
     this.customTeacherAmount,
   });
@@ -55,6 +56,9 @@ class GroupSetupStudent {
 
   /// تلميذ مجاني: [DiscountType.exempt] ومن يتحمّله ([bearer]، و[customTeacherAmount] = 0 لا أحد).
   final DiscountType discountType;
+
+  /// قيمة التخفيض: نسبة مئوية أو مبلغ بالدينار حسب [discountType].
+  final int discountValue;
   final DiscountBearer bearer;
   final int? customTeacherAmount;
 
@@ -203,6 +207,7 @@ class GroupSetupService {
             subjectId: group.subjectId,
             groupId: group.id,
             discountType: input.discountType,
+            discountValue: input.discountValue,
             bearer: input.bearer,
             customTeacherAmount: input.customTeacherAmount,
             firstSession: input.firstSession,

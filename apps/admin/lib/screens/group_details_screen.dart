@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,7 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'group_student_sheet.dart';
+import 'group_students_panel.dart';
 import 'guests_panel.dart';
+import 'payment_receipt.dart';
 
 /// تفاصيل المجموعة: أستاذها وجدولها وقاعتها، وشبكة حضور الدورة (صفوف
 /// التلاميذ وأعمدة الحصص) مع التنقل بين الدورات.
@@ -181,13 +186,14 @@ class GroupDetailsScreen extends ConsumerWidget {
           studentId: student.studentId,
           sessionId: session.id,
         );
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              '${student.name}: دُفعت حصة (${Money.format(paid.amount)})',
-            ),
-          ),
-        );
+        if (context.mounted) {
+          announcePayments(
+            context,
+            [paid],
+            message:
+                '${student.name}: دُفعت حصة (${Money.format(paid.amount)})',
+          );
+        }
       } on ValidationException catch (e) {
         messenger.showSnackBar(
           SnackBar(
@@ -347,6 +353,13 @@ class GroupDetailsScreen extends ConsumerWidget {
     final p = context.palette;
     final item = ref.watch(groupItemProvider(groupId));
     final canEdit = ref.can(PermissionModule.groups, PermissionAction.edit);
+    final canAddStudent = ref.can(
+      PermissionModule.students,
+      PermissionAction.add,
+    );
+    final canStudent =
+        ref.can(PermissionModule.students, PermissionAction.view) ||
+        ref.can(PermissionModule.receiveMoney, PermissionAction.use);
     final canPast = ref.can(PermissionModule.attendance, PermissionAction.edit);
     final canSeePayouts = ref.can(
       PermissionModule.payouts,
@@ -398,6 +411,10 @@ class GroupDetailsScreen extends ConsumerWidget {
             : null,
         onDateTap: canEdit
             ? (session) => changeSessionDate(context, ref, session)
+            : null,
+        onStudentTap: canStudent
+            ? (grid, student) =>
+                  unawaited(showGroupStudentSheet(context, grid, student))
             : null,
         belowCycle: canSeePayouts || canPast
             ? (grid) => Column(
@@ -495,6 +512,31 @@ class GroupDetailsScreen extends ConsumerWidget {
                         kind: ClayButtonKind.secondary,
                         expand: true,
                         onPressed: () => _addGuest(context, ref),
+                      ),
+                    ],
+                    if (canAddStudent && !item.group.isReview) ...[
+                      const SizedBox(height: ClaySpacing.md),
+                      ClayButton(
+                        label: 'تلميذ جديد',
+                        icon: ClayIcons.add,
+                        expand: true,
+                        onPressed: () => GroupStudentActions.addNewStudent(
+                          context,
+                          ref,
+                          groupId,
+                        ),
+                      ),
+                      const SizedBox(height: ClaySpacing.sm),
+                      ClayButton(
+                        label: 'إضافة تلاميذ مسجَّلين',
+                        icon: ClayIcons.students,
+                        kind: ClayButtonKind.secondary,
+                        expand: true,
+                        onPressed: () => GroupStudentActions.addExisting(
+                          context,
+                          ref,
+                          groupId,
+                        ),
                       ),
                     ],
                     if (canEdit && waiting == null && !item.group.isReview) ...[

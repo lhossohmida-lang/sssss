@@ -21,8 +21,13 @@ Future<AppRuntime> openAttendance(
   WidgetTester tester, {
   TestAccount account = owner,
   bool withSession = true,
+  FakePdfPresenter? pdfPresenter,
 }) async {
-  final runtime = await openGroups(tester, account: account);
+  final runtime = await openGroups(
+    tester,
+    account: account,
+    pdfPresenter: pdfPresenter,
+  );
   final db = runtime.db;
   await runDb(tester, () async {
     if (withSession) {
@@ -237,5 +242,28 @@ void main() {
     await tester.tap(find.text('المزيد').last);
     await tester.pumpAndSettle();
     expect(find.text('الحضور'), findsNothing);
+  });
+
+  appTest('R11: دفع الحصة للحاضرين ثم «طباعة الوصل»: ملف واحد بوصل لكل تلميذ', (
+    tester,
+  ) async {
+    final presenter = FakePdfPresenter();
+    final runtime = await openAttendance(tester, pdfPresenter: presenter);
+    await openRoster(tester);
+    await tapChip(tester, 'سمير بن علي', 'حاضر');
+    await tapChip(tester, 'نور بن علي', 'حاضر');
+    final pay = find.widgetWithText(ClayButton, 'دفع الحصة للحاضرين');
+    await tester.ensureVisible(pay);
+    await tester.tap(pay);
+    await tester.pumpAndSettle();
+    expect(find.text('دُفعت الحصة لـ2 تلميذ'), findsOneWidget);
+    final paid = await runDb(
+      tester,
+      () => runtime.db.select(runtime.db.payments).get(),
+    );
+    expect(paid, hasLength(2));
+    await tester.tap(find.text('طباعة الوصل'));
+    await tester.pumpAndSettle();
+    expect(presenter.shown.single.title, 'الوصولات');
   });
 }

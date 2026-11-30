@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'payment_receipt.dart';
 import 'registration_screen.dart'
     show ChoiceDraft, FreeModeField, SubjectChoiceCard;
 import 'student_card_action.dart';
@@ -712,13 +713,14 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
           firstSession: _draft.firstSession,
         );
         if (_draft.payNow > 0 && _draft.discountType != DiscountType.exempt) {
-          await ref
+          final payment = await ref
               .read(paymentServiceProvider)
               .payAtEnrolment(
                 studentId: widget.student.id,
                 groupId: groupId,
                 sessions: _draft.payNow,
               );
+          if (payment != null && mounted) announcePayments(context, [payment]);
         }
       }
       if (mounted) Navigator.of(context).pop();

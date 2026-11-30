@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'payment_receipt.dart';
 import 'student_picker.dart';
 
 /// زر «ضيوف الحصة» تحت بطاقة ورقة الحضور: تلاميذ لمرة واحدة، أو تلاميذ منتسبون إلى فوج آخر، يحضرون
@@ -57,7 +58,24 @@ class GuestsSheet extends ConsumerWidget {
       builder: (_) => _GuestDialog(sessionId: sessionId, oneTime: true),
     );
     if (created == null || !context.mounted) return;
+    await _announcePaid(context, ref, created);
+    if (!context.mounted) return;
     await showTicket(context, created);
+  }
+
+  /// ضيف دفع ثمن الحصة الآن: رسالة بزر «طباعة الوصل» (R11).
+  Future<void> _announcePaid(
+    BuildContext context,
+    WidgetRef ref,
+    SessionGuestItem guest,
+  ) async {
+    if (guest.paid <= 0) return;
+    final payment = await ref
+        .read(paymentServiceProvider)
+        .latestSessionPayment(guest.guest.studentId, sessionId);
+    if (payment != null && context.mounted) {
+      announcePayments(context, [payment]);
+    }
   }
 
   Future<void> _addStudent(BuildContext context, WidgetRef ref) async {
@@ -68,7 +86,7 @@ class GuestsSheet extends ConsumerWidget {
     );
     final student = picked?.firstOrNull;
     if (student == null || !context.mounted) return;
-    await showDialog<SessionGuestItem>(
+    final added = await showDialog<SessionGuestItem>(
       context: context,
       builder: (_) => _GuestDialog(
         sessionId: sessionId,
@@ -77,6 +95,9 @@ class GuestsSheet extends ConsumerWidget {
         studentName: student.fullName,
       ),
     );
+    if (added != null && context.mounted) {
+      await _announcePaid(context, ref, added);
+    }
   }
 
   @override

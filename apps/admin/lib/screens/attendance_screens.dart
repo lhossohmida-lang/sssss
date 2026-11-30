@@ -5,6 +5,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'guests_panel.dart';
+import 'payment_receipt.dart';
 
 /// الحضور: حصص يوم محدد (اليوم افتراضياً)، ومنها إلى ورقة حضور الحصة.
 class AttendanceScreen extends ConsumerStatefulWidget {
@@ -210,13 +211,16 @@ class SessionActions extends ConsumerStatefulWidget {
 class _SessionActionsState extends ConsumerState<SessionActions> {
   bool _busy = false;
 
-  Future<void> _run(Future<String> Function() action) async {
+  /// [action] يعيد رسالة تُعرض، أو `null` إن عرض رسالته بنفسه.
+  Future<void> _run(Future<String?> Function() action) async {
     if (_busy) return;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
       final message = await action();
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      if (message != null) {
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+      }
     } on ValidationException catch (e) {
       messenger.showSnackBar(
         SnackBar(
@@ -288,12 +292,18 @@ class _SessionActionsState extends ConsumerState<SessionActions> {
               kind: ClayButtonKind.secondary,
               loading: _busy,
               onPressed: () => _run(() async {
-                final count = await ref
+                final paid = await ref
                     .read(paymentServiceProvider)
-                    .paySessionForPresent(roster.session.id);
-                return count == 0
-                    ? 'كل الحاضرين سدّدوا دورتهم أو معفون'
-                    : 'دُفعت الحصة لـ$count تلميذ';
+                    .paySessionForPresentRows(roster.session.id);
+                if (paid.isEmpty) return 'كل الحاضرين سدّدوا دورتهم أو معفون';
+                if (context.mounted) {
+                  announcePayments(
+                    context,
+                    paid,
+                    message: 'دُفعت الحصة لـ${paid.length} تلميذ',
+                  );
+                }
+                return null;
               }),
             ),
           if (marked > 0)

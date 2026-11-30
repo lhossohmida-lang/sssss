@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'payment_receipt.dart';
 import 'teachers_screens.dart' show showCredentialsDialog;
 
 /// مسودة مادة قبل الحفظ (في استمارة التسجيل وفي «إضافة مادة» من الملف).
@@ -124,6 +125,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           .read(registrationServiceProvider)
           .register(_request(), settings: settings);
       // الدفع عند الانتساب: ما اختير لكل فوج («يدفع الآن»).
+      final paidNow = <PaymentRow>[];
       for (final c in _choices) {
         final groupId = c.groupId;
         if (groupId == null ||
@@ -133,13 +135,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           continue;
         }
         try {
-          await ref
+          final payment = await ref
               .read(paymentServiceProvider)
               .payAtEnrolment(
                 studentId: result.student.id,
                 groupId: groupId,
                 sessions: c.payNow,
               );
+          if (payment != null) paidNow.add(payment);
         } on ValidationException catch (e) {
           messenger.showSnackBar(
             SnackBar(
@@ -151,6 +154,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           );
         }
       }
+      if (paidNow.isNotEmpty && mounted) announcePayments(context, paidNow);
       final photo = _photo;
       if (photo != null) {
         try {

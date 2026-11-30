@@ -703,7 +703,11 @@ class PaymentService {
 
   /// يدفع حصة [sessionId] لكل تلميذ حاضر فيها ولم يسدّد دورته (زر واحد في ورقة الحضور). يعيد
   /// عدد من سُجّلت لهم دفعة.
-  Future<int> paySessionForPresent(String sessionId) async {
+  Future<int> paySessionForPresent(String sessionId) async =>
+      (await paySessionForPresentRows(sessionId)).length;
+
+  /// مثل [paySessionForPresent] ويعيد الدفعات نفسها (لطباعة وصولاتها، R11).
+  Future<List<PaymentRow>> paySessionForPresentRows(String sessionId) async {
     final session = await (db.select(
       db.sessions,
     )..where((s) => s.id.equals(sessionId))).getSingle();
@@ -715,7 +719,7 @@ class PaymentService {
                   a.status.equals(AttendanceStatus.present.code),
             ))
             .get();
-    var paid = 0;
+    final paid = <PaymentRow>[];
     for (final row in present) {
       final due = await dues.cycleDue(
         studentId: row.studentId,
@@ -729,11 +733,34 @@ class PaymentService {
         cycleNumber: session.cycleNumber,
       );
       if (coverage == null || coverage.paid.contains(sessionId)) continue;
-      await paySession(studentId: row.studentId, sessionId: sessionId);
-      paid++;
+      paid.add(
+        await paySession(studentId: row.studentId, sessionId: sessionId),
+      );
     }
     return paid;
   }
+
+  /// آخر دفعة لحصة واحدة دفعها التلميذ (ضيف حصة)، أو `null`.
+  Future<PaymentRow?> latestSessionPayment(
+    String studentId,
+    String sessionId,
+  ) =>
+      (db.select(db.payments)
+            ..where(
+              (p) =>
+                  p.studentId.equals(studentId) &
+                  p.type.equals(PaymentType.session.code) &
+                  p.periodKey.equals(sessionId) &
+                  p.deletedAt.isNull(),
+            )
+            ..orderBy([
+              (p) => OrderingTerm(
+                expression: p.createdAt,
+                mode: OrderingMode.desc,
+              ),
+            ])
+            ..limit(1))
+          .getSingleOrNull();
 
   /// دفع شهر: يُفرَج بعده عن نصيب الأستاذ المعلّق في دورات المجموعة
   /// المنتهية، فيظهر في خلاصاته غير المسلَّمة (قرار 54).
@@ -969,6 +996,26 @@ class PaymentService {
       ],
     );
   }
+
+  /// دفعات تلميذ في فوج (كل الأشهر)، الأحدث أولاً: سجل دفعه في بطاقته (R8).
+  Future<List<PaymentRow>> forStudentInGroup(
+    String studentId,
+    String groupId,
+  ) =>
+      (db.select(db.payments)
+            ..where(
+              (p) =>
+                  p.studentId.equals(studentId) &
+                  p.groupId.equals(groupId) &
+                  p.deletedAt.isNull(),
+            )
+            ..orderBy([
+              (p) => OrderingTerm(
+                expression: p.createdAt,
+                mode: OrderingMode.desc,
+              ),
+            ]))
+          .get();
 
   /// دفعة بتفاصيلها، أو `null` إن لم توجد.
   Future<PaymentDetail?> detail(String id) async {

@@ -1,0 +1,270 @@
+import 'package:admin/admin_tabs.dart';
+import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_core/school_core.dart';
+import 'package:school_core/testing.dart';
+import 'package:school_ui/school_ui.dart';
+import 'package:school_ui/testing.dart';
+
+import 'support/groups_nav.dart';
+
+const _owner = TestAccount(
+  id: 'u-owner',
+  email: 'owner@school.local',
+  password: 'owner-pass-1',
+  role: UserRole.owner,
+  displayName: 'المدير',
+);
+
+typedef GroupPage = ({
+  AppRuntime runtime,
+  FakeAccountProvisioner provisioner,
+  FakePdfPresenter presenter,
+});
+
+/// يفتح صفحة فوج رياضيات (السبت 10:00 من 07/11، سعره 2 000 دج) بلا تلاميذ.
+Future<GroupPage> openGroupPage(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1000, 2600);
+  final provisioner = FakeAccountProvisioner();
+  final presenter = FakePdfPresenter();
+  final runtime = await bootApp(
+    tester,
+    adminTabs,
+    app: AppIdentity.admin,
+    accounts: const [_owner],
+    pages: adminPages,
+    provisioner: provisioner,
+    pdfPresenter: presenter,
+  );
+  await loginWith(tester, _owner.email, _owner.password);
+  final db = runtime.db;
+  await runDb(tester, () async {
+    await db
+        .into(db.subjects)
+        .insert(
+          SubjectsCompanion.insert(
+            id: 'math',
+            createdAt: 1,
+            updatedAt: 1,
+            name: 'رياضيات',
+            monthlyPrice: const Value(2000),
+          ),
+        );
+    await db
+        .into(db.teachers)
+        .insert(
+          TeachersCompanion.insert(
+            id: 't1',
+            createdAt: 1,
+            updatedAt: 1,
+            name: 'كمال',
+            phone: '0660000001',
+            email: 't1@school.local',
+            qrCode: 'T-t1',
+          ),
+        );
+    await db
+        .into(db.teacherSubjects)
+        .insert(
+          TeacherSubjectsCompanion.insert(
+            teacherId: 't1',
+            subjectId: 'math',
+            updatedAt: 1,
+          ),
+        );
+    await GroupService(
+      db,
+      runtime.writer,
+      ScheduleService(db),
+      CycleService(db, runtime.writer),
+    ).create(
+      subjectId: 'math',
+      teacherId: 't1',
+      slots: const [
+        GroupSlotInput(weekday: 6, startMinutes: 600, endMinutes: 690),
+      ],
+      startDate: '2026-11-07',
+    );
+  });
+  await tester.tap(find.text('الأفواج').last);
+  await tester.pumpAndSettle();
+  await tapGroup(tester);
+  return (runtime: runtime, provisioner: provisioner, presenter: presenter);
+}
+
+Finder fieldOf(String label) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first,
+  matching: find.byType(TextField),
+);
+
+/// يفتح «تلميذ جديد» من صفحة الفوج ويملأ بياناته.
+Future<void> openNewStudent(
+  WidgetTester tester, {
+  String first = 'أحمد',
+  String phone = '0550123456',
+}) async {
+  await tester.ensureVisible(find.widgetWithText(ClayButton, 'تلميذ جديد'));
+  await tester.tap(find.widgetWithText(ClayButton, 'تلميذ جديد'));
+  await tester.pumpAndSettle();
+  expect(find.text('تلميذ جديد في الفوج'), findsOneWidget);
+  await tester.enterText(fieldOf('الاسم'), first);
+  await tester.enterText(fieldOf('اللقب'), 'بن علي');
+  await tester.enterText(fieldOf('اسم الوليّ'), 'علي بن علي');
+  await tester.enterText(fieldOf('هاتف الوليّ'), phone);
+}
+
+Future<void> tapChip(WidgetTester tester, String label) async {
+  final chip = find.widgetWithText(ClayChip, label);
+  await tester.ensureVisible(chip);
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}
+
+Future<void> save(WidgetTester tester) async {
+  final button = find.widgetWithText(ClayButton, 'حفظ');
+  await tester.ensureVisible(button);
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
+Future<String> studentId(WidgetTester tester, AppRuntime runtime) async {
+  final db = runtime.db;
+  final row = await runDb(tester, () => db.select(db.students).getSingle());
+  return row.id;
+}
+
+Future<List<PaymentRow>> payments(WidgetTester tester, AppRuntime runtime) {
+  final db = runtime.db;
+  return runDb(
+    tester,
+    () => (db.select(db.payments)..where((p) => p.deletedAt.isNull())).get(),
+  );
+}
+
+/// يضغط اسم التلميذ في الشبكة فتُفتح بطاقته.
+Future<void> openCard(WidgetTester tester, String id) async {
+  final name = find.byKey(ValueKey('grid-student-$id'));
+  await tester.ensureVisible(name);
+  await tester.tap(name);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  appTest('R6/R9: تلميذ جديد من صفحة الفوج، مجاني على الأستاذ: سطره بنفسجي', (
+    tester,
+  ) async {
+    final page = await openGroupPage(tester);
+    await openNewStudent(tester);
+    await tapChip(tester, 'مجاني على الأستاذ');
+    await save(tester);
+    expect(find.text('أحمد بن علي'), findsOneWidget);
+    expect(find.text('سطر بنفسجي: مجاني على الأستاذ'), findsOneWidget);
+    expect(page.provisioner.created, hasLength(1));
+    expect(await payments(tester, page.runtime), isEmpty);
+  });
+
+  appTest('R6/R11/R13: يسدّد الشهر عند تسجيله: «طباعة الوصل» يفتح المعاينة', (
+    tester,
+  ) async {
+    final page = await openGroupPage(tester);
+    await openNewStudent(tester);
+    await tapChip(tester, 'مسدّدة كاملة (${Money.format(2000)})');
+    await save(tester);
+    final paid = await payments(tester, page.runtime);
+    expect(paid.single.amount, 2000);
+    expect(find.text('طباعة الوصل'), findsOneWidget);
+    await tester.tap(find.text('طباعة الوصل'));
+    await tester.pumpAndSettle();
+    expect(
+      page.presenter.shown.single.title,
+      'وصل ${paid.single.receiptNumber}',
+    );
+  });
+
+  appTest('R6: بتخفيض بنسبة: يدفع ما بعد التخفيض', (tester) async {
+    final page = await openGroupPage(tester);
+    await openNewStudent(tester);
+    await tapChip(tester, 'تخفيض بنسبة');
+    await tester.enterText(fieldOf('نسبة التخفيض (%)'), '50');
+    await tester.pumpAndSettle();
+    await tapChip(tester, 'مسدّدة كاملة (${Money.format(2000)})');
+    await save(tester);
+    expect((await payments(tester, page.runtime)).single.amount, 1000);
+  });
+
+  appTest(
+    'R8/R11: اسم التلميذ يفتح بطاقته: مستحقه، ودفع حصتين، وسجل دفعاته بوصولها',
+    (tester) async {
+      final page = await openGroupPage(tester);
+      await openNewStudent(tester);
+      await save(tester);
+      final id = await studentId(tester, page.runtime);
+      await openCard(tester, id);
+      expect(
+        find.text(
+          'المستحق ${Money.format(2000)} · المدفوع ${Money.format(0)} · '
+          'الباقي ${Money.format(2000)}',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('لا دفعات بعد'), findsOneWidget);
+      await tapChip(tester, 'حصتان');
+      final pay = find.widgetWithText(ClayButton, 'تسديد');
+      await tester.ensureVisible(pay);
+      await tester.tap(pay);
+      await tester.pumpAndSettle();
+      final paid = await payments(tester, page.runtime);
+      expect(paid.single.amount, 500);
+      // البطاقة تعرض الدفعة الجديدة بوصلها، وزر الطباعة يفتح المعاينة.
+      expect(
+        find.byKey(ValueKey('student-payment-${paid.single.id}')),
+        findsOneWidget,
+      );
+      expect(find.text('طباعة الوصل'), findsOneWidget, reason: 'رسالة الدفع');
+      await tester.tap(find.byTooltip('طباعة الوصل'));
+      await tester.pumpAndSettle();
+      expect(page.presenter.shown, hasLength(1));
+    },
+  );
+
+  appTest('R7/R9: من البطاقة: مجاني على الإدارة فيصير سطره برتقالياً', (
+    tester,
+  ) async {
+    final page = await openGroupPage(tester);
+    await openNewStudent(tester);
+    await save(tester);
+    final id = await studentId(tester, page.runtime);
+    await openCard(tester, id);
+    expect(find.text('يدفع'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('student-terms')));
+    await tester.pumpAndSettle();
+    await tapChip(tester, 'مجاني على الإدارة');
+    await save(tester);
+    expect(find.text('مجاني على الإدارة'), findsWidgets);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('سطر برتقالي: مجاني على الإدارة'), findsOneWidget);
+  });
+
+  appTest('R5/R8: دفع مسبق لشهر لم يبدأ من بطاقة التلميذ', (tester) async {
+    final page = await openGroupPage(tester);
+    await openNewStudent(tester);
+    await save(tester);
+    final id = await studentId(tester, page.runtime);
+    await tester.tap(find.byTooltip('الدورة التالية'));
+    await tester.pumpAndSettle();
+    await openCard(tester, id);
+    expect(find.text('الدورة 2 (لم تبدأ: دفع مسبق)'), findsOneWidget);
+    final all = find.widgetWithText(
+      ClayButton,
+      'تسديد الباقي (${Money.format(2000)})',
+    );
+    await tester.ensureVisible(all);
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+    final paid = await payments(tester, page.runtime);
+    expect(paid.single.cycleNumber, 2);
+    expect(paid.single.amount, 2000);
+  });
+}

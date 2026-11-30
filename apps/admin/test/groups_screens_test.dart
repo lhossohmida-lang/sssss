@@ -1,5 +1,5 @@
 import 'package:admin/admin_tabs.dart';
-import 'package:admin/screens/group_setup_screen.dart';
+import 'package:admin/screens/group_students_panel.dart';
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

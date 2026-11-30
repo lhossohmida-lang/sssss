@@ -60,20 +60,33 @@ abstract final class ReceiptPdf {
     ReceiptData data, {
     required Uint8List fontData,
   }) async {
+    return buildAll([data], fontData: fontData);
+  }
+
+  /// عدة وصولات في ملف واحد، صفحة لكل وصل (دفع حصة الحاضرين مثلاً).
+  static Future<Uint8List> buildAll(
+    List<ReceiptData> receipts, {
+    required Uint8List fontData,
+  }) async {
+    if (receipts.isEmpty) throw ArgumentError('لا وصولات');
     final font = pw.Font.ttf(ByteData.sublistView(fontData));
     final theme = pw.ThemeData.withFont(base: font, bold: font);
     final doc = pw.Document(
-      title: 'وصل ${data.receiptNumber}',
-      author: data.schoolName,
+      title: receipts.length == 1
+          ? 'وصل ${receipts.single.receiptNumber}'
+          : 'وصولات (${receipts.length})',
+      author: receipts.first.schoolName,
       theme: theme,
     );
-    doc.addPage(
-      pw.Page(
-        pageFormat: format,
-        textDirection: pw.TextDirection.rtl,
-        build: (context) => _page(data),
-      ),
-    );
+    for (final data in receipts) {
+      doc.addPage(
+        pw.Page(
+          pageFormat: format,
+          textDirection: pw.TextDirection.rtl,
+          build: (context) => _page(data),
+        ),
+      );
+    }
     return doc.save();
   }
 
