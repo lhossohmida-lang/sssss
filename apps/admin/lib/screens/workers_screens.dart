@@ -8,16 +8,60 @@ import 'package:school_ui/school_ui.dart';
 import 'staff_card_action.dart';
 import 'staff_debts_card.dart';
 import 'teachers_screens.dart' show showCredentialsDialog;
+import 'worker_attendance_screens.dart' show WorkerSheetView;
+
+/// قسم العمال (R17): قائمة العمال وحضورهم في مكان واحد، بتبويبين «القائمة» و«الحضور».
+/// [initialTab] 1 يفتح على الحضور (الرابط القديم «حضور العمال» يصل إليه).
+class WorkersScreen extends ConsumerWidget {
+  const WorkersScreen({this.initialTab = 0, super.key});
+
+  final int initialTab;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return DefaultTabController(
+      length: 2,
+      initialIndex: initialTab,
+      child: Scaffold(
+        appBar: ClayAppBar(
+          title: 'العمال',
+          showBack: true,
+          actions: [
+            IconButton(
+              tooltip: 'تحديد للطباعة والرسائل',
+              icon: const Icon(Icons.checklist_rounded),
+              onPressed: () => context.push('/bulk/workers'),
+            ),
+          ],
+        ),
+        body: const Column(
+          children: [
+            TabBar(
+              tabs: [
+                Tab(text: 'القائمة'),
+                Tab(text: 'الحضور'),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(children: [_WorkersList(), WorkerSheetView()]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// قائمة العمال: اسم وأجر اليوم ونصفه، وإضافة عامل.
-class WorkersScreen extends ConsumerWidget {
-  const WorkersScreen({super.key});
+class _WorkersList extends ConsumerWidget {
+  const _WorkersList();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canAdd = ref.can(PermissionModule.workers, PermissionAction.add);
     return ClayListPage<WorkerItem>(
       title: 'العمال',
+      embedded: true,
       data: ref.watch(workersProvider),
       emptyTitle: 'لا يوجد عمال بعد',
       emptyMessage: 'أضف العامل بأجريه لتُنشأ حسابه وصلاحياته',
@@ -25,13 +69,6 @@ class WorkersScreen extends ConsumerWidget {
       matches: (item, query) =>
           item.name.contains(query) || item.worker.phone.contains(query),
       onRetry: () => ref.invalidate(workersProvider),
-      actions: [
-        IconButton(
-          tooltip: 'تحديد للطباعة والرسائل',
-          icon: const Icon(Icons.checklist_rounded),
-          onPressed: () => context.push('/bulk/workers'),
-        ),
-      ],
       addLabel: 'إضافة عامل',
       onAdd: canAdd ? () => context.push('/workers/new') : null,
       itemExtent: 80,

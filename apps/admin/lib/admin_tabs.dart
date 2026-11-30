@@ -125,7 +125,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/worker-attendance',
     requires: PermissionModule.workers,
-    builder: (context, state) => const WorkerSheetScreen(),
+    builder: (context, state) => const WorkersScreen(initialTab: 1),
   ),
   AppPage(
     path: '/worker-attendance/:id',
@@ -138,7 +138,9 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/workers',
     requires: PermissionModule.workers,
-    builder: (context, state) => const WorkersScreen(),
+    builder: (context, state) => WorkersScreen(
+      initialTab: state.uri.queryParameters['tab'] == 'attendance' ? 1 : 0,
+    ),
   ),
   AppPage(
     path: '/workers/new',

@@ -144,7 +144,12 @@ void main() {
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
     }
-    for (final label in ['تسجيل تلميذ', 'تسجيل دفعة', 'الماسح', 'الحضور']) {
+    for (final label in [
+      'تسجيل تلميذ', 'تسجيل دفعة', 'الماسح', 'الحضور',
+      // R18 وR19: اختصارا العمال والأساتذة ظاهران عند فتح التطبيق.
+      'العمال',
+      'الأساتذة',
+    ]) {
       expect(find.widgetWithText(ClayButton, label), findsOneWidget);
     }
   });

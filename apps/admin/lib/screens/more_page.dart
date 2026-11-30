@@ -176,7 +176,7 @@ const List<MoreEntry> moreEntries = [
     requires: PermissionModule.teachers,
   ),
   MoreEntry(
-    label: 'العمال',
+    label: 'العمال وحضورهم',
     icon: ClayIcons.workers,
     path: '/workers',
     section: MoreSection.team,
@@ -208,13 +208,6 @@ const List<MoreEntry> moreEntries = [
       PermissionModule.students: PermissionAction.view,
       PermissionModule.groups: PermissionAction.view,
     },
-  ),
-  MoreEntry(
-    label: 'حضور العمال',
-    icon: ClayIcons.attendance,
-    path: '/worker-attendance',
-    section: MoreSection.team,
-    requires: PermissionModule.workers,
   ),
   MoreEntry(
     label: 'المواد',

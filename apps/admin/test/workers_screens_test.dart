@@ -47,7 +47,7 @@ Future<Opened> openWorkers(
     pdfPresenter: presenter,
   );
   await loginWith(tester, account.email, account.password);
-  await openMoreEntry(tester, 'العمال');
+  await openMoreEntry(tester, 'العمال وحضورهم');
   return Opened(runtime, provisioner);
 }
 
@@ -106,6 +106,19 @@ Future<void> addWorker(WidgetTester tester) async {
 }
 
 void main() {
+  appTest('قسم واحد (R17): القائمة والحضور تبويبان، ولا مدخل منفصل للحضور', (
+    tester,
+  ) async {
+    await openWorkers(tester);
+    expect(find.text('القائمة'), findsOneWidget);
+    await tester.tap(find.text('الحضور'));
+    await tester.pumpAndSettle();
+    expect(find.text('أضف العمال من تبويب «القائمة»'), findsOneWidget);
+    await tester.tap(find.byTooltip('رجوع'));
+    await tester.pumpAndSettle();
+    expect(find.text('حضور العمال'), findsNothing);
+  });
+
   appTest('قائمة فارغة برسالة وزر إضافة', (tester) async {
     await openWorkers(tester);
     expect(find.text('لا يوجد عمال بعد'), findsOneWidget);

@@ -97,6 +97,7 @@ class ClayListPage<T> extends StatefulWidget {
     this.matches,
     this.onRetry,
     this.actions = const [],
+    this.embedded = false,
     super.key,
   }) : assert(
          (searchHint == null) == (matches == null),
@@ -122,6 +123,9 @@ class ClayListPage<T> extends StatefulWidget {
   /// أزرار في شريط العنوان.
   final List<Widget> actions;
 
+  /// داخل تبويب صفحة أخرى: القائمة وحدها دون شريط عنوان (العنوان والأزرار للصفحة الحاوية).
+  final bool embedded;
+
   @override
   State<ClayListPage<T>> createState() => _ClayListPageState<T>();
 }
@@ -132,77 +136,79 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
   @override
   Widget build(BuildContext context) {
     final canAdd = widget.addLabel != null && widget.onAdd != null;
+    final body = Column(
+      children: [
+        if (widget.searchHint != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ClaySpacing.screenPadding,
+              0,
+              ClaySpacing.screenPadding,
+              ClaySpacing.sm,
+            ),
+            child: ClayTextField(
+              hint: widget.searchHint,
+              prefixIcon: ClayIcons.search,
+              onChanged: (value) => setState(() => _query = value.trim()),
+            ),
+          ),
+        Expanded(
+          child: widget.data.when(
+            loading: () => const ClayLoadingView(),
+            error: (_, _) => ClayErrorView(
+              message: 'تعذّرت قراءة البيانات من القاعدة المحلية',
+              onRetry: widget.onRetry,
+            ),
+            data: (items) {
+              final shown = widget.matches == null || _query.isEmpty
+                  ? items
+                  : [
+                      for (final item in items)
+                        if (widget.matches!(item, _query)) item,
+                    ];
+              if (shown.isEmpty) {
+                return ClayEmptyView(
+                  title: items.isEmpty
+                      ? widget.emptyTitle
+                      : 'لا نتائج مطابقة للبحث',
+                  message: items.isEmpty ? widget.emptyMessage : null,
+                );
+              }
+              return ListView.builder(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ClaySpacing.screenPadding,
+                ),
+                itemCount: shown.length,
+                itemExtent: widget.itemExtent,
+                itemBuilder: (context, i) =>
+                    widget.itemBuilder(context, shown[i]),
+              );
+            },
+          ),
+        ),
+        if (canAdd)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+              child: ClayButton(
+                label: widget.addLabel!,
+                icon: ClayIcons.add,
+                expand: true,
+                onPressed: widget.onAdd,
+              ),
+            ),
+          ),
+      ],
+    );
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: ClayAppBar(
         title: widget.title,
         showBack: true,
         actions: widget.actions,
       ),
-      body: Column(
-        children: [
-          if (widget.searchHint != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                ClaySpacing.screenPadding,
-                0,
-                ClaySpacing.screenPadding,
-                ClaySpacing.sm,
-              ),
-              child: ClayTextField(
-                hint: widget.searchHint,
-                prefixIcon: ClayIcons.search,
-                onChanged: (value) => setState(() => _query = value.trim()),
-              ),
-            ),
-          Expanded(
-            child: widget.data.when(
-              loading: () => const ClayLoadingView(),
-              error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة البيانات من القاعدة المحلية',
-                onRetry: widget.onRetry,
-              ),
-              data: (items) {
-                final shown = widget.matches == null || _query.isEmpty
-                    ? items
-                    : [
-                        for (final item in items)
-                          if (widget.matches!(item, _query)) item,
-                      ];
-                if (shown.isEmpty) {
-                  return ClayEmptyView(
-                    title: items.isEmpty
-                        ? widget.emptyTitle
-                        : 'لا نتائج مطابقة للبحث',
-                    message: items.isEmpty ? widget.emptyMessage : null,
-                  );
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: ClaySpacing.screenPadding,
-                  ),
-                  itemCount: shown.length,
-                  itemExtent: widget.itemExtent,
-                  itemBuilder: (context, i) =>
-                      widget.itemBuilder(context, shown[i]),
-                );
-              },
-            ),
-          ),
-          if (canAdd)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-                child: ClayButton(
-                  label: widget.addLabel!,
-                  icon: ClayIcons.add,
-                  expand: true,
-                  onPressed: widget.onAdd,
-                ),
-              ),
-            ),
-        ],
-      ),
+      body: body,
     );
   }
 }

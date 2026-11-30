@@ -207,7 +207,7 @@ void main() {
             );
       }
     });
-    await openMoreEntry(tester, 'العمال');
+    await openMoreEntry(tester, 'العمال وحضورهم');
     await tester.tap(find.byTooltip('تحديد للطباعة والرسائل'));
     await tester.pumpAndSettle();
     expect(find.text('تحديد العمال'), findsOneWidget);

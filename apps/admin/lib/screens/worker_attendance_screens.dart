@@ -10,14 +10,14 @@ export 'package:school_ui/school_ui.dart' show MonthBar, currentMonthKey;
 
 /// كشف حضور العمال الشهري: لكل عامل أيام الكامل والنصف والأيام بلا خروج وأجر الشهر،
 /// وإجمالي الأجور. يُفتح كشف العامل اليومي بالنقر عليه.
-class WorkerSheetScreen extends ConsumerStatefulWidget {
-  const WorkerSheetScreen({super.key});
+class WorkerSheetView extends ConsumerStatefulWidget {
+  const WorkerSheetView({super.key});
 
   @override
-  ConsumerState<WorkerSheetScreen> createState() => _WorkerSheetScreenState();
+  ConsumerState<WorkerSheetView> createState() => _WorkerSheetViewState();
 }
 
-class _WorkerSheetScreenState extends ConsumerState<WorkerSheetScreen> {
+class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
   String _month = currentMonthKey();
 
   Future<void> _recordAsExpense(WorkerMonthSummary worker) async {
@@ -64,105 +64,102 @@ class _WorkerSheetScreenState extends ConsumerState<WorkerSheetScreen> {
       PermissionAction.add,
     );
     final sheet = ref.watch(workerSheetProvider(_month));
-    return Scaffold(
-      appBar: const ClayAppBar(title: 'حضور العمال', showBack: true),
-      body: Column(
-        children: [
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: ClaySpacing.screenPadding,
+          ),
+          child: MonthBar(
+            month: _month,
+            onChanged: (m) => setState(() => _month = m),
+          ),
+        ),
+        if (sheet.value != null && sheet.value!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: ClaySpacing.screenPadding,
             ),
-            child: MonthBar(
-              month: _month,
-              onChanged: (m) => setState(() => _month = m),
+            child: ClayCard(
+              flat: true,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('إجمالي أجور الشهر', style: text.titleSmall),
+                  ),
+                  Text(
+                    Money.format(
+                      sheet.value!.fold(0, (s, w) => s + w.month.total),
+                    ),
+                    style: text.titleMedium,
+                  ),
+                ],
+              ),
             ),
           ),
-          if (sheet.value != null && sheet.value!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: ClaySpacing.screenPadding,
-              ),
-              child: ClayCard(
-                flat: true,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text('إجمالي أجور الشهر', style: text.titleSmall),
-                    ),
-                    Text(
-                      Money.format(
-                        sheet.value!.fold(0, (s, w) => s + w.month.total),
-                      ),
-                      style: text.titleMedium,
-                    ),
-                  ],
-                ),
-              ),
+        Expanded(
+          child: sheet.when(
+            loading: () => const ClaySkeletonList(),
+            error: (_, _) => ClayErrorView(
+              message: 'تعذّرت قراءة كشف العمال',
+              onRetry: () => ref.invalidate(workerSheetProvider),
             ),
-          Expanded(
-            child: sheet.when(
-              loading: () => const ClaySkeletonList(),
-              error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة كشف العمال',
-                onRetry: () => ref.invalidate(workerSheetProvider),
-              ),
-              data: (items) {
-                if (items.isEmpty) {
-                  return const ClayEmptyView(
-                    title: 'لا يوجد عمال',
-                    message: 'أضف العمال من «المزيد ← العمال»',
-                    icon: ClayIcons.workers,
-                  );
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-                  itemCount: items.length,
-                  itemExtent: 96,
-                  itemBuilder: (context, i) {
-                    final w = items[i];
-                    final m = w.month;
-                    final needsUpdate =
-                        w.wageExpenseId != null && !w.wageExpenseIsCurrent;
-                    return ClayListTile(
-                      leading: ClayAvatar(name: w.name),
-                      title: w.name,
-                      subtitle:
-                          '${m.fullDays} يوم كامل · ${m.halfDays} نصف · '
-                          '${m.openDaysBefore(today)} بلا خروج\n'
-                          'عمل ${durationText(m.totalWorkedMinutes)}',
-                      subtitleLines: 2,
-                      onTap: () => context.push(
-                        '/worker-attendance/${w.workerId}?month=$_month',
-                      ),
-                      trailing: [
-                        Text(Money.format(m.total), style: text.titleSmall),
-                        if (canRecordExpense)
-                          IconButton(
-                            tooltip: w.wageExpenseId == null
-                                ? 'تسجيل الأجر كمصروف'
-                                : needsUpdate
-                                ? 'تحديث مصروف الأجر'
-                                : 'الأجر مسجّل كمصروف',
-                            onPressed: m.total <= 0 || w.wageExpenseIsCurrent
-                                ? null
-                                : () => _recordAsExpense(w),
-                            icon: Icon(
-                              w.wageExpenseId == null
-                                  ? Icons.add_card_outlined
-                                  : needsUpdate
-                                  ? Icons.sync_rounded
-                                  : Icons.check_circle_outline_rounded,
-                            ),
-                          ),
-                      ],
-                    );
-                  },
+            data: (items) {
+              if (items.isEmpty) {
+                return const ClayEmptyView(
+                  title: 'لا يوجد عمال',
+                  message: 'أضف العمال من تبويب «القائمة»',
+                  icon: ClayIcons.workers,
                 );
-              },
-            ),
+              }
+              return ListView.builder(
+                padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+                itemCount: items.length,
+                itemExtent: 96,
+                itemBuilder: (context, i) {
+                  final w = items[i];
+                  final m = w.month;
+                  final needsUpdate =
+                      w.wageExpenseId != null && !w.wageExpenseIsCurrent;
+                  return ClayListTile(
+                    leading: ClayAvatar(name: w.name),
+                    title: w.name,
+                    subtitle:
+                        '${m.fullDays} يوم كامل · ${m.halfDays} نصف · '
+                        '${m.openDaysBefore(today)} بلا خروج\n'
+                        'عمل ${durationText(m.totalWorkedMinutes)}',
+                    subtitleLines: 2,
+                    onTap: () => context.push(
+                      '/worker-attendance/${w.workerId}?month=$_month',
+                    ),
+                    trailing: [
+                      Text(Money.format(m.total), style: text.titleSmall),
+                      if (canRecordExpense)
+                        IconButton(
+                          tooltip: w.wageExpenseId == null
+                              ? 'تسجيل الأجر كمصروف'
+                              : needsUpdate
+                              ? 'تحديث مصروف الأجر'
+                              : 'الأجر مسجّل كمصروف',
+                          onPressed: m.total <= 0 || w.wageExpenseIsCurrent
+                              ? null
+                              : () => _recordAsExpense(w),
+                          icon: Icon(
+                            w.wageExpenseId == null
+                                ? Icons.add_card_outlined
+                                : needsUpdate
+                                ? Icons.sync_rounded
+                                : Icons.check_circle_outline_rounded,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -39,7 +39,7 @@ const _expenseRecorder = TestAccount(
   permissions: '{"workers":["view"],"expenses":["add"]}',
 );
 
-/// يبذر عاملاً حضر أول الشهر الجاري ثم يفتح «حضور العمال».
+/// يبذر عاملاً حضر أول الشهر الجاري ثم يفتح تبويب «الحضور» في قسم العمال.
 Future<AppRuntime> openSheet(
   WidgetTester tester, {
   TestAccount account = _owner,
@@ -93,7 +93,10 @@ Future<AppRuntime> openSheet(
           );
     });
   }
-  await openMoreEntry(tester, 'حضور العمال');
+  // قسم «العمال» الموحّد (R17): الحضور تبويب فيه.
+  await openMoreEntry(tester, 'العمال وحضورهم');
+  await tester.tap(find.text('الحضور'));
+  await tester.pumpAndSettle();
   return runtime;
 }
 
