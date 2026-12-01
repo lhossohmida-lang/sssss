@@ -41,6 +41,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Refresh SQLite asset links
+        run: python3 tool/sqlite_asset_cache_bust.py
       - name: Install dependencies
         run: flutter pub get
       # مالك مؤقت للاختبارات (لا مالك المدرسة الحقيقي الذي تتغير كلمة سره بعد أول دخول).

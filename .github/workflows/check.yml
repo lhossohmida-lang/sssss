@@ -23,6 +23,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Refresh SQLite asset links
+        run: python3 tool/sqlite_asset_cache_bust.py
       - name: Install dependencies
         run: flutter pub get
       - name: Check formatting
@@ -179,6 +181,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Refresh SQLite asset links
+        run: python3 tool/sqlite_asset_cache_bust.py
       - name: Install dependencies
         run: flutter pub get
       - name: Write a synthetic Firebase config

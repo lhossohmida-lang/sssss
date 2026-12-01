@@ -29,6 +29,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Refresh SQLite asset links
+        run: python tool/sqlite_asset_cache_bust.py
       - name: Install dependencies
         run: flutter pub get
       # بناء عام: لا إعداد مدرسة ولا أسرار؛ المطلوب هنا مكتبات التطبيق فقط.

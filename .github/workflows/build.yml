@@ -46,6 +46,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Refresh SQLite asset links
+        run: python3 tool/sqlite_asset_cache_bust.py
       - name: Install dependencies
         run: flutter pub get
       - name: Prepare signing key
@@ -140,6 +142,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Refresh SQLite asset links
+        run: python tool/sqlite_asset_cache_bust.py
       - name: Install dependencies
         run: flutter pub get
       # دليل المدارس (انظر خطوة Android): عامّ، من متغيرات المستودع أو الملف directory/public.json.

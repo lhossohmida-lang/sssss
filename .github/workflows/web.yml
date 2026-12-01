@@ -41,6 +41,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Refresh SQLite asset links
+        run: python3 tool/sqlite_asset_cache_bust.py
       - name: Install dependencies
         run: flutter pub get
       - name: Resolve the school directory
@@ -60,7 +62,7 @@ jobs:
           )"
           mkdir -p "$RUNNER_TEMP/webdb"
           curl -fsSL -o "$RUNNER_TEMP/webdb/sqlite3.wasm" \
-            "https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-$version/sqlite3.wasm"
+            "https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-$version/sqlite3.wasm?codex=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           (cd packages/core && dart compile js -O4 -o "$RUNNER_TEMP/webdb/drift_worker.js" web/drift_worker.dart)
           rm -f "$RUNNER_TEMP/webdb/"*.map "$RUNNER_TEMP/webdb/"*.deps
           echo "::notice title=web-sqlite::sqlite3 $version ($(stat -c %s "$RUNNER_TEMP/webdb/sqlite3.wasm") bytes)"

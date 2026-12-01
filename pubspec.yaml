@@ -15,6 +15,14 @@ workspace:
   - packages/sms
   - packages/assistant
 
+# GitHub may serve a cached, expired signed redirect for old release assets.
+# The CI helper makes the query unique per run; sqlite3 still verifies SHA-256.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3
+      url_pattern: "https://github.com/simolus3/sqlite3.dart/releases/download/$RELEASE_TAG/$FILENAME?codex=$RELEASE_TAG-$FILENAME"
+
 dev_dependencies:
   melos: ^8.10.1
 

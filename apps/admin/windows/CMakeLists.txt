@@ -49,6 +49,20 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# Avoid stale signed GitHub redirects for the printing plugin's PDFium archive.
+# Cache key is unique to each CI attempt, and to each local CMake configure.
+if(DEFINED ENV{GITHUB_RUN_ID} AND DEFINED ENV{GITHUB_RUN_ATTEMPT})
+  set(PDFIUM_CACHE_BUSTER "$ENV{GITHUB_RUN_ID}-$ENV{GITHUB_RUN_ATTEMPT}")
+else()
+  string(TIMESTAMP PDFIUM_CACHE_BUSTER "%Y%m%d%H%M%S" UTC)
+endif()
+string(REPLACE "windows-" "" SCHOOL_PDFIUM_ARCH "${FLUTTER_TARGET_PLATFORM}")
+set(PDFIUM_VERSION "5200" CACHE STRING "Version of pdfium used" FORCE)
+set(PDFIUM_ARCH "${SCHOOL_PDFIUM_ARCH}" CACHE STRING "Architecture of pdfium used" FORCE)
+set(PDFIUM_URL
+  "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/${PDFIUM_VERSION}/pdfium-win-${PDFIUM_ARCH}.tgz?codex=${PDFIUM_CACHE_BUSTER}"
+  CACHE STRING "PDFium download URL" FORCE)
+
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
