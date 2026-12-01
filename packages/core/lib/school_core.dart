@@ -103,6 +103,7 @@ export 'src/domain/student_service.dart';
 export 'src/domain/teacher_attendance.dart';
 export 'src/domain/teacher_service.dart';
 export 'src/domain/transport_service.dart';
+export 'src/domain/undo_service.dart';
 export 'src/domain/wage_service.dart';
 export 'src/domain/waiting_group_service.dart';
 export 'src/domain/waiting_service.dart';

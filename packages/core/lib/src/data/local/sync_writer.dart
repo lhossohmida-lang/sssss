@@ -1,9 +1,29 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import 'app_database.dart';
+
+const Object _undoScopeKey = #schoolUndoScope;
+
+class _UndoScope {
+  const _UndoScope(this.id, this.label);
+
+  final String id;
+  final String label;
+}
+
+enum UndoWriteStatus { undone, conflict, empty }
+
+class UndoWriteResult {
+  const UndoWriteResult(this.status, {this.label, this.reason});
+
+  final UndoWriteStatus status;
+  final String? label;
+  final String? reason;
+}
 
 /// من يقوم بالعملية الحالية (يُسجَّل في سجل العمليات).
 class Actor {
@@ -49,6 +69,165 @@ class SyncWriter {
   /// معرّف UUID جديد.
   String newId() => _idGenerator();
 
+  /// يجمع كل كتابات فعل واجهة واحدة في عملية تراجع واحدة.
+  /// المجموعات المتداخلة تبقى ضمن المجموعة الخارجية.
+  Future<T> runUndoGroup<T>(String label, FutureOr<T> Function() action) {
+    if (Zone.current[_undoScopeKey] != null) {
+      return Future<T>.sync(action);
+    }
+    return runZoned(
+      () => Future<T>.sync(action),
+      zoneValues: {_undoScopeKey: _UndoScope(newId(), label)},
+    );
+  }
+
+  /// يعكس عملية كاملة بعد التأكد من أن كل سجل ما زال بحالته الناتجة عنها.
+  Future<UndoWriteResult> undoOperation(String operationId) {
+    return db.transaction(() async {
+      final who = actor();
+      final entries =
+          await (db.select(db.undoEntries)
+                ..where(
+                  (row) =>
+                      row.operationId.equals(operationId) &
+                      row.userId.equals(who.userId) &
+                      row.undoneAt.isNull() &
+                      row.blockedAt.isNull(),
+                )
+                ..orderBy([(row) => OrderingTerm.desc(row.seq)]))
+              .get();
+      if (entries.isEmpty) {
+        return const UndoWriteResult(UndoWriteStatus.empty);
+      }
+      final label = entries.first.label;
+      final latest =
+          await (db.select(db.undoEntries)
+                ..where(
+                  (row) =>
+                      row.userId.equals(who.userId) &
+                      row.undoneAt.isNull() &
+                      row.blockedAt.isNull(),
+                )
+                ..orderBy([
+                  (row) => OrderingTerm.desc(row.createdAt),
+                  (row) => OrderingTerm.desc(row.seq),
+                ])
+                ..limit(1))
+              .getSingleOrNull();
+      if (latest?.operationId != operationId) {
+        return UndoWriteResult(
+          UndoWriteStatus.conflict,
+          label: label,
+          reason: 'أُضيفت عملية أحدث؛ حدّث الصفحة ثم أعد المحاولة',
+        );
+      }
+      final tables = {
+        for (final table in db.allTables) table.actualTableName: table,
+      };
+      final simulated = <String, Map<String, Object?>?>{};
+      String? conflict;
+
+      // يُحاكى الرجوع أولاً بلا كتابة؛ لا يحدث نصف تراجع عند تعارض أحد السجلات.
+      for (final entry in entries) {
+        final table = tables[entry.entity];
+        if (table == null) {
+          conflict = 'جدول ${entry.entity} لم يعد متاحاً';
+          break;
+        }
+        final key = _decodeKey(entry.keyJson);
+        final cacheKey = '${entry.entity}:${entry.keyJson}';
+        final current = simulated.containsKey(cacheKey)
+            ? simulated[cacheKey]
+            : await _read(entry.entity, key);
+        final expected = _decodeRow(entry.afterJson);
+        if (!_sameRow(current, expected)) {
+          conflict = 'تغيّر سجل ${entry.entityId} بعد العملية';
+          break;
+        }
+        final before = _decodeRow(entry.beforeJson);
+        if (before == null && !table.columnsByName.containsKey('deleted_at')) {
+          conflict = 'لا يمكن مزامنة التراجع عن إضافة في ${entry.entity} بأمان';
+          break;
+        }
+        simulated[cacheKey] = before;
+      }
+
+      if (conflict != null) {
+        final stamp = now();
+        await db.customUpdate(
+          'UPDATE undo_entries SET blocked_at = ?, blocked_reason = ? '
+          'WHERE operation_id = ? AND undone_at IS NULL',
+          variables: [
+            Variable<int>(stamp),
+            Variable<String>(conflict),
+            Variable<String>(operationId),
+          ],
+          updates: {db.undoEntries},
+        );
+        return UndoWriteResult(
+          UndoWriteStatus.conflict,
+          label: label,
+          reason: conflict,
+        );
+      }
+
+      for (final entry in entries) {
+        final table = tables[entry.entity]!;
+        final key = _decodeKey(entry.keyJson);
+        final before = _decodeRow(entry.beforeJson);
+        final current = await _read(entry.entity, key);
+        final stamp = now();
+        if (before == null) {
+          final sets = <String>['deleted_at = ?'];
+          final variables = <Variable<Object>>[Variable<int>(stamp)];
+          if (table.columnsByName.containsKey('updated_at')) {
+            sets.add('updated_at = ?');
+            variables.add(Variable<int>(stamp));
+          }
+          final where = _where(key);
+          await db.customUpdate(
+            'UPDATE "${entry.entity}" SET ${sets.join(', ')} WHERE ${where.sql}',
+            variables: [...variables, ...where.variables],
+            updates: {table},
+          );
+        } else {
+          final restored = Map<String, Object?>.from(before);
+          if (table.columnsByName.containsKey('updated_at')) {
+            restored['updated_at'] = stamp;
+          }
+          final columns = restored.keys
+              .where((column) => !key.containsKey(column))
+              .toList(growable: false);
+          final where = _where(key);
+          await db.customUpdate(
+            'UPDATE "${entry.entity}" SET '
+            '${columns.map((column) => '"$column" = ?').join(', ')} '
+            'WHERE ${where.sql}',
+            variables: [
+              for (final column in columns) _variable(restored[column]),
+              ...where.variables,
+            ],
+            updates: {table},
+          );
+        }
+        final after = await _read(entry.entity, key);
+        if (after == null) {
+          throw StateError('تعذّر استعادة السجل ${entry.entityId}');
+        }
+        await _record(entry.entity, key, 'undo', current, after, stamp);
+      }
+
+      final stamp = now();
+      await db.customUpdate(
+        'UPDATE undo_entries SET undone_at = ? '
+        'WHERE operation_id = ? AND undone_at IS NULL',
+        variables: [Variable<int>(stamp), Variable<String>(operationId)],
+        updates: {db.undoEntries},
+      );
+      return UndoWriteResult(UndoWriteStatus.undone, label: label);
+    });
+  }
+
   /// الوقت الحالي بالميلي ثانية، متزايد دائماً حتى داخل نفس الميلي ثانية،
   /// ليبقى «آخر تعديل يفوز» محسوماً.
   int now() {
@@ -71,9 +250,14 @@ class SyncWriter {
       final before = await _read(name, key);
       // `toColumns(false)` يُبقي القيم الفارغة الصريحة، فيُمسح الحقل عند
       // التحديث بدل أن يُتجاهل.
+      final values = Map<String, Expression<Object>>.from(row.toColumns(false));
+      if (table.columnsByName.containsKey('deleted_at') &&
+          !values.containsKey('deleted_at')) {
+        values['deleted_at'] = const Variable<int>(null);
+      }
       await db
           .into(table)
-          .insertOnConflictUpdate(RawValuesInsertable<D>(row.toColumns(false)));
+          .insertOnConflictUpdate(RawValuesInsertable<D>(values));
       final stamp = now();
       await _stamp(table, key, stamp, createdAt: before?['created_at']);
       final after = await _read(name, key);
@@ -225,6 +409,27 @@ class SyncWriter {
       updates: {db.auditLog},
     );
     await _enqueue('audit_log', entry['id']! as String, entry, stamp);
+    if (action == 'undo') return;
+
+    final scope = Zone.current[_undoScopeKey] as _UndoScope?;
+    final whoForUndo = who;
+    await db
+        .into(db.undoEntries)
+        .insert(
+          UndoEntriesCompanion.insert(
+            operationId: scope?.id ?? newId(),
+            userId: whoForUndo.userId,
+            userName: whoForUndo.userName,
+            label: scope?.label ?? _undoLabel(action, table),
+            entity: table,
+            entityId: rowId,
+            keyJson: jsonEncode(key),
+            action: action,
+            beforeJson: Value(before == null ? null : jsonEncode(before)),
+            afterJson: jsonEncode(after),
+            createdAt: stamp,
+          ),
+        );
   }
 
   /// يضع السجل في طابور الدفع. عملية معلّقة أقدم لنفس السجل تُستبدل،
@@ -271,6 +476,49 @@ class SyncWriter {
     if (key.length == 1) return key.values.single.toString();
     return jsonEncode(key);
   }
+
+  static Map<String, Object> _decodeKey(String value) =>
+      (jsonDecode(value) as Map).map(
+        (key, value) => MapEntry(key.toString(), value as Object),
+      );
+
+  static Map<String, Object?>? _decodeRow(String? value) {
+    if (value == null) return null;
+    return (jsonDecode(value) as Map).map(
+      (key, value) => MapEntry(key.toString(), value),
+    );
+  }
+
+  static bool _sameRow(
+    Map<String, Object?>? current,
+    Map<String, Object?>? expected,
+  ) {
+    if (current == null || expected == null) return current == expected;
+    final currentComparable = Map<String, Object?>.from(current)
+      ..remove('synced_at');
+    final expectedComparable = Map<String, Object?>.from(expected)
+      ..remove('synced_at');
+    String canonical(Map<String, Object?> row) {
+      final keys = row.keys.toList()..sort();
+      return jsonEncode({for (final key in keys) key: row[key]});
+    }
+
+    return canonical(currentComparable) == canonical(expectedComparable);
+  }
+
+  static String _undoLabel(String action, String table) {
+    final verb = action == 'delete'
+        ? 'حذف'
+        : action == 'create'
+        ? 'إضافة'
+        : action.contains('pay') || action.contains('receive')
+        ? 'تسجيل دفعة'
+        : 'تعديل';
+    return '$verb $table';
+  }
+
+  static Variable<Object> _variable(Object? value) =>
+      value == null ? const Variable<String>(null) : Variable<Object>(value);
 
   static ({String sql, List<Variable<Object>> variables}) _where(
     Map<String, Object> key,

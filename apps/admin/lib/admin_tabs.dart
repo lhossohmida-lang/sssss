@@ -12,11 +12,9 @@ import 'screens/dues_screen.dart';
 import 'screens/expenses_screen.dart';
 import 'screens/fees_screen.dart';
 import 'screens/group_details_screen.dart';
-import 'screens/group_setup_screen.dart';
 import 'screens/groups_screens.dart';
 import 'screens/monthly_report_screen.dart';
 import 'screens/more_page.dart';
-import 'screens/past_sessions_screen.dart';
 import 'screens/payments_screens.dart';
 import 'screens/payouts_screens.dart';
 import 'screens/registration_screen.dart';
@@ -331,15 +329,6 @@ final List<AppPage> adminPages = [
         GroupFormScreen(groupId: state.pathParameters['id']),
   ),
   AppPage(
-    path: '/groups/:id/past',
-    requires: PermissionModule.attendance,
-    action: PermissionAction.edit,
-    builder: (context, state) => PastSessionsScreen(
-      groupId: state.pathParameters['id']!,
-      firstDate: state.uri.queryParameters['from'],
-    ),
-  ),
-  AppPage(
     path: '/groups/review',
     requires: PermissionModule.groups,
     action: PermissionAction.add,
@@ -352,20 +341,14 @@ final List<AppPage> adminPages = [
     builder: (context, state) =>
         WaitingGroupStartScreen(groupId: state.pathParameters['id']!),
   ),
-  AppPage(
-    path: '/groups/:id/setup',
-    requires: PermissionModule.groups,
-    builder: (context, state) => GroupSetupScreen(
-      groupId: state.pathParameters['id']!,
-      firstDate: state.uri.queryParameters['from'],
-    ),
-  ),
   // بعد `/groups/new` حتى لا يُقرأ «new» معرّفاً لمجموعة.
   AppPage(
     path: '/groups/:id',
     requires: PermissionModule.groups,
-    builder: (context, state) =>
-        GroupDetailsScreen(groupId: state.pathParameters['id']!),
+    builder: (context, state) => GroupDetailsScreen(
+      groupId: state.pathParameters['id']!,
+      initialPastDate: state.uri.queryParameters['pastFrom'],
+    ),
   ),
   AppPage(
     path: '/students/new',

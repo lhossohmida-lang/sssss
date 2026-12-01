@@ -97,9 +97,13 @@ class NewYearService {
 
   /// وقت آخر «سنة جديدة» نُفِّذت (بالمللي ثانية UTC)، أو `null` إن لم تُنفَّذ.
   Future<int?> lastStartedAt() async {
-    final row = await (db.select(
-      db.settings,
-    )..where((s) => s.key.equals(SettingKeys.lastNewYearAt))).getSingleOrNull();
+    final row =
+        await (db.select(db.settings)..where(
+              (s) =>
+                  s.key.equals(SettingKeys.lastNewYearAt) &
+                  s.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
     return row == null ? null : int.tryParse(row.value);
   }
 
@@ -130,6 +134,7 @@ class NewYearService {
           key: SettingKeys.lastNewYearAt,
           value: '$at',
           updatedAt: at,
+          deletedAt: const Value(null),
         ),
         key: {'key': SettingKeys.lastNewYearAt},
       );

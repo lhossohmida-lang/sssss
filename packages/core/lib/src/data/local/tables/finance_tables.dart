@@ -124,6 +124,35 @@ class TeacherPayouts extends Table with SyncColumns {
   TextColumn get paidBy => text().nullable()();
 }
 
+/// ما دفعته المدرسة للأستاذ عن فوج (R12)، بوصل: كل دفعة كاملة أو جزء مما يستحقه، والباقي يبقى
+/// مستحقاً له. خلاصات الدورات ([TeacherPayouts]) تُعلَّم مسلَّمة متى غطّتها هذه الدفعات.
+@DataClassName('TeacherPaymentRow')
+@TableIndex(name: 'idx_teacher_payments_group', columns: {#groupId, #paidAt})
+@TableIndex(name: 'idx_teacher_payments_teacher', columns: {#teacherId})
+@TableIndex(name: 'idx_teacher_payments_updated', columns: {#updatedAt})
+class TeacherPayments extends Table with SyncColumns {
+  TextColumn get teacherId => text().references(Teachers, #id)();
+
+  TextColumn get groupId => text().references(Groups, #id)();
+
+  /// المبلغ المدفوع بالدينار (موجب).
+  IntColumn get amount => integer()();
+
+  /// رقم الوصل: بادئة الجهاز ثم `T` ورقم متسلسل.
+  TextColumn get receiptNumber => text()();
+
+  /// ما كان مستحقاً للأستاذ عن الفوج قبل هذه الدفعة (للوصل).
+  IntColumn get dueBefore => integer().withDefault(const Constant(0))();
+
+  /// وقت الدفع بالمللي ثانية.
+  IntColumn get paidAt => integer()();
+
+  /// معرّف من دفع.
+  TextColumn get paidBy => text()();
+
+  TextColumn get note => text().withDefault(const Constant(''))();
+}
+
 /// دفتر ديون صاحب المدرسة لأساتذته وعماله (السائق عامل).
 ///
 /// كل سجل إما «دين» أُضيف (مبلغ مستحق للأستاذ أو العامل، كأجر لم يُسلَّم قبل

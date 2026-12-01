@@ -37,6 +37,7 @@ part 'app_database.g.dart';
     StudentCredits,
     RegistrationFees,
     TeacherPayouts,
+    TeacherPayments,
     StaffDebts,
     ExpenseCategories,
     Expenses,
@@ -50,6 +51,7 @@ part 'app_database.g.dart';
     Notifications,
     UserAccounts,
     AuditLog,
+    UndoEntries,
     Outbox,
     SyncState,
     DeviceSession,
@@ -63,7 +65,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -127,6 +129,23 @@ class AppDatabase extends _$AppDatabase {
       }
       // 9: حسابات الدخول التي أُنشئت دون إنترنت وتنتظر الخادم (محلي فقط).
       if (from < 9) await m.createTable(pendingAccounts);
+      // 10: دفعات الأستاذ عن الفوج بوصولها (R12، الترحيل 0014 على الخادم).
+      if (from < 10) {
+        // createTable ينشئ فهارس الجدول أيضاً.
+        await m.createTable(teacherPayments);
+      }
+      // 11: سجل التراجع المحلي، وحذف ناعم لإعدادات المدرسة.
+      if (from < 11) {
+        await m.createTable(undoEntries);
+        final settingsColumns = await customSelect(
+          'PRAGMA table_info(settings)',
+        ).get();
+        if (!settingsColumns.any(
+          (row) => row.read<String>('name') == 'deleted_at',
+        )) {
+          await m.addColumn(settings, settings.deletedAt);
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

@@ -461,9 +461,12 @@ class AccountService {
     required String name,
     required GeneratedCredentials credentials,
   }) async {
-    final school = await (db.select(
-      db.settings,
-    )..where((t) => t.key.equals(SettingKeys.schoolName))).getSingleOrNull();
+    final school =
+        await (db.select(db.settings)..where(
+              (t) =>
+                  t.key.equals(SettingKeys.schoolName) & t.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
     final schoolName = school?.value.trim() ?? '';
     return SmsTemplateRenderer(db).render(key, {
       'name': name,

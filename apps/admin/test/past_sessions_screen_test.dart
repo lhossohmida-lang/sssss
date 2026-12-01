@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,19 +87,17 @@ openPast(
     groupId: groupId,
   );
   if (find
-      .widgetWithText(ClayButton, 'تسجيل الحضور السابق')
+      .widgetWithText(ClayButton, 'تسجيل الحصص الماضية')
       .evaluate()
       .isEmpty) {
     return opened;
   }
   if (fromLastWeek) {
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
-    unawaited(
-      router.push<void>('/groups/$groupId/past?from=${DateKey.of(lastWeek)}'),
-    );
-  } else {
-    await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الحضور السابق'));
+    router.go('/groups/$groupId?pastFrom=${DateKey.of(lastWeek)}');
+    await tester.pumpAndSettle();
   }
+  await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الحصص الماضية'));
   await tester.pumpAndSettle();
   return opened;
 }
@@ -149,8 +145,8 @@ void main() {
     expect(find.text('حصص الدورة 8: 2 منعقدة و6 قادمة.'), findsOneWidget);
     expect(find.text('قادمة'), findsNWidgets(6));
     expect(find.byType(ClayCheckbox), findsNWidgets(2));
-    expect(find.text('سمير بن علي'), findsOneWidget);
-    expect(find.text('نور بن علي'), findsOneWidget);
+    expect(find.text('سمير بن علي'), findsWidgets);
+    expect(find.text('نور بن علي'), findsWidgets);
     // الافتراضي: الجميع حاضرون في الحصتين.
     expect(find.text('حاضر 4'), findsOneWidget);
     expect(find.text('غائب 0'), findsOneWidget);
@@ -342,8 +338,8 @@ void main() {
 
   appTest('من لا يملك صلاحية تعديل الحضور لا يرى الزر', (tester) async {
     await openPast(tester, account: viewer);
-    expect(find.text('تسجيل الحضور السابق'), findsNothing);
-    expect(find.byTooltip('تسجيل الحضور السابق'), findsNothing);
+    expect(find.text('تسجيل الحصص الماضية'), findsNothing);
+    expect(find.byTooltip('تسجيل الحصص الماضية'), findsNothing);
   });
 
   group('تغيير تاريخ حصة قادمة', () {

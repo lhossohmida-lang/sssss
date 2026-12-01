@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart';
+
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'setting_keys.dart';
@@ -18,16 +20,22 @@ class SmsKindPolicy {
   /// الأنواع المعطَّلة الآن.
   Future<Set<String>> disabled() async {
     final row =
-        await (db.select(db.settings)
-              ..where((s) => s.key.equals(SettingKeys.smsDisabledKinds)))
+        await (db.select(db.settings)..where(
+              (s) =>
+                  s.key.equals(SettingKeys.smsDisabledKinds) &
+                  s.deletedAt.isNull(),
+            ))
             .getSingleOrNull();
     return parse(row?.value);
   }
 
   /// الأنواع المعطَّلة، وتتحدث عند تغييرها من أي جهاز.
   Stream<Set<String>> watchDisabled() =>
-      (db.select(db.settings)
-            ..where((s) => s.key.equals(SettingKeys.smsDisabledKinds)))
+      (db.select(db.settings)..where(
+            (s) =>
+                s.key.equals(SettingKeys.smsDisabledKinds) &
+                s.deletedAt.isNull(),
+          ))
           .watchSingleOrNull()
           .map((row) => parse(row?.value));
 
@@ -49,6 +57,7 @@ class SmsKindPolicy {
         key: SettingKeys.smsDisabledKinds,
         value: jsonEncode(current.toList()..sort()),
         updatedAt: writer.now(),
+        deletedAt: const Value(null),
       ),
       key: {'key': SettingKeys.smsDisabledKinds},
     );

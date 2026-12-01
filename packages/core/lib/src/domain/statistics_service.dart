@@ -182,11 +182,15 @@ class StatisticsService {
           .customSelect(
             'SELECT CAST(strftime(\'%m\', datetime(paid_at / 1000, '
             '\'unixepoch\', \'localtime\')) AS INTEGER) AS month, '
-            'COALESCE(SUM(amount), 0) AS amount FROM teacher_payouts '
+            'COALESCE(SUM(amount), 0) AS amount FROM ('
+            'SELECT paid_at, amount FROM teacher_payouts '
             'WHERE deleted_at IS NULL AND paid_at IS NOT NULL '
-            'AND paid_at >= ? AND paid_at < ? GROUP BY month',
+            "AND (paid_by IS NULL OR paid_by NOT LIKE 'tp:%') "
+            'UNION ALL SELECT paid_at, amount FROM teacher_payments '
+            'WHERE deleted_at IS NULL) '
+            'WHERE paid_at >= ? AND paid_at < ? GROUP BY month',
             variables: [Variable<int>(start), Variable<int>(end)],
-            readsFrom: {db.teacherPayouts},
+            readsFrom: {db.teacherPayouts, db.teacherPayments},
           )
           .get();
       for (final row in rows) {

@@ -635,8 +635,11 @@ class SmsEventService {
     )..where((row) => row.eventKey.equals(eventKey))).getSingleOrNull();
     if (existing != null) return false;
     final school =
-        await (db.select(db.settings)
-              ..where((setting) => setting.key.equals(SettingKeys.schoolName)))
+        await (db.select(db.settings)..where(
+              (setting) =>
+                  setting.key.equals(SettingKeys.schoolName) &
+                  setting.deletedAt.isNull(),
+            ))
             .getSingleOrNull();
     final schoolName = school?.value.trim() ?? '';
     final message = await SmsTemplateRenderer(db).render(key, {

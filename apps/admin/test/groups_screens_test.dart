@@ -1,8 +1,6 @@
 import 'package:admin/admin_tabs.dart';
-import 'package:admin/screens/group_students_panel.dart';
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
@@ -132,7 +130,16 @@ Future<void> pick(WidgetTester tester, String label, String option) async {
         .first,
     matching: find.byWidgetPredicate((w) => w is DropdownButton),
   );
-  await tester.tap(dropdown);
+  final searchableTapTarget = find.ancestor(
+    of: dropdown,
+    matching: find.byType(InkWell),
+  );
+  final tapTarget = searchableTapTarget.evaluate().isEmpty
+      ? dropdown
+      : searchableTapTarget.first;
+  await tester.ensureVisible(tapTarget);
+  await tester.pumpAndSettle();
+  await tester.tap(tapTarget);
   await tester.pumpAndSettle();
   await tester.tap(find.text(option).last);
   await tester.pumpAndSettle();
@@ -179,12 +186,20 @@ Future<void> submit(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// بعد إنشاء الفوج تُفتح صفحة إعداده (تلاميذه وحضورهم وتسديدهم)؛ «تم» يعيد
-/// إلى القائمة.
+/// بعد إنشاء الفوج تُفتح صفحة الفوج لإدارته كلها، لا شاشة إعداد منفصلة.
 Future<void> finishSetup(WidgetTester tester) async {
-  expect(find.text('إعداد الفوج'), findsOneWidget);
-  await tester.tap(find.widgetWithText(ClayButton, 'تم'));
-  await tester.pumpAndSettle();
+  expect(find.text('إعداد الفوج'), findsNothing);
+  expect(find.text('الفوج 1'), findsOneWidget);
+  expect(find.widgetWithText(ClayButton, 'تلميذ جديد'), findsOneWidget);
+}
+
+Future<void> returnToGroupList(WidgetTester tester) async {
+  final back = find.byTooltip('رجوع');
+  if (back.evaluate().isNotEmpty) {
+    await tester.tap(back.last);
+    await tester.pumpAndSettle();
+  }
+  await openGroupList(tester, subject: 'رياضيات', level: '3 متوسط');
 }
 
 void main() {
@@ -204,13 +219,12 @@ void main() {
     await pick(tester, 'اليوم', 'الثلاثاء');
     await submit(tester);
 
-    // بعد الإنشاء تُفتح صفحة إعداد الفوج لإضافة تلاميذه من نفس المكان؛ ومادته الخاصة بسنته.
-    expect(find.text('رياضيات (3 متوسط) · الفوج 1'), findsOneWidget);
-    expect(find.text('لا تلاميذ في الفوج بعد.'), findsOneWidget);
-    expect(find.widgetWithText(ClayButton, 'إضافة تلميذ'), findsOneWidget);
+    // بعد الإنشاء تُفتح صفحة الفوج وتظهر مادته وأستاذه وتلميذه الجديد.
+    expect(find.text('رياضيات (3 متوسط)'), findsOneWidget);
+    expect(find.textContaining('كمال · القاعة 1 · 0 تلميذ'), findsOneWidget);
     await finishSetup(tester);
 
-    await openGroupList(tester);
+    await returnToGroupList(tester);
     expect(find.text('فوج 1'), findsOneWidget);
     expect(find.textContaining('كمال · القاعة 1 · 0 تلميذ'), findsOneWidget);
     expect(find.textContaining('الثلاثاء 10:00–11:30'), findsOneWidget);
@@ -282,7 +296,7 @@ void main() {
       await pickFirstDate(tester, months: -1, day: 15);
       expect(find.textContaining('التاريخ قبل اليوم'), findsOneWidget);
       await submit(tester);
-      expect(find.text('إعداد الفوج'), findsOneWidget);
+      expect(find.text('الفوج 1'), findsOneWidget);
 
       // حصص ماضية لا تُنشأ مفتوحة، فكلها من اليوم فصاعداً.
       final today = DateKey.of(DateTime.now());
@@ -296,10 +310,6 @@ void main() {
       // وينتقل التاريخ إلى «الحضور السابق» فتُبنى منه الحصص المقررة (بعد إضافة تلميذ).
       final now = DateTime.now();
       final chosen = DateTime(now.year, now.month - 1, 15);
-      expect(
-        find.textContaining('تاريخ أول حصة الذي أدخلته: ${DateKey.of(chosen)}'),
-        findsOneWidget,
-      );
       final groupId = sessions.first.groupId;
       await runDb(tester, () async {
         final db = runtime.db;
@@ -330,10 +340,8 @@ void main() {
               ),
             );
       });
-      ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
-          .invalidate(groupSetupRowsProvider(groupId));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الحضور السابق'));
+      await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الحصص الماضية'));
       await tester.pumpAndSettle();
       expect(find.text('الحضور السابق · الفوج 1'), findsOneWidget);
       expect(find.text(DateKey.of(chosen)), findsWidgets);
@@ -427,7 +435,7 @@ void main() {
 
     await submit(tester);
     await finishSetup(tester);
-    await openGroupList(tester);
+    await returnToGroupList(tester);
     // سنته «3 متوسط» غير سنة الفوج الأول (مادة عامة): فرقمه 1 في سنته.
     expect(find.text('فوج 1'), findsOneWidget);
   });

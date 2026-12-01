@@ -141,7 +141,8 @@ class GroupService {
       _weekdayNames[weekday] ?? '$weekday';
 
   /// المجموعات النشطة (أو المؤرشفة) مع أساتذتها وموادها وجداولها وعدد
-  /// تلاميذها، مرتبة برقمها، باستعلامين مجمّعين.
+  /// تلاميذها، مرتبة برقمها. يعيدها استعلام واحد متزامن كي تتحدّث بعد الإنشاء
+  /// أو تعديل الجدول فوراً في صفحة الفوج.
   Stream<List<GroupItem>> watchAll({bool archived = false}) {
     return db
         .customSelect(
@@ -150,13 +151,21 @@ class GroupService {
           'lvl.name AS level_name, t.name AS teacher_name, '
           'r.name AS room_name, '
           '(SELECT COUNT(*) FROM group_students gs WHERE gs.group_id = g.id '
-          'AND gs.deleted_at IS NULL AND gs.left_at IS NULL) AS student_count '
+          'AND gs.deleted_at IS NULL AND gs.left_at IS NULL) AS student_count, '
+          'slot.id AS slot_id, slot.created_at AS slot_created_at, '
+          'slot.updated_at AS slot_updated_at, slot.deleted_at AS slot_deleted_at, '
+          'slot.group_id AS slot_group_id, slot.weekday AS slot_weekday, '
+          'slot.start_minutes AS slot_start_minutes, '
+          'slot.end_minutes AS slot_end_minutes, slot.room_id AS slot_room_id '
           'FROM groups g JOIN subjects sub ON sub.id = g.subject_id '
           'LEFT JOIN levels lvl ON lvl.id = sub.level_id '
           'JOIN teachers t ON t.id = g.teacher_id '
           'LEFT JOIN rooms r ON r.id = g.room_id '
+          'LEFT JOIN group_slots slot ON slot.group_id = g.id '
+          'AND slot.deleted_at IS NULL '
           'WHERE g.deleted_at IS NULL AND g.archived_at IS '
-          '${archived ? 'NOT NULL' : 'NULL'} ORDER BY g.number',
+          '${archived ? 'NOT NULL' : 'NULL'} '
+          'ORDER BY g.number, slot.weekday, slot.start_minutes',
           readsFrom: {
             db.groups,
             db.subjects,
@@ -168,21 +177,33 @@ class GroupService {
           },
         )
         .watch()
-        .asyncMap((rows) async {
-          final slots =
-              await (db.select(db.groupSlots)
-                    ..where((s) => s.deletedAt.isNull())
-                    ..orderBy([
-                      (s) => OrderingTerm(expression: s.weekday),
-                      (s) => OrderingTerm(expression: s.startMinutes),
-                    ]))
-                  .get();
-          final byGroup = <String, List<GroupSlotRow>>{};
-          for (final slot in slots) {
-            byGroup.putIfAbsent(slot.groupId, () => []).add(slot);
+        .map((rows) {
+          final byGroup = <String, List<QueryRow>>{};
+          for (final row in rows) {
+            byGroup.putIfAbsent(row.read<String>('id'), () => []).add(row);
           }
-          return [
-            for (final row in rows)
+          final items = <GroupItem>[];
+          for (final groupRows in byGroup.values) {
+            final row = groupRows.first;
+            final slots = <GroupSlotRow>[];
+            for (final slotRow in groupRows) {
+              final slotId = slotRow.read<String?>('slot_id');
+              if (slotId == null) continue;
+              slots.add(
+                GroupSlotRow(
+                  id: slotId,
+                  createdAt: slotRow.read<int>('slot_created_at'),
+                  updatedAt: slotRow.read<int>('slot_updated_at'),
+                  deletedAt: slotRow.read<int?>('slot_deleted_at'),
+                  groupId: slotRow.read<String>('slot_group_id'),
+                  weekday: slotRow.read<int>('slot_weekday'),
+                  startMinutes: slotRow.read<int>('slot_start_minutes'),
+                  endMinutes: slotRow.read<int>('slot_end_minutes'),
+                  roomId: slotRow.read<String?>('slot_room_id'),
+                ),
+              );
+            }
+            items.add(
               GroupItem(
                 group: db.groups.map(row.data),
                 subjectName: row.read<String>('subject_name'),
@@ -192,9 +213,11 @@ class GroupService {
                 teacherName: row.read<String>('teacher_name'),
                 roomName: row.read<String?>('room_name'),
                 studentCount: row.read<int>('student_count'),
-                slots: _displayOrder(byGroup[row.read<String>('id')] ?? []),
+                slots: _displayOrder(slots),
               ),
-          ];
+            );
+          }
+          return items;
         });
   }
 

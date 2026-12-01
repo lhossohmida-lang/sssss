@@ -138,12 +138,12 @@ void main() {
             );
       });
       await tester.pumpAndSettle();
-      expect(find.text('الأساتذة'), findsOneWidget);
+      expect(find.text('عدد الأساتذة'), findsOneWidget);
       expect(find.text('حضر اليوم 1'), findsOneWidget);
-      expect(find.text('العمال'), findsOneWidget);
+      expect(find.text('عدد العمال'), findsOneWidget);
       expect(find.text('في العمل الآن 1 · حضر اليوم 2'), findsOneWidget);
       // الضغط على بطاقة العمال يفتح قائمتهم.
-      await tester.tap(find.text('العمال'));
+      await tester.tap(find.text('عدد العمال'));
       await tester.pumpAndSettle();
       expect(find.text('إضافة عامل'), findsOneWidget);
     });
@@ -159,8 +159,8 @@ void main() {
         ]) {
           tester.view.physicalSize = size;
           await tester.pumpAndSettle();
-          expect(find.text('الأساتذة'), findsOneWidget, reason: '$size');
-          expect(find.text('العمال'), findsOneWidget, reason: '$size');
+          expect(find.text('عدد الأساتذة'), findsOneWidget, reason: '$size');
+          expect(find.text('عدد العمال'), findsOneWidget, reason: '$size');
           expect(find.text('حضر اليوم 0'), findsOneWidget, reason: '$size');
           expect(
             find.text('في العمل الآن 0 · حضر اليوم 0'),

@@ -25,15 +25,17 @@ class SettingsService {
 
   /// الإعدادات الحالية (الافتراضية لما لم يُحفظ).
   Future<SchoolSettings> load() async {
-    final rows = await db.select(db.settings).get();
+    final rows = await (db.select(
+      db.settings,
+    )..where((row) => row.deletedAt.isNull())).get();
     return SchoolSettings.fromMap({for (final r in rows) r.key: r.value});
   }
 
   /// الإعدادات وتتحدث مع كل تغيير (حتى القادم من جهاز آخر).
-  Stream<SchoolSettings> watch() => db
-      .select(db.settings)
-      .watch()
-      .map(
+  Stream<SchoolSettings> watch() =>
+      (db.select(
+        db.settings,
+      )..where((row) => row.deletedAt.isNull())).watch().map(
         (rows) =>
             SchoolSettings.fromMap({for (final r in rows) r.key: r.value}),
       );
@@ -43,7 +45,9 @@ class SettingsService {
   Future<void> save(SchoolSettings settings) async {
     final errors = settings.validate();
     if (errors.isNotEmpty) throw SettingsValidationException(errors);
-    final current = await db.select(db.settings).get();
+    final current = await (db.select(
+      db.settings,
+    )..where((row) => row.deletedAt.isNull())).get();
     final stored = {for (final r in current) r.key: r.value};
     final wanted = settings.toMap();
     final changed = [
@@ -59,6 +63,7 @@ class SettingsService {
             key: entry.key,
             value: entry.value,
             updatedAt: writer.now(),
+            deletedAt: const Value(null),
           ),
           key: {'key': entry.key},
         );
@@ -82,9 +87,10 @@ class LevelService {
   /// من حذف مستوى افتراضياً لا يعود إليه عند إعادة التشغيل. وجهازان يبدآن
   /// دون إنترنت ينتجان نفس المعرّفات فيندمجان عند المزامنة.
   Future<void> ensureDefaults() async {
-    final seeded = await (db.select(
-      db.settings,
-    )..where((t) => t.key.equals(_seededKey))).getSingleOrNull();
+    final seeded =
+        await (db.select(db.settings)
+              ..where((t) => t.key.equals(_seededKey) & t.deletedAt.isNull()))
+            .getSingleOrNull();
     if (seeded != null) return;
     final existing = await (db.select(db.levels)).get();
     await db.transaction(() async {
@@ -113,6 +119,7 @@ class LevelService {
           key: _seededKey,
           value: '1',
           updatedAt: writer.now(),
+          deletedAt: const Value(null),
         ),
         key: {'key': _seededKey},
       );

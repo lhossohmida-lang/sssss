@@ -371,8 +371,8 @@ void main() {
 
       await typeIn(tester, targetLabel, '2');
       await submit(tester);
-      // تُفتح صفحة الإعداد لإضافة تلاميذه من المكان نفسه.
-      expect(find.text('رياضيات (3 متوسط) · الفوج 1'), findsOneWidget);
+      // تُفتح صفحة الفوج مباشرة لإضافة تلاميذه من المكان نفسه.
+      expect(find.text('الفوج 1'), findsOneWidget);
       await finishSetup(tester);
 
       final db = runtime.db;
@@ -389,7 +389,7 @@ void main() {
       );
       expect(await runDb(tester, () => db.select(db.sessions).get()), isEmpty);
 
-      await openGroupList(tester);
+      await returnToGroupList(tester);
       expect(find.text('فوج 1'), findsOneWidget);
       expect(
         find.textContaining('منتظِر 0 من 2 — بلا موعد لأول حصة بعد'),

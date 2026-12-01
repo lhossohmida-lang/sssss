@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
@@ -10,14 +9,32 @@ import 'package:school_ui/school_ui.dart';
 import 'group_student_sheet.dart';
 import 'group_students_panel.dart';
 import 'guests_panel.dart';
+import 'past_sessions_screen.dart';
 import 'payment_receipt.dart';
+import 'teacher_pay_dialog.dart';
 
 /// تفاصيل المجموعة: أستاذها وجدولها وقاعتها، وشبكة حضور الدورة (صفوف
 /// التلاميذ وأعمدة الحصص) مع التنقل بين الدورات.
 class GroupDetailsScreen extends ConsumerWidget {
-  const GroupDetailsScreen({required this.groupId, super.key});
+  const GroupDetailsScreen({
+    required this.groupId,
+    this.initialPastDate,
+    super.key,
+  });
 
   final String groupId;
+  final String? initialPastDate;
+
+  /// تُسجّل الحصص الماضية من صفحة الفوج نفسها داخل نافذة كاملة، دون شاشة أو مسار منفصل.
+  Future<void> _openPastSessions(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      builder: (_) => Dialog.fullscreen(
+        child: PastSessionsScreen(groupId: groupId, firstDate: initialPastDate),
+      ),
+    );
+  }
 
   /// ورقة حضور حصة فوج المراجعة (حصته الوحيدة): تُفتح بعد الإنشاء مرة، ومنها يُعاد إليها كل حين.
   Future<void> _openRoster(BuildContext context, WidgetRef ref) async {
@@ -365,10 +382,6 @@ class GroupDetailsScreen extends ConsumerWidget {
       PermissionModule.payouts,
       PermissionAction.view,
     );
-    final canSetup =
-        ref.can(PermissionModule.students, PermissionAction.add) ||
-        ref.can(PermissionModule.receiveMoney, PermissionAction.use) ||
-        canPast;
     final canRoster = ref.can(
       PermissionModule.attendance,
       PermissionAction.view,
@@ -387,12 +400,6 @@ class GroupDetailsScreen extends ConsumerWidget {
         title: item == null ? 'الفوج' : 'الفوج ${item.number}',
         showBack: true,
         actions: [
-          if (canPast && item != null)
-            IconButton(
-              tooltip: 'تسجيل الحضور السابق',
-              icon: const Icon(ClayIcons.attendance),
-              onPressed: () => context.push('/groups/${item.id}/past'),
-            ),
           if (canEdit && item != null)
             IconButton(
               tooltip: 'تعديل الفوج',
@@ -421,7 +428,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (canSeePayouts) GroupMoneyCard(grid: grid),
-                  if (canSeePayouts) PrintGroupSheetButton(grid: grid),
+                  if (canSeePayouts) TeacherPayButton(grid: grid),
                   if (canPast) ClearGroupAttendanceButton(grid: grid),
                 ],
               )
@@ -549,25 +556,14 @@ class GroupDetailsScreen extends ConsumerWidget {
                         onPressed: () => _changeFirstDate(context, ref),
                       ),
                     ],
-                    if (canSetup) ...[
+                    if (canPast && waiting == null && !item.group.isReview) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
-                        label: 'إعداد الفوج: تلاميذ وحضور وتسديد',
-                        icon: ClayIcons.students,
-                        expand: true,
-                        onPressed: () =>
-                            context.push('/groups/${item.id}/setup'),
-                      ),
-                    ],
-                    if (canPast) ...[
-                      const SizedBox(height: ClaySpacing.md),
-                      ClayButton(
-                        label: 'تسجيل الحضور السابق',
+                        label: 'تسجيل الحصص الماضية',
                         icon: ClayIcons.attendance,
                         kind: ClayButtonKind.secondary,
                         expand: true,
-                        onPressed: () =>
-                            context.push('/groups/${item.id}/past'),
+                        onPressed: () => _openPastSessions(context),
                       ),
                     ],
                   ],
@@ -726,139 +722,6 @@ class ClearGroupAttendanceButton extends ConsumerWidget {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-/// «طباعة ورقة الفوج»: شبكة حضور الدورة المعروضة، وما دفعه كل تلميذ، وما يأخذه الأستاذ عنه ومجموعه.
-class PrintGroupSheetButton extends ConsumerStatefulWidget {
-  const PrintGroupSheetButton({required this.grid, super.key});
-
-  final GroupGrid grid;
-
-  @override
-  ConsumerState<PrintGroupSheetButton> createState() =>
-      _PrintGroupSheetButtonState();
-}
-
-class _PrintGroupSheetButtonState extends ConsumerState<PrintGroupSheetButton> {
-  bool _busy = false;
-
-  /// يجمع بيانات الورقة من الشبكة والمستحقات والخلاص.
-  static Future<GroupSheetData> collect(WidgetRef ref, GroupGrid grid) async {
-    final group = grid.group;
-    final cycle = grid.cycleNumber;
-    final item = ref.read(groupItemProvider(group.id));
-    final settings = await ref.read(settingsServiceProvider).load();
-    final payout = await ref
-        .read(payoutServiceProvider)
-        .compute(group.id, cycle);
-    final money = await ref
-        .read(payoutServiceProvider)
-        .groupMoney(group.id, cycle);
-    final dues = {
-      for (final due
-          in await ref
-              .read(duesServiceProvider)
-              .cycleDues(groupId: group.id, cycleNumber: cycle))
-        due.studentId: due,
-    };
-    final earned = {for (final l in payout.lines) l.studentId: l.earned};
-    final sessions = [
-      for (final s in grid.sessions)
-        if (SessionStatus.fromCode(s.status).countsInCycle) s,
-    ];
-    String mark(AttendanceStatus? status) => switch (status) {
-      AttendanceStatus.present => 'ح',
-      AttendanceStatus.absent => 'غ',
-      AttendanceStatus.excused => 'ر',
-      null => '',
-    };
-    final rows = <GroupSheetRow>[
-      for (final student in grid.students)
-        GroupSheetRow(
-          name: student.name,
-          marks: [for (final s in sessions) mark(student.cells[s.id])],
-          paidSessions: {
-            for (var i = 0; i < sessions.length; i++)
-              if (student.paidFor(sessions[i].id, i) ?? false) i,
-          },
-          present: student.countIn(sessions, AttendanceStatus.present),
-          paid: dues[student.studentId]?.paid ?? 0,
-          teacherAmount: earned[student.studentId] ?? 0,
-          note: student.leftGroup
-              ? 'غادر'
-              : (dues[student.studentId]?.exempt ?? false)
-              ? 'مجاني'
-              : '',
-        ),
-    ];
-    final now = DateTime.now();
-    return GroupSheetData(
-      schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
-      title: item == null
-          ? 'الفوج ${group.number}'
-          : '${item.subjectName} · الفوج ${group.number}',
-      subtitle: item == null
-          ? ''
-          : '${item.teacherName} · ${item.scheduleText}',
-      cycleNumber: cycle,
-      sessionLabels: [
-        for (var i = 0; i < sessions.length; i++)
-          '${i + 1}\n${sessions[i].date.substring(8)}/${sessions[i].date.substring(5, 7)}',
-      ],
-      rows: rows,
-      paidTotal: money.paid,
-      teacherTotal: money.teacher,
-      teacherPending: money.teacherPending,
-      dateText:
-          '${DateKey.of(now)} '
-          '${now.hour.toString().padLeft(2, '0')}:'
-          '${now.minute.toString().padLeft(2, '0')}',
-    );
-  }
-
-  Future<void> _print() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final data = await collect(ref, widget.grid);
-      final font = await rootBundle.load(
-        'packages/school_ui/assets/fonts/Cairo.ttf',
-      );
-      final bytes = await GroupSheetPdf.build(
-        data,
-        fontData: font.buffer.asUint8List(
-          font.offsetInBytes,
-          font.lengthInBytes,
-        ),
-      );
-      if (!mounted) return;
-      await ref
-          .read(pdfPresenterProvider)
-          .show(
-            context,
-            bytes: bytes,
-            fileName:
-                'group-${widget.grid.group.number}-cycle-${widget.grid.cycleNumber}.pdf',
-            title: 'ورقة ${data.title}',
-          );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ClaySpacing.md),
-      child: ClayButton(
-        label: 'طباعة ورقة الفوج',
-        icon: ClayIcons.print,
-        kind: ClayButtonKind.secondary,
-        loading: _busy,
-        onPressed: _print,
       ),
     );
   }

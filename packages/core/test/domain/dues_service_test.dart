@@ -204,8 +204,9 @@ void main() {
     });
 
     test('الدفع عن دورة غير ملزَم بها يُرفض', () async {
-      await env.enroll(id: 'gs1', studentId: 's1');
-      await expectLater(pay(100, cycle: 5), throwsStateError);
+      // دورة قبل التحاقه (الدفع المسبق لدورة قادمة مسموح، R5).
+      await env.enroll(id: 'gs1', studentId: 's1', joinedCycle: 2);
+      await expectLater(pay(100, cycle: 1), throwsStateError);
       await env.student(id: 's2');
       await expectLater(pay(100, student: 's2'), throwsStateError);
     });

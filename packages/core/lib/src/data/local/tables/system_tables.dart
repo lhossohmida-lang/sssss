@@ -35,6 +35,45 @@ class AuditLog extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// عمليات التراجع المحلية. لا تُزامَن، حتى لا يظهر زر تراجع جهاز آخر هنا.
+@DataClassName('UndoEntryRow')
+@TableIndex(
+  name: 'idx_undo_entries_user_latest',
+  columns: {#userId, #undoneAt, #blockedAt, #createdAt},
+)
+@TableIndex(name: 'idx_undo_entries_operation', columns: {#operationId, #seq})
+class UndoEntries extends Table {
+  IntColumn get seq => integer().autoIncrement()();
+
+  TextColumn get operationId => text()();
+
+  TextColumn get userId => text()();
+
+  TextColumn get userName => text()();
+
+  TextColumn get label => text()();
+
+  TextColumn get entity => text()();
+
+  TextColumn get entityId => text()();
+
+  TextColumn get keyJson => text()();
+
+  TextColumn get action => text()();
+
+  TextColumn get beforeJson => text().nullable()();
+
+  TextColumn get afterJson => text()();
+
+  IntColumn get createdAt => integer()();
+
+  IntColumn get undoneAt => integer().nullable()();
+
+  IntColumn get blockedAt => integer().nullable()();
+
+  TextColumn get blockedReason => text().nullable()();
+}
+
 /// طابور العمليات المنتظرة للدفع إلى الخادم (لا يُزامَن هو نفسه).
 @DataClassName('OutboxRow')
 @TableIndex(name: 'idx_outbox_row', columns: {#targetTable, #rowId})

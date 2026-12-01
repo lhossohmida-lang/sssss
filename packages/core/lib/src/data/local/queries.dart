@@ -7,7 +7,8 @@ import 'app_database.dart';
 extension AppQueries on AppDatabase {
   /// قيمة إعداد من جدول `settings`، وتتحدث مع كل تغيير؛ فارغة إن لم تُحدَّد.
   Stream<String> watchSetting(String key) {
-    final query = select(settings)..where((t) => t.key.equals(key));
+    final query = select(settings)
+      ..where((t) => t.key.equals(key) & t.deletedAt.isNull());
     return query.watchSingleOrNull().map((row) => row?.value.trim() ?? '');
   }
 

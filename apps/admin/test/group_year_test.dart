@@ -9,7 +9,6 @@ import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
 import 'groups_screens_test.dart' hide main;
-import 'support/groups_nav.dart';
 
 const _noneForAll = 'لا يوجد فوج لكل المستويات: لكل فوج مادته وسنته الدراسية';
 
@@ -87,7 +86,7 @@ void main() {
     await openForm(tester);
     await fillBasics(tester);
     await submit(tester);
-    expect(find.text('رياضيات (3 متوسط) · الفوج 1'), findsOneWidget);
+    expect(find.text('الفوج 1'), findsOneWidget);
     await finishSetup(tester);
 
     final db = runtime.db;
@@ -113,7 +112,7 @@ void main() {
     );
 
     // القائمة: رياضيات › 3 متوسط › فوج 1.
-    await openGroupList(tester, level: '3 متوسط');
+    await returnToGroupList(tester);
     expect(find.text('فوج 1'), findsOneWidget);
   });
 
@@ -146,6 +145,7 @@ void main() {
     final runtime = await openGroups(tester);
     await seedYears(tester, runtime);
     for (final year in ['3 متوسط', '4 متوسط']) {
+      if (year != '3 متوسط') await returnToGroupList(tester);
       await openForm(tester);
       await pick(tester, 'المادة', 'رياضيات');
       await pick(tester, yearLabel, year);

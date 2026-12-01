@@ -20,6 +20,7 @@ import 'providers.dart';
 import 'pwa_install.dart';
 import 'qr_scanning.dart';
 import 'school_app.dart';
+import 'undo_action_scope.dart';
 import 'web_error_view.dart';
 
 /// يشغّل وقت تشغيل التطبيق لإعدادات مدرسة ([config] فارغ = معاينة محلية).
@@ -409,7 +410,11 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
               qrCameraFactoryProvider.overrideWithValue(widget.cameraFactory),
             ...widget.overrides,
           ],
-          child: app,
+          child: UndoActionScope(
+            writer: runtime.writer,
+            enabled: widget.app == AppIdentity.admin,
+            child: app,
+          ),
         ),
       );
     }

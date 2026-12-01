@@ -201,9 +201,11 @@ class GroupGridQueries {
     if (group == null) return null;
     final cycle = cycleNumber ?? group.currentCycleNumber;
 
-    final sessions = cycle > group.currentCycleNumber
+    // شهر قادم بلا حصص مكتوبة: مواعيده المتوقَّعة.
+    final real = await _sessionsOf(groupId, cycle);
+    final sessions = real.isEmpty && cycle > group.currentCycleNumber
         ? await planned(group, cycle)
-        : await _sessionsOf(groupId, cycle);
+        : real;
     return _build(group, cycle, sessions);
   }
 

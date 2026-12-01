@@ -43,6 +43,7 @@ abstract final class SyncProfile {
     'student_credits',
     'registration_fees',
     'teacher_payouts',
+    'teacher_payments',
     'expense_categories',
     'expenses',
     'sms_templates',

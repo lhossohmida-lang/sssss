@@ -77,6 +77,7 @@ class MonthlyFinanceReports {
             db.expenses,
             db.expenseCategories,
             db.teacherPayouts,
+            db.teacherPayments,
           },
         )
         .watch()
@@ -148,11 +149,21 @@ class MonthlyFinanceReports {
 
     final payoutRow = await db
         .customSelect(
-          'SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0) AS amount '
-          'FROM teacher_payouts WHERE deleted_at IS NULL '
-          'AND paid_at >= ? AND paid_at < ?',
-          variables: [Variable<int>(bounds.from), Variable<int>(bounds.to)],
-          readsFrom: {db.teacherPayouts},
+          // ما سُلِّم للأساتذة فعلاً: خلاصات سلّمها «خلاص الأساتذة»، ودفعات «دفع الأستاذ» (R12).
+          // الخلاصة التي غطّتها تلك الدفعات (`tp:`) لا تُعدّ مرة ثانية.
+          'SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0) AS amount FROM ('
+          'SELECT amount FROM teacher_payouts WHERE deleted_at IS NULL '
+          'AND paid_at >= ? AND paid_at < ? '
+          "AND (paid_by IS NULL OR paid_by NOT LIKE 'tp:%') "
+          'UNION ALL SELECT amount FROM teacher_payments '
+          'WHERE deleted_at IS NULL AND paid_at >= ? AND paid_at < ?)',
+          variables: [
+            Variable<int>(bounds.from),
+            Variable<int>(bounds.to),
+            Variable<int>(bounds.from),
+            Variable<int>(bounds.to),
+          ],
+          readsFrom: {db.teacherPayouts, db.teacherPayments},
         )
         .getSingle();
 

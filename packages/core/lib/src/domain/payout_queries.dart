@@ -233,7 +233,10 @@ class PayoutQueries {
     );
     String? paidBy;
     final paidById = item.payout.paidBy;
-    if (paidById != null) {
+    if (paidById != null &&
+        paidById.startsWith(PayoutService.settledByPayments)) {
+      paidBy = 'دفعات «دفع الأستاذ» من صفحة الفوج';
+    } else if (paidById != null) {
       final account = await (db.select(
         db.userAccounts,
       )..where((a) => a.id.equals(paidById))).getSingleOrNull();

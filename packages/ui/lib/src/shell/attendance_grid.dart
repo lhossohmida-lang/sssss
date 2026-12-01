@@ -659,10 +659,7 @@ class _GridRow extends StatelessWidget {
           SizedBox(
             width: AttendanceGridTable.nameWidth,
             height: AttendanceGridTable.rowHeight,
-            child: Semantics(
-              label: free?.label,
-              child: name,
-            ),
+            child: Semantics(label: free?.label, child: name),
           ),
           ...cells,
           SizedBox(

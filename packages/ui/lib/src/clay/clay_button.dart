@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../shell/undo_action_scope.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
@@ -33,7 +36,7 @@ class ClayButton extends StatefulWidget {
   });
 
   final String label;
-  final VoidCallback? onPressed;
+  final FutureOr<void> Function()? onPressed;
   final IconData? icon;
   final ClayButtonKind kind;
   final bool loading;
@@ -60,6 +63,17 @@ class _ClayButtonState extends State<ClayButton> {
   void didUpdateWidget(ClayButton old) {
     super.didUpdateWidget(old);
     if (!widget.enabled && _pressed) _pressed = false;
+  }
+
+  Future<void> _press() async {
+    final callback = widget.onPressed;
+    if (callback == null) return;
+    final scope = UndoActionScope.maybeOf(context);
+    if (scope == null || !scope.enabled) {
+      await callback();
+      return;
+    }
+    await scope.run(widget.label, callback);
   }
 
   @override
@@ -99,7 +113,7 @@ class _ClayButtonState extends State<ClayButton> {
         onPointerCancel: (_) => _setPressed(false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.enabled ? widget.onPressed : null,
+          onTap: widget.enabled ? () => unawaited(_press()) : null,
           child: AnimatedScale(
             scale: pressed ? 0.97 : 1,
             duration: ClayDuration.press,

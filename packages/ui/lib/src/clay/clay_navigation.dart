@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../shell/undo_action_scope.dart';
+import '../shell/undo_toolbar_action.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
@@ -335,6 +337,7 @@ class ClayAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final canPop = showBack && (ModalRoute.of(context)?.canPop ?? false);
+    final undoScope = UndoActionScope.maybeOf(context);
     return SafeArea(
       bottom: false,
       child: SizedBox(
@@ -372,7 +375,13 @@ class ClayAppBar extends StatelessWidget implements PreferredSizeWidget {
                 constraints: const BoxConstraints(
                   minWidth: ClaySpacing.minTouchTarget,
                 ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (undoScope?.enabled ?? false) const UndoToolbarAction(),
+                    ...actions,
+                  ],
+                ),
               ),
             ],
           ),

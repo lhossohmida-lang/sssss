@@ -267,7 +267,9 @@ void main() {
     expect(find.text('لا تلاميذ في هذا الفوج'), findsOneWidget);
   });
 
-  appTest('الدورة الأولى لا سابقة لها، واللاحقة شهر لم يبدأ (R5)', (tester) async {
+  appTest('الدورة الأولى لا سابقة لها، واللاحقة شهر لم يبدأ (R5)', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 1400);
     await openDetails(tester);
     final prev = tester.widget<IconButton>(

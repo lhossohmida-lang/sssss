@@ -758,11 +758,12 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       if (created == null) {
         context.pop();
       } else {
-        // بعد إنشاء الفوج تُفتح صفحة إعداده: تلاميذه وحضورهم السابق وتسديدهم.
+        // بعد إنشاء الفوج تُفتح صفحته. وإن كان تاريخه قديماً، تحتفظ الصفحة به
+        // لتهيئة نافذة تسجيل الحصص الماضية التي تُفتح منها لاحقاً.
         final from = firstIsPast && !_waiting
-            ? '?from=${DateKey.of(_firstDate)}'
+            ? '?pastFrom=${DateKey.of(_firstDate)}'
             : '';
-        context.pushReplacement('/groups/${created.id}/setup$from');
+        context.pushReplacement('/groups/${created.id}$from');
       }
     } on ValidationException catch (e) {
       if (mounted) setState(() => _errors = e.errors);
@@ -806,7 +807,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           past
               ? 'التاريخ قبل اليوم: يُنشأ الفوج وتُبرمج حصصه القادمة من اليوم، ثم '
                     'تُبنى «الحصص المقررة» من هذا التاريخ وتُسجَّل حصصه الماضية '
-                    'بحضورها من «تسجيل الحضور السابق» بعد إضافة التلاميذ.'
+                    'بحضورها من صفحة الفوج بعد إضافة التلاميذ.'
               : 'تُولَّد حصص الدورة بعددها من هذا التاريخ بحسب الجدول الأسبوعي.',
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),

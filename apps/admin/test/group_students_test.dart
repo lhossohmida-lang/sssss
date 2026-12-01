@@ -62,6 +62,7 @@ Future<GroupPage> openGroupPage(WidgetTester tester) async {
             phone: '0660000001',
             email: 't1@school.local',
             qrCode: 'T-t1',
+            ratePerStudent: const Value(800),
           ),
         );
     await db
@@ -267,4 +268,62 @@ void main() {
     expect(paid.single.cycleNumber, 2);
     expect(paid.single.amount, 2000);
   });
+
+  appTest(
+    'R12/R13: «دفع الأستاذ»: المستحق، دفع جزء بوصل يُعايَن، والباقي يبقى مستحقاً',
+    (tester) async {
+      final page = await openGroupPage(tester);
+      await openNewStudent(tester);
+      await tapChip(tester, 'مسدّدة كاملة (${Money.format(2000)})');
+      await save(tester);
+      final id = await studentId(tester, page.runtime);
+      final db = page.runtime.db;
+      // حضر أول حصة: 800 × 1 / 8 = 100 للأستاذ.
+      await runDb(tester, () async {
+        final first =
+            await (db.select(db.sessions)
+                  ..orderBy([(s) => OrderingTerm(expression: s.date)])
+                  ..limit(1))
+                .getSingle();
+        await AttendanceService(
+          db,
+          page.runtime.writer,
+          CycleService(db, page.runtime.writer),
+          DuesService(db, page.runtime.writer),
+        ).mark(
+          sessionId: first.id,
+          studentId: id,
+          status: AttendanceStatus.present,
+        );
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('طباعة ورقة الفوج'), findsNothing);
+      final button = find.widgetWithText(ClayButton, 'دفع الأستاذ');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('الباقي له: ${Money.format(100)}'), findsOneWidget);
+      expect(find.text('ورقة الفوج (طباعة)'), findsOneWidget);
+      await tester.enterText(fieldOf('المبلغ المدفوع الآن (دج)'), '60');
+      await tester.tap(find.widgetWithText(ClayButton, 'دفع وطباعة الوصل'));
+      await tester.pumpAndSettle();
+      final paid = await runDb(
+        tester,
+        () => db.select(db.teacherPayments).getSingle(),
+      );
+      expect(paid.amount, 60);
+      expect(paid.dueBefore, 100);
+      // الوصل يُعرض في صفحة المعاينة (R13).
+      expect(page.presenter.shown.single.title, 'وصل ${paid.receiptNumber}');
+      expect(paid.receiptNumber, contains('-T00001'));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('دُفع له: ${Money.format(60)}'), findsOneWidget);
+      expect(find.text('الباقي له: ${Money.format(40)}'), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('teacher-payment-${paid.id}')),
+        findsOneWidget,
+      );
+    },
+  );
 }

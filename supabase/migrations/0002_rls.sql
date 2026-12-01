@@ -505,6 +505,8 @@ select app.set_rules('registration_fees',
 
 select app.staff_rules('teacher_payouts', 'payouts',
   $$app.role() = 'teacher' and teacher_id = app.entity_id()$$);
+select app.staff_rules('teacher_payments', 'payouts',
+  $$app.role() = 'teacher' and teacher_id = app.entity_id()$$);
 select app.staff_rules('expense_categories', 'expenses');
 select app.staff_rules('expenses', 'expenses');
 

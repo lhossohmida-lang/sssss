@@ -21,7 +21,27 @@ class ReceiptData {
     this.remaining,
     this.note = '',
     this.logo,
+    this.labels = ReceiptLabels.student,
   });
+
+  /// وصل دفع للأستاذ عن فوج (R12): المدرسة تدفع، والأستاذ يوقّع.
+  const ReceiptData.teacher({
+    required this.schoolName,
+    required this.receiptNumber,
+    required this.dateText,
+    required String teacherName,
+    required this.description,
+    required this.amount,
+    required int remainingAfter,
+    required String paidByName,
+    this.schoolAddress = '',
+    this.schoolPhone = '',
+    this.note = '',
+    this.logo,
+  }) : studentName = teacherName,
+       remaining = remainingAfter,
+       receivedByName = paidByName,
+       labels = ReceiptLabels.teacher;
 
   final String schoolName;
   final String schoolAddress;
@@ -43,6 +63,50 @@ class ReceiptData {
   final String receivedByName;
   final String note;
   final Uint8List? logo;
+
+  /// عناوين الوصل (استلام من وليّ أو دفع لأستاذ).
+  final ReceiptLabels labels;
+}
+
+/// عناوين الوصل.
+class ReceiptLabels {
+  const ReceiptLabels({
+    required this.title,
+    required this.party,
+    required this.amount,
+    required this.remaining,
+    required this.settled,
+    required this.signer,
+    required this.signature,
+  });
+
+  static const ReceiptLabels student = ReceiptLabels(
+    title: 'وصل استلام',
+    party: 'استلمنا من وليّ التلميذ',
+    amount: 'المبلغ المستلَم',
+    remaining: 'الباقي من هذا البند',
+    settled: 'مسدَّد بالكامل',
+    signer: 'المستلِم',
+    signature: 'التوقيع والختم',
+  );
+
+  static const ReceiptLabels teacher = ReceiptLabels(
+    title: 'وصل دفع للأستاذ',
+    party: 'دفعنا للأستاذ',
+    amount: 'المبلغ المدفوع',
+    remaining: 'الباقي له بعد هذه الدفعة',
+    settled: 'لا شيء: استوفى حقه',
+    signer: 'دفعه',
+    signature: 'توقيع الأستاذ بالاستلام',
+  );
+
+  final String title;
+  final String party;
+  final String amount;
+  final String remaining;
+  final String settled;
+  final String signer;
+  final String signature;
 }
 
 /// وصل الاستلام PDF بمقاس A5 عمودياً، بالعربية من اليمين إلى اليسار، جاهز
@@ -105,7 +169,7 @@ abstract final class ReceiptPdf {
           children: [
             pw.Expanded(
               child: PdfText.of(
-                'وصل استلام',
+                data.labels.title,
                 style: pw.TextStyle(
                   color: _accent,
                   fontSize: 20,
@@ -138,7 +202,7 @@ abstract final class ReceiptPdf {
           ),
         ),
         pw.SizedBox(height: 14),
-        _row('استلمنا من وليّ التلميذ', data.studentName),
+        _row(data.labels.party, data.studentName),
         _row('عن', data.description),
         if (data.note.isNotEmpty) _row('ملاحظة', data.note),
         pw.SizedBox(height: 14),
@@ -152,7 +216,7 @@ abstract final class ReceiptPdf {
             children: [
               pw.Expanded(
                 child: PdfText.of(
-                  'المبلغ المستلَم',
+                  data.labels.amount,
                   style: pw.TextStyle(color: _muted, fontSize: 12),
                 ),
               ),
@@ -170,9 +234,9 @@ abstract final class ReceiptPdf {
         if (data.remaining != null) ...[
           pw.SizedBox(height: 8),
           _row(
-            'الباقي من هذا البند',
+            data.labels.remaining,
             data.remaining == 0
-                ? 'مسدَّد بالكامل'
+                ? data.labels.settled
                 : Money.format(data.remaining!),
           ),
         ],
@@ -185,7 +249,7 @@ abstract final class ReceiptPdf {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   PdfText.of(
-                    'المستلِم',
+                    data.labels.signer,
                     style: pw.TextStyle(color: _muted, fontSize: 10),
                   ),
                   PdfText.of(
@@ -200,7 +264,7 @@ abstract final class ReceiptPdf {
                   pw.Container(width: 120, height: 0.8, color: _line),
                   pw.SizedBox(height: 3),
                   PdfText.of(
-                    'التوقيع والختم',
+                    data.labels.signature,
                     style: pw.TextStyle(color: _muted, fontSize: 9),
                   ),
                 ],

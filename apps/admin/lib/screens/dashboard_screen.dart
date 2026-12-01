@@ -132,7 +132,7 @@ class DashboardScreen extends ConsumerWidget {
         if (can(PermissionModule.teachers))
           _Kpi(
             icon: ClayIcons.teachers,
-            label: 'الأساتذة',
+            label: 'عدد الأساتذة',
             value: '${s.teachers}',
             sub: 'حضر اليوم ${s.teachersPresent}',
             path: '/teachers',
@@ -140,7 +140,7 @@ class DashboardScreen extends ConsumerWidget {
         if (can(PermissionModule.workers))
           _Kpi(
             icon: ClayIcons.workers,
-            label: 'العمال',
+            label: 'عدد العمال',
             value: '${s.workers}',
             sub:
                 'في العمل الآن ${s.workersInside} · حضر اليوم ${s.workersPresent}',

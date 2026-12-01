@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import 'catalog_service.dart' show ValidationException;
 import 'dues_service.dart';
 import 'money.dart';
 import 'pricing.dart';
@@ -153,6 +154,36 @@ abstract final class PayoutRules {
 ///   فالأستاذ يتحمل من التخفيض (والمدرسة تأخذ من حقه).
 /// - ضيف الحصة (تلميذ لمرة واحدة أو تلميذ يحضر حصة فوج آخر) يأخذ الأستاذ عنه مبلغه المسجَّل لحصته إن
 ///   حضرها، بقدر ما دفعه من ثمنها.
+/// حساب الأستاذ عن فوج (R12): ما يستحقه حتى الآن، وما دُفع له، والباقي.
+class TeacherAccount {
+  const TeacherAccount({
+    required this.groupId,
+    required this.teacherId,
+    required this.earned,
+    required this.paid,
+    required this.earnedByCycle,
+    required this.payments,
+  });
+
+  final String groupId;
+  final String teacherId;
+
+  /// ما يستحقه من كل دورات الفوج حتى الآن (حسب الحضور وما دفعه التلاميذ).
+  final int earned;
+
+  /// ما دُفع له عن الفوج: دفعات «دفع الأستاذ»، وخلاصات سُلِّمت من «خلاص الأساتذة».
+  final int paid;
+
+  /// الدورة ← ما يستحقه فيها.
+  final Map<int, int> earnedByCycle;
+
+  /// دفعاته عن الفوج، الأحدث أولاً.
+  final List<TeacherPaymentRow> payments;
+
+  /// الباقي له (لا يقل عن صفر).
+  int get remaining => earned - paid > 0 ? earned - paid : 0;
+}
+
 class PayoutService {
   PayoutService(this.db, this.writer, this.dues);
 
@@ -162,6 +193,180 @@ class PayoutService {
 
   static const String kindCycle = 'cycle';
   static const String kindRelease = 'release';
+
+  /// بادئة «سلّمها» في خلاصة غطّتها دفعات «دفع الأستاذ» (`tp:` ثم معرّف آخر دفعة).
+  static const String settledByPayments = 'tp:';
+
+  static const String fieldAmount = 'amount';
+
+  /// حساب الأستاذ عن الفوج [groupId] (R12): ما يستحقه من دوراته كلها حتى الآن، وما دُفع له، والباقي.
+  Future<TeacherAccount> teacherAccount(String groupId) async {
+    final group = await (db.select(
+      db.groups,
+    )..where((g) => g.id.equals(groupId))).getSingle();
+    final computed = await computeCycles(groupId, [
+      for (var c = 1; c <= group.currentCycleNumber; c++) c,
+    ]);
+    final earnedByCycle = {
+      for (final e in computed.entries) e.key: e.value.earned,
+    };
+    final payments =
+        await (db.select(db.teacherPayments)
+              ..where((p) => p.groupId.equals(groupId) & p.deletedAt.isNull())
+              ..orderBy([
+                (p) =>
+                    OrderingTerm(expression: p.paidAt, mode: OrderingMode.desc),
+              ]))
+            .get();
+    // خلاصات سلّمها «خلاص الأساتذة» نفسه (لا ما غطّته دفعات «دفع الأستاذ»، فهي محسوبة فيها).
+    final handed = await db
+        .customSelect(
+          'SELECT COALESCE(SUM(amount), 0) AS total FROM teacher_payouts '
+          'WHERE group_id = ? AND deleted_at IS NULL AND paid_at IS NOT NULL '
+          'AND (paid_by IS NULL OR paid_by NOT LIKE ?)',
+          variables: [
+            Variable<String>(groupId),
+            const Variable<String>('$settledByPayments%'),
+          ],
+          readsFrom: {db.teacherPayouts},
+        )
+        .getSingle();
+    return TeacherAccount(
+      groupId: groupId,
+      teacherId: group.teacherId,
+      earned: earnedByCycle.values.fold(0, (a, b) => a + b),
+      paid:
+          payments.fold(0, (sum, p) => sum + p.amount) +
+          handed.read<int>('total'),
+      earnedByCycle: earnedByCycle,
+      payments: payments,
+    );
+  }
+
+  /// اسم المستخدم [userId] (من دفع، لوصل الأستاذ)، أو نص فارغ.
+  Future<String> userName(String userId) async {
+    final account = await (db.select(
+      db.userAccounts,
+    )..where((a) => a.id.equals(userId))).getSingleOrNull();
+    if (account == null) return '';
+    return account.displayName.isNotEmpty ? account.displayName : account.email;
+  }
+
+  /// رقم وصل دفع الأستاذ التالي لهذا الجهاز: `[prefix]-T00001`.
+  Future<String> nextTeacherReceipt(String prefix) async {
+    final row = await db
+        .customSelect(
+          'SELECT MAX(CAST(substr(receipt_number, ?) AS INTEGER)) AS last '
+          'FROM teacher_payments WHERE receipt_number LIKE ?',
+          variables: [
+            Variable<int>(prefix.length + 3),
+            Variable<String>('$prefix-T%'),
+          ],
+          readsFrom: {db.teacherPayments},
+        )
+        .getSingle();
+    final next = (row.read<int?>('last') ?? 0) + 1;
+    return '$prefix-T${next.toString().padLeft(5, '0')}';
+  }
+
+  /// يدفع للأستاذ [amount] عن الفوج [groupId] بوصل (R12): دفعة كاملة أو جزء، والباقي يبقى مستحقاً
+  /// له. ثم تُعلَّم خلاصاته التي غطّتها دفعاته مسلَّمة. يرمي [ValidationException] لمبلغ غير موجب
+  /// أو أكبر من الباقي.
+  Future<TeacherPaymentRow> payTeacher({
+    required String groupId,
+    required int amount,
+    required String receiptPrefix,
+    String note = '',
+  }) {
+    return db.transaction(() async {
+      final account = await teacherAccount(groupId);
+      if (amount <= 0) {
+        throw ValidationException.field(fieldAmount, 'أدخل مبلغاً أكبر من صفر');
+      }
+      if (amount > account.remaining) {
+        throw ValidationException.field(
+          fieldAmount,
+          'المبلغ يزيد عن الباقي للأستاذ (${Money.format(account.remaining)})',
+        );
+      }
+      final stamp = writer.now();
+      final row = TeacherPaymentRow(
+        id: writer.newId(),
+        createdAt: stamp,
+        updatedAt: stamp,
+        teacherId: account.teacherId,
+        groupId: groupId,
+        amount: amount,
+        receiptNumber: await nextTeacherReceipt(receiptPrefix),
+        dueBefore: account.remaining,
+        paidAt: stamp,
+        paidBy: writer.actor().userId,
+        note: note.trim(),
+      );
+      await writer.save(
+        db.teacherPayments,
+        row,
+        key: {'id': row.id},
+        action: 'pay_teacher',
+      );
+      await allocateTeacherPayments(groupId);
+      return row;
+    });
+  }
+
+  /// يعلّم خلاصات الفوج غير المسلَّمة (الأقدم أولاً) مسلَّمةً بقدر ما تغطيه دفعات «دفع الأستاذ» التي
+  /// لم تُنسب بعد إلى خلاصة، فيتفق «خلاص الأساتذة» وتطبيق الأستاذ والرئيسية مع ما دُفع فعلاً.
+  Future<void> allocateTeacherPayments(String groupId) {
+    return db.transaction(() async {
+      final totals = await db
+          .customSelect(
+            'SELECT (SELECT COALESCE(SUM(amount), 0) FROM teacher_payments '
+            'WHERE group_id = ? AND deleted_at IS NULL) AS paid, '
+            '(SELECT COALESCE(SUM(amount), 0) FROM teacher_payouts '
+            'WHERE group_id = ? AND deleted_at IS NULL AND paid_at IS NOT NULL '
+            'AND paid_by LIKE ?) AS allocated, '
+            '(SELECT id FROM teacher_payments WHERE group_id = ? '
+            'AND deleted_at IS NULL ORDER BY paid_at DESC LIMIT 1) AS last',
+            variables: [
+              Variable<String>(groupId),
+              Variable<String>(groupId),
+              const Variable<String>('$settledByPayments%'),
+              Variable<String>(groupId),
+            ],
+            readsFrom: {db.teacherPayments, db.teacherPayouts},
+          )
+          .getSingle();
+      final last = totals.read<String?>('last');
+      var credit = totals.read<int>('paid') - totals.read<int>('allocated');
+      if (last == null || credit <= 0) return;
+      final open =
+          await (db.select(db.teacherPayouts)
+                ..where(
+                  (p) =>
+                      p.groupId.equals(groupId) &
+                      p.deletedAt.isNull() &
+                      p.paidAt.isNull(),
+                )
+                ..orderBy([
+                  (p) => OrderingTerm(expression: p.cycleNumber),
+                  (p) => OrderingTerm(expression: p.createdAt),
+                ]))
+              .get();
+      for (final payout in open) {
+        if (payout.amount > credit) break;
+        await writer.save(
+          db.teacherPayouts,
+          payout.copyWith(
+            paidAt: Value(writer.now()),
+            paidBy: Value('$settledByPayments$last'),
+          ),
+          key: {'id': payout.id},
+          action: 'pay_teacher',
+        );
+        credit -= payout.amount;
+      }
+    });
+  }
 
   /// يحسب خلاص الدورة حسب الحضور والمدفوعات الحالية، دون أن يحفظ شيئاً.
   Future<CyclePayout> compute(String groupId, int cycleNumber) async =>
@@ -292,7 +497,12 @@ class PayoutService {
               .getSingleOrNull();
       if (existing != null) return existing;
       final payout = await compute(groupId, cycleNumber);
-      return _insert(payout, kindCycle, payout.lines);
+      final row = await _insert(payout, kindCycle, payout.lines);
+      // دفعات «دفع الأستاذ» السابقة تغطي الخلاصة الجديدة إن كفت.
+      await allocateTeacherPayments(groupId);
+      return (db.select(
+        db.teacherPayouts,
+      )..where((p) => p.id.equals(row.id))).getSingle();
     });
   }
 
@@ -338,6 +548,7 @@ class PayoutService {
           created.add(await _insert(current, kindRelease, released));
         }
       }
+      if (created.isNotEmpty) await allocateTeacherPayments(groupId);
       return created;
     });
   }

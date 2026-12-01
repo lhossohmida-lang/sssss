@@ -174,14 +174,18 @@ void main() {
     expect(left, isEmpty);
   });
 
-  appTest('طباعة ورقة الفوج: الحضور وما يأخذه الأستاذ', (tester) async {
+  appTest('ورقة الفوج من «دفع الأستاذ» (R12): الحضور وما يأخذه الأستاذ', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 1600);
     final presenter = FakePdfPresenter();
     await openDetails(tester, pdfPresenter: presenter);
     await tester.pumpAndSettle();
-    final button = find.widgetWithText(ClayButton, 'طباعة ورقة الفوج');
+    final button = find.widgetWithText(ClayButton, 'دفع الأستاذ');
     await tester.ensureVisible(button);
     await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'ورقة الفوج (طباعة)'));
     await tester.pumpAndSettle();
     expect(presenter.shown, hasLength(1));
     expect(presenter.shown.single.fileName, 'group-1-cycle-1.pdf');

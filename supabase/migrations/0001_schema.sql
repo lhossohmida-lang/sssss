@@ -522,6 +522,7 @@ create table if not exists public."settings" (
   "key" text not null,
   "value" text not null,
   "updated_at" bigint not null,
+  "deleted_at" bigint,
   "synced_at" bigint not null default 0,
   primary key ("key")
 );
@@ -690,6 +691,30 @@ create index if not exists "idx_teacher_attendance_updated" on public."teacher_a
 create index if not exists "idx_teacher_attendance_synced" on public."teacher_attendance" (synced_at);
 drop trigger if exists trg_sync_stamp on public."teacher_attendance";
 create trigger trg_sync_stamp before insert or update on public."teacher_attendance"
+  for each row execute function public.sync_stamp();
+
+create table if not exists public."teacher_payments" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "teacher_id" text not null,
+  "group_id" text not null,
+  "amount" bigint not null,
+  "receipt_number" text not null,
+  "due_before" bigint not null,
+  "paid_at" bigint not null,
+  "paid_by" text not null,
+  "note" text not null,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_teacher_payments_group" on public."teacher_payments" (group_id, paid_at);
+create index if not exists "idx_teacher_payments_teacher" on public."teacher_payments" (teacher_id);
+create index if not exists "idx_teacher_payments_updated" on public."teacher_payments" (updated_at);
+create index if not exists "idx_teacher_payments_synced" on public."teacher_payments" (synced_at);
+drop trigger if exists trg_sync_stamp on public."teacher_payments";
+create trigger trg_sync_stamp before insert or update on public."teacher_payments"
   for each row execute function public.sync_stamp();
 
 create table if not exists public."teacher_payouts" (
@@ -921,6 +946,7 @@ begin
       'students',
       'subjects',
       'teacher_attendance',
+      'teacher_payments',
       'teacher_payouts',
       'teacher_subjects',
       'teachers',

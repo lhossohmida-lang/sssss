@@ -484,6 +484,27 @@ final Provider<AuditLogService> auditLogServiceProvider =
       (ref) => AuditLogService(ref.watch(runtimeProvider).db),
     );
 
+final Provider<UndoService> undoServiceProvider = Provider<UndoService>((ref) {
+  final runtime = ref.watch(runtimeProvider);
+  return UndoService(runtime.db, runtime.writer);
+});
+
+final StreamProvider<UndoOperation?> latestUndoOperationProvider =
+    StreamProvider.autoDispose<UndoOperation?>((ref) {
+      ref.watch(sessionProvider);
+      return ref.watch(undoServiceProvider).watchLatest();
+    });
+
+class UndoInProgress extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setBusy(bool busy) => state = busy;
+}
+
+final NotifierProvider<UndoInProgress, bool> undoInProgressProvider =
+    NotifierProvider<UndoInProgress, bool>(UndoInProgress.new);
+
 final auditLogProvider = StreamProvider.autoDispose
     .family<AuditLogPage, AuditLogQueryKey>((ref, key) {
       final action = key.action.isEmpty ? null : key.action;

@@ -12,6 +12,9 @@ class Settings extends Table {
 
   IntColumn get updatedAt => integer()();
 
+  /// الحذف الناعم كي يصل التراجع عن إعداد جديد إلى بقية الأجهزة.
+  IntColumn get deletedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {key};
 }

@@ -7,4 +7,5 @@ const Set<String> localOnlyTables = {
   'local_credentials',
   'device_info',
   'pending_accounts',
+  'undo_entries',
 };

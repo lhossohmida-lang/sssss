@@ -42,12 +42,10 @@ void main() {
   test('الدورة التالية بمواعيدها المتوقَّعة بعد آخر حصص الحالية', () async {
     final grid = (await grids.load('g1', cycleNumber: 2))!;
     expect(grid.isFuture, isTrue);
-    expect([for (final s in grid.sessions) s.date], [
-      '2026-11-28',
-      '2026-12-01',
-      '2026-12-05',
-      '2026-12-08',
-    ]);
+    expect(
+      [for (final s in grid.sessions) s.date],
+      ['2026-11-28', '2026-12-01', '2026-12-05', '2026-12-08'],
+    );
     expect([for (final s in grid.sessions) s.sessionNumber], [1, 2, 3, 4]);
     expect(grid.students.single.studentId, 'a');
     // لا تُكتب الحصص المتوقَّعة في القاعدة.
@@ -67,38 +65,41 @@ void main() {
     expect(spans[1].to, '2026-12-08');
   });
 
-  test('الدفع المسبق لشهر لم يبدأ، ولا يظهر في المستحقات قبل أن يبدأ', () async {
-    final due = (await dues.cycleDues(
-      studentId: 'a',
-      groupId: 'g1',
-      cycleNumber: 2,
-    )).single;
-    expect(due.remaining, 2000);
-    await payments.record(
-      studentId: 'a',
-      type: PaymentType.month,
-      amount: 1000,
-      groupId: 'g1',
-      cycleNumber: 2,
-    );
-    final after = (await dues.cycleDues(
-      studentId: 'a',
-      groupId: 'g1',
-      cycleNumber: 2,
-    )).single;
-    expect(after.paid, 1000);
-    // المستحقات العامة لا تحسب شهراً لم يبدأ.
-    final open = await dues.cycleDues(studentId: 'a', unpaidOnly: true);
-    expect([for (final d in open) d.cycleNumber], [1]);
-    // في شبكة الشهر القادم: نصف الشهر مدفوع (حصتان).
-    final grid = (await grids.load('g1', cycleNumber: 2))!;
-    final student = grid.students.single;
-    expect(
-      [
-        for (var i = 0; i < grid.sessions.length; i++)
-          student.paidFor(grid.sessions[i].id, i),
-      ],
-      [true, true, false, false],
-    );
-  });
+  test(
+    'الدفع المسبق لشهر لم يبدأ، ولا يظهر في المستحقات قبل أن يبدأ',
+    () async {
+      final due = (await dues.cycleDues(
+        studentId: 'a',
+        groupId: 'g1',
+        cycleNumber: 2,
+      )).single;
+      expect(due.remaining, 2000);
+      await payments.record(
+        studentId: 'a',
+        type: PaymentType.month,
+        amount: 1000,
+        groupId: 'g1',
+        cycleNumber: 2,
+      );
+      final after = (await dues.cycleDues(
+        studentId: 'a',
+        groupId: 'g1',
+        cycleNumber: 2,
+      )).single;
+      expect(after.paid, 1000);
+      // المستحقات العامة لا تحسب شهراً لم يبدأ.
+      final open = await dues.cycleDues(studentId: 'a', unpaidOnly: true);
+      expect([for (final d in open) d.cycleNumber], [1]);
+      // في شبكة الشهر القادم: نصف الشهر مدفوع (حصتان).
+      final grid = (await grids.load('g1', cycleNumber: 2))!;
+      final student = grid.students.single;
+      expect(
+        [
+          for (var i = 0; i < grid.sessions.length; i++)
+            student.paidFor(grid.sessions[i].id, i),
+        ],
+        [true, true, false, false],
+      );
+    },
+  );
 }

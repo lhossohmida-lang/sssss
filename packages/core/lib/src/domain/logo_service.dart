@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
@@ -105,15 +104,21 @@ class LogoService {
   }
 
   Future<String?> _setting(String key) async {
-    final row = await (db.select(
-      db.settings,
-    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    final row =
+        await (db.select(db.settings)
+              ..where((t) => t.key.equals(key) & t.deletedAt.isNull()))
+            .getSingleOrNull();
     return row?.value;
   }
 
   Future<void> _write(String key, String value) => writer.save(
     db.settings,
-    SettingsCompanion.insert(key: key, value: value, updatedAt: writer.now()),
+    SettingsCompanion.insert(
+      key: key,
+      value: value,
+      updatedAt: writer.now(),
+      deletedAt: const Value(null),
+    ),
     key: {'key': key},
   );
 
