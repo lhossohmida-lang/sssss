@@ -163,4 +163,15 @@ void main() {
     final report = await MonthlyFinanceReports(env.db).load('2026-11');
     expect(report.teacherPayoutAmount, 1000);
   });
+
+  test('حساب الأستاذ عن كل أفواجه: الرصيد له أو عليه', () async {
+    var list = await payouts.teacherAccounts('t1');
+    expect(list, hasLength(1));
+    expect(list.single.label, contains('الفوج'));
+    expect(list.single.account.balance, 1000);
+    await payouts.payTeacher(groupId: 'g1', amount: 400, receiptPrefix: 'ABC');
+    list = await payouts.teacherAccounts('t1');
+    expect(list.single.account.balance, 600);
+    expect(await payouts.teacherAccounts('nobody'), isEmpty);
+  });
 }

@@ -7,6 +7,7 @@ import 'package:school_ui/school_ui.dart';
 
 import 'staff_card_action.dart';
 import 'staff_debts_card.dart';
+import 'teacher_balance_card.dart';
 
 /// يعرض بيانات دخول حساب أُنشئ أو أُعيد توليده. كلمة السر تظهر هنا مرة
 /// واحدة فقط، وتُرسل لصاحبها برسالة قصيرة.
@@ -522,6 +523,7 @@ class TeacherProfileScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: ClaySpacing.lg),
+                  TeacherBalanceCard(teacherId: t.id),
                   StaffDebtsCard(
                     kind: StaffKind.teacher,
                     staffId: t.id,

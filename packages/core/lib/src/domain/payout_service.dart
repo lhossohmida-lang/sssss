@@ -6,6 +6,7 @@ import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart' show ValidationException;
 import 'dues_service.dart';
+import 'group_sql.dart';
 import 'money.dart';
 import 'pricing.dart';
 import 'stable_id.dart';
@@ -182,7 +183,14 @@ class TeacherAccount {
 
   /// الباقي له (لا يقل عن صفر).
   int get remaining => earned - paid > 0 ? earned - paid : 0;
+
+  /// الرصيد: موجب له على المدرسة، وسالب عليه للمدرسة (دُفع له أكثر مما يستحق، أو تحمّل تلاميذ
+  /// مجانيين فصار نصيبه سالباً).
+  int get balance => earned - paid;
 }
+
+/// حساب الأستاذ عن فوج من أفواجه، باسم الفوج.
+typedef TeacherGroupAccount = ({String label, TeacherAccount account});
 
 class PayoutService {
   PayoutService(this.db, this.writer, this.dues);
@@ -250,6 +258,28 @@ class PayoutService {
     )..where((a) => a.id.equals(userId))).getSingleOrNull();
     if (account == null) return '';
     return account.displayName.isNotEmpty ? account.displayName : account.email;
+  }
+
+  /// حسابات الأستاذ [teacherId] في كل أفواجه القائمة: ما يستحقه وما دُفع له والرصيد لكل فوج.
+  Future<List<TeacherGroupAccount>> teacherAccounts(String teacherId) async {
+    final rows = await db
+        .customSelect(
+          'SELECT g.id, g.number, ${GroupSql.subjectLabel} AS subject '
+          'FROM groups g LEFT JOIN subjects sub ON sub.id = g.subject_id '
+          'WHERE g.teacher_id = ? AND g.deleted_at IS NULL '
+          'ORDER BY subject, g.number',
+          variables: [Variable<String>(teacherId)],
+          readsFrom: {db.groups, db.subjects},
+        )
+        .get();
+    return [
+      for (final row in rows)
+        (
+          label:
+              '${row.read<String?>("subject") ?? ""} · الفوج ${row.read<int>("number")}',
+          account: await teacherAccount(row.read<String>('id')),
+        ),
+    ];
   }
 
   /// رقم وصل دفع الأستاذ التالي لهذا الجهاز: `[prefix]-T00001`.
