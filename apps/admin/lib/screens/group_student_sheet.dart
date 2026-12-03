@@ -195,10 +195,12 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      student.name,
-                      style: text.titleLarge!.copyWith(
-                        color: free == null ? null : freeKindColor(free),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FreeKindText(
+                        student.name,
+                        kind: free,
+                        style: text.titleLarge,
                       ),
                     ),
                   ),
@@ -221,10 +223,12 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      free == null ? 'يدفع' : free.label,
-                      style: text.titleSmall!.copyWith(
-                        color: free == null ? p.text : freeKindColor(free),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FreeKindText(
+                        free == null ? 'يدفع' : free.label,
+                        kind: free,
+                        style: text.titleSmall!.copyWith(color: p.text),
                       ),
                     ),
                   ),

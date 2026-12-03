@@ -18,12 +18,67 @@ typedef GridSessionTap = void Function(SessionRow session);
 /// ضغطة على اسم تلميذ في شبكة شهر [grid] (بطاقته في الفوج: دفعاته وتسديده).
 typedef GridStudentTap = void Function(GroupGrid grid, GridStudent student);
 
-/// لون التلميذ المجاني في الشبكة (R9): برتقالي على الإدارة، وبنفسجي على الأستاذ، ورمادي لا أحد.
+/// لون التلميذ المجاني في الشبكة (R9): برتقالي على الإدارة، وبنفسجي على الأستاذ، وأصفر لمن لا
+/// يُحسب على أحد (R33).
 Color freeKindColor(FreeKind kind) => switch (kind) {
   FreeKind.school => const Color(0xFFE67E22),
   FreeKind.teacher => const Color(0xFF8E44AD),
-  FreeKind.none => const Color(0xFF8A8F98),
+  FreeKind.none => const Color(0xFFFFD600),
 };
+
+/// شفافية خلفية سطره: الأصفر فاتح بطبعه فيُقوّى ليتميّز.
+double freeKindRowAlpha(FreeKind kind) => kind == FreeKind.none ? 0.32 : 0.12;
+
+/// اسم (أو وصف) بلون نوع المجاني. الأصفر لا يُقرأ نصاً على خلفية فاتحة، فيُكتب النص داكناً فوق
+/// خلفية صفراء؛ وبقية الألوان تلوّن النص نفسه.
+class FreeKindText extends StatelessWidget {
+  const FreeKindText(
+    this.text, {
+    required this.kind,
+    this.style,
+    this.maxLines,
+    super.key,
+  });
+
+  /// لون النص فوق الخلفية الصفراء (في الوضعين الفاتح والداكن).
+  static const Color onYellow = Color(0xFF1E2433);
+
+  final String text;
+  final FreeKind? kind;
+  final TextStyle? style;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = this.kind;
+    final yellow = kind == FreeKind.none;
+    final color = kind == null
+        ? style?.color
+        : yellow
+        ? onYellow
+        : freeKindColor(kind);
+    final label = Text(
+      text,
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      style: (style ?? const TextStyle()).copyWith(
+        color: color,
+        decorationColor: color,
+      ),
+    );
+    if (!yellow) return label;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: freeKindColor(FreeKind.none),
+        borderRadius: BorderRadius.circular(ClayRadius.sm),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        child: label,
+      ),
+    );
+  }
+}
 
 /// هل تُعدَّل خانات هذه الحصة؟ كل حصة غير ملغاة، ماضية أو قادمة ([today] للتوافق).
 bool gridSessionEditable(SessionRow s, String today) =>
@@ -626,15 +681,15 @@ class _GridRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: Text(
+        child: FreeKindText(
           student.leftGroup ? '${student.name} (غادر)' : student.name,
+          kind: student.leftGroup ? null : free,
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
           style: text.bodyMedium!.copyWith(
-            color: student.leftGroup ? p.textMuted : freeColor ?? p.text,
+            color: student.leftGroup ? p.textMuted : p.text,
             fontWeight: freeColor == null ? null : FontWeight.w600,
             decoration: onStudentTap == null ? null : TextDecoration.underline,
-            decorationColor: freeColor ?? p.textMuted,
+            decorationColor: p.textMuted,
           ),
         ),
       ),
@@ -649,7 +704,9 @@ class _GridRow extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: freeColor?.withValues(alpha: 0.12),
+        color: free == null
+            ? null
+            : freeColor!.withValues(alpha: freeKindRowAlpha(free)),
         border: Border(
           bottom: BorderSide(color: p.outline.withValues(alpha: 0.4)),
         ),
@@ -826,17 +883,21 @@ class _Legend extends StatelessWidget {
                 vertical: 2,
               ),
               decoration: BoxDecoration(
-                color: freeKindColor(kind).withValues(alpha: 0.16),
+                color: freeKindColor(kind)
+                    .withValues(alpha: kind == FreeKind.none ? 1 : 0.16),
                 borderRadius: BorderRadius.circular(ClayRadius.sm),
               ),
               child: Text(
                 'سطر ${switch (kind) {
                   FreeKind.school => 'برتقالي',
                   FreeKind.teacher => 'بنفسجي',
-                  FreeKind.none => 'رمادي',
+                  FreeKind.none => 'أصفر',
                 }}: ${kind.label}',
-                style: Theme.of(context).textTheme.labelMedium!
-                    .copyWith(color: freeKindColor(kind)),
+                style: Theme.of(context).textTheme.labelMedium!.copyWith(
+                  color: kind == FreeKind.none
+                      ? FreeKindText.onYellow
+                      : freeKindColor(kind),
+                ),
               ),
             ),
       ],
