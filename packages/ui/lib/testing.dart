@@ -184,23 +184,49 @@ class FakeQrSource implements QrCodeSource {
   bool started = false;
   bool disposed = false;
 
+  final Completer<void> _attached = Completer<void>();
+
   void emit(String code) => _controller.add(code);
 
   @override
   Stream<String> get codes => _controller.stream;
 
   @override
-  Widget buildPreview(BuildContext context) =>
-      const ColoredBox(color: Colors.black, child: SizedBox.expand());
+  Widget buildPreview(BuildContext context) => _FakePreview(_attached);
 
+  /// كالكاميرا الحقيقية (`mobile_scanner`): لا تبدأ إلا بعد أن تُبنى معاينتها على الشاشة.
   @override
-  Future<void> start() async => started = true;
+  Future<void> start() async {
+    await _attached.future.timeout(const Duration(milliseconds: 500));
+    started = true;
+  }
 
   @override
   Future<void> dispose() async {
     disposed = true;
     await _controller.close();
   }
+}
+
+class _FakePreview extends StatefulWidget {
+  const _FakePreview(this.attached);
+
+  final Completer<void> attached;
+
+  @override
+  State<_FakePreview> createState() => _FakePreviewState();
+}
+
+class _FakePreviewState extends State<_FakePreview> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.attached.isCompleted) widget.attached.complete();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Colors.black, child: SizedBox.expand());
 }
 
 /// تغذية راجعة وهمية تسجّل ما نُفّذ منها.

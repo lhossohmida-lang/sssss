@@ -84,17 +84,26 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
   Future<void> _start() async {
     await _loadIndex();
     await _startCamera();
-    if (mounted) setState(() => _ready = true);
   }
 
   Future<void> _startCamera() async {
     final factory = ref.read(qrCameraFactoryProvider);
-    if (_disposed || factory == null) return;
+    if (_disposed) return;
+    if (factory == null) {
+      if (mounted) setState(() => _ready = true);
+      return;
+    }
     final source = factory();
     _source = source;
     _subscription = source.codes.listen(_enqueue);
-    await source.start();
-    if (mounted) setState(() {});
+    // المعاينة تُبنى قبل التشغيل: الكاميرا (mobile_scanner) ترفض البدء ما لم تكن معاينتها على
+    // الشاشة، فكانت الشاشة تبقى في «جارٍ التحميل» ولا تعمل الكاميرا (R32).
+    if (mounted) setState(() => _ready = true);
+    try {
+      await source.start();
+    } on Object {
+      // المعاينة نفسها تعرض سبب التعذّر (صلاحية مرفوضة أو كاميرا مشغولة)، وتبقى بقية الشاشة تعمل.
+    }
   }
 
   /// يحرّر الكاميرا (ماسح الهاتف الأصلي يحتاجها).
