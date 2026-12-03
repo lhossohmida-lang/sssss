@@ -48,9 +48,9 @@ def script(role: str, account: str) -> str:
     views = VIEWS.get(role, {})
     lines = [
         "begin read only;",
-        "select set_config('request.jwt.claims', json_build_object('sub', '"
+        "select null from (select set_config('request.jwt.claims', json_build_object('sub', '"
         + account
-        + "', 'role', 'authenticated')::text, true);",
+        + "', 'role', 'authenticated')::text, true)) t;",
         "set local role authenticated;",
         "select 'who|' || coalesce(app.role(), 'NULL') || '|entity=' || (app.entity_id() is not null);",
     ]

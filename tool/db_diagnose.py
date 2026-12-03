@@ -60,6 +60,37 @@ CHECKS = {
     "groups_teacher_missing":
         "select count(*) from public.groups g where g.deleted_at is null and not exists ("
         "select 1 from public.teachers t where t.id = g.teacher_id and t.deleted_at is null)",
+    "auth_email_mismatch_by_role":
+        "select coalesce(string_agg(role || '=' || n, ' '), '0') from ("
+        "select a.role, count(*) n from public.user_accounts a join auth.users u on u.id::text = a.id "
+        "where a.deleted_at is null and lower(coalesce(u.email, '')) <> lower(coalesce(a.email, '')) "
+        "group by a.role) t",
+    "auth_unconfirmed_by_role":
+        "select coalesce(string_agg(role || '=' || n, ' '), '0') from ("
+        "select a.role, count(*) n from public.user_accounts a join auth.users u on u.id::text = a.id "
+        "where a.deleted_at is null and u.email_confirmed_at is null group by a.role) t",
+    "auth_banned_by_role":
+        "select coalesce(string_agg(role || '=' || n, ' '), '0') from ("
+        "select a.role, count(*) n from public.user_accounts a join auth.users u on u.id::text = a.id "
+        "where a.deleted_at is null and u.banned_until > now() group by a.role) t",
+    "auth_never_signed_in_by_role":
+        "select coalesce(string_agg(role || '=' || n, ' '), '0') from ("
+        "select a.role, count(*) n from public.user_accounts a join auth.users u on u.id::text = a.id "
+        "where a.deleted_at is null and u.last_sign_in_at is null group by a.role) t",
+    "auth_signed_in_last_7d_by_role":
+        "select coalesce(string_agg(role || '=' || n, ' '), '0') from ("
+        "select a.role, count(*) n from public.user_accounts a join auth.users u on u.id::text = a.id "
+        "where a.deleted_at is null and u.last_sign_in_at > now() - interval '7 days' group by a.role) t",
+    "worker_accounts_worker_deleted":
+        "select count(*) from public.user_accounts a join public.workers w on w.id = a.entity_id "
+        "where a.role = 'worker' and a.deleted_at is null and w.deleted_at is not null",
+    "deleted_accounts_by_role":
+        "select coalesce(string_agg(role || '=' || n, ' '), '0') from ("
+        "select role, count(*) n from public.user_accounts where deleted_at is not null group by role) t",
+    "worker_email_domains":
+        "select coalesce(string_agg(d || '=' || n, ' '), '-') from ("
+        "select split_part(a.email, '@', 2) d, count(*) n from public.user_accounts a "
+        "where a.role in ('worker', 'owner') and a.deleted_at is null group by 1) t",
     "migrations":
         "select coalesce(string_agg(version, ',' order by version), '-') "
         "from supabase_migrations.schema_migrations",
