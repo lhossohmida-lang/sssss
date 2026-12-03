@@ -1,0 +1,55 @@
+name: directory-staff-sync
+
+# يسجّل أرقام طاقم المدرسة (المالك والعمال) في دليل المدارس (tool/directory_staff_sync.py) ليدخلوا من تطبيق الإدارة
+# بأرقامهم. يقرأ الأرقام من قاعدة المدرسة بكلمة سرها، ويُجلب مفتاح الدليل السرّي برمز Supabase الذي يصل إلى مشروع
+# الدليل، فلا يحتاج وصول الرمز إلى مشروع المدرسة. يعمل كل ساعة (لعمال يُضافون لاحقاً) وعند تغيّر الأداة أو
+# supabase/DIRECTORY_SYNC، أو يدوياً. لا يطبع أرقاماً ولا مفاتيح: النتيجة تعليق directory-staff-sync بالأعداد.
+on:
+  push:
+    paths:
+      - supabase/DIRECTORY_SYNC
+      - tool/directory_staff_sync.py
+      - .github/workflows/directory-staff-sync.yml
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      school:
+        description: اسم المدرسة (اسم الـEnvironment)
+        required: true
+        default: demo
+
+permissions:
+  contents: read
+
+concurrency:
+  group: directory-staff-sync-${{ inputs.school || 'demo' }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.school || 'demo' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Register the staff phones in the directory
+        shell: bash
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
+          DB_REGION: ${{ vars.DB_REGION }}
+          DB_POOLER_HOSTS: ${{ vars.DB_POOLER_HOSTS }}
+          DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+          DIRECTORY_ANON_KEY: ${{ vars.DIRECTORY_ANON_KEY }}
+          DIRECTORY_SERVICE_KEY: ${{ secrets.DIRECTORY_SERVICE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SCHOOL_SLUG: ${{ inputs.school || 'demo' }}
+          SCHOOL_NAME: ${{ vars.SCHOOL_NAME }}
+          SCHOOL_LISTED: ${{ vars.SCHOOL_LISTED }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          OWNER_PHONE: ${{ vars.OWNER_PHONE || secrets.OWNER_PHONE }}
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          python3 tool/directory_staff_sync.py
