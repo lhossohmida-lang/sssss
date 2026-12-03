@@ -5,6 +5,7 @@ import '../data/local/sync_writer.dart';
 import 'account_service.dart';
 import 'catalog_service.dart';
 import 'enums.dart';
+import 'person_names.dart';
 import 'phone.dart';
 import 'qr_code.dart';
 
@@ -89,13 +90,17 @@ class TeacherService {
     if (trimmed.isEmpty) errors[fieldName] = 'أدخل اسم الأستاذ';
     final rateError = _rateError(ratePerStudent);
     if (rateError != null) errors[fieldRate] = rateError;
+    if (trimmed.isNotEmpty) {
+      final taken = await PersonNames.problem(db, trimmed);
+      if (taken != null) errors[fieldName] = taken;
+    }
     String email = '';
     try {
       email = AccountService.emailFor(phone);
     } on ValidationException catch (e) {
       errors.addAll(e.errors);
     }
-    if (errors.isEmpty && await accounts.findByEmail(email) != null) {
+    if (email.isNotEmpty && await accounts.findByEmail(email) != null) {
       errors[fieldPhone] = 'رقم الهاتف مستعمل في حساب آخر';
     }
     if (errors.isNotEmpty) throw ValidationException(errors);
@@ -149,6 +154,10 @@ class TeacherService {
     }
     final rateError = _rateError(ratePerStudent);
     if (rateError != null) errors[fieldRate] = rateError;
+    if (trimmed.isNotEmpty) {
+      final taken = await PersonNames.problem(db, trimmed, personId: id);
+      if (taken != null) errors[fieldName] = taken;
+    }
     if (errors.isNotEmpty) throw ValidationException(errors);
 
     return db.transaction(() async {

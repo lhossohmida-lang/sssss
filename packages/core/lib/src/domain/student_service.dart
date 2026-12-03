@@ -6,6 +6,7 @@ import 'catalog_service.dart';
 import 'dues_service.dart';
 import 'enums.dart';
 import 'group_sql.dart';
+import 'person_names.dart';
 import 'pricing.dart';
 
 /// مجموعة ينتسب إليها التلميذ، مع حضوره فيها وما بقي عليه.
@@ -270,6 +271,14 @@ class StudentService {
     final errors = <String, String>{};
     if (firstName.trim().isEmpty) errors[fieldFirstName] = 'أدخل الاسم';
     if (lastName.trim().isEmpty) errors[fieldLastName] = 'أدخل اللقب';
+    if (errors.isEmpty) {
+      final taken = await PersonNames.problem(
+        db,
+        '$firstName $lastName',
+        personId: studentId,
+      );
+      if (taken != null) errors[fieldFirstName] = taken;
+    }
     if (usesTransport) {
       if (transportPrice <= 0) {
         errors[fieldTransport] = 'أدخل سعر النقل الشهري';

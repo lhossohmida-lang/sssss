@@ -8,6 +8,7 @@ import 'dues_service.dart';
 import 'enrolment_service.dart';
 import 'enums.dart';
 import 'group_price.dart';
+import 'person_names.dart';
 import 'phone.dart';
 import 'pricing.dart';
 import 'qr_code.dart';
@@ -136,6 +137,14 @@ class RegistrationService {
     final errors = <String, String>{};
     if (r.firstName.trim().isEmpty) errors[fieldFirstName] = 'أدخل الاسم';
     if (r.lastName.trim().isEmpty) errors[fieldLastName] = 'أدخل اللقب';
+    if (!errors.containsKey(fieldFirstName) &&
+        !errors.containsKey(fieldLastName)) {
+      final taken = await PersonNames.problem(
+        db,
+        '${r.firstName} ${r.lastName}',
+      );
+      if (taken != null) errors[fieldFirstName] = taken;
+    }
     if (r.parentName.trim().isEmpty) {
       errors[fieldParentName] = 'أدخل اسم الوليّ';
     }
@@ -198,18 +207,6 @@ class RegistrationService {
     }
     if (errors.isEmpty) {
       final phone = PhoneNumbers.normalize(r.parentPhone);
-      final twin =
-          await (db.select(db.students)..where(
-                (s) =>
-                    s.firstName.equals(r.firstName.trim()) &
-                    s.lastName.equals(r.lastName.trim()) &
-                    s.parentPhone.equals(phone) &
-                    s.deletedAt.isNull(),
-              ))
-              .get();
-      if (twin.isNotEmpty) {
-        errors[fieldFirstName] = 'هذا التلميذ مسجَّل من قبل لنفس الوليّ';
-      }
       // هاتف مستعمل لحساب أستاذ أو عامل لا يصلح لحساب وليّ.
       final account = await accounts.findByEmail(
         AccountService.emailFor(phone),

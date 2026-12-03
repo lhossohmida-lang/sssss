@@ -178,6 +178,12 @@ class FakeDirectorySource implements DirectorySource {
 
 /// مصدر رموز وهمي: يُدفع إليه الرمز بـ [emit] كأنه مُسح بالكاميرا.
 class FakeQrSource implements QrCodeSource {
+  FakeQrSource({this.requiresPreview = false});
+
+  /// كالكاميرا الحقيقية (`mobile_scanner`): لا تبدأ إلا بعد أن تُبنى معاينتها على الشاشة. قارئ
+  /// الحاسوب لا معاينة له.
+  final bool requiresPreview;
+
   final StreamController<String> _controller =
       StreamController<String>.broadcast();
 
@@ -194,10 +200,11 @@ class FakeQrSource implements QrCodeSource {
   @override
   Widget buildPreview(BuildContext context) => _FakePreview(_attached);
 
-  /// كالكاميرا الحقيقية (`mobile_scanner`): لا تبدأ إلا بعد أن تُبنى معاينتها على الشاشة.
   @override
   Future<void> start() async {
-    await _attached.future.timeout(const Duration(milliseconds: 500));
+    if (requiresPreview) {
+      await _attached.future.timeout(const Duration(milliseconds: 500));
+    }
     started = true;
   }
 

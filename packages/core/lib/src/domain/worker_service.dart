@@ -7,6 +7,7 @@ import 'account_service.dart';
 import 'catalog_service.dart';
 import 'enums.dart';
 import 'money.dart';
+import 'person_names.dart';
 import 'phone.dart';
 import 'qr_code.dart';
 
@@ -103,13 +104,15 @@ class WorkerService {
       startMinutes: startMinutes,
       endMinutes: endMinutes,
     );
+    final taken = await PersonNames.problem(db, name);
+    if (taken != null) errors[fieldName] = taken;
     String email = '';
     try {
       email = AccountService.emailFor(phone);
     } on ValidationException catch (e) {
       errors.addAll(e.errors);
     }
-    if (errors.isEmpty && await accounts.findByEmail(email) != null) {
+    if (email.isNotEmpty && await accounts.findByEmail(email) != null) {
       errors[fieldPhone] = 'رقم الهاتف مستعمل في حساب آخر';
     }
     if (errors.isNotEmpty) throw ValidationException(errors);
@@ -169,6 +172,8 @@ class WorkerService {
     if (!PhoneNumbers.isValid(phone)) {
       errors[fieldPhone] = 'رقم الهاتف يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';
     }
+    final taken = await PersonNames.problem(db, name, personId: id);
+    if (taken != null) errors[fieldName] = taken;
     if (errors.isNotEmpty) throw ValidationException(errors);
 
     final trimmed = name.trim();

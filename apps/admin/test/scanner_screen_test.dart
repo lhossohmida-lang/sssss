@@ -136,7 +136,7 @@ openScanner(
   SystemBarcodeScanner? system,
   List<FakeQrSource>? cameras,
 }) async {
-  final source = camera ? FakeQrSource() : null;
+  final source = camera ? FakeQrSource(requiresPreview: true) : null;
   final feedback = RecordingScanFeedback();
   final runtime = await bootApp(
     tester,
@@ -156,7 +156,7 @@ openScanner(
         ? null
         : () {
             if (cameras == null) return source;
-            final fresh = FakeQrSource();
+            final fresh = FakeQrSource(requiresPreview: true);
             cameras.add(fresh);
             return fresh;
           },

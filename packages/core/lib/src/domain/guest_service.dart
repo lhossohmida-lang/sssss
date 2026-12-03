@@ -7,6 +7,7 @@ import 'contact_service.dart';
 import 'enums.dart';
 import 'money.dart';
 import 'payment_service.dart';
+import 'person_names.dart';
 import 'phone.dart';
 import 'qr_code.dart';
 
@@ -182,6 +183,10 @@ class GuestService {
     final errors = <String, String>{};
     final trimmed = name.trim();
     if (trimmed.isEmpty) errors[fieldName] = 'أدخل اسم التلميذ';
+    if (trimmed.isNotEmpty) {
+      final taken = await PersonNames.problem(db, trimmed);
+      if (taken != null) errors[fieldName] = taken;
+    }
     final cleanPhone = phone.trim();
     if (cleanPhone.isNotEmpty && !PhoneNumbers.isValid(cleanPhone)) {
       errors[fieldPhone] = 'رقم الهاتف يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';

@@ -127,6 +127,35 @@ void main() {
       );
     });
 
+    test(
+      'الاسم لا يتكرر ولو اختلفت كتابته، ويبقى تعديل صاحبه ممكناً (R30)',
+      () async {
+        final first = await addDefault();
+        expect(
+          await PersonNames.takenBy(env.db, '  ${first.worker.name}  '),
+          'عامل',
+        );
+        expect(
+          await PersonNames.problem(
+            env.db,
+            first.worker.name,
+            personId: first.worker.id,
+          ),
+          isNull,
+        );
+        await expectLater(
+          addDefault(),
+          throwsA(
+            isA<ValidationException>().having(
+              (e) => e.errors[WorkerService.fieldName],
+              'name',
+              contains(PersonNames.takenMessage),
+            ),
+          ),
+        );
+      },
+    );
+
     test('هاتف مستعمل في حساب آخر مرفوض', () async {
       await addDefault();
       await expectLater(

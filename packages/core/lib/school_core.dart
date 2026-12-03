@@ -75,6 +75,7 @@ export 'src/domain/payout_queries.dart';
 export 'src/domain/payout_service.dart';
 export 'src/domain/pdf_text.dart';
 export 'src/domain/people_directory.dart';
+export 'src/domain/person_names.dart';
 export 'src/domain/phone.dart';
 export 'src/domain/photo_processor.dart';
 export 'src/domain/photo_service.dart';
