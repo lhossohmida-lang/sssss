@@ -1,0 +1,44 @@
+name: supabase-diagnose
+
+# فحص قراءة فقط لقاعدة مدرسة (tool/db_diagnose.py): أعداد الجداول وآخر مزامنة وسلامة حسابات الدخول، دون
+# أسماء أو هواتف أو معرّفات. يعمل عند تغيّر supabase/DIAGNOSE أو الأداة، أو يدوياً. النتيجة في تعليق
+# supabase-diagnose العام.
+on:
+  push:
+    paths:
+      - supabase/DIAGNOSE
+      - tool/db_diagnose.py
+      - .github/workflows/supabase-diagnose.yml
+  workflow_dispatch:
+    inputs:
+      school:
+        description: اسم المدرسة (اسم الـEnvironment)
+        required: true
+        default: demo
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.school || 'demo' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read-only database diagnosis
+        shell: bash
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
+          DB_REGION: ${{ vars.DB_REGION }}
+          DB_POOLER_HOSTS: ${{ vars.DB_POOLER_HOSTS }}
+        run: |
+          set +e
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          python3 tool/db_diagnose.py > diagnose.log 2>&1
+          status=$?
+          cat diagnose.log
+          body=$(sed ':a;N;$!ba;s/\n/%0A/g' diagnose.log)
+          echo "::notice title=supabase-diagnose::${body}"
+          exit "$status"
