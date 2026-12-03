@@ -264,14 +264,25 @@ class SyncEngine {
   // ---------------------------------------------------------------------------
 
   /// يسحب ما تغيّر على الخادم لكل الجداول.
+  ///
+  /// الخادم هو المرجع، وصلاحياته (RLS) تُظهر لكل حساب جزءاً من البيانات: يرى الأستاذ مواد الأساتذة
+  /// كلهم ولا يرى إلا نفسه منهم، ويرى الوليّ انتسابات أبنائه دون بقية الأفواج. فلا تُفرض روابط القاعدة
+  /// المحلية (foreign keys) على ما يُسحب، وإلا رفضت صفاً يشير إلى ما لا يراه الحساب ووقف السحب كله عنده
+  /// (فلا تصل الأفواج والحصص والحضور إلى تطبيقي الأستاذ والوليّ). تبقى مفروضة على الكتابة المحلية.
   Future<SyncReport> pullAll() async {
     var pulled = 0;
+    await db.customStatement('PRAGMA foreign_keys = OFF');
     try {
       for (final table in tables) {
         pulled += await _pullTable(table);
       }
     } on RemoteException catch (e) {
       return SyncReport(pulled: pulled, error: e.message);
+    } on Object catch (e) {
+      // خطأ محلي (قاعدة الجهاز): يُبلَّغ كخطأ جولة لا ينهار به التطبيق، وتُعاد الجولة لاحقاً.
+      return SyncReport(pulled: pulled, error: '$e');
+    } finally {
+      await db.customStatement('PRAGMA foreign_keys = ON');
     }
     return SyncReport(pulled: pulled);
   }

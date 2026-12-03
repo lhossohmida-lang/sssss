@@ -505,6 +505,72 @@ void main() {
     });
   });
 
+  group('صلاحيات الخادم تُظهر جزءاً من البيانات', () {
+    test('صف يشير إلى ما لا يراه الحساب لا يوقف السحب (أستاذ ووليّ)', () async {
+      // الإدارة: مادة وأستاذان ومواد الأستاذين وفوج وحصة.
+      await a.subject();
+      await a.teacher();
+      await a.teacher(id: 't2');
+      for (final teacher in ['t1', 't2']) {
+        await a.db
+            .into(a.db.teacherSubjects)
+            .insert(
+              TeacherSubjectsCompanion.insert(
+                teacherId: teacher,
+                subjectId: 'sub',
+                updatedAt: 1,
+              ),
+            );
+      }
+      await a.group();
+      await a.db
+          .into(a.db.sessions)
+          .insert(
+            SessionsCompanion.insert(
+              id: 'se1',
+              createdAt: 1,
+              updatedAt: 1,
+              groupId: 'g1',
+              cycleNumber: 1,
+              date: '2026-12-05',
+              startMinutes: 600,
+              endMinutes: 690,
+            ),
+          );
+      for (final table in [
+        'subjects',
+        'teachers',
+        'teacher_subjects',
+        'groups',
+        'sessions',
+      ]) {
+        final rows = await a.db.customSelect('SELECT * FROM "$table"').get();
+        await remote.upsert(table, [for (final r in rows) r.data]);
+      }
+      // الأستاذ t1 لا يرى الأستاذ t2، لكنه يرى مواد كل الأساتذة.
+      remote.views['teachers'] = () =>
+          remote.rows('teachers').where((r) => r['id'] == 't1').toList();
+      final teacher = TestEnv();
+      addTearDown(teacher.close);
+      final report = await engineFor(
+        teacher,
+        role: UserRole.teacher,
+      ).syncOnce();
+      expect(report.error, isNull);
+      expect(await teacher.db.select(teacher.db.groups).get(), hasLength(1));
+      expect(await teacher.db.select(teacher.db.sessions).get(), hasLength(1));
+      expect(
+        await teacher.db.select(teacher.db.teacherSubjects).get(),
+        hasLength(2),
+      );
+      // الروابط تبقى مفروضة على الكتابة المحلية بعد السحب.
+      final fk = await teacher.db
+          .customSelect('PRAGMA foreign_keys')
+          .getSingle();
+      expect(fk.data.values.single, 1);
+    });
+  });
+
   group('ملف المزامنة لكل دور', () {
     test('كل الجداول المزامَنة مذكورة مرة واحدة ودون الجداول المحلية', () {
       final names = SyncProfile.tableNames;

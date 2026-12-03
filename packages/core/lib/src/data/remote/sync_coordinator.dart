@@ -106,11 +106,21 @@ class SyncCoordinator {
         )
         .listen((_) => requestSync());
     _remoteChanges = realtime?.changes().listen(
-      (change) => engine.applyRemoteChange(change.table, change.row),
+      (change) => unawaited(_applyLive(change)),
       onError: (Object _) => requestSync(),
     );
     _periodic = Timer.periodic(interval, (_) => requestSync());
     requestSync();
+  }
+
+  /// تغيير لحظي من الخادم. إن رفضته قاعدة الجهاز (صف يشير إلى ما لم يُسحب بعد) يُترك للسحب التالي
+  /// الذي لا يفرض الروابط، فلا ينهار التطبيق.
+  Future<void> _applyLive(RemoteChange change) async {
+    try {
+      await engine.applyRemoteChange(change.table, change.row);
+    } on Object catch (_) {
+      requestSync();
+    }
   }
 
   /// يطلب جولة مزامنة قريبة (تُجمَّع الطلبات المتتالية في جولة واحدة).
@@ -143,7 +153,13 @@ class SyncCoordinator {
           lastSuccessAt: _current.lastSuccessAt,
         ),
       );
-      final report = await engine.syncOnce();
+      SyncReport report;
+      try {
+        report = await engine.syncOnce();
+      } on Object catch (e) {
+        // لا تنهار الجولة بخطأ غير متوقَّع: تُعرض كتعذّر مؤقت وتُعاد.
+        report = SyncReport(pending: _current.pending, error: '$e');
+      }
       final rejected = await engine.rejectedCount();
       if (report.error != null) {
         _emit(
