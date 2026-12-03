@@ -8,6 +8,7 @@ on:
     paths:
       - supabase/DIAGNOSE
       - tool/db_diagnose.py
+      - tool/db_diagnose_roles.py
       - .github/workflows/supabase-diagnose.yml
   workflow_dispatch:
     inputs:
@@ -38,6 +39,7 @@ jobs:
           command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
           python3 tool/db_diagnose.py > diagnose.log 2>&1
           status=$?
+          python3 tool/db_diagnose_roles.py >> diagnose.log 2>&1
           cat diagnose.log
           body=$(sed ':a;N;$!ba;s/\n/%0A/g' diagnose.log)
           echo "::notice title=supabase-diagnose::${body}"
