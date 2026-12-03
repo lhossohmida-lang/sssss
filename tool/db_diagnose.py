@@ -89,12 +89,14 @@ def main() -> int:
         print("diagnose: missing SUPABASE_PROJECT_REF or SUPABASE_DB_PASSWORD")
         return 2
     env = None
-    for host in pooler_hosts(os.environ.get("DB_REGION", "eu-west-1"),
-                             os.environ.get("DB_POOLER_HOSTS", "")):
+    for host in pooler_hosts(os.environ.get("DB_REGION") or "eu-west-1",
+                             os.environ.get("DB_POOLER_HOSTS") or ""):
         candidate = connection_env(host, ref, password)
-        if psql(candidate, "-c", "select 1").returncode == 0:
+        probe = psql(candidate, "-c", "select 1")
+        if probe.returncode == 0:
             env = candidate
             break
+        print(f"cannot connect: {probe.stderr.strip()[:160]}")
     if env is None:
         print("diagnose: could not connect")
         return 3
