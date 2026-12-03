@@ -84,7 +84,9 @@ class TeacherBalanceCard extends ConsumerWidget {
                     '${g.account.balance < 0 ? 'عليه' : 'له'} '
                     '${Money.format(g.account.balance.abs())}',
                     style: text.bodySmall!.copyWith(
-                      color: g.account.balance < 0 ? p.status.danger : p.textMuted,
+                      color: g.account.balance < 0
+                          ? p.status.danger
+                          : p.textMuted,
                     ),
                   ),
                 ],
