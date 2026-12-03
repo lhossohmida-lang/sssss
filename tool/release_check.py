@@ -8,8 +8,10 @@
 وملفات iPhone (.ipa) لا يقرؤها المحدّث لكنها جزء من الإصدار فتُفحص كذلك.
 
 الاستعمال: python3 tool/release_check.py <وسم الإصدار>
+          python3 tool/release_check.py --missing <مجلد>  (يطبع الملفات التي لم تُبنَ مفصولة بفواصل)
 المدخلات من البيئة: GITHUB_REPOSITORY (المالك/المستودع)، وGITHUB_TOKEN (اختياري)، وGITHUB_API_URL (الافتراضي
-https://api.github.com)، وRELEASE_CHECK_ATTEMPTS (الافتراضي 6) وRELEASE_CHECK_DELAY بالثواني (الافتراضي 10).
+https://api.github.com)، وRELEASE_CHECK_ATTEMPTS (الافتراضي 6) وRELEASE_CHECK_DELAY بالثواني (الافتراضي 10)،
+وRELEASE_CHECK_MISSING_OK (ملفات لم تُبنَ فلا يُشترط وجودها).
 لا يُطبع الرمز أبداً.
 """
 
@@ -51,7 +53,12 @@ def fetch(url: str, token: str = "") -> tuple[int, Any]:
         return 0, None
 
 
-def problems(release: Any, repo: str, tag: str) -> list[str]:
+def not_built(directory: str) -> list[str]:
+    """الملفات المتوقعة التي لم يُنتجها البناء في [directory]."""
+    return [n for n in EXPECTED if not os.path.isfile(os.path.join(directory, n))]
+
+
+def problems(release: Any, repo: str, tag: str, missing_ok: frozenset[str] = frozenset()) -> list[str]:
     """أسباب عدم صلاحية الإصدار للتحديث التلقائي (فارغة إن سلم)."""
     if not isinstance(release, dict):
         return ["الإصدار غير موجود أو تعذّرت قراءته"]
@@ -63,7 +70,8 @@ def problems(release: Any, repo: str, tag: str) -> list[str]:
     for name in EXPECTED:
         asset = assets.get(name)
         if asset is None:
-            found.append(f"{name}: غير موجود")
+            if name not in missing_ok:
+                found.append(f"{name}: غير موجود")
             continue
         if asset.get("state") != "uploaded":
             found.append(f"{name}: لم يكتمل رفعه")
@@ -87,6 +95,13 @@ def main(
     environ = dict(os.environ) if environ is None else environ
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    if len(argv) == 3 and argv[1] == "--missing":
+        missing = not_built(argv[2])
+        if len(missing) == len(EXPECTED):
+            print("::error title=release-check::لم يُبنَ أي ملف", file=sys.stderr)
+            return 1
+        print(",".join(missing))
+        return 0
     if len(argv) != 2 or not argv[1].strip():
         print("الاستعمال: release_check.py <وسم الإصدار>", file=sys.stderr)
         return 2
@@ -99,11 +114,12 @@ def main(
     token = environ.get("GITHUB_TOKEN", "")
     attempts = max(1, int(environ.get("RELEASE_CHECK_ATTEMPTS", "6")))
     delay = float(environ.get("RELEASE_CHECK_DELAY", "10"))
+    missing_ok = frozenset(n for n in environ.get("RELEASE_CHECK_MISSING_OK", "").split(",") if n)
     found: list[str] = []
     release: Any = None
     for attempt in range(1, attempts + 1):
         status, release = fetch(f"{api}/repos/{repo}/releases/tags/{tag}", token)
-        found = [f"الواجهة ردّت {status}"] if status != 200 else problems(release, repo, tag)
+        found = [f"الواجهة ردّت {status}"] if status != 200 else problems(release, repo, tag, missing_ok)
         if not found:
             break
         if attempt < attempts:
@@ -112,10 +128,10 @@ def main(
         message = " | ".join(found).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
         print(f"::error title=release-check::{message}")
         return 1
-    for asset in release["assets"]:
-        if asset["name"] in EXPECTED:
-            print(f"{asset['name']} {asset['size']} bytes {asset['digest'][:19]}…")
-    print(f"::notice title=release-check::ok tag={tag} assets={len(EXPECTED)}")
+    present = [a for a in release["assets"] if a["name"] in EXPECTED]
+    for asset in present:
+        print(f"{asset['name']} {asset['size']} bytes {asset['digest'][:19]}…")
+    print(f"::notice title=release-check::ok tag={tag} assets={len(present)}")
     return 0
 
 

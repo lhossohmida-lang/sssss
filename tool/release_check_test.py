@@ -1,6 +1,7 @@
 """اختبارات release_check.py على خادم وهمي محلي لواجهة GitHub."""
 
 import contextlib
+import tempfile
 import io
 import json
 import os
@@ -114,6 +115,28 @@ class ReleaseCheck(unittest.TestCase):
         code, out = self.run_main(attempts="1")
         self.assertEqual(code, 1)
         self.assertIn("school-admin-setup.exe: غير موجود", out)
+
+    def test_a_file_that_was_not_built_is_tolerated_only_when_declared(self):
+        release = good_release(assets=[asset(n) for n in rc.EXPECTED if n != "school-student.ipa"])
+        self.api.responses = [(200, release)]
+        code, out = self.run_main(attempts="1", RELEASE_CHECK_MISSING_OK="school-student.ipa")
+        self.assertEqual(code, 0, out)
+        self.assertIn("assets=7", out)
+        code, out = self.run_main(attempts="1", RELEASE_CHECK_MISSING_OK="school-admin.ipa")
+        self.assertEqual(code, 1)
+        self.assertIn("school-student.ipa: غير موجود", out)
+
+    def test_missing_mode_lists_what_the_build_did_not_produce(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(rc.main(["release_check.py", "--missing", folder], {}), 1)
+            for name in rc.EXPECTED[:-1]:
+                open(os.path.join(folder, name), "wb").close()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(rc.main(["release_check.py", "--missing", folder], {}), 0)
+            self.assertEqual(out.getvalue().strip(), rc.EXPECTED[-1])
 
     def test_stray_files_such_as_smoke_screenshots_are_rejected(self):
         release = good_release(assets=[asset(n) for n in rc.EXPECTED] + [asset("admin.png"), asset("summary.json")])

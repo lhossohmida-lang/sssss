@@ -260,7 +260,9 @@ jobs:
   # لا يُنشر علناً إلا البناء العام؛ بناء مدرسة خاص يبقى أرتيفاكتاً.
   release:
     needs: [android, windows, smoke, ios]
-    if: ${{ !inputs.school }}
+    # فشل بناءِ منصةٍ (أو عدم توفر جهاز Mac) لا يمنع النشر: يُنشر ما بُني، والمحدّث يأخذ لكل ملف أحدث إصدار يحويه.
+    # ويبقى فشل اختبار الدخان (تطبيق ينهار عند البدء) مانعاً.
+    if: ${{ !cancelled() && !inputs.school && needs.smoke.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -275,6 +277,7 @@ jobs:
           path: dist
           merge-multiple: true
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: windows-admin
           path: dist
@@ -283,6 +286,12 @@ jobs:
           pattern: ipa-*
           path: dist
           merge-multiple: true
+      - name: List the files that were not built
+        id: built
+        run: |
+          missing=$(python3 tool/release_check.py --missing dist)
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
+          if [ -n "$missing" ]; then echo "::warning title=release-missing::$missing"; fi
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -316,4 +325,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_CHECK_MISSING_OK: ${{ steps.built.outputs.missing }}
         run: python3 tool/release_check.py "$TAG"
