@@ -337,11 +337,16 @@ class AttendanceService {
     AttendanceStatus status,
   ) => _write(session, studentId, status);
 
-  /// يمسح تسجيل التلميذ في حصة لم تُغلق (تراجعاً عن خطأ).
-  Future<void> clear({required String sessionId, required String studentId}) {
+  /// يمسح تسجيل التلميذ في حصة (تراجعاً عن خطأ). الحصة المغلقة تُمسح فقط مع [allowClosed]
+  /// (للإدارة، R26).
+  Future<void> clear({
+    required String sessionId,
+    required String studentId,
+    bool allowClosed = false,
+  }) {
     return db.transaction(() async {
       final session = await _openSession(sessionId);
-      if (session.closedAt != null) {
+      if (session.closedAt != null && !allowClosed) {
         throw ValidationException.field(
           'attendance',
           'الحصة مغلقة: غيّر الحالة بدل مسحها',

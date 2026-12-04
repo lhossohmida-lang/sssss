@@ -5,7 +5,7 @@ import 'package:school_core/school_core.dart';
 
 import '../support/fixtures.dart';
 
-/// R5: أشهر الفوج التي لم تبدأ تُعرض بمواعيدها المتوقَّعة، ويُدفع لها مسبقاً، ولا حضور فيها.
+/// R5: أشهر الفوج التي لم تبدأ تُعرض بمواعيدها المتوقَّعة، ويُدفع لها مسبقاً.
 void main() {
   late TestEnv env;
   late CycleService cycles;

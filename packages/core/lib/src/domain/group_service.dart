@@ -904,13 +904,13 @@ class GroupService {
     );
   }
 
-  /// يحذف حصص الدورة الحالية القادمة غير المنعقدة وبلا حضور ثم يعيد
+  /// يحذف الحصص القادمة غير المنعقدة وبلا حضور (من الدورة الحالية وما كُتب بعدها) ثم يعيد
   /// توليدها من الجدول الحالي.
   Future<void> _regenerate(GroupRow group, String today) async {
     final stale = await db
         .customSelect(
           'SELECT s.id FROM sessions s WHERE s.group_id = ? '
-          'AND s.cycle_number = ? AND s.date >= ? AND s.deleted_at IS NULL '
+          'AND s.cycle_number >= ? AND s.date >= ? AND s.deleted_at IS NULL '
           'AND s.closed_at IS NULL AND NOT EXISTS ('
           'SELECT 1 FROM attendance a WHERE a.session_id = s.id '
           'AND a.deleted_at IS NULL)',

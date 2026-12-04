@@ -572,6 +572,14 @@ final StreamProvider<List<GroupItem>> groupsProvider =
       (ref) => ref.watch(groupServiceProvider).watchAll(),
     );
 
+/// دورات الأفواج وحصصها.
+final Provider<CycleService> cycleServiceProvider = Provider<CycleService>((
+  ref,
+) {
+  final runtime = ref.watch(runtimeProvider);
+  return CycleService(runtime.db, runtime.writer);
+});
+
 /// شبكة حضور دورة من دورات مجموعة (الدورة الحالية إن لم تُحدَّد).
 typedef GroupGridKey = ({String groupId, int? cycle});
 

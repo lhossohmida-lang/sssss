@@ -177,6 +177,10 @@ class GroupDetailsScreen extends ConsumerWidget {
     );
     if (choice == null || choice == current || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    // شهر لم يبدأ: حصصه تُكتب عند أول تسجيل فيه (R26).
+    await ref
+        .read(cycleServiceProvider)
+        .materializeThrough(session.groupId, session.cycleNumber);
     if (choice == clearThis) {
       await ref
           .read(attendanceServiceProvider)

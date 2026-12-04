@@ -146,6 +146,60 @@ class CycleService {
     });
   }
 
+  /// يكتب حصص الأشهر القادمة حتى [cycle] بمواعيدها المتوقَّعة، ليُسجَّل الحضور في شهر لم يبدأ
+  /// (R26). تُملأ كل دورة بين الحالية و[cycle] كاملةً فلا يبقى فراغ، وحين تبدأ تجد حصصها جاهزة.
+  /// لا يفعل شيئاً للشهر الحالي وما قبله. لا تُحسب مستحقاتها ولا حق الأستاذ قبل أن تبدأ.
+  Future<void> materializeThrough(String groupId, int cycle) {
+    return db.transaction(() async {
+      final group = await _group(groupId);
+      if (cycle <= group.currentCycleNumber) return;
+      for (var c = group.currentCycleNumber; c <= cycle; c++) {
+        final missing =
+            group.sessionsPerCycle - await countedSessions(groupId, c);
+        if (missing <= 0) continue;
+        final last = await db
+            .customSelect(
+              'SELECT MAX(date) AS d FROM sessions WHERE group_id = ? '
+              'AND deleted_at IS NULL',
+              variables: [Variable<String>(groupId)],
+              readsFrom: {db.sessions},
+            )
+            .getSingle();
+        final lastDate = last.read<String?>('d');
+        final found = await _occurrences(
+          group,
+          lastDate == null
+              ? DateKey.of(DateTime.now())
+              : DateKey.next(lastDate),
+          missing,
+          const {},
+        );
+        for (final occurrence in found) {
+          final stamp = writer.now();
+          await _save(
+            SessionRow(
+              id: StableId.session(
+                groupId,
+                occurrence.date,
+                occurrence.startMinutes,
+              ),
+              createdAt: stamp,
+              updatedAt: stamp,
+              groupId: groupId,
+              cycleNumber: c,
+              date: occurrence.date,
+              startMinutes: occurrence.startMinutes,
+              endMinutes: occurrence.endMinutes,
+              roomId: occurrence.roomId,
+              status: SessionStatus.normal.code,
+            ),
+          );
+        }
+        await renumber(groupId, c);
+      }
+    });
+  }
+
   /// أول [count] حصة من الجدول الأسبوعي ابتداءً من [fromDate] لا حصة قائمة فيها،
   /// بالترتيب الزمني، دون كتابة شيء. حصص [ignore] (معرّفاتها) تُعامَل كأنها
   /// محذوفة، لمعاينة ما سيُبرمج بعد حذفها.

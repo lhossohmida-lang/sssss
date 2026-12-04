@@ -244,7 +244,7 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                           student: r.students[i],
                           editable: editable,
                           canExcuse: widget.canExcuse,
-                          closed: r.closed,
+                          closed: r.closed && !widget.canExcuse,
                           busy: _busy,
                           onMark: (status) => _run(
                             () => service.mark(
@@ -258,6 +258,7 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                             () => service.clear(
                               sessionId: s.id,
                               studentId: r.students[i].studentId,
+                              allowClosed: widget.canExcuse,
                             ),
                           ),
                         ),

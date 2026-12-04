@@ -259,11 +259,11 @@ void main() {
       expect(after[1].date, '2026-11-21');
     });
 
-    appTest('R5: الدورة القادمة بمواعيدها المتوقَّعة، بلا حضور فيها', (
+    appTest('R26: الدورة القادمة بمواعيدها المتوقَّعة، ويُسجَّل فيها غياب', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1400, 1400);
-      await openDetails(tester);
+      final runtime = await openDetails(tester);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('cycle-chip-2')), findsOneWidget);
       await tester.tap(find.byTooltip('الدورة التالية'));
@@ -272,23 +272,39 @@ void main() {
       expect(find.textContaining('شهر لم يبدأ بعد'), findsOneWidget);
       // الدورة 1: ثمانية أسابيع من 07/11 إلى 26/12؛ الثانية تبدأ 02/01.
       expect(find.text('02/01'), findsOneWidget);
-      // لا خانات تُضغط ولا تواريخ تُغيَّر في شهر لم يبدأ.
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w.key is ValueKey<String> &&
-              (w.key! as ValueKey<String>).value.startsWith('grid-cell-'),
-        ),
-        findsNothing,
+      Finder keyed(String prefix) => find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith(prefix),
       );
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w.key is ValueKey<String> &&
-              (w.key! as ValueKey<String>).value.startsWith('grid-date-'),
+      // لا تواريخ تُغيَّر في شهر لم يبدأ.
+      expect(keyed('grid-date-'), findsNothing);
+      await tester.tap(keyed('grid-cell-').first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('غائب'),
         ),
-        findsNothing,
       );
+      await tester.pumpAndSettle();
+      final db = runtime.db;
+      final future = await runDb(
+        tester,
+        () => (db.select(
+          db.sessions,
+        )..where((s) => s.cycleNumber.equals(2))).get(),
+      );
+      expect(future, isNotEmpty);
+      final marks = await runDb(
+        tester,
+        () =>
+            (db.select(db.attendance)..where(
+                  (a) => a.sessionId.isIn([for (final s in future) s.id]),
+                ))
+                .get(),
+      );
+      expect(marks.single.status, AttendanceStatus.absent.code);
       // ويعود إلى الحالية من الرزنامة.
       await tester.tap(find.byKey(const ValueKey('cycle-chip-1')));
       await tester.pumpAndSettle();

@@ -147,8 +147,8 @@ class GroupGrid {
   /// هل هذه الدورة الحالية للمجموعة؟
   bool get isCurrent => cycleNumber == group.currentCycleNumber;
 
-  /// شهر لم يبدأ بعد (R5): حصصه مواعيد متوقَّعة من أيام الفوج لا صفوف في القاعدة، فلا يُسجَّل فيه
-  /// حضور، ويُدفع له مسبقاً.
+  /// شهر لم يبدأ بعد (R5): حصصه مواعيد متوقَّعة من أيام الفوج، وتُكتب في القاعدة عند أول تسجيل
+  /// فيه (R26)، ويُدفع له مسبقاً.
   bool get isFuture => cycleNumber > group.currentCycleNumber;
 
   /// الحصص المحسوبة (غير الملغاة).
@@ -234,17 +234,25 @@ class GroupGridQueries {
   /// الحالي والأشهر التي قبله، دون كتابة شيء. معرّفاتها هي التي ستأخذها حين تُنشأ، ولا صفوف لها بعد.
   Future<List<SessionRow>> planned(GroupRow group, int cycle) async {
     final service = cycles;
-    final ahead = cycle - group.currentCycleNumber;
-    if (service == null || ahead <= 0 || ahead > maxAhead) return const [];
+    final current = group.currentCycleNumber;
+    if (cycle <= current || cycle - current > maxAhead) return const [];
+    // شهر كُتبت حصصه من قبل (سُجّل فيه حضور).
+    final stored = await _sessionsOf(group.id, cycle);
+    if (stored.isNotEmpty) return stored;
+    if (service == null) return const [];
     final last = await db
         .customSelect(
-          'SELECT MAX(date) AS d FROM sessions WHERE group_id = ? '
-          'AND deleted_at IS NULL',
+          'SELECT MAX(date) AS d, MAX(cycle_number) AS c FROM sessions '
+          'WHERE group_id = ? AND deleted_at IS NULL',
           variables: [Variable<String>(group.id)],
           readsFrom: {db.sessions},
         )
         .getSingle();
     final lastDate = last.read<String?>('d');
+    // ما بعد آخر شهر مكتوب.
+    final written = last.read<int?>('c') ?? current;
+    final ahead = cycle - (written > current ? written : current);
+    if (ahead <= 0) return const [];
     final from = lastDate == null
         ? DateKey.of(DateTime.now())
         : DateKey.next(lastDate);

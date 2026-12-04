@@ -176,8 +176,10 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                   child: Text(
-                    'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج، ولا يُسجَّل فيه حضور حتى يبدأ. '
-                    'يمكن الدفع له مسبقاً من اسم التلميذ.',
+                    widget.onCellTap == null
+                        ? 'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج.'
+                        : 'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج. اضغط خانة تلميذ لتسجيل '
+                              'حضوره أو غيابه، ويُحسب حين يبدأ الشهر. يمكن الدفع له مسبقاً من اسم التلميذ.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 )
@@ -192,8 +194,8 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
                 ),
               AttendanceGridTable(
                 grid: g,
-                // شهر لم يبدأ: لا حضور ولا ورقة حصة ولا تغيير تاريخ؛ اسم التلميذ وحده (للدفع المسبق).
-                onCellTap: g.isFuture ? null : widget.onCellTap,
+                // شهر لم يبدأ: حضوره يُعدَّل من الخانة (R26)، ولا ورقة حصة ولا تغيير تاريخ.
+                onCellTap: widget.onCellTap,
                 onSessionTap: g.isFuture ? null : widget.onSessionTap,
                 onDateTap: g.isFuture ? null : widget.onDateTap,
                 onStudentTap: widget.onStudentTap,
