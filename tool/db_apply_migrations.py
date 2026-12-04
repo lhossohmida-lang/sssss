@@ -20,10 +20,14 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from db_backup import backup_sql  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MIGRATIONS_DIR = ROOT / "supabase" / "migrations"
 
-# أعمدة وجداول الترحيلين 0010 و0011: يُتحقق منها بعد التطبيق.
+# أعمدة وجداول الترحيلات 0010 و0011 و0016 ودالتا 0017: يُتحقق منها بعد التطبيق.
 VERIFY_SQL = """
 select
   (select count(*) from information_schema.columns
@@ -31,11 +35,16 @@ select
       (table_name = 'groups' and column_name in
         ('monthly_price', 'waiting_target', 'start_alerted_at', 'is_review'))
       or (table_name = 'group_students' and column_name = 'teacher_amount')
-      or (table_name = 'students' and column_name = 'single_use'))) as cols,
+      or (table_name = 'students' and column_name = 'single_use')
+      or (table_name = 'attendance' and column_name = 'attended_group_id')
+      or (table_name = 'payments' and column_name = 'start_date')
+      or (table_name = 'teacher_payments' and column_name = 'details'))) as cols,
   (select count(*) from information_schema.tables
-    where table_schema = 'public' and table_name in ('contacts', 'session_guests')) as tabs
+    where table_schema = 'public' and table_name in ('contacts', 'session_guests', 'deleted_records')) as tabs,
+  (select count(*) from pg_proc
+    where proname in ('sync_login_email', 'login_by_name_ready')) as funcs
 """
-EXPECTED_VERIFY = "6|2"
+EXPECTED_VERIFY = "9|3|2"
 
 
 def version_of(path: pathlib.Path) -> tuple[str, str]:
@@ -129,6 +138,14 @@ def main() -> int:
 
     todo = pending(migration_files(), applied)
     print(f"pending={[version_of(f)[0] for f in todo]}")
+    # لا يُغيَّر شيء في قاعدة قائمة قبل نسخة احتياطية منها.
+    if todo and has_history and applied:
+        first = version_of(todo[0])[0]
+        backup = psql(env, "--single-transaction", "-c", backup_sql(first))
+        if backup.returncode != 0:
+            print(f"فشلت النسخة الاحتياطية فلم يُطبَّق شيء: {first_line(backup.stderr)}")
+            return 1
+        print(f"backup=ok schema=backup_pre_{first} tables={backup.stdout.strip().splitlines()[-1]}")
     for path in todo:
         version, name = version_of(path)
         result = psql(env, "--single-transaction", "-f", str(path))
