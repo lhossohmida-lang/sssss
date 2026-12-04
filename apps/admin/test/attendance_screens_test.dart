@@ -152,6 +152,10 @@ void main() {
     expect(credits, hasLength(1));
 
     await tapChip(tester, 'سمير بن علي', 'غائب برخصة');
+    // لا يُحذف شيء قبل التأكيد.
+    expect(await rows(tester, runtime), hasLength(1));
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف نهائي'));
+    await tester.pumpAndSettle();
     expect(await rows(tester, runtime), isEmpty);
     expect(find.textContaining('بلا تسجيل 2'), findsOneWidget);
   });
@@ -170,7 +174,7 @@ void main() {
     expect(find.widgetWithText(ClayButton, 'تسجيل الكل حاضراً'), findsNothing);
   });
 
-  appTest('الحصة المغلقة: التصحيح مسموح والمسح لا', (tester) async {
+  appTest('الحصة المغلقة: التصحيح مسموح، والمسح بعد التأكيد (R26)', (tester) async {
     final runtime = await openAttendance(tester);
     await runDb(tester, () async {
       final db = runtime.db;
@@ -192,9 +196,11 @@ void main() {
       for (final r in await rows(tester, runtime)) r.studentId: r.status,
     };
     expect(byStudent['s1'], 'excused');
-    // النقر على المحددة في حصة مغلقة لا يمسحها.
+    // النقر على المحددة يمسحها بعد التأكيد، ولو أُغلقت الحصة (R26).
     await tapChip(tester, 'سمير بن علي', 'غائب برخصة');
-    expect(await rows(tester, runtime), hasLength(2));
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف نهائي'));
+    await tester.pumpAndSettle();
+    expect(await rows(tester, runtime), hasLength(1));
   });
 
   appTest('التنقل بين الأيام والعودة إلى اليوم', (tester) async {

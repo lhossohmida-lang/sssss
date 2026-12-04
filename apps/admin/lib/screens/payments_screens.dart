@@ -9,6 +9,7 @@ import 'package:school_ui/school_ui.dart';
 
 import 'pay_start_field.dart';
 import 'payment_receipt.dart';
+import 'permanent_delete.dart';
 
 /// تبويب المدفوعات: ما استُلم اليوم، وقائمة الدفعات مع بحث بالتلميذ أو رقم
 /// الوصل وتصفية بالنوع، وزر تسجيل دفعة.
@@ -631,6 +632,28 @@ class PaymentDetailsScreen extends ConsumerWidget {
 
   final String paymentId;
 
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    PaymentRow payment,
+    String studentName,
+  ) async {
+    final service = ref.read(paymentServiceProvider);
+    final sure = await confirmPermanentDelete(
+      context,
+      title: 'حذف الدفعة',
+      message:
+          'دفعة $studentName: ${Money.format(payment.amount)} '
+          '(وصل ${payment.receiptNumber}). تعود مستحقةً عليه.',
+    );
+    if (!sure || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    await service.deletePayment(payment.id);
+    if (navigator.canPop()) navigator.pop();
+    messenger.showSnackBar(const SnackBar(content: Text('حُذفت الدفعة')));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
@@ -715,6 +738,20 @@ class PaymentDetailsScreen extends ConsumerWidget {
                 expand: true,
                 onPressed: () => context.push('/students/${d.studentId}'),
               ),
+              if (ref.can(
+                PermissionModule.payments,
+                PermissionAction.delete,
+              )) ...[
+                const SizedBox(height: ClaySpacing.sm),
+                ClayButton(
+                  label: 'حذف الدفعة نهائياً',
+                  icon: ClayIcons.close,
+                  kind: ClayButtonKind.danger,
+                  expand: true,
+                  onPressed: () =>
+                      _delete(context, ref, payment, d.item.studentName),
+                ),
+              ],
             ],
           );
         },

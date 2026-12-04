@@ -8,6 +8,7 @@ import 'package:school_ui/school_ui.dart';
 
 import 'pay_start_field.dart';
 import 'payment_receipt.dart';
+import 'permanent_delete.dart';
 import 'student_profile_screen.dart' show EnrolmentTermsForm;
 
 /// تلميذ في فوج لشهر معروض.
@@ -87,6 +88,20 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
   void dispose() {
     _amount.dispose();
     super.dispose();
+  }
+
+  Future<void> _delete(PaymentRow payment) async {
+    final service = ref.read(paymentServiceProvider);
+    final sure = await confirmPermanentDelete(
+      context,
+      title: 'حذف الدفعة',
+      message:
+          'دفعة ${widget.student.name}: ${Money.format(payment.amount)} '
+          '(وصل ${payment.receiptNumber}). تعود مستحقةً عليه.',
+    );
+    if (!sure) return;
+    await service.deletePayment(payment.id);
+    if (mounted) ref.invalidate(studentGroupMoneyProvider(_key));
   }
 
   Future<void> _pay(CycleDue due, {bool all = false}) async {
@@ -366,6 +381,15 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                               printReceipts(widget.pageContext, [payment.id]),
                             ),
                           ),
+                          if (ref.can(
+                            PermissionModule.payments,
+                            PermissionAction.delete,
+                          ))
+                            IconButton(
+                              tooltip: 'حذف الدفعة نهائياً',
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () => unawaited(_delete(payment)),
+                            ),
                         ],
                       ),
                   ],

@@ -254,13 +254,24 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                               canExcuse: widget.canExcuse,
                             ),
                           ),
-                          onClear: () => _run(
-                            () => service.clear(
-                              sessionId: s.id,
-                              studentId: r.students[i].studentId,
-                              allowClosed: widget.canExcuse,
-                            ),
-                          ),
+                          onClear: () async {
+                            final sure = await showClayConfirm(
+                              context,
+                              title: 'حذف الحضور',
+                              message:
+                                  'يُمحى تسجيل ${r.students[i].name} في هذه الحصة نهائياً.',
+                              confirmLabel: 'حذف نهائي',
+                              danger: true,
+                            );
+                            if (!sure || !mounted) return;
+                            await _run(
+                              () => service.clear(
+                                sessionId: s.id,
+                                studentId: r.students[i].studentId,
+                                allowClosed: widget.canExcuse,
+                              ),
+                            );
+                          },
                         ),
                       ),
               ),

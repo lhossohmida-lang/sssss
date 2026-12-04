@@ -346,6 +346,106 @@ class PayoutService {
     });
   }
 
+  /// بعد حذف دفعة أو تعديل حضور (R26/R27): يعيد حساب خلاصات الفوج التي لم تُسلَّم بعد. المسلَّمة
+  /// ودفعات الأستاذ لا تتغيّر، ويظهر الفرق في رصيده («له» أو «عليه»).
+  Future<void> syncOpenPayouts(String groupId) {
+    return db.transaction(() async {
+      final all =
+          await (db.select(db.teacherPayouts)
+                ..where((p) => p.groupId.equals(groupId) & p.deletedAt.isNull())
+                ..orderBy([(p) => OrderingTerm(expression: p.createdAt)]))
+              .get();
+      final open = <int, List<TeacherPayoutRow>>{};
+      for (final payout in all) {
+        if (payout.paidAt == null) {
+          open.putIfAbsent(payout.cycleNumber, () => []).add(payout);
+        }
+      }
+      if (open.isEmpty) return;
+      final computed = await computeCycles(groupId, open.keys);
+      for (final entry in open.entries) {
+        final settled = <String, int>{};
+        for (final payout in all) {
+          if (payout.cycleNumber != entry.key || payout.paidAt == null) {
+            continue;
+          }
+          for (final line in linesOf(payout)) {
+            settled[line.studentId] =
+                (settled[line.studentId] ?? 0) + line.earned;
+          }
+        }
+        final lines = <PayoutLine>[
+          for (final line in computed[entry.key]!.lines)
+            if (line.earned - (settled[line.studentId] ?? 0) > 0)
+              PayoutLine(
+                studentId: line.studentId,
+                attended: line.attended,
+                covered: line.covered,
+                earned: line.earned - (settled[line.studentId] ?? 0),
+                full: line.full,
+              ),
+        ];
+        final target = entry.value.firstWhere(
+          (p) => p.kind == kindCycle,
+          orElse: () => entry.value.first,
+        );
+        for (final other in entry.value) {
+          if (other.id != target.id) {
+            await writer.softDelete(db.teacherPayouts, key: {'id': other.id});
+          }
+        }
+        final amount = lines.fold(0, (sum, line) => sum + line.earned);
+        final details = jsonEncode([for (final line in lines) line.toJson()]);
+        if (lines.isEmpty && target.kind != kindCycle) {
+          await writer.softDelete(db.teacherPayouts, key: {'id': target.id});
+        } else if (amount != target.amount || details != target.details) {
+          await writer.save(
+            db.teacherPayouts,
+            target.copyWith(amount: amount, details: details),
+            key: {'id': target.id},
+          );
+        }
+      }
+      await allocateTeacherPayments(groupId);
+    });
+  }
+
+  /// يحذف دفعة أستاذ نهائياً (R27): يعود مبلغها مستحقاً له، وخلاصاته التي كانت تغطيها تعود غير
+  /// مسلَّمة. رقم وصلها لا يُعاد استعماله. يعيد `false` إن لم توجد.
+  Future<bool> deleteTeacherPayment(String paymentId) {
+    return writer.runUndoGroup(
+      'حذف دفعة أستاذ',
+      () => db.transaction(() async {
+        final payment = await (db.select(
+          db.teacherPayments,
+        )..where((p) => p.id.equals(paymentId))).getSingleOrNull();
+        if (payment == null) return false;
+        await writer.purge(db.teacherPayments, key: {'id': paymentId});
+        // تُفكّ كل الخلاصات التي غطّتها الدفعات ثم تُوزَّع الباقية من جديد.
+        final settled =
+            await (db.select(db.teacherPayouts)..where(
+                  (p) =>
+                      p.groupId.equals(payment.groupId) &
+                      p.deletedAt.isNull() &
+                      p.paidBy.like('$settledByPayments%'),
+                ))
+                .get();
+        for (final payout in settled) {
+          await writer.save(
+            db.teacherPayouts,
+            payout.copyWith(
+              paidAt: const Value(null),
+              paidBy: const Value(null),
+            ),
+            key: {'id': payout.id},
+          );
+        }
+        await allocateTeacherPayments(payment.groupId);
+        return true;
+      }),
+    );
+  }
+
   /// يعلّم خلاصات الفوج غير المسلَّمة (الأقدم أولاً) مسلَّمةً بقدر ما تغطيه دفعات «دفع الأستاذ» التي
   /// لم تُنسب بعد إلى خلاصة، فيتفق «خلاص الأساتذة» وتطبيق الأستاذ والرئيسية مع ما دُفع فعلاً.
   Future<void> allocateTeacherPayments(String groupId) {

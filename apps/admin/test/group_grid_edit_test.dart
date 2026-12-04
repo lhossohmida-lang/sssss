@@ -147,10 +147,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'إلغاء دفع هذه الحصة'));
     await tester.pumpAndSettle();
+    // لا يُحذف شيء قبل التأكيد.
+    expect(
+      await runDb(tester, () => db.select(db.payments).get()),
+      hasLength(1),
+    );
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف نهائي'));
+    await tester.pumpAndSettle();
     final paid = await runDb(
       tester,
-      () => (db.select(db.payments)..where((p) => p.deletedAt.isNull())).get(),
+      () => db.select(db.payments).get(),
     );
+    // محوٌ نهائي لا إخفاء.
     expect(paid, isEmpty);
   });
 

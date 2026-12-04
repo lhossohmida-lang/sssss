@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'permanent_delete.dart';
+
 /// حساب أستاذ الفوج: ما يستحقه وما دُفع له والباقي ودفعاته.
 final teacherAccountProvider = FutureProvider.autoDispose
     .family<TeacherAccount, String>(
@@ -102,6 +104,20 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _delete(TeacherPaymentRow payment) async {
+    final service = ref.read(payoutServiceProvider);
+    final sure = await confirmPermanentDelete(
+      context,
+      title: 'حذف دفعة الأستاذ',
+      message:
+          'دفعة ${Money.format(payment.amount)} (وصل ${payment.receiptNumber}). '
+          'يعود المبلغ مستحقاً للأستاذ.',
+    );
+    if (!sure) return;
+    await service.deleteTeacherPayment(payment.id);
+    if (mounted) ref.invalidate(teacherAccountProvider(_groupId));
   }
 
   @override
@@ -226,6 +242,19 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                               ),
                             ),
                           ),
+                          if (ref.can(
+                                PermissionModule.payouts,
+                                PermissionAction.delete,
+                              ) &&
+                              ref.can(
+                                PermissionModule.payouts,
+                                PermissionAction.edit,
+                              ))
+                            IconButton(
+                              tooltip: 'حذف دفعة الأستاذ نهائياً',
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () => unawaited(_delete(payment)),
+                            ),
                         ],
                       ),
                   ],

@@ -735,6 +735,24 @@ class PaymentService {
     );
   }
 
+  /// يحذف دفعة تلميذ نهائياً (R27): تعود مستحقةً عليه، ويُعاد حساب ما لم يُسلَّم للأستاذ، ورقم
+  /// وصلها لا يُعاد استعماله. يعيد `false` إن لم توجد.
+  Future<bool> deletePayment(String paymentId) {
+    return writer.runUndoGroup(
+      'حذف دفعة',
+      () => db.transaction(() async {
+        final payment = await (db.select(
+          db.payments,
+        )..where((p) => p.id.equals(paymentId))).getSingleOrNull();
+        if (payment == null) return false;
+        await writer.purge(db.payments, key: {'id': paymentId});
+        final groupId = payment.groupId;
+        if (groupId != null) await _payouts.syncOpenPayouts(groupId);
+        return true;
+      }),
+    );
+  }
+
   /// يلغي دفع حصة [sessionId] بعينها (الضغط الثاني على «دفع هذه الحصة»): تُنقص دفعتها بثمن حصة أو
   /// تُحذف، فتعود الحصة غير مدفوعة وحدها. إن كانت مدفوعة من دفعة لم تُعيَّن لحصص، تُعيَّن تلك الدفعات
   /// أولاً للحصص التي كانت تغطيها حتى لا تنتقل التغطية إلى حصة أخرى. لا يُلغى ما دُفع من رصيد الشهر
@@ -786,7 +804,7 @@ class PaymentService {
         final rest = {...ids}..remove(sessionId);
         final amount = payment.amount - value;
         if (amount <= 0) {
-          await writer.softDelete(db.payments, key: {'id': payment.id});
+          await writer.purge(db.payments, key: {'id': payment.id});
         } else {
           await writer.patch(
             db.payments,
@@ -802,6 +820,7 @@ class PaymentService {
         final ids = SessionCoverage.idsOf(payment.periodKey);
         if (ids.contains(sessionId)) {
           await take(payment, ids);
+          await _payouts.syncOpenPayouts(session.groupId);
           return;
         }
       }

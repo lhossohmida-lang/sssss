@@ -11,6 +11,7 @@ import 'group_students_panel.dart';
 import 'guests_panel.dart';
 import 'past_sessions_screen.dart';
 import 'payment_receipt.dart';
+import 'permanent_delete.dart';
 import 'teacher_pay_dialog.dart';
 
 /// تفاصيل المجموعة: أستاذها وجدولها وقاعتها، وشبكة حضور الدورة (صفوف
@@ -118,6 +119,10 @@ class GroupDetailsScreen extends ConsumerWidget {
     final canPay =
         ref.can(PermissionModule.receiveMoney, PermissionAction.use) &&
         student.coveredSessions != null;
+    final canUnpay = ref.can(
+      PermissionModule.payments,
+      PermissionAction.delete,
+    );
     final paid = student.paidSessionIds?.contains(session.id) ?? false;
     final credit = student.creditSessionIds?.contains(session.id) ?? false;
     final choice = await showClayBottomSheet<Object>(
@@ -161,7 +166,7 @@ class GroupDetailsScreen extends ConsumerWidget {
               style: Theme.of(sheet).textTheme.bodySmall,
               textAlign: TextAlign.center,
             )
-          else if (canPay) ...[
+          else if (canPay && (!paid || canUnpay)) ...[
             const SizedBox(height: ClaySpacing.sm),
             ClayButton(
               label: paid ? 'إلغاء دفع هذه الحصة' : 'دفع هذه الحصة',
@@ -176,6 +181,16 @@ class GroupDetailsScreen extends ConsumerWidget {
       ),
     );
     if (choice == null || choice == current || !context.mounted) return;
+    if (choice == clearThis || choice == unpayThis) {
+      final sure = await confirmPermanentDelete(
+        context,
+        title: choice == clearThis ? 'حذف الحضور' : 'إلغاء دفع الحصة',
+        message: choice == clearThis
+            ? 'حضور ${student.name} في حصة ${session.date}.'
+            : 'دفع ${student.name} لحصة ${session.date}: تعود مستحقةً عليه.',
+      );
+      if (!sure || !context.mounted) return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     // شهر لم يبدأ: حصصه تُكتب عند أول تسجيل فيه (R26).
     await ref

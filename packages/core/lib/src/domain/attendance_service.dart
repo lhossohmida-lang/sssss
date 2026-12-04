@@ -319,6 +319,8 @@ class AttendanceService {
         );
       }
       await _write(session, studentId, status);
+      // تصحيح الإدارة يغيّر ما لم يُسلَّم للأستاذ (R26). الأستاذ لا يكتب الخلاصات.
+      if (canExcuse) await _payouts.syncOpenPayouts(session.groupId);
       if (status != AttendanceStatus.absent) {
         await sms.cancelPendingAbsence(
           sessionId: sessionId,
@@ -343,7 +345,7 @@ class AttendanceService {
     required String sessionId,
     required String studentId,
     bool allowClosed = false,
-  }) {
+  }) => writer.runUndoGroup('حذف حضور', () {
     return db.transaction(() async {
       final session = await _openSession(sessionId);
       if (session.closedAt != null && !allowClosed) {
@@ -352,17 +354,21 @@ class AttendanceService {
           'الحصة مغلقة: غيّر الحالة بدل مسحها',
         );
       }
-      await writer.softDelete(
+      await writer.purge(
         db.attendance,
         key: {'id': StableId.attendance(sessionId, studentId)},
       );
       await dues.syncExcusedCredit(sessionId: sessionId, studentId: studentId);
+      if (allowClosed) await _payouts.syncOpenPayouts(session.groupId);
     });
-  }
+  });
 
   /// يحذف حضور الحصة كله (للإدارة)، ولو كانت مغلقة، فتعود بلا تسجيل. أرصدة الغياب برخصة تُحذف
   /// معه. يعيد عدد التسجيلات المحذوفة.
-  Future<int> clearSession(String sessionId) {
+  Future<int> clearSession(String sessionId) =>
+      writer.runUndoGroup('حذف حضور الحصة', () => _clearSession(sessionId));
+
+  Future<int> _clearSession(String sessionId) {
     return db.transaction(() async {
       final session = await _openSession(sessionId);
       final rows =
@@ -371,19 +377,23 @@ class AttendanceService {
               ))
               .get();
       for (final row in rows) {
-        await writer.softDelete(db.attendance, key: {'id': row.id});
+        await writer.purge(db.attendance, key: {'id': row.id});
         await dues.syncExcusedCredit(
           sessionId: session.id,
           studentId: row.studentId,
         );
       }
+      if (rows.isNotEmpty) await _payouts.syncOpenPayouts(session.groupId);
       return rows.length;
     });
   }
 
   /// يحذف حضور تلميذ واحد في حصة (ولو مغلقة) فتعود خانته بلا تسجيل، كأنه لم يُسجَّل. يعيد `false`
   /// إن لم يكن له حضور فيها.
-  Future<bool> clearStudent(String sessionId, String studentId) {
+  Future<bool> clearStudent(String sessionId, String studentId) => writer
+      .runUndoGroup('حذف حضور', () => _clearStudent(sessionId, studentId));
+
+  Future<bool> _clearStudent(String sessionId, String studentId) {
     return db.transaction(() async {
       final rows =
           await (db.select(db.attendance)..where(
@@ -394,13 +404,17 @@ class AttendanceService {
               ))
               .get();
       for (final row in rows) {
-        await writer.softDelete(db.attendance, key: {'id': row.id});
+        await writer.purge(db.attendance, key: {'id': row.id});
       }
       if (rows.isNotEmpty) {
         await dues.syncExcusedCredit(
           sessionId: sessionId,
           studentId: studentId,
         );
+        final session = await (db.select(
+          db.sessions,
+        )..where((s) => s.id.equals(sessionId))).getSingle();
+        await _payouts.syncOpenPayouts(session.groupId);
       }
       return rows.isNotEmpty;
     });
@@ -408,7 +422,13 @@ class AttendanceService {
 
   /// يحذف كل حضور الفوج [groupId] (في الدورة [cycleNumber] وحدها إن أُعطيت، وإلا في كل دوراته)
   /// كأنه لم يكن، مع أرصدة الغياب برخصة. الحصص والمدفوعات تبقى. يعيد عدد ما حُذف.
-  Future<int> clearGroup(String groupId, {int? cycleNumber}) {
+  Future<int> clearGroup(String groupId, {int? cycleNumber}) =>
+      writer.runUndoGroup(
+        'حذف حضور الفوج',
+        () => _clearGroup(groupId, cycleNumber: cycleNumber),
+      );
+
+  Future<int> _clearGroup(String groupId, {int? cycleNumber}) {
     return db.transaction(() async {
       final sessions =
           await (db.select(db.sessions)..where(
