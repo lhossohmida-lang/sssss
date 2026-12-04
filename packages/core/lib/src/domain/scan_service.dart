@@ -8,6 +8,7 @@ import 'dues_service.dart';
 import 'enums.dart';
 import 'group_sql.dart';
 import 'qr_code.dart';
+import 'sms_event_service.dart';
 import 'stable_id.dart';
 import 'wage_service.dart';
 
@@ -110,7 +111,11 @@ class ScanResult {
     this.lateMinutes = 0,
     this.sessionCreated = false,
     this.workedMinutes,
+    this.attendedGroupNumber,
   });
+
+  /// حضر في فوج آخر لنفس المادة (R25): رقم ذلك الفوج، و[groupNumber] فوجه الذي سُجّل فيه.
+  final int? attendedGroupNumber;
 
   final ScanOutcome outcome;
 
@@ -274,7 +279,11 @@ class ScanService {
       if (guest != null) {
         return _recordGuest(owner, guest.guest, guest.session, now);
       }
-      return ScanResult(outcome: ScanOutcome.studentNoSession, owner: owner);
+      final elsewhere = await _scanElsewhere(owner, now, [
+        for (final row in groupRows) row.read<String>('group_id'),
+      ]);
+      return elsewhere ??
+          ScanResult(outcome: ScanOutcome.studentNoSession, owner: owner);
     }
     final session = found.session;
     final stamp = now.toUtc().millisecondsSinceEpoch;
@@ -340,6 +349,188 @@ class ScanService {
       sessionId: session.id,
       sessionCreated: found.created,
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // الحضور في فوج آخر لنفس المادة (R25)
+  // ---------------------------------------------------------------------------
+
+  /// لا حصة لأفواجه الآن، ولفوج آخر في مادة أحدها حصة: يُسجَّل حاضراً في **فوجه هو**، في حصة ذلك
+  /// الأسبوع (من السبت إلى الجمعة) ولو لم يحن يومها، مع علامة بالفوج الذي حضر معه. `null` إن لم يكن
+  /// فوج آخر الآن أو لا حصة لفوجه هذا الأسبوع.
+  Future<ScanResult?> _scanElsewhere(
+    QrEntry owner,
+    DateTime now,
+    List<String> own,
+  ) async {
+    if (own.isEmpty) return null;
+    final marks = List.filled(own.length, '?').join(', ');
+    final others = await db
+        .customSelect(
+          'SELECT g.id FROM groups g WHERE g.deleted_at IS NULL '
+          'AND g.archived_at IS NULL AND g.id NOT IN ($marks) '
+          'AND g.subject_id IN (SELECT subject_id FROM groups '
+          'WHERE id IN ($marks)) ORDER BY g.number',
+          variables: [
+            for (final id in own) Variable<String>(id),
+            for (final id in own) Variable<String>(id),
+          ],
+          readsFrom: {db.groups},
+        )
+        .get();
+    final there = await _currentSession([
+      for (final row in others) row.read<String>('id'),
+    ], now);
+    if (there == null) return null;
+    final visited = await (db.select(
+      db.groups,
+    )..where((g) => g.id.equals(there.session.groupId))).getSingle();
+    final homes =
+        await (db.select(db.groups)
+              ..where(
+                (g) => g.id.isIn(own) & g.subjectId.equals(visited.subjectId),
+              )
+              ..orderBy([(g) => OrderingTerm(expression: g.number)]))
+            .get();
+
+    SessionRow? session;
+    for (final home in homes) {
+      session = await _weekSession(home.id, owner.id, now);
+      if (session != null) break;
+    }
+    if (session == null) return null;
+
+    final stamp = now.toUtc().millisecondsSinceEpoch;
+    final existing =
+        await (db.select(db.attendance)..where(
+              (a) =>
+                  a.sessionId.equals(session!.id) &
+                  a.studentId.equals(owner.id),
+            ))
+            .getSingleOrNull();
+    final alreadyPresent =
+        existing != null &&
+        existing.deletedAt == null &&
+        existing.status == AttendanceStatus.present.code;
+    if (!alreadyPresent) {
+      final row = AttendanceRow(
+        id: existing?.id ?? StableId.attendance(session.id, owner.id),
+        createdAt: existing?.createdAt ?? stamp,
+        updatedAt: stamp,
+        sessionId: session.id,
+        studentId: owner.id,
+        status: AttendanceStatus.present.code,
+        scannedAt: stamp,
+        method: AttendanceMethod.qr.code,
+        attendedGroupId: visited.id,
+      );
+      await writer.save(db.attendance, row, key: {'id': row.id});
+      if (existing != null) {
+        await dues.syncExcusedCredit(
+          sessionId: session.id,
+          studentId: owner.id,
+        );
+      }
+      await SmsEventService(
+        db,
+        writer,
+      ).cancelPendingAbsence(sessionId: session.id, studentId: owner.id);
+    }
+
+    final info = await _groupInfo(session);
+    final ScanOutcome outcome;
+    if (alreadyPresent) {
+      outcome = ScanOutcome.studentAlreadyPresent;
+    } else if (await dues.hasOutstanding(
+      studentId: owner.id,
+      groupId: session.groupId,
+      graceSessions: config.duesGraceSessions,
+    )) {
+      outcome = ScanOutcome.studentDues;
+    } else {
+      outcome = ScanOutcome.studentOk;
+    }
+    return ScanResult(
+      outcome: outcome,
+      owner: owner,
+      subjectName: info.subjectName,
+      groupNumber: info.groupNumber,
+      roomName: info.roomName,
+      sessionId: session.id,
+      sessionCreated: there.created,
+      attendedGroupNumber: visited.number,
+    );
+  }
+
+  /// حصة الفوج [groupId] في أسبوع [now] (من السبت إلى الجمعة): التي لم يحضرها التلميذ، الأقرب يوماً،
+  /// وإلا التي حضرها. تُنشأ من الجدول الأسبوعي إن لم تُنشأ بعد. `null` إن لم تكن له حصة هذا الأسبوع.
+  Future<SessionRow?> _weekSession(
+    String groupId,
+    String studentId,
+    DateTime now,
+  ) async {
+    final saturday = DateTime(
+      now.year,
+      now.month,
+      now.day - (now.weekday - DateTime.saturday) % 7,
+    );
+    final days = [
+      for (var i = 0; i < 7; i++)
+        DateKey.of(DateTime(saturday.year, saturday.month, saturday.day + i)),
+    ];
+    final today = DateTime(now.year, now.month, now.day);
+    int distance(String date) =>
+        DateKey.parse(date).difference(today).inHours.abs();
+
+    var sessions =
+        await (db.select(db.sessions)..where(
+              (s) =>
+                  s.groupId.equals(groupId) &
+                  s.date.isIn(days) &
+                  s.deletedAt.isNull(),
+            ))
+            .get();
+    final slots = await (db.select(
+      db.groupSlots,
+    )..where((s) => s.groupId.equals(groupId) & s.deletedAt.isNull())).get();
+    final missing = <({String date, GroupSlotRow slot})>[
+      for (final date in days)
+        for (final slot in slots)
+          if (slot.weekday == DateKey.weekday(date) &&
+              !sessions.any(
+                (s) => s.date == date && s.startMinutes == slot.startMinutes,
+              ))
+            (date: date, slot: slot),
+    ]..sort((a, b) => distance(a.date).compareTo(distance(b.date)));
+    sessions =
+        sessions.where((s) => s.status != SessionStatus.cancelled.code).toList()
+          ..sort((a, b) {
+            final byDay = distance(a.date).compareTo(distance(b.date));
+            return byDay != 0 ? byDay : a.date.compareTo(b.date);
+          });
+
+    for (final session in sessions) {
+      final row =
+          await (db.select(db.attendance)..where(
+                (a) =>
+                    a.sessionId.equals(session.id) &
+                    a.studentId.equals(studentId) &
+                    a.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (row?.status != AttendanceStatus.present.code) return session;
+    }
+    if (missing.isNotEmpty) {
+      return cycles.addSession(
+        groupId: groupId,
+        date: missing.first.date,
+        startMinutes: missing.first.slot.startMinutes,
+        endMinutes: missing.first.slot.endMinutes,
+        roomId: missing.first.slot.roomId,
+        status: SessionStatus.normal,
+      );
+    }
+    return sessions.firstOrNull;
   }
 
   // ---------------------------------------------------------------------------
@@ -721,7 +912,8 @@ class ScanService {
             'AND s.date = ? AND s.deleted_at IS NULL '
             "AND s.status <> 'cancelled' "
             'AND s.start_minutes - ? <= ? AND s.end_minutes >= ?$skips '
-            'ORDER BY ABS(s.start_minutes - ?) LIMIT 1',
+            'ORDER BY ABS(s.start_minutes - ?), '
+            '(SELECT number FROM groups WHERE id = s.group_id) LIMIT 1',
             variables: [
               ...ids,
               Variable<String>(today),
@@ -731,7 +923,12 @@ class ScanService {
               ...skipVariables,
               Variable<int>(minutes),
             ],
-            readsFrom: {db.sessions, db.teacherAttendance, db.attendance},
+            readsFrom: {
+              db.sessions,
+              db.teacherAttendance,
+              db.attendance,
+              db.groups,
+            },
           )
           .getSingleOrNull();
     }
@@ -746,7 +943,8 @@ class ScanService {
           'AND NOT EXISTS (SELECT 1 FROM sessions s '
           'WHERE s.group_id = gs.group_id AND s.date = ? '
           'AND s.start_minutes = gs.start_minutes) '
-          'ORDER BY ABS(gs.start_minutes - ?) LIMIT 1',
+          'ORDER BY ABS(gs.start_minutes - ?), '
+          '(SELECT number FROM groups WHERE id = gs.group_id) LIMIT 1',
           variables: [
             ...ids,
             Variable<int>(now.weekday),
@@ -756,7 +954,7 @@ class ScanService {
             Variable<String>(today),
             Variable<int>(minutes),
           ],
-          readsFrom: {db.groupSlots, db.sessions},
+          readsFrom: {db.groupSlots, db.sessions, db.groups},
         )
         .getSingleOrNull();
 

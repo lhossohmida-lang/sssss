@@ -45,7 +45,12 @@ class GridStudent {
     this.paidSessionIds,
     this.creditSessionIds,
     this.free,
+    this.otherGroups = const {},
   });
+
+  /// معرّف الحصة ← رقم الفوج الآخر الذي حضرها معه (R25)؛ `null` إن لم يكن ذلك الفوج ظاهراً لهذا
+  /// الحساب.
+  final Map<String, int?> otherGroups;
 
   /// نوع المجاني في هذا الفوج، أو `null` لمن يدفع.
   final FreeKind? free;
@@ -348,16 +353,25 @@ class GroupGridQueries {
 
     final attendanceRows = await db
         .customSelect(
-          'SELECT a.session_id, a.student_id, a.status FROM attendance a '
+          'SELECT a.session_id, a.student_id, a.status, a.attended_group_id, '
+          '(SELECT number FROM groups WHERE id = a.attended_group_id) AS other '
+          'FROM attendance a '
           'JOIN sessions se ON se.id = a.session_id '
           'WHERE se.group_id = ? AND se.cycle_number = ? '
           'AND se.deleted_at IS NULL AND a.deleted_at IS NULL',
           variables: [Variable<String>(groupId), Variable<int>(cycle)],
-          readsFrom: {db.attendance, db.sessions},
+          readsFrom: {db.attendance, db.sessions, db.groups},
         )
         .get();
     final byStudent = <String, GridCells>{};
+    final visits = <String, Map<String, int?>>{};
     for (final row in attendanceRows) {
+      if (row.read<String?>('attended_group_id') != null) {
+        visits.putIfAbsent(row.read<String>('student_id'), () => {})[row
+            .read<String>('session_id')] = row.read<int?>(
+          'other',
+        );
+      }
       byStudent.putIfAbsent(row.read<String>('student_id'), () => {})[row
           .read<String>('session_id')] = AttendanceStatus.fromCode(
         row.read<String>('status'),
@@ -497,6 +511,7 @@ class GroupGridQueries {
                 '${row.read<String>('first_name')} '
                 '${row.read<String>('last_name')}',
             cells: byStudent[row.read<String>('id')] ?? const {},
+            otherGroups: visits[row.read<String>('id')] ?? const {},
             leftGroup: row.read<int?>('left_at') != null,
             free: FreeKind.of(
               row.read<String>('discount_type'),

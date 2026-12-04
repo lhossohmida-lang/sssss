@@ -102,6 +102,24 @@ class ScanPresentation {
     final late = result.lateMinutes > 0
         ? 'متأخر ${result.lateMinutes} د'
         : 'في الوقت';
+    final visited = result.attendedGroupNumber;
+    if (visited != null) {
+      final dues = result.outcome == ScanOutcome.studentDues;
+      return ScanPresentation(
+        headline: result.outcome == ScanOutcome.studentAlreadyPresent
+            ? 'حضوره مسجَّل مسبقاً'
+            : dues
+            ? 'حاضر في فوج آخر — عليه مستحقات'
+            : 'حاضر في فوج آخر',
+        detail: 'حضر مع الفوج $visited وسُجّل في فوجه\n$group',
+        tone: result.outcome == ScanOutcome.studentAlreadyPresent
+            ? ClayTone.info
+            : dues
+            ? ClayTone.warning
+            : ClayTone.success,
+        icon: dues ? ClayIcons.dues : ClayIcons.check,
+      );
+    }
     return switch (result.outcome) {
       ScanOutcome.repeated => null,
       ScanOutcome.studentOk => ScanPresentation(

@@ -680,6 +680,10 @@ class AttendanceService {
         : existing.copyWith(
             status: status.code,
             method: AttendanceMethod.manual.code,
+            // «حضر في فوج آخر» تخص الحضور وحده.
+            attendedGroupId: status == AttendanceStatus.present
+                ? Value(existing.attendedGroupId)
+                : const Value(null),
             deletedAt: const Value(null),
           );
     await writer.save(db.attendance, row, key: {'id': id});

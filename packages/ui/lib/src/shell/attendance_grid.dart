@@ -664,6 +664,8 @@ class _GridRow extends StatelessWidget {
             width: cellWidth,
             status: student.cells[s.id],
             cancelled: cancelled,
+            visited: student.otherGroups.containsKey(s.id),
+            visitedGroup: student.otherGroups[s.id],
             paid: cancelled ? null : student.paidFor(s.id, position),
             credit:
                 !cancelled &&
@@ -749,9 +751,15 @@ class _Cell extends StatelessWidget {
     this.paid,
     this.credit = false,
     this.review = false,
+    this.visited = false,
+    this.visitedGroup,
   });
 
   final double width;
+
+  /// حضرها في فوج آخر لنفس المادة (R25)، ورقم ذلك الفوج إن كان ظاهراً.
+  final bool visited;
+  final int? visitedGroup;
 
   /// حصة دُفعت في الشهر السابق (رصيد التحاق في منتصفه أو غياب برخصة): زرقاء بإطار أبيض.
   final bool credit;
@@ -804,33 +812,69 @@ class _Cell extends StatelessWidget {
         : unpaidAttended
         ? ' · لم يدفع'
         : '';
+    final elsewhere = !visited
+        ? ''
+        : visitedGroup == null
+        ? ' · في فوج آخر'
+        : ' · في الفوج $visitedGroup';
+    Widget marked(Widget box) => !visited
+        ? box
+        : Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              box,
+              Positioned(
+                bottom: -7,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    border: Border.all(color: p.outline),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    visitedGroup == null ? 'ف؟' : 'ف$visitedGroup',
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 10,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
     return SizedBox(
       width: width,
       child: Center(
         child: Semantics(
-          label: '${look.$3}$payment${review ? ' · حصة مراجعة' : ''}',
+          label: '${look.$3}$payment$elsewhere${review ? ' · حصة مراجعة' : ''}',
           excludeSemantics: true,
-          child: fill != null
-              ? Container(
-                  width: _box,
-                  height: _box,
-                  decoration: BoxDecoration(
-                    color: fill,
-                    borderRadius: BorderRadius.circular(ClayRadius.sm),
-                    border: credit
-                        ? Border.all(color: Colors.white, width: 2)
-                        : null,
-                    boxShadow: credit
-                        ? [BoxShadow(color: fill, spreadRadius: 1.5)]
-                        : null,
-                  ),
-                  child: look.$1 == null
-                      ? null
-                      : Icon(look.$1, color: Colors.white, size: 22),
-                )
-              : look.$1 == null
-              ? Text('·', style: TextStyle(color: look.$2, fontSize: 20))
-              : Icon(look.$1, color: look.$2, size: 24),
+          child: marked(
+            fill != null
+                ? Container(
+                    width: _box,
+                    height: _box,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(ClayRadius.sm),
+                      border: credit
+                          ? Border.all(color: Colors.white, width: 2)
+                          : null,
+                      boxShadow: credit
+                          ? [BoxShadow(color: fill, spreadRadius: 1.5)]
+                          : null,
+                    ),
+                    child: look.$1 == null
+                        ? null
+                        : Icon(look.$1, color: Colors.white, size: 22),
+                  )
+                : look.$1 == null
+                ? Text('·', style: TextStyle(color: look.$2, fontSize: 20))
+                : Icon(look.$1, color: look.$2, size: 24),
+          ),
         ),
       ),
     );

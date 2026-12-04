@@ -64,6 +64,67 @@ void main() {
   Future<List<AttendanceRow>> attendance() =>
       env.db.select(env.db.attendance).get();
 
+  group('الحضور في فوج آخر لنفس المادة (R25)', () {
+    const student3Qr = 'S-CCCCCCCCCC';
+
+    // g1 السبت 10:00، وg2 (نفس المادة) الأربعاء 10:00. s1 في g1 وs3 في g2.
+    setUp(() async {
+      await env.group(id: 'g2', number: 3, teacherId: 't1');
+      await env.slot(id: 'sl2', groupId: 'g2', weekday: DateTime.wednesday);
+      await env.student(id: 's3');
+      await setQr('students', 's3', student3Qr);
+      await env.enroll(id: 'gs3', groupId: 'g2', studentId: 's3');
+      await scanner.loadIndex();
+    });
+
+    test('بعد يوم فوجه: يُسجَّل في حصة فوجه لذلك الأسبوع مع العلامة', () async {
+      final result = await scanner.scan(studentQr, now: at(10, 0, day: 18));
+      expect(result.outcome, isNot(ScanOutcome.studentNoSession));
+      expect(result.groupNumber, 1);
+      expect(result.attendedGroupNumber, 3);
+      final row = (await attendance()).single;
+      expect(row.attendedGroupId, 'g2');
+      expect(row.status, 'present');
+      final session = await (env.db.select(
+        env.db.sessions,
+      )..where((s) => s.id.equals(row.sessionId))).getSingle();
+      expect(session.groupId, 'g1');
+      expect(session.date, '2026-11-14');
+
+      final grid = await GroupGridQueries(env.db).load('g1', cycleNumber: 1);
+      final student = grid!.students.firstWhere((s) => s.studentId == 's1');
+      expect(student.otherGroups, {row.sessionId: 3});
+    });
+
+    test('قبل يوم فوجه: يُسجَّل في الحصة القادمة من أسبوعه', () async {
+      final result = await scanner.scan(student3Qr, now: at(10, 0));
+      expect(result.attendedGroupNumber, 1);
+      final row = (await attendance()).single;
+      final session = await (env.db.select(
+        env.db.sessions,
+      )..where((s) => s.id.equals(row.sessionId))).getSingle();
+      expect(session.groupId, 'g2');
+      expect(session.date, '2026-11-18');
+      expect(row.attendedGroupId, 'g1');
+
+      final again = await scanner.scan(student3Qr, now: at(10, 5));
+      expect(again.outcome, ScanOutcome.studentAlreadyPresent);
+      expect(await attendance(), hasLength(1));
+    });
+
+    test('لا فوج لنفس المادة الآن: كما كان', () async {
+      final result = await scanner.scan(studentQr, now: at(16, 0, day: 18));
+      expect(result.outcome, ScanOutcome.studentNoSession);
+      expect(await attendance(), isEmpty);
+    });
+
+    test('في وقت فوجه هو: حضور عادي بلا علامة', () async {
+      final result = await scanner.scan(studentQr, now: at(10, 0));
+      expect(result.attendedGroupNumber, isNull);
+      expect((await attendance()).single.attendedGroupId, isNull);
+    });
+  });
+
   group('الفهرس والرموز', () {
     test('الفهرس يحمّل كل الرموز في الذاكرة', () {
       expect(scanner.indexSize, 4);
