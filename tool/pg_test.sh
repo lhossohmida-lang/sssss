@@ -43,6 +43,11 @@ for file in "$WORK"/supabase/tests/*.sql; do
   echo "== $(basename "$file")"
   run_psql -d "$DB" -f "$file"
 done
+# النسخة الاحتياطية التي تسبق الترحيل على قاعدة حقيقية: تُنفَّذ مرتين على قاعدة الاختبار.
+python3 tool/db_backup.py 9999 > "$WORK/backup.sql"
+chmod a+r "$WORK/backup.sql"
+run_psql -d "$DB" --single-transaction -f "$WORK/backup.sql"
+run_psql -d "$DB" --single-transaction -f "$WORK/backup.sql"
 # دليل المدارس: قاعدة مستقلة بالطريقة نفسها (مشروعه منفصل عن خوادم المدارس).
 DIR_DB="directory_test"
 run_psql -d postgres -c "drop database if exists ${DIR_DB}" -c "create database ${DIR_DB}"
