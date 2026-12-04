@@ -290,7 +290,7 @@ abstract final class GroupSheetPdf {
           children: [
             box('دفع التلاميذ', data.paidTotal, _line),
             box('يأخذ الأستاذ', data.teacherTotal, _accent),
-            box('حق المدير', data.adminTotal, _line),
+            box('أخذه المدير', data.adminTotal, _line),
           ],
         ),
         if (data.teacherPending > 0)

@@ -174,7 +174,9 @@ void main() {
     expect(find.widgetWithText(ClayButton, 'تسجيل الكل حاضراً'), findsNothing);
   });
 
-  appTest('الحصة المغلقة: التصحيح مسموح، والمسح بعد التأكيد (R26)', (tester) async {
+  appTest('الحصة المغلقة: التصحيح مسموح، والمسح بعد التأكيد (R26)', (
+    tester,
+  ) async {
     final runtime = await openAttendance(tester);
     await runDb(tester, () async {
       final db = runtime.db;

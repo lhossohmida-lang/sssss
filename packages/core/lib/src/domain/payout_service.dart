@@ -10,6 +10,7 @@ import 'group_sql.dart';
 import 'money.dart';
 import 'pricing.dart';
 import 'stable_id.dart';
+import 'teacher_statement.dart';
 
 /// نصيب الأستاذ من تلميذ واحد في دورة.
 class PayoutLine {
@@ -334,6 +335,7 @@ class PayoutService {
         paidAt: stamp,
         paidBy: writer.actor().userId,
         note: note.trim(),
+        details: (await _statement(account, amount)).toJson(),
       );
       await writer.save(
         db.teacherPayments,
@@ -443,6 +445,55 @@ class PayoutService {
         await allocateTeacherPayments(payment.groupId);
         return true;
       }),
+    );
+  }
+
+  /// تفصيل دفعة [amount] للأستاذ (R22): الدورات التي تقع فيها بعد ما دُفع له من قبل، من الأقدم.
+  Future<TeacherStatement> _statement(
+    TeacherAccount account,
+    int amount,
+  ) async {
+    final cycles = <int>[];
+    var teacher = 0;
+    var before = 0;
+    for (final cycle in account.earnedByCycle.keys.toList()..sort()) {
+      final earned = account.earnedByCycle[cycle]!;
+      if (earned <= 0) continue;
+      if (before + earned > account.paid && before < account.paid + amount) {
+        cycles.add(cycle);
+        teacher += earned;
+      }
+      before += earned;
+    }
+    if (cycles.isEmpty) {
+      return const TeacherStatement(cycles: [], students: [], teacher: 0);
+    }
+    final rows = await db
+        .customSelect(
+          'SELECT s.first_name, s.last_name, SUM(p.amount) AS total '
+          'FROM payments p JOIN students s ON s.id = p.student_id '
+          'WHERE p.group_id = ? AND p.deleted_at IS NULL '
+          'AND p.cycle_number IN (${List.filled(cycles.length, '?').join(', ')}) '
+          'GROUP BY p.student_id ORDER BY s.last_name, s.first_name',
+          variables: [
+            Variable<String>(account.groupId),
+            for (final cycle in cycles) Variable<int>(cycle),
+          ],
+          readsFrom: {db.payments, db.students},
+        )
+        .get();
+    return TeacherStatement(
+      cycles: cycles,
+      students: [
+        for (final row in rows)
+          (
+            name:
+                '${row.read<String>('first_name')} '
+                '${row.read<String>('last_name')}',
+            amount: row.read<int>('total'),
+          ),
+      ],
+      teacher: teacher,
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'money.dart';
 import 'pdf_text.dart';
+import 'teacher_statement.dart';
 
 /// بيانات وصل الاستلام.
 class ReceiptData {
@@ -23,7 +24,7 @@ class ReceiptData {
     this.startDate,
     this.logo,
     this.labels = ReceiptLabels.student,
-  });
+  }) : statement = null;
 
   /// وصل دفع للأستاذ عن فوج (R12): المدرسة تدفع، والأستاذ يوقّع.
   const ReceiptData.teacher({
@@ -39,6 +40,7 @@ class ReceiptData {
     this.schoolPhone = '',
     this.note = '',
     this.logo,
+    this.statement,
   }) : startDate = null,
        studentName = teacherName,
        remaining = remainingAfter,
@@ -71,6 +73,9 @@ class ReceiptData {
 
   /// عناوين الوصل (استلام من وليّ أو دفع لأستاذ).
   final ReceiptLabels labels;
+
+  /// تفصيل دفعة الأستاذ (R22): ما دفعه كل تلميذ عن الأشهر المغطاة، ونصيب المدير.
+  final TeacherStatement? statement;
 }
 
 /// عناوين الوصل.
@@ -155,6 +160,16 @@ abstract final class ReceiptPdf {
           build: (context) => _page(data),
         ),
       );
+      final statement = data.statement;
+      if (statement != null && statement.students.isNotEmpty) {
+        doc.addPage(
+          pw.MultiPage(
+            pageFormat: format,
+            textDirection: pw.TextDirection.rtl,
+            build: (context) => _statementPage(data, statement),
+          ),
+        );
+      }
     }
     return doc.save();
   }
@@ -211,6 +226,11 @@ abstract final class ReceiptPdf {
         _row('عن', data.description),
         if (data.startDate != null) _row('يبدأ الدفع من', data.startDate!),
         if (data.note.isNotEmpty) _row('ملاحظة', data.note),
+        if (data.statement != null && data.statement!.cycles.isNotEmpty) ...[
+          _row('يغطي', _months(data.statement!)),
+          _row('دفع التلاميذ', Money.format(data.statement!.total)),
+          _row('أخذه المدير', Money.format(data.statement!.manager)),
+        ],
         pw.SizedBox(height: 14),
         pw.Container(
           padding: const pw.EdgeInsets.symmetric(vertical: 12, horizontal: 10),
@@ -290,6 +310,72 @@ abstract final class ReceiptPdf {
       ],
     );
   }
+
+  /// صفحات «ما دفعه التلاميذ» بعد وصل الأستاذ (R22).
+  static List<pw.Widget> _statementPage(
+    ReceiptData data,
+    TeacherStatement statement,
+  ) {
+    pw.Widget line(String name, int amount, {bool bold = false}) =>
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(vertical: 4),
+          decoration: pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: _line, width: 0.5)),
+          ),
+          child: pw.Row(
+            children: [
+              pw.Expanded(
+                child: PdfText.of(
+                  name,
+                  style: pw.TextStyle(
+                    color: _ink,
+                    fontSize: 11,
+                    fontWeight: bold ? pw.FontWeight.bold : null,
+                  ),
+                ),
+              ),
+              PdfText.of(
+                Money.format(amount),
+                style: pw.TextStyle(
+                  color: _ink,
+                  fontSize: 11,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        );
+    return [
+      PdfText.of(
+        'ما دفعه التلاميذ · وصل ${data.receiptNumber}',
+        style: pw.TextStyle(
+          color: _accent,
+          fontSize: 14,
+          fontWeight: pw.FontWeight.bold,
+        ),
+      ),
+      PdfText.of(
+        _months(statement),
+        style: pw.TextStyle(color: _muted, fontSize: 10),
+      ),
+      pw.SizedBox(height: 8),
+      for (final student in statement.students)
+        line(student.name, student.amount),
+      pw.SizedBox(height: 6),
+      line(
+        'مجموع ما دفعه التلاميذ (${statement.students.length})',
+        statement.total,
+        bold: true,
+      ),
+      line('حق الأستاذ عن هذه الأشهر', statement.teacher, bold: true),
+      line('أخذه المدير', statement.manager, bold: true),
+    ];
+  }
+
+  static String _months(TeacherStatement statement) =>
+      statement.cycles.length == 1
+      ? 'الشهر (الدورة) ${statement.cycles.single}'
+      : 'الأشهر (الدورات) ${statement.cycles.join('، ')}';
 
   static pw.Widget _header(ReceiptData data) {
     return pw.Container(

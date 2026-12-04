@@ -305,6 +305,7 @@ Future<void> printTeacherReceipt(
     paidByName: payerName,
     note: payment.note,
     logo: logoFile == null ? null : await logoFile.readAsBytes(),
+    statement: TeacherStatement.tryParse(payment.details),
   );
   final font = await rootBundle.load(
     'packages/school_ui/assets/fonts/Cairo.ttf',
@@ -371,6 +372,11 @@ Future<GroupSheetData> collectGroupSheet(WidgetRef ref, GroupGrid grid) async {
     for (final s in grid.sessions)
       if (SessionStatus.fromCode(s.status).countsInCycle) s,
   ];
+  // الحضور في فوج آخر يُكتب معه رقمه (R25).
+  String visit(GridStudent student, String sessionId) =>
+      student.otherGroups.containsKey(sessionId)
+      ? ' ف${student.otherGroups[sessionId] ?? '؟'}'
+      : '';
   String mark(AttendanceStatus? status) => switch (status) {
     AttendanceStatus.present => 'ح',
     AttendanceStatus.absent => 'غ',
@@ -381,7 +387,10 @@ Future<GroupSheetData> collectGroupSheet(WidgetRef ref, GroupGrid grid) async {
     for (final student in grid.students)
       GroupSheetRow(
         name: student.name,
-        marks: [for (final s in sessions) mark(student.cells[s.id])],
+        marks: [
+          for (final s in sessions)
+            '${mark(student.cells[s.id])}${visit(student, s.id)}',
+        ],
         paidSessions: {
           for (var i = 0; i < sessions.length; i++)
             if (student.paidFor(sessions[i].id, i) ?? false) i,
@@ -416,5 +425,26 @@ Future<GroupSheetData> collectGroupSheet(WidgetRef ref, GroupGrid grid) async {
         '${DateKey.of(now)} '
         '${now.hour.toString().padLeft(2, '0')}:'
         '${now.minute.toString().padLeft(2, '0')}',
+  );
+}
+
+/// «طباعة الحضور» للشهر المعروض مع ما أخذه المدير (R23): معاينة أولاً ومنها الطباعة.
+class PrintAttendanceButton extends ConsumerWidget {
+  const PrintAttendanceButton({required this.grid, super.key});
+
+  final GroupGrid grid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+    child: ClayButton(
+      label: 'طباعة الحضور',
+      icon: ClayIcons.print,
+      kind: ClayButtonKind.secondary,
+      expand: true,
+      onPressed: grid.sessions.isEmpty
+          ? null
+          : () => unawaited(printGroupSheet(context, ref, grid)),
+    ),
   );
 }

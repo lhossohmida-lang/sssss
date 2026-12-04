@@ -448,6 +448,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                 children: [
                   if (canSeePayouts) GroupMoneyCard(grid: grid),
                   if (canSeePayouts) TeacherPayButton(grid: grid),
+                  if (canSeePayouts) PrintAttendanceButton(grid: grid),
                   if (canPast) ClearGroupAttendanceButton(grid: grid),
                 ],
               )

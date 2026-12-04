@@ -154,10 +154,7 @@ void main() {
     );
     await tester.tap(find.widgetWithText(ClayButton, 'حذف نهائي'));
     await tester.pumpAndSettle();
-    final paid = await runDb(
-      tester,
-      () => db.select(db.payments).get(),
-    );
+    final paid = await runDb(tester, () => db.select(db.payments).get());
     // محوٌ نهائي لا إخفاء.
     expect(paid, isEmpty);
   });
@@ -198,6 +195,18 @@ void main() {
     expect(presenter.shown, hasLength(1));
     expect(presenter.shown.single.fileName, 'group-1-cycle-1.pdf');
     expect(String.fromCharCodes(presenter.shown.single.bytes.take(5)), '%PDF-');
+  });
+
+  appTest('R23: «طباعة الحضور» تعرض معاينة الشهر المعروض', (tester) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    final presenter = FakePdfPresenter();
+    await openDetails(tester, pdfPresenter: presenter);
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(ClayButton, 'طباعة الحضور');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(presenter.shown.single.fileName, 'group-1-cycle-1.pdf');
   });
 
   group('R2–R5: تواريخ الحصص والأشهر من صفحة الفوج', () {
