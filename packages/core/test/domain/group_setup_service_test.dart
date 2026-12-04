@@ -213,7 +213,7 @@ void main() {
       );
     });
 
-    test('إخوة بوليّ واحد: يُربطان بحساب واحد', () async {
+    test('إخوة بهاتف واحد: لكلٍّ حسابه باسمه (R28, R29)', () async {
       final first = await service.addStudent('g1', input(), settings: settings);
       final second = await service.addStudent(
         'g1',
@@ -221,8 +221,12 @@ void main() {
         settings: settings,
       );
       expect(first.parentAccount.created, isTrue);
-      expect(second.parentAccount.created, isFalse);
-      expect(provisioner.created, hasLength(1));
+      expect(second.parentAccount.created, isTrue);
+      expect(
+        second.parentAccount.accountId,
+        isNot(first.parentAccount.accountId),
+      );
+      expect(provisioner.created, hasLength(2));
     });
   });
 

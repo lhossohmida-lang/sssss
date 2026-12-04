@@ -94,14 +94,10 @@ class TeacherService {
       final taken = await PersonNames.problem(db, trimmed);
       if (taken != null) errors[fieldName] = taken;
     }
-    String email = '';
     try {
-      email = AccountService.emailFor(phone);
+      AccountService.checkPhone(phone);
     } on ValidationException catch (e) {
       errors.addAll(e.errors);
-    }
-    if (email.isNotEmpty && await accounts.findByEmail(email) != null) {
-      errors[fieldPhone] = 'رقم الهاتف مستعمل في حساب آخر';
     }
     if (errors.isNotEmpty) throw ValidationException(errors);
 
@@ -122,7 +118,7 @@ class TeacherService {
           updatedAt: 0,
           name: trimmed,
           phone: PhoneNumbers.normalize(phone),
-          email: email,
+          email: account.email,
           qrCode: qr,
           ratePerStudent: Value(ratePerStudent),
           authUserId: Value(account.accountId),
@@ -171,19 +167,9 @@ class TeacherService {
         },
       );
       if (!changed) return false;
+      // اسم الدخول يتبع الاسم.
+      await accounts.rename(id, trimmed);
       await _linkSubjects(id, subjectIds);
-      // اسم الحساب يتبع اسم الأستاذ.
-      final account =
-          await (db.select(db.userAccounts)
-                ..where((t) => t.entityId.equals(id) & t.deletedAt.isNull()))
-              .getSingleOrNull();
-      if (account != null && account.displayName != trimmed) {
-        await writer.patch(
-          db.userAccounts,
-          key: {'id': account.id},
-          values: {'display_name': trimmed},
-        );
-      }
       return true;
     });
   }
@@ -209,11 +195,7 @@ class TeacherService {
     return db.transaction(() async {
       final removed = await writer.softDelete(db.teachers, key: {'id': id});
       if (!removed) return false;
-      final account =
-          await (db.select(db.userAccounts)
-                ..where((t) => t.entityId.equals(id) & t.deletedAt.isNull()))
-              .getSingleOrNull();
-      if (account != null) await accounts.disable(account.id);
+      await accounts.release(id);
       return true;
     });
   }

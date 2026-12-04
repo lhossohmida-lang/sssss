@@ -133,11 +133,11 @@ void main() {
     await submit(tester);
 
     expect(find.text('بيانات دخول سمير حداد'), findsOneWidget);
-    expect(find.text('رقم الدخول'), findsOneWidget);
+    expect(find.text('اسم الدخول'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ClayDialog),
-        matching: find.text('0660123456'),
+        matching: find.text('سمير حداد'),
       ),
       findsOneWidget,
     );
@@ -148,7 +148,7 @@ void main() {
 
     // ملف العامل.
     expect(find.text('ملف العامل'), findsOneWidget);
-    expect(find.text('سمير حداد'), findsOneWidget);
+    expect(find.text('سمير حداد'), findsNWidgets(2));
     expect(find.text(Money.format(1500)), findsOneWidget);
     expect(find.text(Money.format(800)), findsOneWidget);
     // لا برنامج أسبوعي: يُحسب يومه من وقت دخوله وخروجه حسب إعدادات المدرسة.
@@ -182,16 +182,16 @@ void main() {
     expect(find.text('بيانات دخول'), findsNothing);
   });
 
-  appTest('هاتف مستعمل يُرفض بخطئه', (tester) async {
+  appTest('الاسم المكرر يُرفض بخطئه (R30)', (tester) async {
     await openWorkers(tester);
     await addWorker(tester);
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'إضافة عامل'));
     await tester.pumpAndSettle();
-    await fillWorker(tester, name: 'آخر');
+    await fillWorker(tester);
     await submit(tester);
-    expect(find.text('رقم الهاتف مستعمل في حساب آخر'), findsOneWidget);
+    expect(find.textContaining(PersonNames.takenMessage), findsOneWidget);
   });
 
   appTest('القائمة تعرض العامل بأجرَي يومه ونصفه، والبحث', (tester) async {

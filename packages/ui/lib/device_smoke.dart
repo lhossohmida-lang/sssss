@@ -12,7 +12,7 @@ const String pairingFirstScreen = 'ربط التطبيق بمدرستك';
 
 /// الشاشة الأولى لكل تطبيق في بناء يضمّن دليل المدارس (كما في `tool/apk_smoke.py`).
 const Map<AppIdentity, String> directoryFirstScreens = {
-  AppIdentity.admin: 'أدخل رقم هاتفك وكلمة السر',
+  AppIdentity.admin: 'أدخل اسمك وكلمة السر',
   AppIdentity.teacher: 'اختر مدرستك',
   AppIdentity.student: 'اختر مدرستك',
 };

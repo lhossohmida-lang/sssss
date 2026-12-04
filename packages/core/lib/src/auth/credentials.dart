@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+
+import '../domain/person_names.dart';
 import '../domain/phone.dart';
 
 /// بريد دخول وكلمة سر مولَّدان لحساب جديد.
@@ -24,11 +28,35 @@ class GeneratedCredentials {
 
 /// بيانات الدخول: توليدها عند إنشاء الحساب، والتحقق منها عند الدخول.
 ///
-/// كل الحسابات تُنشأ من تطبيق الإدارة (إجابة ب1): البريد يُبنى من رقم
-/// الهاتف، وكلمة السر ثمانية رموز عشوائية تُرسل في رسالة قصيرة.
+/// كل الحسابات تُنشأ من تطبيق الإدارة (إجابة ب1): الدخول بالاسم وكلمة السر (R28)، فيُبنى بريد
+/// داخلي من الاسم الموحَّد، وكلمة السر ثمانية رموز عشوائية تُرسل في رسالة قصيرة. صاحب المدرسة
+/// وحده يبقى على رقم الهاتف، والهاتف لغيره للرسائل فقط (R29). كلمة السر لا تحدد الحساب (R31).
 abstract final class LoginCredentials {
   /// نطاق البريد المولَّد؛ لا يُرسل إليه بريد فعلاً، فهو اسم دخول فقط.
   static const String emailDomain = 'school.local';
+
+  /// نطاق بريد الدخول المبني من الاسم.
+  static const String nameDomain = 'name.school.local';
+
+  /// نطاق يُنقل إليه حساب محذوف دخوله بالاسم، فيُتاح اسمه من جديد.
+  static const String disabledDomain = 'disabled.school.local';
+
+  /// بريد الدخول المبني على الاسم: بصمة الاسم الموحَّد (أ إ آ ا، ة ه، ى ي، والمسافات)، فلا يظهر
+  /// الاسم في العنوان ويدخل من كتبه بأي من هذه الصيغ.
+  static String emailForName(String name) {
+    final folded = PersonNames.fold(name);
+    if (folded.isEmpty) throw FormatException('اسم فارغ', name);
+    final digest = sha256.convert(utf8.encode(folded)).toString();
+    return 'n-${digest.substring(0, 32)}@$nameDomain';
+  }
+
+  /// هل بريد الدخول مبني من الاسم؟
+  static bool isNameEmail(String email) =>
+      normalizeEmail(email).endsWith('@$nameDomain');
+
+  /// هل ما كُتب رقم (هاتف) لا اسم؟
+  static bool _numeric(String text) =>
+      RegExp(r'^[+()\-\s0-9\u0660-\u0669\u06F0-\u06F9]+$').hasMatch(text);
 
   /// طول كلمة السر المولَّدة.
   static const int generatedPasswordLength = 8;
@@ -63,9 +91,8 @@ abstract final class LoginCredentials {
 
   /// يحوّل ما كتبه المستخدم في خانة الدخول إلى بريد الدخول الفعلي.
   ///
-  /// رقم هاتف جزائري صالح بأي صيغة (`0550 12 34 56` أو `+213550123456` أو
-  /// بأرقام عربية) يصير `0550123456@school.local`، والبريد الكامل الصالح يُعاد
-  /// موحَّداً، وغير ذلك `null`.
+  /// البريد الكامل الصالح يُعاد موحَّداً، ورقم الهاتف الجزائري الصالح (صاحب المدرسة، أو حساب لم
+  /// يُحوَّل بعد) يصير بريده، وغير الأرقام اسم يصير بريده المبني منه. رقم ناقص أو فارغ: `null`.
   static String? emailFromIdentifier(String input) {
     final text = input.trim();
     if (text.isEmpty) return null;
@@ -73,7 +100,9 @@ abstract final class LoginCredentials {
       final email = normalizeEmail(text);
       return isValidEmail(email) ? email : null;
     }
-    return PhoneNumbers.isValid(text) ? emailForPhone(text) : null;
+    if (PhoneNumbers.isValid(text)) return emailForPhone(text);
+    if (_numeric(text) || PersonNames.fold(text).isEmpty) return null;
+    return emailForName(text);
   }
 
   /// رقم الهاتف الذي بُني منه بريد الدخول المولَّد، أو `null` إن كان البريد
@@ -86,17 +115,21 @@ abstract final class LoginCredentials {
     return PhoneNumbers.isValid(local) ? PhoneNumbers.normalize(local) : null;
   }
 
-  /// ما يُعرض لصاحب الحساب كاسم دخول: رقم هاتفه إن كان بريده مولَّداً منه،
-  /// وإلا البريد نفسه.
-  static String displayLogin(String email) => phoneOfEmail(email) ?? email;
+  /// ما يُعرض لصاحب الحساب كاسم دخول: اسمه [name] إن كان دخوله بالاسم، أو رقم هاتفه إن كان
+  /// بريده مولَّداً منه، وإلا البريد نفسه.
+  static String displayLogin(String email, {String name = ''}) {
+    if (isNameEmail(email) && name.trim().isNotEmpty) return name.trim();
+    return phoneOfEmail(email) ?? email;
+  }
 
-  /// سبب رفض خانة الدخول (هاتف أو بريد) بالعربية، أو `null` إن كانت مقبولة.
+  /// سبب رفض خانة الدخول (اسم، أو رقم صاحب المدرسة) بالعربية، أو `null` إن كانت مقبولة.
   static String? identifierProblem(String input) {
-    if (input.trim().isEmpty) return 'أدخل رقم الهاتف';
-    if (emailFromIdentifier(input) == null) {
-      return 'رقم الهاتف غير صحيح: يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';
-    }
-    return null;
+    final text = input.trim();
+    if (text.isEmpty) return 'أدخل الاسم';
+    if (emailFromIdentifier(text) != null) return null;
+    return _numeric(text)
+        ? 'رقم الهاتف غير صحيح: يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام'
+        : 'اكتب اسمك كما سُجّل في المدرسة';
   }
 
   /// كلمة سر عشوائية من [generatedPasswordLength] رمزاً.
@@ -109,10 +142,10 @@ abstract final class LoginCredentials {
     return buffer.toString();
   }
 
-  /// بيانات دخول كاملة لصاحب الرقم [phone].
-  static GeneratedCredentials generateFor(String phone, {Random? random}) =>
+  /// بيانات دخول كاملة لصاحب الاسم [name].
+  static GeneratedCredentials generateFor(String name, {Random? random}) =>
       GeneratedCredentials(
-        email: emailForPhone(phone),
+        email: emailForName(name),
         password: generatePassword(random: random),
       );
 

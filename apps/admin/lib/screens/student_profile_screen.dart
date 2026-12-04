@@ -206,9 +206,14 @@ class StudentProfileScreen extends ConsumerWidget {
                     _InfoRow(label: 'الهاتف', value: s.parentPhone, ltr: true),
                     if (parent != null)
                       _InfoRow(
-                        label: 'رقم الدخول',
-                        value: LoginCredentials.displayLogin(parent.email),
-                        ltr: true,
+                        label: LoginCredentials.isNameEmail(parent.email)
+                            ? 'اسم الدخول'
+                            : 'رقم الدخول',
+                        value: LoginCredentials.displayLogin(
+                          parent.email,
+                          name: '${s.firstName} ${s.lastName}',
+                        ),
+                        ltr: !LoginCredentials.isNameEmail(parent.email),
                       ),
                   ]),
                   card('الأفواج', [

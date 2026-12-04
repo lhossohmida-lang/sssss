@@ -90,7 +90,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 }
 
-/// تسجيل الدخول برقم الهاتف وكلمة السر. وفي الوضع المحلي على جهاز بلا حسابات
+/// تسجيل الدخول بالاسم وكلمة السر (وصاحب المدرسة برقم هاتفه). وفي الوضع المحلي على جهاز بلا حسابات
 /// يتحول إلى إنشاء حساب صاحب المدرسة.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({required this.app, super.key});
@@ -133,7 +133,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   bool _validate({required bool setup}) {
     final nameEmpty = _name.text.trim().isEmpty;
-    final emailProblem = LoginCredentials.identifierProblem(_email.text);
+    final address = LoginCredentials.emailFromIdentifier(_email.text);
+    // صاحب المدرسة يُنشأ حسابه برقم هاتفه، لا باسم.
+    final emailProblem =
+        setup && address != null && LoginCredentials.isNameEmail(address)
+        ? 'أدخل رقم هاتف صحيحاً'
+        : LoginCredentials.identifierProblem(_email.text);
     final passwordProblem = setup
         ? LoginCredentials.passwordProblem(_password.text)
         : (_password.text.isEmpty ? 'أدخل كلمة السر' : null);
@@ -193,9 +198,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthScaffold(
       app: widget.app,
       title: setup ? 'إعداد أول مرة' : 'تسجيل الدخول',
-      subtitle: setup
-          ? 'أنشئ حساب صاحب المدرسة على هذا الجهاز'
-          : 'أدخل رقم هاتفك وكلمة السر اللذين وصلاك برسالة قصيرة',
+      subtitle: setup ? 'أنشئ حساب صاحب المدرسة على هذا الجهاز' : 'أدخل اسمك وكلمة السر اللذين وصلاك برسالة قصيرة. صاحب المدرسة يكتب رقم هاتفه.',
       children: [
         if (setup) ...[
           ClayTextField(
@@ -208,11 +211,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
         ClayTextField(
           controller: _email,
-          label: 'رقم الهاتف',
-          hint: '0550123456',
+          label: setup ? 'رقم الهاتف' : 'الاسم',
+          hint: setup ? '0550123456' : 'اسمك كما سُجّل في المدرسة',
           error: _emailError,
-          keyboardType: TextInputType.phone,
-          textDirection: TextDirection.ltr,
+          keyboardType: setup ? TextInputType.phone : TextInputType.text,
+          textDirection: setup ? TextDirection.ltr : null,
           textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: ClaySpacing.md),

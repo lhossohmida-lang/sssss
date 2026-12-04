@@ -330,7 +330,7 @@ void main() {
       expect(s.parentAccountId, parent.id);
       expect(parent.phone, '0550123456');
       expect(parent.name, 'علي بن علي');
-      expect(parent.email, '0550123456@school.local');
+      expect(parent.email, LoginCredentials.emailForName('أحمد بن علي'));
 
       expect(result.parentAccount.created, isTrue);
       expect(result.parentAccount.password, hasLength(8));
@@ -350,27 +350,27 @@ void main() {
       expect(sms.message, contains(result.parentAccount.password));
     });
 
-    test(
-      'الأخ الثاني: يُربط بحساب الوليّ القائم بلا حساب ولا رسالة جديدة',
-      () async {
-        final first = await service.register(request(), settings: settings);
-        final second = await service.register(
-          request(first: 'سارة', phone: '+213 550 12 34 56'),
-          settings: settings,
-        );
-        expect(second.parentAccount.created, isFalse);
-        expect(second.parentAccount.accountId, first.parentAccount.accountId);
-        expect(second.student.parentAccountId, first.student.parentAccountId);
-        expect(await env.db.select(env.db.parents).get(), hasLength(1));
-        expect(provisioner.created, hasLength(1));
-        expect(await env.db.select(env.db.smsQueue).get(), hasLength(1));
-        // حقوق التسجيل لكل تلميذ.
-        expect(
-          await env.db.select(env.db.registrationFees).get(),
-          hasLength(2),
-        );
-      },
-    );
+    test('أخوان بهاتف واحد: لكلٍّ حسابه باسمه ورسالته (R28, R29)', () async {
+      final first = await service.register(request(), settings: settings);
+      final second = await service.register(
+        request(first: 'سارة', phone: '+213 550 12 34 56'),
+        settings: settings,
+      );
+      expect(second.parentAccount.created, isTrue);
+      expect(
+        second.parentAccount.accountId,
+        isNot(first.parentAccount.accountId),
+      );
+      expect(
+        second.student.parentAccountId,
+        isNot(first.student.parentAccountId),
+      );
+      expect(await env.db.select(env.db.parents).get(), hasLength(2));
+      expect(provisioner.created, hasLength(2));
+      expect(await env.db.select(env.db.smsQueue).get(), hasLength(2));
+      // حقوق التسجيل لكل تلميذ.
+      expect(await env.db.select(env.db.registrationFees).get(), hasLength(2));
+    });
 
     test('عدة مواد: فوج وقائمة انتظار، وحقوق التسجيل مرة واحدة', () async {
       final result = await service.register(
@@ -549,41 +549,31 @@ void main() {
       expect(await env.db.select(env.db.students).get(), hasLength(1));
     });
 
-    test('هاتف حساب أستاذ لا يصلح للوليّ', () async {
+    test('هاتف مستعمل في حساب أستاذ يقبل لتلميذ (R29)', () async {
       await accounts.create(
         role: UserRole.teacher,
         entityId: 't1',
         displayName: 'أستاذ',
         phone: '0550123456',
       );
-      final errors = await service.validate(request());
-      expect(errors[RegistrationService.fieldPhone], contains('أستاذ'));
+      expect(await service.validate(request()), isEmpty);
     });
 
-    test(
-      'دون إنترنت: يُسجَّل التلميذ ووليّه، وحساب الوليّ ينتظر الخادم',
-      () async {
-        provisioner.failing = true;
-        final result = await service.register(request(), settings: settings);
-        expect(result.parentAccount.pending, isTrue);
-        expect(await env.db.select(env.db.students).get(), hasLength(1));
-        final parent = await env.db.select(env.db.parents).getSingle();
-        expect(parent.authUserId, result.parentAccount.accountId);
-        // أخ ثانٍ لنفس الوليّ دون إنترنت: يُربط بنفس الحساب المنتظر.
-        final brother = await service.register(
-          request(first: 'أخوه'),
-          settings: settings,
-        );
-        expect(brother.parentAccount.accountId, result.parentAccount.accountId);
-        expect(await env.db.select(env.db.pendingAccounts).get(), hasLength(1));
+    test('دون إنترنت: يُسجَّل التلميذ وحسابه ينتظر الخادم ثم يُنشأ', () async {
+      provisioner.failing = true;
+      final result = await service.register(request(), settings: settings);
+      expect(result.parentAccount.pending, isTrue);
+      expect(await env.db.select(env.db.students).get(), hasLength(1));
+      final parent = await env.db.select(env.db.parents).getSingle();
+      expect(parent.authUserId, result.parentAccount.accountId);
+      expect(await env.db.select(env.db.pendingAccounts).get(), hasLength(1));
 
-        provisioner.failing = false;
-        expect((await accounts.processPending()).done, 1);
-        final account = await env.db.select(env.db.userAccounts).getSingle();
-        final linked = await env.db.select(env.db.parents).getSingle();
-        expect(linked.authUserId, account.id);
-      },
-    );
+      provisioner.failing = false;
+      expect((await accounts.processPending()).done, 1);
+      final account = await env.db.select(env.db.userAccounts).getSingle();
+      final linked = await env.db.select(env.db.parents).getSingle();
+      expect(linked.authUserId, account.id);
+    });
 
     test('رفض الخادم النهائي لحساب الوليّ: لا تلميذ ولا وليّ', () async {
       provisioner.rejecting = true;
@@ -610,8 +600,15 @@ void main() {
         "UPDATE groups SET archived_at = NULL WHERE id = 'g1'",
       );
       final retry = await service.register(request(), settings: settings);
-      expect(retry.parentAccount.created, isFalse);
       expect(provisioner.created, hasLength(1));
+      expect(retry.parentAccount.password, hasLength(8));
+      final account = await env.db.select(env.db.userAccounts).getSingle();
+      expect(account.entityId, retry.student.parentAccountId);
+      // رسالة واحدة صالحة تنتظر الإرسال.
+      final messages = await (env.db.select(
+        env.db.smsQueue,
+      )..where((m) => m.deletedAt.isNull())).get();
+      expect(messages.single.message, contains(retry.parentAccount.password));
       expect(await env.db.select(env.db.parents).get(), hasLength(1));
     });
 

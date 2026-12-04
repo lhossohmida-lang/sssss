@@ -121,11 +121,11 @@ void main() {
 
     // نافذة بيانات الدخول.
     expect(find.text('بيانات دخول كمال بن علي'), findsOneWidget);
-    expect(find.text('رقم الدخول'), findsOneWidget);
+    expect(find.text('اسم الدخول'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ClayDialog),
-        matching: find.text('0550123456'),
+        matching: find.text('كمال بن علي'),
       ),
       findsOneWidget,
     );
@@ -202,7 +202,7 @@ void main() {
     expect(o.provisioner.created, isEmpty);
   });
 
-  appTest('هاتف مستعمل يُرفض بخطئه', (tester) async {
+  appTest('الهاتف يتكرر، والاسم لا يتكرر (R29, R30)', (tester) async {
     final o = await openTeachers(tester);
     await tester.tap(find.widgetWithText(ClayButton, 'إضافة أستاذ'));
     await tester.pumpAndSettle();
@@ -213,10 +213,14 @@ void main() {
 
     await tester.tap(find.widgetWithText(ClayButton, 'إضافة أستاذ'));
     await tester.pumpAndSettle();
+    await fillTeacher(tester);
+    await saveDialog(tester);
+    expect(find.textContaining(PersonNames.takenMessage), findsOneWidget);
+    expect(o.provisioner.created, hasLength(1));
+
     await fillTeacher(tester, name: 'آخر');
     await saveDialog(tester);
-    expect(find.text('رقم الهاتف مستعمل في حساب آخر'), findsOneWidget);
-    expect(o.provisioner.created, hasLength(1));
+    expect(o.provisioner.created, hasLength(2));
   });
 
   appTest('دون إنترنت: يُضاف الأستاذ وحسابه ينتظر الخادم', (tester) async {
@@ -313,7 +317,7 @@ void main() {
     appTest('يعرض البيانات ورمز QR', (tester) async {
       final (_, teacher) = await withTeacher(tester);
       expect(find.text('ملف الأستاذ'), findsOneWidget);
-      expect(find.text('رقم الدخول'), findsOneWidget);
+      expect(find.text('اسم الدخول'), findsOneWidget);
       expect(find.textContaining('@school.local'), findsNothing);
       // ما يأخذه الأستاذ عن كل تلميذ يُعيَّن لكل فوج عند إنشائه، فلا يُعرض في ملفه.
       expect(find.text('نصيبه لكل تلميذ'), findsNothing);
@@ -340,7 +344,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(fieldOf('الاسم الكامل'), 'كمال الدين');
       await saveDialog(tester);
-      expect(find.text('كمال الدين'), findsOneWidget);
+      // في رأس الملف واسماً للدخول (R28).
+      expect(find.text('كمال الدين'), findsNWidgets(2));
       final row = await runDb(
         tester,
         () => (o.runtime.db.select(

@@ -62,7 +62,7 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
 
   String? _phoneProblem() {
     final text = _phone.text.trim();
-    if (text.contains('@')) return 'أدخل رقم هاتفك لا بريداً إلكترونياً';
+    if (text.contains('@')) return 'أدخل اسمك لا بريداً إلكترونياً';
     return LoginCredentials.identifierProblem(text);
   }
 
@@ -74,7 +74,7 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('هذا الرقم مسجّل في أكثر من مدرسة. أي مدرسة تريد؟'),
+            const Text('أي مدرسة تريد؟'),
             const SizedBox(height: ClaySpacing.md),
             for (final school in schools) ...[
               ClayButton(
@@ -102,13 +102,18 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
 
     setState(() => _busy = true);
     try {
-      final schools = await widget.directory.resolveByPhone(_phone.text);
+      // صاحب المدرسة برقمه تُعرف مدرسته؛ ومن يدخل باسمه يختارها من القائمة مرة واحدة.
+      final byPhone = PhoneNumbers.isValid(_phone.text);
+      final schools = byPhone
+          ? await widget.directory.resolveByPhone(_phone.text)
+          : await widget.directory.listSchools();
       if (!mounted) return;
       if (schools.isEmpty) {
         setState(
-          () => _formError =
-              'هذا الرقم غير مسجّل في أي مدرسة. تأكد من الرقم، أو اطلب من '
-              'مدرستك إضافة حسابك.',
+          () => _formError = byPhone
+              ? 'هذا الرقم غير مسجّل في أي مدرسة. تأكد من الرقم، أو اطلب من '
+                    'مدرستك إضافة حسابك.'
+              : 'لا مدارس في الدليل بعد.',
         );
         return;
       }
@@ -145,15 +150,13 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
     return AuthScaffold(
       app: widget.app,
       title: 'تسجيل الدخول',
-      subtitle: 'أدخل رقم هاتفك وكلمة السر. يعرف التطبيق مدرستك من رقمك.',
+      subtitle: 'أدخل اسمك وكلمة السر. صاحب المدرسة يكتب رقم هاتفه.',
       children: [
         ClayTextField(
           controller: _phone,
-          label: 'رقم الهاتف',
-          hint: '0550123456',
+          label: 'الاسم',
+          hint: 'اسمك كما سُجّل في المدرسة',
           error: _phoneError,
-          keyboardType: TextInputType.phone,
-          textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: ClaySpacing.md),
@@ -199,7 +202,7 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
 }
 
 /// تطبيقا الأستاذ والتلميذ: قائمة المدارس المُعلنة في الدليل، يضغط المستخدم
-/// مدرسته ثم يسجّل الدخول برقم هاتفه وكلمة سره. ينجح الدخول إن كان حسابه
+/// مدرسته ثم يسجّل الدخول باسمه وكلمة سره. ينجح الدخول إن كان حسابه
 /// في تلك المدرسة، وإلا يرفضه خادمها.
 class SchoolPickerScreen extends StatefulWidget {
   const SchoolPickerScreen({
@@ -266,7 +269,7 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
       app: widget.app,
       title: 'اختر مدرستك',
       subtitle:
-          'اضغط المدرسة التي تنتسب إليها، ثم سجّل الدخول برقم هاتفك '
+          'اضغط المدرسة التي تنتسب إليها، ثم سجّل الدخول باسمك '
           'وكلمة السر.',
       children: [
         FutureBuilder<List<DirectorySchool>>(

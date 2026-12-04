@@ -176,10 +176,12 @@ class LocalAuthGateway implements AuthGateway {
     required String password,
   }) async {
     final address = LoginCredentials.emailFromIdentifier(email);
-    if (address == null) {
+    // صاحب المدرسة يدخل برقم هاتفه (أو بريد)، لا باسم.
+    if (address == null || LoginCredentials.isNameEmail(address)) {
       throw AuthFailureException(
         AuthFailure.invalidEmail,
-        message: LoginCredentials.identifierProblem(email),
+        message:
+            LoginCredentials.identifierProblem(email) ?? 'أدخل رقم هاتف صحيحاً',
       );
     }
     final name = displayName.trim();

@@ -106,14 +106,10 @@ class WorkerService {
     );
     final taken = await PersonNames.problem(db, name);
     if (taken != null) errors[fieldName] = taken;
-    String email = '';
     try {
-      email = AccountService.emailFor(phone);
+      AccountService.checkPhone(phone);
     } on ValidationException catch (e) {
       errors.addAll(e.errors);
-    }
-    if (email.isNotEmpty && await accounts.findByEmail(email) != null) {
-      errors[fieldPhone] = 'رقم الهاتف مستعمل في حساب آخر';
     }
     if (errors.isNotEmpty) throw ValidationException(errors);
 
@@ -134,7 +130,7 @@ class WorkerService {
         updatedAt: 0,
         name: trimmed,
         phone: PhoneNumbers.normalize(phone),
-        email: email,
+        email: account.email,
         qrCode: qr,
         expectedStartMinutes: Value(startMinutes),
         expectedEndMinutes: Value(endMinutes),
@@ -191,14 +187,8 @@ class WorkerService {
         },
       );
       if (!changed) return false;
-      final account = await _account(id);
-      if (account != null && account.displayName != trimmed) {
-        await writer.patch(
-          db.userAccounts,
-          key: {'id': account.id},
-          values: {'display_name': trimmed},
-        );
-      }
+      // اسم الدخول يتبع الاسم.
+      await accounts.rename(id, trimmed);
       return true;
     });
   }
@@ -219,8 +209,7 @@ class WorkerService {
     return db.transaction(() async {
       final removed = await writer.softDelete(db.workers, key: {'id': id});
       if (!removed) return false;
-      final account = await _account(id);
-      if (account != null) await accounts.disable(account.id);
+      await accounts.release(id);
       return true;
     });
   }

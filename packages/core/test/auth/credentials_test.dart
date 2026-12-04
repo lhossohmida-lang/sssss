@@ -56,10 +56,10 @@ void main() {
 
     test('generateFor يعطي بريداً وكلمة سر', () {
       final credentials = LoginCredentials.generateFor(
-        '0661234567',
+        'سعيد',
         random: Random(3),
       );
-      expect(credentials.email, '0661234567@school.local');
+      expect(credentials.email, LoginCredentials.emailForName('سعيد'));
       expect(credentials.password.length, 8);
     });
 
@@ -118,23 +118,25 @@ void main() {
     });
 
     test('المدخل الخاطئ يعطي null وسبباً بالعربية', () {
-      for (final bad in [
-        '',
-        '   ',
-        '12345',
-        '0150123456',
-        'abc',
-        'a@b',
-        '@x.com',
-      ]) {
+      for (final bad in ['', '   ', '12345', '0150123456', 'a@b', '@x.com']) {
         expect(LoginCredentials.emailFromIdentifier(bad), isNull, reason: bad);
         expect(LoginCredentials.identifierProblem(bad), isNotNull, reason: bad);
       }
-      expect(LoginCredentials.identifierProblem(''), 'أدخل رقم الهاتف');
+      expect(LoginCredentials.identifierProblem(''), 'أدخل الاسم');
       expect(
         LoginCredentials.identifierProblem('12345'),
         contains('يبدأ بـ 05 أو 06 أو 07'),
       );
+    });
+
+    test('الاسم بصيغه (أ إ آ ا، ة ه، ى ي، المسافات) يعطي بريداً واحداً', () {
+      final email = LoginCredentials.emailFromIdentifier('أمينة  مصطفى');
+      expect(email, endsWith('@name.school.local'));
+      expect(email, isNot(contains('أمينة')));
+      for (final other in [' امينه مصطفي ', 'إمينة مصطفى', 'آمينه  مصطفي']) {
+        expect(LoginCredentials.emailFromIdentifier(other), email);
+      }
+      expect(LoginCredentials.emailFromIdentifier('أمين مصطفى'), isNot(email));
     });
 
     test('اسم الدخول المعروض: الهاتف للبريد المولَّد وإلا البريد نفسه', () {

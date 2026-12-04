@@ -142,7 +142,7 @@ Finder field(String label) => find.descendant(
 );
 
 Future<void> signIn(WidgetTester tester, String phone, String password) async {
-  await tester.enterText(field('رقم الهاتف'), phone);
+  await tester.enterText(field('الاسم'), phone);
   await tester.enterText(field('كلمة السر'), password);
   await tester.tap(find.widgetWithText(ClayButton, 'دخول'));
   await settle(tester);
@@ -160,7 +160,7 @@ void main() {
       );
       await h.mount();
       expect(find.text('تسجيل الدخول'), findsOneWidget);
-      expect(find.text('رقم الهاتف'), findsOneWidget);
+      expect(find.text('الاسم'), findsOneWidget);
       expect(find.text('كلمة السر'), findsOneWidget);
       expect(find.text('ربط التطبيق بمدرستك'), findsNothing);
       expect(find.text('رمز الربط'), findsNothing);
@@ -213,10 +213,10 @@ void main() {
       expect(h.store.pairing, _alnour.toPairing());
       expect(h.runtime.auth.current, isNull);
       expect(find.text('تسجيل الدخول'), findsOneWidget);
-      expect(find.text('رقم الهاتف أو كلمة السر غير صحيحة'), findsOneWidget);
+      expect(find.text('الاسم أو كلمة السر غير صحيحة'), findsOneWidget);
 
       // يصحّح كلمة السر من الشاشة نفسها دون سؤال الدليل ثانية.
-      await tester.enterText(field('رقم الهاتف'), '0550123456');
+      await tester.enterText(field('الاسم'), '0550123456');
       await tester.enterText(field('كلمة السر'), 'owner-pass-1');
       await tester.tap(find.widgetWithText(ClayButton, 'دخول'));
       await settle(tester);
@@ -246,10 +246,10 @@ void main() {
       expect(find.textContaining('يبدأ بـ 05 أو 06 أو 07'), findsOneWidget);
 
       await signIn(tester, 'owner@school.com', 'pass-1234');
-      expect(find.text('أدخل رقم هاتفك لا بريداً إلكترونياً'), findsOneWidget);
+      expect(find.text('أدخل اسمك لا بريداً إلكترونياً'), findsOneWidget);
 
       await signIn(tester, '', '');
-      expect(find.text('أدخل رقم الهاتف'), findsOneWidget);
+      expect(find.text('أدخل الاسم'), findsOneWidget);
       expect(find.text('أدخل كلمة السر'), findsOneWidget);
       expect(directory.resolved, isEmpty);
       expect(h.started, isEmpty);
@@ -275,6 +275,21 @@ void main() {
       expect(find.text('صفحة الرئيسية'), findsOneWidget);
     });
 
+    appTest('الدخول بالاسم: تُختار المدرسة من القائمة ولا بحث بالهاتف (R28)', (
+      tester,
+    ) async {
+      final directory = FakeSchoolDirectory(schools: [_alnour]);
+      final h = _Harness(tester, app: AppIdentity.admin, directory: directory);
+      await h.mount();
+
+      await signIn(tester, 'كمال زروقي', 'pass-1234');
+
+      expect(directory.resolved, isEmpty);
+      expect(directory.listCalls, 1);
+      expect(h.started.single?.supabaseUrl, _alnour.url);
+      expect(find.text('الاسم أو كلمة السر غير صحيحة'), findsOneWidget);
+    });
+
     appTest('رقم في مدرستين: حوار اختيار ثم الدخول إلى المختارة', (
       tester,
     ) async {
@@ -286,7 +301,7 @@ void main() {
       final h = _Harness(tester, app: AppIdentity.admin, directory: directory);
       await h.mount();
 
-      await tester.enterText(field('رقم الهاتف'), '0550123456');
+      await tester.enterText(field('الاسم'), '0550123456');
       await tester.enterText(field('كلمة السر'), 'owner-pass-1');
       await tester.tap(find.widgetWithText(ClayButton, 'دخول'));
       // زر الدخول يدور (حالة انتظار) ما دام الحوار مفتوحاً، فلا pumpAndSettle.
@@ -339,7 +354,7 @@ void main() {
       expect(store.calls, contains('clear'));
       expect(h.stopped, [h.runtime]);
       expect(find.text('تسجيل الدخول'), findsOneWidget);
-      expect(find.text('رقم الهاتف'), findsOneWidget);
+      expect(find.text('الاسم'), findsOneWidget);
       expect(find.text('رمز الربط'), findsNothing);
     });
 
@@ -379,7 +394,7 @@ void main() {
         expect(h.started.single?.schoolName, 'مدرسة النور');
         expect(h.store.pairing, _alnour.toPairing());
         expect(find.text('تسجيل الدخول'), findsOneWidget);
-        expect(find.text('رقم الهاتف'), findsOneWidget);
+        expect(find.text('الاسم'), findsOneWidget);
         expect(directory.listCalls, 1);
         expect(directory.resolved, isEmpty, reason: 'لا بحث بالهاتف هنا');
       });
@@ -511,7 +526,7 @@ void main() {
       await tester.tap(find.widgetWithText(ClayButton, 'تغيير المدرسة'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('تدخل برقم هاتفك فتُعرف مدرستك'),
+        find.textContaining('تدخل من جديد باسمك أو برقم هاتفك'),
         findsOneWidget,
       );
     });

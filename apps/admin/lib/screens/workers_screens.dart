@@ -419,9 +419,11 @@ class WorkerProfileScreen extends ConsumerWidget {
                     const SizedBox(height: ClaySpacing.md),
                     row('الهاتف', w.phone, ltr: true),
                     row(
-                      'رقم الدخول',
-                      LoginCredentials.displayLogin(w.email),
-                      ltr: true,
+                      LoginCredentials.isNameEmail(w.email)
+                          ? 'اسم الدخول'
+                          : 'رقم الدخول',
+                      LoginCredentials.displayLogin(w.email, name: w.name),
+                      ltr: !LoginCredentials.isNameEmail(w.email),
                     ),
                     row('أجر اليوم الكامل', Money.format(w.fullDayWage)),
                     row('أجر نصف اليوم', Money.format(w.halfDayWage)),

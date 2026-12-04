@@ -64,8 +64,8 @@ abstract final class GroupStudentActions {
   static String addedMessage(GroupSetupResult result) {
     final name = '${result.student.firstName} ${result.student.lastName}';
     final account = result.parentAccount.created
-        ? 'وأُرسلت بيانات دخول وليّه برسالة'
-        : 'ورُبط بحساب وليّه القائم';
+        ? 'وأُرسلت بيانات دخوله برسالة'
+        : '';
     final payment = result.paidNow > 0
         ? '، وسُدِّد ${Money.format(result.paidNow)}'
         : '';

@@ -29,6 +29,9 @@ abstract interface class AccountProvisioner {
     required String accountId,
     required String password,
   });
+
+  /// هل يغيّر الخادم بريد الدخول مع الاسم؟ (الترحيل 0017) لا تُحوَّل الحسابات قبله.
+  Future<bool> supportsNameLogin();
 }
 
 /// الوضع المحلي: المعرّف يُولَّد على الجهاز وكلمة السر تُشتق محلياً.
@@ -54,6 +57,9 @@ class LocalAccountProvisioner implements AccountProvisioner {
     required String accountId,
     required String password,
   }) => gateway.setPassword(accountId, password);
+
+  @override
+  Future<bool> supportsNameLogin() async => true;
 }
 
 /// وضع الخادم: دالتا Supabase Edge `provision-account` و`reset-account-password`
@@ -96,6 +102,18 @@ class SupabaseAccountProvisioner implements AccountProvisioner {
       'id': accountId,
       'password': password,
     });
+  }
+
+  @override
+  Future<bool> supportsNameLogin() async {
+    try {
+      final ready = await client
+          .rpc<Object?>('login_by_name_ready')
+          .timeout(const Duration(seconds: 20));
+      return ready == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<Object?> _invoke(String function, Map<String, Object> body) async {

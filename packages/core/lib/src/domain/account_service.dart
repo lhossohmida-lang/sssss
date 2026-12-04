@@ -21,7 +21,11 @@ class ProvisionedAccount {
     required this.created,
     this.smsQueued = false,
     this.pending = false,
+    this.name = '',
   });
+
+  /// اسم صاحب الحساب (اسم دخوله).
+  final String name;
 
   final String accountId;
   final String email;
@@ -49,8 +53,26 @@ class PendingAccountsReport {
   final int blocked;
 }
 
-/// إنشاء حسابات الدخول لأصحابها (أستاذ، عامل، وليّ): بريد من رقم الهاتف،
-/// كلمة سر عشوائية، صف في `user_accounts`، ورسالة SMS تحملهما (إجابة ب1).
+/// نتيجة تحويل الحسابات القائمة إلى الدخول بالاسم.
+class NameLoginReport {
+  const NameLoginReport({
+    this.staff = const [],
+    this.students = const [],
+    this.skipped = const [],
+  });
+
+  /// أساتذة وعمال صار دخولهم بالاسم بكلمات سرهم نفسها.
+  final List<String> staff;
+
+  /// تلاميذ أُنشئ لكلٍّ منهم حساب باسمه، مع كلمة سره الجديدة (تُعرض مرة واحدة).
+  final List<({String name, String password})> students;
+
+  /// من لم يُحوَّل وسببه.
+  final List<String> skipped;
+}
+
+/// إنشاء حسابات الدخول لأصحابها (أستاذ، عامل، تلميذ): بريد من الاسم، كلمة سر عشوائية، صف في
+/// `user_accounts`، ورسالة SMS إلى الهاتف تحملهما (إجابة ب1، وR28).
 class AccountService {
   AccountService(this.db, this.writer, this.provisioner);
 
@@ -61,16 +83,17 @@ class AccountService {
   /// حقل الهاتف في أخطاء التحقق.
   static const String fieldPhone = 'phone';
 
-  /// يتحقق من الهاتف ويعيد بريد الدخول المبني منه، أو يرمي
-  /// [ValidationException].
-  static String emailFor(String phone) {
+  /// حقل الاسم في أخطاء التحقق.
+  static const String fieldName = 'name';
+
+  /// يتحقق من هاتف الرسائل، أو يرمي [ValidationException]. لا يلزم أن يكون فريداً (R29).
+  static void checkPhone(String phone) {
     if (!PhoneNumbers.isValid(phone)) {
       throw ValidationException.field(
         fieldPhone,
         'رقم الهاتف يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام',
       );
     }
-    return LoginCredentials.emailForPhone(phone);
   }
 
   static const String _create = 'create';
@@ -106,37 +129,31 @@ class AccountService {
   /// عدد الحسابات التي تنتظر الخادم (للعرض).
   Stream<int> watchPendingCount() => db.pendingAccounts.count().watchSingle();
 
-  /// ينشئ حساباً جديداً، أو يربط بالموجود إن كان [reuseExisting] ومن نفس
-  /// الدور (وليّ أبنائه بنفس الهاتف).
+  /// ينشئ حساباً دخوله باسم صاحبه [displayName]، وتُرسل بياناته إلى [phone].
   ///
-  /// يرمي [ValidationException] إن كان الهاتف غير صالح أو مستعملاً في حساب
-  /// آخر. الاتصال الخارجي (إنشاء المستخدم) يتم قبل الكتابة المحلية، فإن فشلت
-  /// الكتابة بقي مستخدم بلا صف محلي، ويُعاد إنشاؤه بإعادة المحاولة.
+  /// يرمي [ValidationException] إن كان الهاتف غير صالح أو للاسم حساب قائم. الاتصال الخارجي
+  /// (إنشاء المستخدم) يتم قبل الكتابة المحلية، فإن فشلت الكتابة بقي مستخدم بلا صف محلي، ويُعاد
+  /// إنشاؤه بإعادة المحاولة.
   Future<ProvisionedAccount> create({
     required UserRole role,
     required String entityId,
     required String displayName,
     required String phone,
-    bool reuseExisting = false,
   }) async {
-    final email = emailFor(phone);
-    final existing = await findByEmail(email);
+    checkPhone(phone);
+    final credentials = LoginCredentials.generateFor(displayName);
+    final existing = await findByEmail(credentials.email);
     if (existing != null) {
-      if (reuseExisting && existing.role == role.code) {
-        return ProvisionedAccount(
-          accountId: existing.id,
-          email: email,
-          password: '',
-          created: false,
-        );
+      // حساب أُنشئ ثم تعذّرت كتابة صاحبه (تسجيل لم يكتمل): تعاد المحاولة فيُربط به.
+      if (existing.role == role.code && await _isOrphan(existing)) {
+        return _adopt(existing, entityId, displayName.trim(), phone);
       }
       throw ValidationException.field(
-        fieldPhone,
-        'رقم الهاتف مستعمل في حساب آخر',
+        fieldName,
+        'يوجد حساب دخول بهذا الاسم من قبل',
       );
     }
 
-    final credentials = LoginCredentials.generateFor(phone);
     final requestedId = writer.newId();
     final String accountId;
     try {
@@ -164,6 +181,7 @@ class AccountService {
             ),
           );
       return ProvisionedAccount(
+        name: displayName,
         accountId: requestedId,
         email: credentials.email,
         password: credentials.password,
@@ -200,11 +218,100 @@ class AccountService {
       );
     });
     return ProvisionedAccount(
+      name: displayName,
       accountId: accountId,
       email: credentials.email,
       password: credentials.password,
       created: true,
       smsQueued: smsQueued,
+    );
+  }
+
+  /// هل الحساب بلا صفّ صاحب أصلاً (لا حيّ ولا محذوف)؟
+  Future<bool> _isOrphan(UserAccountRow account) async {
+    final entityId = account.entityId;
+    final table = switch (UserRole.fromCode(account.role)) {
+      UserRole.teacher => 'teachers',
+      UserRole.worker => 'workers',
+      UserRole.parent => 'parents',
+      UserRole.owner => null,
+    };
+    if (entityId == null || table == null) return false;
+    final row = await db
+        .customSelect(
+          'SELECT 1 FROM $table WHERE id = ?',
+          variables: [Variable<String>(entityId)],
+          readsFrom: {db.teachers, db.workers, db.parents},
+        )
+        .getSingleOrNull();
+    return row == null;
+  }
+
+  /// يربط حساباً بلا صاحب بصاحبه الجديد بكلمة سر جديدة ورسالة واحدة صحيحة.
+  Future<ProvisionedAccount> _adopt(
+    UserAccountRow existing,
+    String entityId,
+    String name,
+    String phone,
+  ) async {
+    // رسالة المحاولة السابقة التي لم تُرسل بعد تحمل كلمة سر لن تصلح: تُلغى.
+    final stale =
+        await (db.select(db.smsQueue)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.status.equals(SmsStatus.pending.code) &
+                  t.kind.equals(SmsTemplateKeys.accountCreated) &
+                  t.phone.equals(PhoneNumbers.toInternational(phone)) &
+                  t.message.contains(name),
+            ))
+            .get();
+    for (final message in stale) {
+      await writer.softDelete(db.smsQueue, key: {'id': message.id});
+    }
+    final waiting = await _pendingCreate(existing.email);
+    if (waiting != null) {
+      await (db.update(db.pendingAccounts)
+            ..where((t) => t.id.equals(waiting.id)))
+          .write(PendingAccountsCompanion(entityId: Value(entityId)));
+      return ProvisionedAccount(
+        name: name,
+        accountId: waiting.id,
+        email: waiting.email,
+        password: waiting.password,
+        created: true,
+        pending: true,
+      );
+    }
+    await writer.patch(
+      db.userAccounts,
+      key: {'id': existing.id},
+      values: {'entity_id': entityId, 'display_name': name},
+    );
+    final reset = await resetPassword(existing.id);
+    var smsQueued = reset.smsQueued;
+    // صاحب الحساب لم يُكتب بعد، فلا يُعرف هاتفه من جدوله.
+    if (!reset.pending && !smsQueued) {
+      smsQueued = await _queueSms(
+        phone,
+        await _message(
+          SmsTemplateKeys.accountCreated,
+          name: name,
+          credentials: GeneratedCredentials(
+            email: existing.email,
+            password: reset.password,
+          ),
+        ),
+        SmsTemplateKeys.accountCreated,
+      );
+    }
+    return ProvisionedAccount(
+      name: name,
+      accountId: existing.id,
+      email: existing.email,
+      password: reset.password,
+      created: true,
+      smsQueued: smsQueued,
+      pending: reset.pending,
     );
   }
 
@@ -221,6 +328,7 @@ class AccountService {
             ..where((t) => t.id.equals(accountId)))
           .write(PendingAccountsCompanion(password: Value(password)));
       return ProvisionedAccount(
+        name: waiting.displayName,
         accountId: accountId,
         email: waiting.email,
         password: password,
@@ -260,6 +368,7 @@ class AccountService {
         values: {'must_change_password': 1},
       );
       return ProvisionedAccount(
+        name: account.displayName,
         accountId: accountId,
         email: account.email,
         password: password,
@@ -291,6 +400,7 @@ class AccountService {
       }
     });
     return ProvisionedAccount(
+      name: account.displayName,
       accountId: accountId,
       email: account.email,
       password: password,
@@ -400,7 +510,7 @@ class AccountService {
           }
         }
       }
-      final phone = LoginCredentials.phoneOfEmail(row.email);
+      final phone = await _phoneFor(row.role, row.entityId);
       if (phone != null) {
         await _queueSms(phone, message, SmsTemplateKeys.accountCreated);
       }
@@ -421,7 +531,7 @@ class AccountService {
       ),
     );
     await db.transaction(() async {
-      final phone = LoginCredentials.phoneOfEmail(row.email);
+      final phone = await _phoneFor(row.role, row.entityId);
       if (phone != null) {
         await _queueSms(phone, message, SmsTemplateKeys.passwordReset);
       }
@@ -431,15 +541,257 @@ class AccountService {
     });
   }
 
-  /// يعطّل الحساب (حذف ناعم): لا يدخل صاحبه بعد الآن.
-  Future<bool> disable(String accountId) =>
-      writer.softDelete(db.userAccounts, key: {'id': accountId});
+  /// يعطّل الحساب (حذف ناعم): لا يدخل صاحبه بعد الآن. حساب دخوله بالاسم يُنقل أولاً إلى عنوان
+  /// معطَّل، فيُتاح الاسم لغيره.
+  Future<bool> disable(String accountId) async {
+    final account = await (db.select(
+      db.userAccounts,
+    )..where((t) => t.id.equals(accountId))).getSingleOrNull();
+    if (account != null && LoginCredentials.isNameEmail(account.email)) {
+      await writer.patch(
+        db.userAccounts,
+        key: {'id': accountId},
+        values: {'email': 'x-$accountId@${LoginCredentials.disabledDomain}'},
+      );
+    }
+    return writer.softDelete(db.userAccounts, key: {'id': accountId});
+  }
+
+  /// يعطّل حسابات صاحبٍ حُذف ([entityId] صفّه)، ويلغي ما ينتظر الخادم منها، فيُتاح اسمه.
+  /// [onlyNameLogin]: تبقى الحسابات القديمة التي دخولها بالهاتف.
+  Future<void> release(String entityId, {bool onlyNameLogin = false}) async {
+    await (db.delete(
+      db.pendingAccounts,
+    )..where((t) => t.entityId.equals(entityId) & t.kind.equals(_create))).go();
+    final accounts = await (db.select(
+      db.userAccounts,
+    )..where((t) => t.entityId.equals(entityId) & t.deletedAt.isNull())).get();
+    for (final account in accounts) {
+      if (onlyNameLogin && !LoginCredentials.isNameEmail(account.email)) {
+        continue;
+      }
+      await disable(account.id);
+    }
+  }
+
+  /// يتبع اسمُ الدخول اسمَ صاحب الحساب بعد تعديله: [entityId] صفّه (أستاذ أو عامل أو وليّ تلميذ).
+  /// حساب لم يُحوَّل بعد (دخوله بالهاتف) يتغيّر اسمه المعروض فقط.
+  Future<void> rename(String entityId, String name) async {
+    final trimmed = name.trim();
+    final waiting =
+        await (db.select(db.pendingAccounts)..where(
+              (t) => t.entityId.equals(entityId) & t.kind.equals(_create),
+            ))
+            .getSingleOrNull();
+    if (waiting != null) {
+      await (db.update(
+        db.pendingAccounts,
+      )..where((t) => t.id.equals(waiting.id))).write(
+        PendingAccountsCompanion(
+          displayName: Value(trimmed),
+          email: Value(
+            LoginCredentials.isNameEmail(waiting.email)
+                ? LoginCredentials.emailForName(trimmed)
+                : waiting.email,
+          ),
+        ),
+      );
+    }
+    final account =
+        await (db.select(db.userAccounts)
+              ..where((t) => t.entityId.equals(entityId) & t.deletedAt.isNull())
+              ..limit(1))
+            .getSingleOrNull();
+    if (account == null) return;
+    final email = LoginCredentials.isNameEmail(account.email)
+        ? LoginCredentials.emailForName(trimmed)
+        : account.email;
+    if (email == account.email && account.displayName == trimmed) return;
+    await _setLogin(account, email, trimmed);
+  }
+
+  /// يكتب بريد الدخول واسم الحساب، وبريد صفّ صاحبه.
+  Future<void> _setLogin(
+    UserAccountRow account,
+    String email,
+    String name,
+  ) async {
+    await db.transaction(() async {
+      await writer.patch(
+        db.userAccounts,
+        key: {'id': account.id},
+        values: {'email': email, 'display_name': name},
+      );
+      final entityId = account.entityId;
+      if (entityId == null || email == account.email) return;
+      final TableInfo<Table, Object?>? table = switch (UserRole.fromCode(
+        account.role,
+      )) {
+        UserRole.teacher => db.teachers,
+        UserRole.worker => db.workers,
+        UserRole.parent => db.parents,
+        UserRole.owner => null,
+      };
+      if (table != null) {
+        await writer.patch(
+          table,
+          key: {'id': entityId},
+          values: {'email': email},
+        );
+      }
+    });
+  }
+
+  /// يحوّل الحسابات القائمة إلى الدخول بالاسم (R28): الأساتذة والعمال بكلمات سرهم نفسها، وكل
+  /// تلميذ بحساب خاص باسمه وكلمة سر جديدة، وتُعطَّل الحسابات المشتركة القديمة التي لم يبقَ لها
+  /// تلميذ. لا يمس صاحب المدرسة. آمن عند إعادة تشغيله.
+  Future<NameLoginReport> convertToNameLogin() async {
+    if (!await provisioner.supportsNameLogin()) {
+      throw ValidationException.field(
+        fieldName,
+        'الخادم لم يُحدَّث بعد للدخول بالاسم، أو لا اتصال. أعد المحاولة لاحقاً.',
+      );
+    }
+    final staff = <String>[];
+    final students = <({String name, String password})>[];
+    final skipped = <String>[];
+
+    final accounts =
+        await (db.select(db.userAccounts)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.role.isIn([UserRole.teacher.code, UserRole.worker.code]),
+            ))
+            .get();
+    for (final account in accounts) {
+      if (LoginCredentials.phoneOfEmail(account.email) == null) continue;
+      final table = account.role == UserRole.teacher.code
+          ? 'teachers'
+          : 'workers';
+      final owner = await db
+          .customSelect(
+            'SELECT name FROM $table WHERE id = ? AND deleted_at IS NULL',
+            variables: [Variable<String>(account.entityId ?? '')],
+            readsFrom: {db.teachers, db.workers},
+          )
+          .getSingleOrNull();
+      if (owner == null) continue;
+      final name = owner.read<String>('name').trim();
+      final email = LoginCredentials.emailForName(name);
+      if (await findByEmail(email) != null) {
+        skipped.add('$name: يوجد حساب آخر بهذا الاسم');
+        continue;
+      }
+      await _setLogin(account, email, name);
+      staff.add(name);
+    }
+
+    final rows =
+        await (db.select(db.students)
+              ..where((s) => s.deletedAt.isNull() & s.singleUse.equals(false))
+              ..orderBy([
+                (s) => OrderingTerm(expression: s.lastName),
+                (s) => OrderingTerm(expression: s.firstName),
+              ]))
+            .get();
+    final replaced = <String>{};
+    for (final student in rows) {
+      final name = '${student.firstName} ${student.lastName}'.trim();
+      final email = LoginCredentials.emailForName(name);
+      final parentId = student.parentAccountId;
+      final existing = await findByEmail(email);
+      if (existing != null) {
+        if (existing.entityId != parentId) {
+          skipped.add('$name: يوجد حساب آخر بهذا الاسم');
+        }
+        continue;
+      }
+      if (!PhoneNumbers.isValid(student.parentPhone)) {
+        skipped.add('$name: رقم هاتفه غير صالح');
+        continue;
+      }
+      final old = parentId == null
+          ? null
+          : await (db.select(
+              db.parents,
+            )..where((p) => p.id.equals(parentId))).getSingleOrNull();
+      final newParent = writer.newId();
+      final ProvisionedAccount account;
+      try {
+        account = await create(
+          role: UserRole.parent,
+          entityId: newParent,
+          displayName: name,
+          phone: student.parentPhone,
+        );
+      } on AuthFailureException catch (e) {
+        skipped.add('$name: ${e.message}');
+        continue;
+      }
+      await db.transaction(() async {
+        await saveParent(
+          id: newParent,
+          phone: student.parentPhone,
+          name: old?.name ?? name,
+          account: account,
+        );
+        await writer.patch(
+          db.students,
+          key: {'id': student.id},
+          values: {'parent_account_id': newParent},
+        );
+      });
+      if (parentId != null) replaced.add(parentId);
+      students.add((name: name, password: account.password));
+    }
+    for (final parentId in replaced) {
+      final left =
+          await (db.select(db.students)..where(
+                (s) =>
+                    s.parentAccountId.equals(parentId) & s.deletedAt.isNull(),
+              ))
+              .get();
+      if (left.isNotEmpty) continue;
+      final old =
+          await (db.select(db.userAccounts)..where(
+                (t) => t.entityId.equals(parentId) & t.deletedAt.isNull(),
+              ))
+              .get();
+      for (final account in old) {
+        await disable(account.id);
+      }
+    }
+    return NameLoginReport(staff: staff, students: students, skipped: skipped);
+  }
+
+  /// صفّ صاحب حساب التلميذ: هاتف الرسائل واسم الوليّ وبريد الدخول.
+  Future<void> saveParent({
+    required String id,
+    required String phone,
+    required String name,
+    required ProvisionedAccount account,
+  }) => writer.save(
+    db.parents,
+    ParentsCompanion.insert(
+      id: id,
+      createdAt: 0,
+      updatedAt: 0,
+      phone: PhoneNumbers.normalize(phone),
+      email: account.email,
+      name: Value(name),
+      authUserId: Value(account.accountId),
+      deletedAt: const Value(null),
+    ),
+    key: {'id': id},
+  );
 
   /// رقم هاتف صاحب الحساب من جدول دوره.
-  Future<String?> _phoneOf(UserAccountRow account) async {
-    final entityId = account.entityId;
+  Future<String?> _phoneOf(UserAccountRow account) =>
+      _phoneFor(account.role, account.entityId);
+
+  Future<String?> _phoneFor(String role, String? entityId) async {
     if (entityId == null) return null;
-    final table = switch (UserRole.fromCode(account.role)) {
+    final table = switch (UserRole.fromCode(role)) {
       UserRole.teacher => 'teachers',
       UserRole.worker => 'workers',
       UserRole.parent => 'parents',
@@ -471,7 +823,7 @@ class AccountService {
     return SmsTemplateRenderer(db).render(key, {
       'name': name,
       'school': schoolName.isEmpty ? 'المدرسة' : schoolName,
-      'phone': LoginCredentials.displayLogin(credentials.email),
+      'phone': LoginCredentials.displayLogin(credentials.email, name: name),
       'email': credentials.email,
       'password': credentials.password,
     });

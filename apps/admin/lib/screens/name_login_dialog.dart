@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:school_core/school_core.dart';
+import 'package:school_ui/school_ui.dart';
+
+/// R28: تحويل الحسابات القائمة إلى الدخول بالاسم، بعد تأكيد، ثم عرض النتيجة وطباعة كلمات سر
+/// التلاميذ الجديدة (لا تظهر ثانية).
+Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
+  final sure = await showClayConfirm(
+    context,
+    title: 'الدخول بالاسم',
+    message:
+        'يدخل الأساتذة والعمال بأسمائهم بكلمات سرهم نفسها. ويأخذ كل تلميذ حساباً '
+        'باسمه بكلمة سر جديدة تُرسل برسالة وتُطبع، وتتوقف الحسابات المشتركة القديمة. '
+        'بعدها يجب تحديث كل التطبيقات. لا يمكن الرجوع عن هذا.',
+    confirmLabel: 'حوّل الآن',
+    danger: true,
+  );
+  if (!sure || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final NameLoginReport report;
+  try {
+    report = await ref.read(accountServiceProvider).convertToNameLogin();
+  } on ValidationException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.errors.values.first)));
+    return;
+  }
+  if (!context.mounted) return;
+  await showClayDialog<void>(
+    context,
+    title: 'تم التحويل',
+    content: SizedBox(
+      width: 460,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('أساتذة وعمال صار دخولهم بالاسم: ${report.staff.length}'),
+            Text('حسابات تلاميذ جديدة: ${report.students.length}'),
+            if (report.students.isNotEmpty) ...[
+              const SizedBox(height: ClaySpacing.sm),
+              const Text('اطبع كلمات السر الآن فلن تظهر ثانية:'),
+              for (final login in report.students)
+                SelectableText('${login.name}: ${login.password}'),
+              const SizedBox(height: ClaySpacing.sm),
+              ClayButton(
+                label: 'طباعة كلمات السر',
+                icon: ClayIcons.print,
+                expand: true,
+                onPressed: () => _print(context, ref, report),
+              ),
+              const SizedBox(height: ClaySpacing.sm),
+              ClayButton(
+                label: 'نسخ الكل',
+                icon: Icons.copy_rounded,
+                kind: ClayButtonKind.secondary,
+                expand: true,
+                onPressed: () => Clipboard.setData(
+                  ClipboardData(
+                    text: [
+                      for (final l in report.students)
+                        '${l.name}: ${l.password}',
+                    ].join('\n'),
+                  ),
+                ),
+              ),
+            ],
+            if (report.skipped.isNotEmpty) ...[
+              const SizedBox(height: ClaySpacing.sm),
+              const Text('لم يُحوَّلوا (صحّح ثم أعد التحويل):'),
+              for (final line in report.skipped) Text(line),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _print(
+  BuildContext context,
+  WidgetRef ref,
+  NameLoginReport report,
+) async {
+  final settings = await ref.read(settingsServiceProvider).load();
+  final font = await rootBundle.load(
+    'packages/school_ui/assets/fonts/Cairo.ttf',
+  );
+  final bytes = await LoginListPdf.build(
+    schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
+    logins: report.students,
+    fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+  );
+  if (!context.mounted) return;
+  await ref
+      .read(pdfPresenterProvider)
+      .show(
+        context,
+        bytes: bytes,
+        fileName: 'logins.pdf',
+        title: 'أسماء الدخول',
+      );
+}

@@ -170,7 +170,7 @@ void main() {
 
     test('بريد غير صالح وكلمة سر فارغة يُرفضان قبل الاتصال', () async {
       await expectLater(
-        service.signIn(email: 'abc', password: 'x'),
+        service.signIn(email: '12345', password: 'x'),
         throwsA(
           isA<AuthFailureException>().having(
             (e) => e.failure,
@@ -638,14 +638,34 @@ void main() {
       expect((await restored.restore())?.email, '0550123456@school.local');
     });
 
-    test('العامل يغيّر رقمه بنفسه أيضاً', () async {
-      await service.signIn(email: 'w@school.local', password: 'workerpass');
+    test('عامل لم يُحوَّل بعد يغيّر رقمه، ومن يدخل بغير هاتف لا', () async {
+      gateway.accounts['0772222222@school.local'] = (
+        id: 'u-wphone',
+        password: 'workerpass',
+      );
+      await addAccount(
+        'u-wphone',
+        '0772222222@school.local',
+        UserRole.worker,
+        mustChange: false,
+      );
+      await service.signIn(email: '0772222222', password: 'workerpass');
       final session = await service.changeLoginPhone(
         currentPassword: 'workerpass',
         newPhone: '0661234567',
       );
       expect(session.email, '0661234567@school.local');
       expect(session.role, UserRole.worker);
+      await service.signOut();
+
+      await service.signIn(email: 'w@school.local', password: 'workerpass');
+      await expectLater(
+        service.changeLoginPhone(
+          currentPassword: 'workerpass',
+          newPhone: '0662222222',
+        ),
+        throwsA(isA<AuthFailureException>()),
+      );
     });
 
     test('كلمة السر الحالية خاطئة: رفض برسالة ودون تغيير', () async {
@@ -765,7 +785,7 @@ void main() {
           isA<AuthFailureException>().having(
             (e) => e.message,
             'message',
-            contains('لصاحب المدرسة والعمال'),
+            contains('لصاحب المدرسة'),
           ),
         ),
       );

@@ -176,15 +176,11 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         await showCredentialsDialog(
           context,
           account: result.parentAccount,
-          ownerName: _parentName.text.trim(),
+          ownerName: result.parentAccount.name,
           phone: result.student.parentPhone,
         );
       } else {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('سُجّل التلميذ ورُبط بحساب وليّه القائم'),
-          ),
-        );
+        messenger.showSnackBar(const SnackBar(content: Text('سُجّل التلميذ')));
       }
       if (mounted) context.pop();
     } on ValidationException catch (e) {
@@ -306,8 +302,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
                   helper:
-                      'يُنشأ له حساب وتصله بياناته برسالة؛ وإن كان له ابن مسجَّل '
-                      'بنفس الرقم رُبط بحسابه',
+                      'يُنشأ للتلميذ حساب باسمه، وتصل بياناته إلى هذا الرقم برسالة. '
+                      'يمكن أن يتكرر الرقم بين الإخوة',
                   error: _errors[RegistrationService.fieldPhone],
                 ),
               ]),

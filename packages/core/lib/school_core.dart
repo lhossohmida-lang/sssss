@@ -64,6 +64,7 @@ export 'src/domain/group_service.dart';
 export 'src/domain/group_setup_service.dart';
 export 'src/domain/group_sheet_pdf.dart';
 export 'src/domain/guest_service.dart';
+export 'src/domain/login_list_pdf.dart';
 export 'src/domain/logo_service.dart';
 export 'src/domain/money.dart';
 export 'src/domain/monthly_finance_report.dart';

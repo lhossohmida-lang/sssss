@@ -149,9 +149,10 @@ void main() {
   appTest('يعرض البيانات والوليّ والفوج والمستحقات ورمز QR', (tester) async {
     final o = await openProfile(tester);
     expect(find.text('ملف التلميذ'), findsOneWidget);
-    expect(find.text('أحمد بن علي'), findsOneWidget);
+    // الاسم في رأس الملف، ومرة ثانية اسمَ دخول (R28).
+    expect(find.text('أحمد بن علي'), findsNWidgets(2));
     expect(find.text('علي بن علي'), findsOneWidget);
-    expect(find.text('رقم الدخول'), findsOneWidget);
+    expect(find.text('اسم الدخول'), findsOneWidget);
     expect(find.textContaining('@school.local'), findsNothing);
     expect(find.text('رياضيات · الفوج 1'), findsOneWidget);
     expect(find.text('كمال · ${Money.format(2000)} للدورة'), findsOneWidget);
@@ -177,7 +178,7 @@ void main() {
     await tester.enterText(fieldOf('سعر النقل الشهري (دج)'), '1200');
     await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
     await tester.pumpAndSettle();
-    expect(find.text('محمد بن علي'), findsOneWidget);
+    expect(find.text('محمد بن علي'), findsNWidgets(2));
     expect(find.text('نقل هذا الشهر'), findsOneWidget);
     final row = await runDb(
       tester,

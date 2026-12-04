@@ -6,7 +6,7 @@ import 'package:school_ui/device_smoke.dart';
 void main() {
   test('الشاشات الأولى المقبولة تتبع وجود دليل المدارس', () {
     expect(smokeFirstScreens(AppIdentity.admin, directory: true), [
-      'أدخل رقم هاتفك وكلمة السر',
+      'أدخل اسمك وكلمة السر',
     ]);
     expect(smokeFirstScreens(AppIdentity.teacher, directory: true), [
       'اختر مدرستك',

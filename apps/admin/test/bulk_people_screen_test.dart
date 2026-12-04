@@ -222,9 +222,7 @@ void main() {
     expect(find.text('لا حساب دخول بين المحدَّدين'), findsOneWidget);
   });
 
-  appTest('التلاميذ: الإخوة بحساب وليّ واحد يأخذون رسالة دخول واحدة', (
-    tester,
-  ) async {
+  appTest('التلاميذ: لكل أخ حسابه ورسالة دخوله', (tester) async {
     final o = await boot(tester);
     final db = o.runtime.db;
     await runDb(tester, () async {
@@ -311,10 +309,10 @@ void main() {
 
     await tester.tap(find.text('بيانات الدخول'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('لـ 1 وليّ'), findsOneWidget);
+    expect(find.textContaining('لـ 2 وليّ'), findsOneWidget);
     await tester.tap(find.widgetWithText(ClayButton, 'توليد وإرسال'));
     await waitFor(tester, () => o.provisioner.resets.isNotEmpty);
-    expect(o.provisioner.resets, hasLength(1));
-    expect(find.text('بيانات الدخول الجديدة (1)'), findsOneWidget);
+    await waitFor(tester, () => o.provisioner.resets.length == 2);
+    expect(find.text('بيانات الدخول الجديدة (2)'), findsOneWidget);
   });
 }

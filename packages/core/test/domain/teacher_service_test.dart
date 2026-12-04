@@ -36,7 +36,7 @@ void main() {
         phone: '055 012 34 56',
       );
       expect(result.created, isTrue);
-      expect(result.email, '0550123456@school.local');
+      expect(result.email, LoginCredentials.emailForName('الأستاذ كمال'));
       expect(result.password.length, 8);
       expect(provisioner.created[result.accountId]?.email, result.email);
       expect(provisioner.created[result.accountId]?.role, UserRole.teacher);
@@ -54,8 +54,8 @@ void main() {
       expect(queued.kind, SmsTemplateKeys.accountCreated);
       expect(queued.message, contains('مدرسة النجاح'));
       // الرسالة تحمل رقم الدخول (الهاتف) لا بريد الدخول المولَّد منه.
-      expect(queued.message, contains('رقم الدخول: 0550123456'));
-      expect(queued.message, isNot(contains('@school.local')));
+      expect(queued.message, contains('اسم الدخول: الأستاذ كمال'));
+      expect(queued.message, isNot(contains('school.local')));
       expect(queued.message, contains(result.password));
       expect(queued.message, contains('الأستاذ كمال'));
       expect(queued.createdBy, 'u1');
@@ -93,12 +93,12 @@ void main() {
       );
     });
 
-    test('هاتف غير صالح أو مستعمل: ValidationException', () async {
+    test('هاتف غير صالح: ValidationException؛ والمكرَّر مقبول (R29)', () async {
       await expectLater(
         accounts.create(
           role: UserRole.teacher,
           entityId: 't1',
-          displayName: 'س',
+          displayName: 'سعيد',
           phone: '123',
         ),
         throwsA(isA<ValidationException>()),
@@ -106,60 +106,35 @@ void main() {
       await accounts.create(
         role: UserRole.teacher,
         entityId: 't1',
-        displayName: 'س',
+        displayName: 'سعيد',
         phone: '0550123456',
       );
-      await expectLater(
-        accounts.create(
-          role: UserRole.worker,
-          entityId: 'w1',
-          displayName: 'ع',
-          phone: '+213 550 12 34 56',
-        ),
-        throwsA(isA<ValidationException>()),
+      await accounts.create(
+        role: UserRole.worker,
+        entityId: 'w1',
+        displayName: 'علي',
+        phone: '+213 550 12 34 56',
       );
-      expect(provisioner.created, hasLength(1));
+      expect(provisioner.created, hasLength(2));
     });
 
-    test('الوليّ بنفس الهاتف يُربط بحسابه دون حساب ثانٍ ولا رسالة', () async {
-      final first = await accounts.create(
-        role: UserRole.parent,
-        entityId: 'p1',
-        displayName: 'ولي',
-        phone: '0770000001',
-        reuseExisting: true,
-      );
-      final second = await accounts.create(
-        role: UserRole.parent,
-        entityId: 'p1',
-        displayName: 'ولي',
-        phone: '0770000001',
-        reuseExisting: true,
-      );
-      expect(second.created, isFalse);
-      expect(second.accountId, first.accountId);
-      expect(second.password, isEmpty);
-      expect(provisioner.created, hasLength(1));
-      expect(await sms(), hasLength(1));
-    });
-
-    test('إعادة الاستعمال لا تعبر الأدوار', () async {
+    test('لا حسابان لاسم واحد ولو اختلفت الكتابة (R30)', () async {
       await accounts.create(
         role: UserRole.teacher,
         entityId: 't1',
-        displayName: 'أ',
+        displayName: 'أحمد فاطمة',
         phone: '0550123456',
       );
       await expectLater(
         accounts.create(
           role: UserRole.parent,
           entityId: 'p1',
-          displayName: 'و',
-          phone: '0550123456',
-          reuseExisting: true,
+          displayName: '  احمد   فاطمه ',
+          phone: '0661234567',
         ),
         throwsA(isA<ValidationException>()),
       );
+      expect(provisioner.created, hasLength(1));
     });
 
     test('رفض الخادم النهائي لا يترك صفاً ولا رسالة', () async {
@@ -193,11 +168,11 @@ void main() {
         "UPDATE teachers SET auth_user_id = '${result.accountId}' "
         "WHERE id = 't1'",
       );
-      // لا صف ولا رسالة قبل الخادم، والهاتف محجوز.
+      // لا صف ولا رسالة قبل الخادم، والاسم محجوز.
       expect(await env.db.select(env.db.userAccounts).get(), isEmpty);
       expect(await sms(), isEmpty);
       expect(
-        (await accounts.findByEmail('0550123456@school.local'))?.id,
+        (await accounts.findByEmail(LoginCredentials.emailForName('أ')))?.id,
         result.accountId,
       );
       // ما زال دون إنترنت: يبقى منتظراً.
@@ -223,7 +198,7 @@ void main() {
       )..where((t) => t.id.equals('t1'))).getSingle();
       expect(teacher.authUserId, created.key);
       final queued = (await sms()).single;
-      expect(queued.phone, '+213550123456');
+      expect(queued.phone, '+213770000000');
       expect(queued.message, contains(result.password));
     });
 
@@ -317,7 +292,7 @@ void main() {
       final t = created.teacher;
       expect(t.name, 'كمال');
       expect(t.phone, '0550123456');
-      expect(t.email, '0550123456@school.local');
+      expect(t.email, LoginCredentials.emailForName('كمال'));
       expect(t.ratePerStudent, 800);
       expect(QrCodes.parse(t.qrCode)?.kind, QrOwnerKind.teacher);
       expect(t.authUserId, created.account.accountId);
@@ -374,23 +349,16 @@ void main() {
       expect(await env.db.select(env.db.teachers).get(), isEmpty);
     });
 
-    test('هاتف مستعمل: يُرفض قبل أي اتصال خارجي', () async {
-      await service.add(
-        name: 'أ',
-        phone: '0550123456',
-        subjectIds: const {},
-        ratePerStudent: 0,
-      );
-      await expectLater(
-        service.add(
-          name: 'ب',
+    test('أستاذان بهاتف واحد مقبولان (R29)', () async {
+      for (final name in ['أمين', 'بلال']) {
+        await service.add(
+          name: name,
           phone: '0550123456',
           subjectIds: const {},
           ratePerStudent: 0,
-        ),
-        throwsA(isA<ValidationException>()),
-      );
-      expect(provisioner.created, hasLength(1));
+        );
+      }
+      expect(provisioner.created, hasLength(2));
     });
 
     test('التعديل: المواد تُضاف وتُزال وتُعاد، والاسم يتبعه الحساب', () async {
@@ -420,7 +388,7 @@ void main() {
       )..where((t) => t.id.equals(id))).getSingle();
       expect(row.name, 'كمال بن علي');
       expect(row.phone, '0661234567');
-      expect(row.email, '0550123456@school.local');
+      expect(row.email, LoginCredentials.emailForName('كمال بن علي'));
       expect(row.ratePerStudent, 900);
       expect(
         (await accounts.findByEmail(row.email))?.displayName,

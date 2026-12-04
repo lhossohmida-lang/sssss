@@ -205,13 +205,13 @@ void main() {
     expect(find.text('يدفع عن كل دورة: ${Money.format(2000)}'), findsOneWidget);
     await submit(tester);
 
-    expect(find.text('بيانات دخول علي بن علي'), findsOneWidget);
-    // رقم الدخول هو هاتف الوليّ لا البريد المولَّد منه.
-    expect(find.text('رقم الدخول'), findsOneWidget);
+    expect(find.text('بيانات دخول أحمد بن علي'), findsOneWidget);
+    // اسم الدخول هو اسم التلميذ لا البريد المولَّد منه (R28).
+    expect(find.text('اسم الدخول'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ClayDialog),
-        matching: find.text('0550123456'),
+        matching: find.text('أحمد بن علي'),
       ),
       findsOneWidget,
     );
@@ -603,7 +603,7 @@ void main() {
     expect(enrolment.teacherAmount, isNull);
   });
 
-  appTest('الأخ الثاني يُربط بحساب وليّه دون نافذة بيانات دخول', (
+  appTest('أخوان بهاتف واحد: لكلٍّ حسابه ونافذة بياناته (R28, R29)', (
     tester,
   ) async {
     final o = await openForm(tester);
@@ -618,10 +618,9 @@ void main() {
     await fillPeople(tester, first: 'سارة');
     await pickSubject(tester, 'رياضيات');
     await submit(tester);
-    expect(find.textContaining('رُبط بحساب وليّه القائم'), findsOneWidget);
-    expect(find.textContaining('بيانات دخول'), findsNothing);
-    expect(o.provisioner.created, hasLength(1));
-    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('بيانات دخول سارة بن علي'), findsOneWidget);
+    expect(o.provisioner.created, hasLength(2));
+    await tester.tap(find.widgetWithText(ClayButton, 'تم'));
     await tester.pumpAndSettle();
     expect(find.text('2 تلميذ'), findsOneWidget);
   });

@@ -157,24 +157,24 @@ void main() {
       await boot(tester);
       await passSplash(tester);
       await tapButton(tester, 'دخول');
-      expect(find.text('أدخل رقم الهاتف'), findsOneWidget);
+      expect(find.text('أدخل الاسم'), findsOneWidget);
       expect(find.text('أدخل كلمة السر'), findsOneWidget);
     });
 
     shellTest('كلمة سر خاطئة: رسالة واضحة وبقاء في الشاشة', (tester) async {
       await boot(tester);
       await passSplash(tester);
-      await fillField(tester, 'رقم الهاتف', 'owner@school.local');
+      await fillField(tester, 'الاسم', 'owner@school.local');
       await fillField(tester, 'كلمة السر', 'wrong-password');
       await tapButton(tester, 'دخول');
-      expect(find.text('رقم الهاتف أو كلمة السر غير صحيحة'), findsOneWidget);
+      expect(find.text('الاسم أو كلمة السر غير صحيحة'), findsOneWidget);
       expect(find.text('تسجيل الدخول'), findsOneWidget);
     });
 
     shellTest('دخول صحيح ينقل إلى أول تبويب', (tester) async {
       final runtime = await boot(tester);
       await passSplash(tester);
-      await fillField(tester, 'رقم الهاتف', 'owner@school.local');
+      await fillField(tester, 'الاسم', 'owner@school.local');
       await fillField(tester, 'كلمة السر', 'owner-pass-1');
       await tapButton(tester, 'دخول');
       expect(runtime.auth.current?.role, UserRole.owner);
@@ -194,7 +194,7 @@ void main() {
       );
       final runtime = await boot(tester, accounts: [phoneOwner]);
       await passSplash(tester);
-      await fillField(tester, 'رقم الهاتف', '+213 550 12 34 56');
+      await fillField(tester, 'الاسم', '+213 550 12 34 56');
       await fillField(tester, 'كلمة السر', 'owner-pass-1');
       await tapButton(tester, 'دخول');
       expect(runtime.auth.current?.email, '0550123456@school.local');
@@ -204,7 +204,7 @@ void main() {
     shellTest('رقم هاتف غير صالح: رسالة تشرح الصيغة دون اتصال', (tester) async {
       await boot(tester);
       await passSplash(tester);
-      await fillField(tester, 'رقم الهاتف', '12345');
+      await fillField(tester, 'الاسم', '12345');
       await fillField(tester, 'كلمة السر', 'whatever-1');
       await tapButton(tester, 'دخول');
       expect(find.textContaining('يبدأ بـ 05 أو 06 أو 07'), findsOneWidget);
@@ -256,7 +256,7 @@ void main() {
     ) async {
       final runtime = await boot(tester, accounts: [newWorker]);
       await passSplash(tester);
-      await fillField(tester, 'رقم الهاتف', 'worker@school.local');
+      await fillField(tester, 'الاسم', 'worker@school.local');
       await fillField(tester, 'كلمة السر', 'temp-pass-1');
       await tapButton(tester, 'دخول');
       expect(find.text('اختر كلمة سر جديدة'), findsOneWidget);

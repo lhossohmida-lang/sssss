@@ -335,7 +335,7 @@ class SchoolConnectionSection extends ConsumerWidget {
   ) async {
     final admin = ref.read(runtimeProvider).app == AppIdentity.admin;
     final leaving = admin
-        ? 'سيخرج هذا الجهاز من الحساب، ثم تدخل برقم هاتفك فتُعرف مدرستك.'
+        ? 'سيخرج هذا الجهاز من الحساب، ثم تدخل من جديد باسمك أو برقم هاتفك.'
         : 'سيخرج هذا الجهاز من الحساب، ثم تختار مدرستك من القائمة وتسجّل '
               'الدخول.';
     final ok = await showClayConfirm(

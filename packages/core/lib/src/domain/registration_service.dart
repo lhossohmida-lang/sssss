@@ -205,16 +205,6 @@ class RegistrationService {
         errors[fieldTransport] = 'السعر من مضاعفات 10 دج';
       }
     }
-    if (errors.isEmpty) {
-      final phone = PhoneNumbers.normalize(r.parentPhone);
-      // هاتف مستعمل لحساب أستاذ أو عامل لا يصلح لحساب وليّ.
-      final account = await accounts.findByEmail(
-        AccountService.emailFor(phone),
-      );
-      if (account != null && account.role != UserRole.parent.code) {
-        errors[fieldPhone] = 'رقم الهاتف مستعمل في حساب ${_roleLabel(account)}';
-      }
-    }
     return errors;
   }
 
@@ -232,37 +222,24 @@ class RegistrationService {
 
     final phone = PhoneNumbers.normalize(r.parentPhone);
     final parentName = r.parentName.trim();
-    final existingParent = await (db.select(
-      db.parents,
-    )..where((p) => p.phone.equals(phone))).getSingleOrNull();
-    final parentId = existingParent?.id ?? writer.newId();
+    // حساب لكل تلميذ باسمه (R28)؛ هاتف الوليّ للرسائل ويقبل التكرار (R29).
+    final parentId = writer.newId();
     final account = await accounts.create(
       role: UserRole.parent,
       entityId: parentId,
-      displayName: parentName,
+      displayName: '${r.firstName.trim()} ${r.lastName.trim()}',
       phone: phone,
-      reuseExisting: true,
     );
     final qr = await _uniqueQr();
     final studentId = writer.newId();
 
     return db.transaction(() async {
-      if (existingParent == null || existingParent.deletedAt != null) {
-        await writer.save(
-          db.parents,
-          ParentsCompanion.insert(
-            id: parentId,
-            createdAt: 0,
-            updatedAt: 0,
-            phone: phone,
-            email: account.email,
-            name: Value(parentName),
-            authUserId: Value(account.accountId),
-            deletedAt: const Value(null),
-          ),
-          key: {'id': parentId},
-        );
-      }
+      await accounts.saveParent(
+        id: parentId,
+        phone: phone,
+        name: parentName,
+        account: account,
+      );
       await writer.save(
         db.students,
         StudentsCompanion.insert(
@@ -328,14 +305,6 @@ class RegistrationService {
         registrationFee: fee,
       );
     });
-  }
-
-  String _roleLabel(UserAccountRow account) {
-    try {
-      return UserRole.fromCode(account.role).label;
-    } on ArgumentError {
-      return 'آخر';
-    }
   }
 
   /// رمز QR غير مستعمل للتلميذ.

@@ -74,7 +74,7 @@ class AccountScreen extends ConsumerWidget {
     final ok = await showClayConfirm(
       context,
       title: 'الخروج',
-      message: 'سيُطلب منك رقم الهاتف وكلمة السر عند الدخول من جديد.',
+      message: 'سيُطلب منك اسمك (أو رقم هاتفك) وكلمة السر عند الدخول من جديد.',
       confirmLabel: 'خروج',
     );
     if (ok) await ref.read(pushNotificationsProvider).signOut();
@@ -89,8 +89,13 @@ class AccountScreen extends ConsumerWidget {
     if (session == null) return const SizedBox.shrink();
     final rows = <AccountDetail>[
       (
-        label: 'رقم الدخول',
-        value: LoginCredentials.displayLogin(session.email),
+        label: LoginCredentials.isNameEmail(session.email)
+            ? 'اسم الدخول'
+            : 'رقم الدخول',
+        value: LoginCredentials.displayLogin(
+          session.email,
+          name: session.account.displayName,
+        ),
       ),
       ...details,
       if (school.isNotEmpty) (label: 'المدرسة', value: school),
@@ -173,9 +178,10 @@ class AccountScreen extends ConsumerWidget {
           expand: true,
           onPressed: () => _changePassword(context, ref),
         ),
-        // صاحب المدرسة والعمال: رقم دخولهم هو هاتفهم ويغيّرونه بأنفسهم.
+        // صاحب المدرسة: رقم دخوله هاتفه ويغيّره بنفسه (ومعه عامل لم يُحوَّل بعد إلى الاسم).
         if (session.role == UserRole.owner ||
-            session.role == UserRole.worker) ...[
+            (session.role == UserRole.worker &&
+                LoginCredentials.phoneOfEmail(session.email) != null)) ...[
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
             label: 'تغيير رقم الدخول',
@@ -388,7 +394,11 @@ class _LoginPhoneFormState extends ConsumerState<_LoginPhoneForm> {
     if (_busy) return;
     final phoneProblem = _phone.text.contains('@')
         ? 'أدخل رقم هاتف لا بريداً إلكترونياً'
-        : LoginCredentials.identifierProblem(_phone.text);
+        : PhoneNumbers.isValid(_phone.text)
+        ? null
+        : _phone.text.trim().isEmpty
+        ? 'أدخل رقم الهاتف'
+        : 'رقم الهاتف غير صحيح: يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';
     setState(() {
       _phoneError = phoneProblem;
       _passwordError = _password.text.isEmpty ? 'أدخل كلمة السر الحالية' : null;

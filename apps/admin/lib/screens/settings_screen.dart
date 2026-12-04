@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'name_login_dialog.dart';
 import 'new_year_section.dart';
 import 'workers_screens.dart' show durationText;
 
@@ -269,6 +271,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: () => context.push(AppRoutes.account),
                       trailing: const [Icon(Icons.chevron_left_rounded)],
                     ),
+                    if (ref.watch(sessionProvider).value?.role ==
+                        UserRole.owner) ...[
+                      const SizedBox(height: ClaySpacing.sm),
+                      ClayListTile(
+                        leading: Icon(Icons.badge_outlined, color: p.accent),
+                        title: 'الدخول بالاسم',
+                        subtitle: 'تحويل الحسابات القائمة (مرة واحدة)',
+                        onTap: () =>
+                            unawaited(convertToNameLogin(context, ref)),
+                        trailing: const [Icon(Icons.chevron_left_rounded)],
+                      ),
+                    ],
                     const SizedBox(height: ClaySpacing.lg),
                     if (!canEdit)
                       const Padding(

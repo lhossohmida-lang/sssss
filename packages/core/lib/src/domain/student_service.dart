@@ -1,7 +1,10 @@
 import 'package:drift/drift.dart';
 
+import '../auth/account_provisioner.dart';
+import '../auth/credentials.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import 'account_service.dart';
 import 'catalog_service.dart';
 import 'dues_service.dart';
 import 'enums.dart';
@@ -287,18 +290,49 @@ class StudentService {
       }
     }
     if (errors.isNotEmpty) throw ValidationException(errors);
-    return writer.patch(
+    return db.transaction(() async {
+      final changed = await writer.patch(
+        db.students,
+        key: {'id': studentId},
+        values: {
+          'first_name': firstName.trim(),
+          'last_name': lastName.trim(),
+          'level_id': levelId,
+          'uses_transport': usesTransport ? 1 : 0,
+          'transport_price': usesTransport ? transportPrice : 0,
+          'transport_line_id': usesTransport ? transportLineId : null,
+        },
+      );
+      if (changed) await _renameAccount(studentId);
+      return changed;
+    });
+  }
+
+  /// حساب التلميذ الخاص (واحد لا يشاركه فيه غيره) يتبع اسمه. الحسابات المشتركة القديمة تبقى
+  /// حتى تُحوَّل.
+  Future<void> _renameAccount(String studentId) async {
+    final student = await (db.select(
       db.students,
-      key: {'id': studentId},
-      values: {
-        'first_name': firstName.trim(),
-        'last_name': lastName.trim(),
-        'level_id': levelId,
-        'uses_transport': usesTransport ? 1 : 0,
-        'transport_price': usesTransport ? transportPrice : 0,
-        'transport_line_id': usesTransport ? transportLineId : null,
-      },
-    );
+    )..where((s) => s.id.equals(studentId))).getSingle();
+    final parentId = student.parentAccountId;
+    if (parentId == null) return;
+    final shared =
+        await (db.select(db.students)..where(
+              (s) => s.parentAccountId.equals(parentId) & s.deletedAt.isNull(),
+            ))
+            .get();
+    if (shared.length != 1) return;
+    final account =
+        await (db.select(db.userAccounts)
+              ..where((t) => t.entityId.equals(parentId) & t.deletedAt.isNull())
+              ..limit(1))
+            .getSingleOrNull();
+    if (account == null || !LoginCredentials.isNameEmail(account.email)) return;
+    await AccountService(
+      db,
+      writer,
+      const _NoProvisioner(),
+    ).rename(parentId, '${student.firstName} ${student.lastName}');
   }
 
   /// يسجّل مغادرة التلميذ للمجموعة. دوراته السابقة ومستحقاتها تبقى، ولا
@@ -324,6 +358,26 @@ class StudentService {
   /// يزيل التلميذ من قائمة انتظار.
   Future<bool> leaveWaiting(String entryId) =>
       writer.softDelete(db.waitingEntries, key: {'id': entryId});
+
+  /// يعطّل حساب تلميذ حُذف إن لم يبقَ على الحساب تلميذ آخر، فيُتاح اسمه.
+  Future<void> _releaseAccount(String studentId) async {
+    final student = await (db.select(
+      db.students,
+    )..where((s) => s.id.equals(studentId))).getSingle();
+    final parentId = student.parentAccountId;
+    if (parentId == null) return;
+    final others =
+        await (db.select(db.students)..where(
+              (s) => s.parentAccountId.equals(parentId) & s.deletedAt.isNull(),
+            ))
+            .get();
+    if (others.isNotEmpty) return;
+    await AccountService(
+      db,
+      writer,
+      const _NoProvisioner(),
+    ).release(parentId, onlyNameLogin: true);
+  }
 
   /// يحذف التلميذ حذفاً ناعماً: يغادر مجموعاته وقوائم انتظاره، وتبقى
   /// مدفوعاته وحضوره في السجلات. يعيد `false` إن لم يوجد أو كان محذوفاً.
@@ -358,7 +412,30 @@ class StudentService {
       for (final e in entries) {
         await writer.softDelete(db.waitingEntries, key: {'id': e.id});
       }
+      await _releaseAccount(studentId);
       return true;
     });
   }
+}
+
+/// التسمية لا تتصل بخادم الحسابات: يتغيّر البريد في الصف ويتبعه الخادم عند المزامنة.
+class _NoProvisioner implements AccountProvisioner {
+  const _NoProvisioner();
+
+  @override
+  Future<String> provision({
+    required String email,
+    required String password,
+    required UserRole role,
+    String? id,
+  }) => throw UnsupportedError('provision');
+
+  @override
+  Future<void> resetPassword({
+    required String accountId,
+    required String password,
+  }) => throw UnsupportedError('resetPassword');
+
+  @override
+  Future<bool> supportsNameLogin() async => false;
 }

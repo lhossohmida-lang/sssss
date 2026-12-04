@@ -56,7 +56,7 @@ Future<AppRuntime> openSettings(
     await tester.pump();
   }
   await openMoreEntry(tester, 'الإعدادات');
-  tester.view.physicalSize = const Size(420, 3600);
+  tester.view.physicalSize = const Size(420, 4000);
   await tester.pumpAndSettle();
   return runtime;
 }

@@ -12,7 +12,7 @@ void main() {
     test('كلمة سر أو رقم خاطئ: 400 برمز invalid_credentials', () {
       final e = map('400', code: 'invalid_credentials');
       expect(e.failure, AuthFailure.invalidCredentials);
-      expect(e.message, 'رقم الهاتف أو كلمة السر غير صحيحة');
+      expect(e.message, 'الاسم أو كلمة السر غير صحيحة');
     });
 
     test(

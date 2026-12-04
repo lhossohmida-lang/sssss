@@ -46,4 +46,10 @@ class FakeAccountProvisioner implements AccountProvisioner {
     if (failing) throw const AuthFailureException(AuthFailure.network);
     resets[accountId] = password;
   }
+
+  /// جاهزية الخادم للدخول بالاسم.
+  bool nameLoginReady = true;
+
+  @override
+  Future<bool> supportsNameLogin() async => nameLoginReady;
 }

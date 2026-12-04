@@ -27,7 +27,7 @@ void main() {
       final worker = created.worker;
       expect(worker.name, 'سمير');
       expect(worker.phone, '0660123456');
-      expect(worker.email, '0660123456@school.local');
+      expect(worker.email, LoginCredentials.emailForName('سمير'));
       expect(worker.qrCode, startsWith('W-'));
       expect(worker.fullDayWage, 1500);
       expect(worker.halfDayWage, 800);
@@ -156,19 +156,15 @@ void main() {
       },
     );
 
-    test('هاتف مستعمل في حساب آخر مرفوض', () async {
+    test('هاتف مستعمل في حساب آخر مقبول (R29)', () async {
       await addDefault();
-      await expectLater(
-        addDefault(),
-        throwsA(
-          isA<ValidationException>().having(
-            (e) => e.errors[WorkerService.fieldPhone],
-            'phone',
-            contains('مستعمل'),
-          ),
-        ),
+      await service.add(
+        name: 'نبيل',
+        phone: '0660123456',
+        fullDayWage: 1500,
+        halfDayWage: 800,
       );
-      expect(await env.db.select(env.db.workers).get(), hasLength(1));
+      expect(await env.db.select(env.db.workers).get(), hasLength(2));
     });
   });
 
@@ -207,7 +203,11 @@ void main() {
       )..where((w) => w.id.equals(created.worker.id))).getSingle();
       expect(row.name, 'سمير بن علي');
       expect(row.phone, '0661111111');
-      expect(row.email, '0660123456@school.local', reason: 'بريد الدخول ثابت');
+      expect(
+        row.email,
+        LoginCredentials.emailForName('سمير بن علي'),
+        reason: 'اسم الدخول يتبع الاسم',
+      );
       expect(row.fullDayWage, 2000);
       expect(row.halfDayWage, 1000);
       expect(row.expectedStartMinutes, 540);

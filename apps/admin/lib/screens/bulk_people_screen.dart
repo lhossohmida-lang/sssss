@@ -555,7 +555,7 @@ class _CredentialsListDialog extends StatelessWidget {
     final queued = results.where((r) => r.$2.smsQueued).length;
     final all = [
       for (final (person, account) in results)
-        '${_owner(person)}: ${LoginCredentials.displayLogin(account.email)}'
+        '${_owner(person)}: ${LoginCredentials.displayLogin(account.email, name: account.name)}'
             ' / ${account.password}',
     ].join('\n');
     return ClayDialog(
@@ -588,7 +588,7 @@ class _CredentialsListDialog extends StatelessWidget {
                             Directionality(
                               textDirection: TextDirection.ltr,
                               child: SelectableText(
-                                '${LoginCredentials.displayLogin(account.email)}'
+                                '${LoginCredentials.displayLogin(account.email, name: account.name)}'
                                 '   ${account.password}',
                                 style: text.bodyMedium,
                               ),

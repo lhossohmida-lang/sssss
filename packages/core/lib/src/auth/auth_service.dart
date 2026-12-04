@@ -6,6 +6,7 @@ import '../app_identity.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import '../domain/enums.dart';
+import '../domain/phone.dart';
 import 'account_directory.dart';
 import 'auth_gateway.dart';
 import 'auth_session.dart';
@@ -74,10 +75,10 @@ class AuthService {
     return session;
   }
 
-  /// يسجّل الدخول برقم الهاتف وكلمة السر.
+  /// يسجّل الدخول بالاسم وكلمة السر (R28).
   ///
-  /// [email] هو ما كتبه المستخدم في خانة الدخول: رقم هاتف جزائري بأي صيغة
-  /// (يُبنى منه بريد الدخول)، أو بريد كامل.
+  /// [email] هو ما كتبه المستخدم في خانة الدخول: اسمه، أو رقم هاتف جزائري بأي صيغة
+  /// (صاحب المدرسة)، أو بريد كامل.
   ///
   /// يرمي [AuthFailureException] إن رُفضت البيانات، أو لم يوجد حساب
   /// للمستخدم، أو كان دوره لا يدخل من هذا التطبيق.
@@ -194,8 +195,7 @@ class AuthService {
 
   /// يغيّر رقم دخول صاحب الجلسة (هاتفه) بعد التحقق من كلمة سره الحالية.
   ///
-  /// لصاحب المدرسة والعمال وحدهم (يدخلون من تطبيق الإدارة)؛ أرقام الأساتذة
-  /// والأولياء تديرها الإدارة. يرمي [AuthFailureException] برسالة عربية إن كان
+  /// لصاحب المدرسة (وعامل لم يُحوَّل بعد إلى الدخول بالاسم)؛ غيرهما يدخل باسمه. يرمي [AuthFailureException] برسالة عربية إن كان
   /// الرقم غير صالح أو هو الحالي أو لحساب آخر أو كانت كلمة السر خاطئة. يُحدَّث
   /// صف الحساب محلياً فيصل الخادم بالمزامنة، وتبقى الجلسة مفتوحة بالرقم الجديد.
   Future<AuthSession> changeLoginPhone({
@@ -206,10 +206,13 @@ class AuthService {
     if (session == null) {
       throw const AuthFailureException(AuthFailure.notSignedIn);
     }
-    if (session.role != UserRole.owner && session.role != UserRole.worker) {
+    final unconverted =
+        session.role == UserRole.worker &&
+        LoginCredentials.phoneOfEmail(session.email) != null;
+    if (session.role != UserRole.owner && !unconverted) {
       throw const AuthFailureException(
         AuthFailure.unknown,
-        message: 'تغيير رقم الدخول لصاحب المدرسة والعمال؛ أرقام غيرهم تديرها الإدارة',
+        message: 'تغيير رقم الدخول لصاحب المدرسة؛ غيره يدخل باسمه',
       );
     }
     if (currentPassword.isEmpty) {
@@ -218,9 +221,13 @@ class AuthService {
         message: 'أدخل كلمة السر الحالية',
       );
     }
-    final problem = newPhone.contains('@')
+    final problem = newPhone.trim().isEmpty
+        ? 'أدخل رقم الهاتف'
+        : newPhone.contains('@')
         ? 'أدخل رقم هاتف لا بريداً إلكترونياً'
-        : LoginCredentials.identifierProblem(newPhone);
+        : PhoneNumbers.isValid(newPhone)
+        ? null
+        : 'رقم الهاتف غير صحيح: يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';
     if (problem != null) {
       throw AuthFailureException(AuthFailure.invalidEmail, message: problem);
     }
