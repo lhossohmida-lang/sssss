@@ -20,6 +20,7 @@ class ReceiptData {
     this.schoolPhone = '',
     this.remaining,
     this.note = '',
+    this.startDate,
     this.logo,
     this.labels = ReceiptLabels.student,
   });
@@ -38,7 +39,8 @@ class ReceiptData {
     this.schoolPhone = '',
     this.note = '',
     this.logo,
-  }) : studentName = teacherName,
+  }) : startDate = null,
+       studentName = teacherName,
        remaining = remainingAfter,
        receivedByName = paidByName,
        labels = ReceiptLabels.teacher;
@@ -62,6 +64,9 @@ class ReceiptData {
   final int? remaining;
   final String receivedByName;
   final String note;
+
+  /// تاريخ أول حصة تغطيها الدفعة (R24).
+  final String? startDate;
   final Uint8List? logo;
 
   /// عناوين الوصل (استلام من وليّ أو دفع لأستاذ).
@@ -204,6 +209,7 @@ abstract final class ReceiptPdf {
         pw.SizedBox(height: 14),
         _row(data.labels.party, data.studentName),
         _row('عن', data.description),
+        if (data.startDate != null) _row('يبدأ الدفع من', data.startDate!),
         if (data.note.isNotEmpty) _row('ملاحظة', data.note),
         pw.SizedBox(height: 14),
         pw.Container(

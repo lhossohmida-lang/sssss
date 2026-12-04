@@ -30,6 +30,7 @@ Future<ReceiptData> receiptData(WidgetRef ref, PaymentDetail detail) async {
     amount: payment.amount,
     remaining: detail.remaining,
     receivedByName: detail.receivedByName,
+    startDate: payment.startDate,
     note: payment.note,
     logo: logoFile == null ? null : await logoFile.readAsBytes(),
   );

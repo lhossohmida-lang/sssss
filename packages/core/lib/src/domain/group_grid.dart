@@ -6,6 +6,7 @@ import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
 import 'pricing.dart';
+import 'stable_id.dart';
 
 /// خلية في شبكة الحضور: حالة التلميذ في حصة، أو `null` إن لم تُسجَّل.
 typedef GridCells = Map<String, AttendanceStatus>;
@@ -225,7 +226,7 @@ class GroupGridQueries {
   }
 
   /// مواعيد شهر لم يبدأ (بعد [GroupRow.currentCycleNumber]) من الجدول الأسبوعي، بعد آخر حصص الشهر
-  /// الحالي والأشهر التي قبله، دون كتابة شيء. معرّفاتها `planned-…` لا صفوف لها.
+  /// الحالي والأشهر التي قبله، دون كتابة شيء. معرّفاتها هي التي ستأخذها حين تُنشأ، ولا صفوف لها بعد.
   Future<List<SessionRow>> planned(GroupRow group, int cycle) async {
     final service = cycles;
     final ahead = cycle - group.currentCycleNumber;
@@ -252,7 +253,7 @@ class GroupGridQueries {
     return [
       for (var i = 0; i < mine.length; i++)
         SessionRow(
-          id: 'planned-$cycle-$i',
+          id: StableId.session(group.id, mine[i].date, mine[i].startMinutes),
           createdAt: 0,
           updatedAt: 0,
           groupId: group.id,

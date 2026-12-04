@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'pay_start_field.dart';
 import 'payment_receipt.dart';
 import 'student_profile_screen.dart' show EnrolmentTermsForm;
 
@@ -72,6 +73,7 @@ class GroupStudentSheet extends ConsumerStatefulWidget {
 class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
   final _amount = TextEditingController();
   int? _sessions;
+  String? _start;
   bool _busy = false;
   String? _error;
 
@@ -101,17 +103,21 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
       _error = null;
     });
     try {
-      final PaymentRow row;
-      if (!all && sessions != null && !widget.grid.isFuture) {
-        // حصص الشهر القائم بعينها: التالية غير المدفوعة من أول حصة له.
-        row = await payments.payNextSessions(
+      final starts = await ref.read(payStartsProvider(_key).future);
+      final List<PaymentRow> rows;
+      if (starts.isNotEmpty) {
+        // من اليوم المختار (R24)، وافتراضياً من أول حصة غير مدفوعة.
+        rows = await payments.payFrom(
           studentId: widget.student.studentId,
           groupId: widget.grid.group.id,
-          cycleNumber: widget.grid.cycleNumber,
-          sessions: sessions,
+          fromCycle: widget.grid.cycleNumber,
+          startSessionId: starts.any((s) => s.sessionId == _start)
+              ? _start!
+              : starts.first.sessionId,
+          sessions: all ? null : sessions,
+          amount: all || sessions == null ? amount : null,
         );
       } else {
-        // شهر لم يبدأ (دفع مسبق) أو مبلغ: يملأ حصصه بالترتيب.
         final value = !all && sessions != null
             ? Pricing.sessionsValue(
                 netPrice: due.netPrice,
@@ -119,19 +125,23 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                 sessionsPerCycle: widget.grid.group.sessionsPerCycle,
               )
             : amount;
-        row = await payments.record(
-          studentId: widget.student.studentId,
-          type: PaymentType.month,
-          amount: value > due.remaining ? due.remaining : value,
-          groupId: widget.grid.group.id,
-          cycleNumber: widget.grid.cycleNumber,
-        );
+        rows = [
+          await payments.record(
+            studentId: widget.student.studentId,
+            type: PaymentType.month,
+            amount: value > due.remaining ? due.remaining : value,
+            groupId: widget.grid.group.id,
+            cycleNumber: widget.grid.cycleNumber,
+          ),
+        ];
       }
       ref.invalidate(studentGroupMoneyProvider(_key));
       _amount.clear();
       _sessions = null;
+      _start = null;
+      ref.invalidate(payStartsProvider(_key));
       final page = widget.pageContext;
-      if (page.mounted) announcePayments(page, [row]);
+      if (page.mounted) announcePayments(page, rows);
     } on ValidationException catch (e) {
       if (mounted) {
         setState(() => _error = e.errors.values.firstOrNull ?? 'تعذّر التسديد');
@@ -274,6 +284,11 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                       ),
                       if (canPay && !m.due!.exempt && m.due!.remaining > 0) ...[
                         const SizedBox(height: ClaySpacing.md),
+                        PayStartField(
+                          starts: _key,
+                          value: _start,
+                          onChanged: (id) => setState(() => _start = id),
+                        ),
                         ClayButton(
                           label:
                               'تسديد الباقي (${Money.format(m.due!.remaining)})',

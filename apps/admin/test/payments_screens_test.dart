@@ -94,6 +94,20 @@ Future<void> startPayment(
   await tester.pumpAndSettle();
 }
 
+/// زر الحفظ أسفل الصفحة: يُمرَّر إليه ثم يُضغط.
+Future<void> save(WidgetTester tester) async {
+  final button = find.widgetWithText(ClayButton, 'تسجيل الدفعة');
+  await tester.scrollUntilVisible(
+    button,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
 Finder amountField() => find.descendant(
   of: find
       .ancestor(
@@ -123,10 +137,7 @@ void main() {
     // المبلغ مملوء بالباقي.
     expect(tester.widget<TextField>(amountField()).controller!.text, '2000');
     await tester.enterText(amountField(), '500');
-    await tester.ensureVisible(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
+    await save(tester);
 
     // شاشة الوصل.
     expect(find.text('الوصل'), findsOneWidget);
@@ -159,10 +170,7 @@ void main() {
     await tester.tap(find.text('رياضيات · الفوج 1 · الدورة 1'));
     await tester.pumpAndSettle();
     await tester.enterText(amountField(), '2000');
-    await tester.ensureVisible(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
+    await save(tester);
     expect(find.text('مسدَّد بالكامل'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ClayButton, 'عرض الوصل وطباعته'));
@@ -187,10 +195,7 @@ void main() {
     await tester.tap(find.text('رياضيات · الفوج 1 · الدورة 1'));
     await tester.pumpAndSettle();
     await tester.enterText(amountField(), '500');
-    await tester.ensureVisible(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
+    await save(tester);
     await tester.tap(find.byTooltip('رجوع'));
     await tester.pumpAndSettle();
 
@@ -205,18 +210,13 @@ void main() {
     await tester.tap(find.text('رياضيات · الفوج 1 · الدورة 1'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(amountField(), '3000');
-    await tester.ensureVisible(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
+    // أكثر من ثلاثة أشهر (هذا الشهر وشهران قادمان).
+    await tester.enterText(amountField(), '9000');
+    await save(tester);
     expect(find.textContaining('يزيد عن الباقي'), findsOneWidget);
 
     await tester.enterText(amountField(), '0');
-    await tester.ensureVisible(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'تسجيل الدفعة'));
-    await tester.pumpAndSettle();
+    await save(tester);
     expect(find.text('أدخل مبلغاً أكبر من صفر'), findsOneWidget);
 
     final rows = await runDb(
@@ -224,6 +224,27 @@ void main() {
       () => runtime.db.select(runtime.db.payments).get(),
     );
     expect(rows, isEmpty);
+  });
+
+  appTest('ما زاد عن الشهر ينتقل إلى الذي بعده بوصل ثانٍ (R24)', (
+    tester,
+  ) async {
+    final runtime = await openPayments(tester);
+    await startPayment(tester);
+    await tester.tap(find.text('رياضيات · الفوج 1 · الدورة 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('يبدأ الدفع من'), findsOneWidget);
+    await tester.enterText(amountField(), '3000');
+    await save(tester);
+
+    final rows = await runDb(
+      tester,
+      () => runtime.db.select(runtime.db.payments).get(),
+    );
+    expect([for (final r in rows) r.amount]..sort(), [1000, 2000]);
+    expect(rows.map((r) => r.cycleNumber).toSet(), {1, 2});
+    expect(rows.every((r) => r.startDate != null), isTrue);
+    expect(find.text('الوصل'), findsOneWidget);
   });
 
   appTest('تلميذ لا شيء عليه', (tester) async {

@@ -5,14 +5,17 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
+import 'cycle_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
+import 'group_service.dart';
 import 'group_sql.dart';
 import 'money.dart';
 import 'payout_service.dart';
 import 'pricing.dart';
 import 'sms_event_service.dart';
+import 'stable_id.dart';
 
 /// بيانات هذا الجهاز التي لا تُزامَن: بادئة أرقام الوصولات.
 class DeviceInfoStore {
@@ -164,6 +167,39 @@ class PaymentDetail {
   PaymentRow get payment => item.payment;
 }
 
+/// حصة غير مدفوعة يمكن أن يبدأ منها الدفع (R24).
+class PayStart {
+  const PayStart({
+    required this.sessionId,
+    required this.date,
+    required this.cycleNumber,
+  });
+
+  /// معرّف الحصة، وللحصة التي لم تُنشأ بعد معرّفها المحسوم من موعدها.
+  final String sessionId;
+  final String date;
+  final int cycleNumber;
+
+  /// «الاثنين 2026-12-07 · الدورة 3».
+  String get label =>
+      '${GroupService.weekdayName(DateKey.weekday(date))} $date'
+      ' · الدورة $cycleNumber';
+}
+
+/// دورة واحدة في حساب «الدفع من يوم»: مستحقها وحصصها.
+class _StartCycle {
+  _StartCycle(this.number, this.due, this.firstUnpaid, this.owed);
+
+  final int number;
+  final CycleDue due;
+
+  /// أول حصة غير مدفوعة في الدورة، ولو قبل التحاقه: إليها يذهب مال لم تُعيَّن حصصه.
+  final String firstUnpaid;
+
+  /// غير المدفوع منها مما على التلميذ.
+  final List<PayStart> owed;
+}
+
 /// صفحة من قائمة المدفوعات مع الإجمالي.
 class PaymentPage {
   const PaymentPage({required this.items, required this.total});
@@ -196,6 +232,12 @@ class PaymentService {
   final SmsEventService sms;
 
   late final PayoutService _payouts = PayoutService(db, writer, dues);
+  late final CycleService _cycles = CycleService(db, writer);
+
+  /// كم دورة قادمة تُعرض أيامها للدفع المسبق.
+  static const int _cyclesAhead = 2;
+
+  static const String fieldStart = 'start';
 
   static const String fieldAmount = 'amount';
   static const String fieldItem = 'item';
@@ -317,6 +359,7 @@ class PaymentService {
     int? cycleNumber,
     String? periodKey,
     String note = '',
+    String? startDate,
   }) {
     return db.transaction(() async {
       final remaining = await _remaining(
@@ -370,8 +413,273 @@ class PaymentService {
           receipt: receipt,
         ),
       };
-      await sms.paymentReceipt(payment);
-      return payment;
+      var recorded = payment;
+      final from = startDate ?? await _firstTaggedDate(type, periodKey);
+      if (from != null) {
+        await writer.patch(
+          db.payments,
+          key: {'id': payment.id},
+          values: {'start_date': from},
+        );
+        recorded = await (db.select(
+          db.payments,
+        )..where((p) => p.id.equals(payment.id))).getSingle();
+      }
+      await sms.paymentReceipt(recorded);
+      return recorded;
+    });
+  }
+
+  /// تاريخ أول حصة معيَّنة لدفعة شهر.
+  Future<String?> _firstTaggedDate(PaymentType type, String? periodKey) async {
+    if (type != PaymentType.month) return null;
+    final ids = SessionCoverage.idsOf(periodKey);
+    if (ids.isEmpty) return null;
+    final rows =
+        await (db.select(db.sessions)
+              ..where((s) => s.id.isIn(ids))
+              ..orderBy([(s) => OrderingTerm(expression: s.date)])
+              ..limit(1))
+            .get();
+    return rows.isEmpty ? null : rows.single.date;
+  }
+
+  // ---------------------------------------------------------------------------
+  // الدفع من يوم يُختار (R24)
+  // ---------------------------------------------------------------------------
+
+  /// دورات التلميذ التي بقي عليه فيها شيء، من أقدمها (أو من [fromCycle]) حتى دورتين قادمتين.
+  Future<List<_StartCycle>> _startCycles(
+    String studentId,
+    String groupId,
+    int? fromCycle,
+  ) async {
+    final group = await (db.select(
+      db.groups,
+    )..where((g) => g.id.equals(groupId))).getSingle();
+    final current = group.currentCycleNumber;
+    var first = fromCycle ?? current;
+    if (fromCycle == null) {
+      for (final due in await dues.cycleDues(
+        studentId: studentId,
+        groupId: groupId,
+        unpaidOnly: true,
+      )) {
+        if (due.cycleNumber < first) first = due.cycleNumber;
+      }
+    }
+    final last = (first > current ? first : current) + _cyclesAhead;
+    final enrolment =
+        await (db.select(db.groupStudents)
+              ..where(
+                (e) =>
+                    e.studentId.equals(studentId) &
+                    e.groupId.equals(groupId) &
+                    e.deletedAt.isNull(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+
+    final stored =
+        await (db.select(db.sessions)
+              ..where((s) => s.groupId.equals(groupId) & s.deletedAt.isNull())
+              ..orderBy([
+                (s) => OrderingTerm(expression: s.date),
+                (s) => OrderingTerm(expression: s.startMinutes),
+              ]))
+            .get();
+    final counted = [
+      for (final s in stored)
+        if (SessionStatus.fromCode(s.status).countsInCycle) s,
+    ];
+    // ما ينتظر من الجدول الأسبوعي بعد آخر حصة منشأة: باقي الشهر القائم ثم ما بعده.
+    final perCycle = group.sessionsPerCycle;
+    var needed = 0;
+    for (var c = current; c <= last; c++) {
+      final have = counted.where((s) => s.cycleNumber == c).length;
+      if (have < perCycle) needed += perCycle - have;
+    }
+    final waiting = needed == 0
+        ? const <ScheduledOccurrence>[]
+        : await _cycles.occurrences(
+            groupId,
+            fromDate: stored.isEmpty
+                ? DateKey.of(DateTime.now())
+                : DateKey.next(stored.last.date),
+            count: needed,
+          );
+    var next = 0;
+
+    final cycles = <_StartCycle>[];
+    for (var c = first; c <= last; c++) {
+      final all = [
+        for (final s in counted)
+          if (s.cycleNumber == c)
+            PayStart(sessionId: s.id, date: s.date, cycleNumber: c),
+      ];
+      if (c >= current) {
+        while (all.length < perCycle && next < waiting.length) {
+          final o = waiting[next++];
+          all.add(
+            PayStart(
+              sessionId: StableId.session(groupId, o.date, o.startMinutes),
+              date: o.date,
+              cycleNumber: c,
+            ),
+          );
+        }
+      }
+      final due = await dues.cycleDue(
+        studentId: studentId,
+        groupId: groupId,
+        cycleNumber: c,
+      );
+      if (due == null || due.exempt || due.remaining == 0) continue;
+      final tags = (await dues.monthPaymentTags(
+        groupId,
+        c,
+        studentId: studentId,
+      ))[studentId];
+      final paid = SessionCoverage.compute(
+        counted: [for (final s in all) s.sessionId],
+        due: due,
+        sessionsPerCycle: perCycle,
+        tagged: tags?.sessions ?? const {},
+        untagged: tags?.untagged ?? false,
+      ).paid;
+      final skipped = enrolment != null && enrolment.joinedAtCycleNumber == c
+          ? max(0, enrolment.joinedAtSessionNumber - 1)
+          : 0;
+      final owed = [
+        for (final s in all.skip(skipped))
+          if (!paid.contains(s.sessionId)) s,
+      ];
+      if (owed.isEmpty) continue;
+      final firstUnpaid = all.firstWhere((s) => !paid.contains(s.sessionId));
+      cycles.add(_StartCycle(c, due, firstUnpaid.sessionId, owed));
+    }
+    return cycles;
+  }
+
+  /// الأيام التي يمكن أن يبدأ منها الدفع، مرتبة؛ أولها أول حصة غير مدفوعة وهو الافتراضي.
+  /// [fromCycle] يقصرها على دورة معروضة وما بعدها.
+  Future<List<PayStart>> payStarts({
+    required String studentId,
+    required String groupId,
+    int? fromCycle,
+  }) async => [
+    for (final c in await _startCycles(studentId, groupId, fromCycle))
+      ...c.owed,
+  ];
+
+  /// يدفع بدءاً من حصة [startSessionId]: [amount] دينار، أو ثمن [sessions] حصة. يُغطّى ما بعد ذلك
+  /// اليوم بالترتيب، وما زاد عن شهره ينتقل إلى الشهر الذي بعده (دفعة ووصل لكل شهر). ما قبل اليوم
+  /// المختار يبقى مستحقاً.
+  Future<List<PaymentRow>> payFrom({
+    required String studentId,
+    required String groupId,
+    required String startSessionId,
+    int? amount,
+    int? sessions,
+    int? fromCycle,
+    String note = '',
+  }) {
+    return db.transaction(() async {
+      final cycles = await _startCycles(studentId, groupId, fromCycle);
+      final owed = [for (final c in cycles) ...c.owed];
+      final start = owed.indexWhere((s) => s.sessionId == startSessionId);
+      if (start < 0) {
+        throw ValidationException.field(
+          fieldStart,
+          'اختر يوماً غير مدفوع يبدأ منه الدفع',
+        );
+      }
+      final group = await (db.select(
+        db.groups,
+      )..where((g) => g.id.equals(groupId))).getSingle();
+      final perCycle = group.sessionsPerCycle;
+      int value(_StartCycle c, int n) => min(
+        Pricing.sessionsValue(
+          netPrice: c.due.netPrice,
+          sessions: n,
+          sessionsPerCycle: perCycle,
+        ),
+        c.due.remaining,
+      );
+
+      // لكل دورة من يوم البدء: حصصها من ذلك اليوم، وأكثر ما يُدفع فيها.
+      final parts = <({_StartCycle cycle, List<PayStart> from, int cap})>[];
+      var passed = 0;
+      for (final c in cycles) {
+        final end = passed + c.owed.length;
+        if (end > start) {
+          final skip = start > passed ? start - passed : 0;
+          final from = c.owed.sublist(skip);
+          parts.add((
+            cycle: c,
+            from: from,
+            cap: skip == 0 ? c.due.remaining : value(c, from.length),
+          ));
+        }
+        passed = end;
+      }
+
+      var rest = amount ?? 0;
+      if (sessions != null) {
+        var left = sessions;
+        rest = 0;
+        for (final part in parts) {
+          if (left <= 0) break;
+          final n = min(left, part.from.length);
+          rest += min(value(part.cycle, n), part.cap);
+          left -= n;
+        }
+      }
+      if (rest <= 0) {
+        throw ValidationException.field(fieldAmount, 'أدخل مبلغاً أكبر من صفر');
+      }
+      final total = parts.fold<int>(0, (sum, p) => sum + p.cap);
+      if (rest > total) {
+        throw ValidationException.field(
+          fieldAmount,
+          'المبلغ يزيد عن الباقي من هذا اليوم (${Money.format(total)})',
+        );
+      }
+
+      final payments = <PaymentRow>[];
+      for (final part in parts) {
+        if (rest <= 0) break;
+        final money = min(rest, part.cap);
+        rest -= money;
+        var covered = 0;
+        if (money >= part.cap) {
+          covered = part.from.length;
+        } else {
+          while (covered < part.from.length &&
+              value(part.cycle, covered + 1) <= money) {
+            covered++;
+          }
+        }
+        // تُعيَّن الحصص فقط إن بدأ بعد أول حصة غير مدفوعة؛ وإلا يملأ المال الحصص بالترتيب.
+        final jumped = part.from.first.sessionId != part.cycle.firstUnpaid;
+        payments.add(
+          await record(
+            studentId: studentId,
+            type: PaymentType.month,
+            amount: money,
+            groupId: groupId,
+            cycleNumber: part.cycle.number,
+            periodKey: jumped
+                ? part.from.take(covered).map((s) => s.sessionId).join(',')
+                : null,
+            startDate: part.from.first.date,
+            note: note.isEmpty && sessions != null
+                ? 'دفع ${SessionCount.label(sessions)}'
+                : note,
+          ),
+        );
+      }
+      return payments;
     });
   }
 

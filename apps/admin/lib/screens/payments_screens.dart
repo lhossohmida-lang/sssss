@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'pay_start_field.dart';
+import 'payment_receipt.dart';
+
 /// تبويب المدفوعات: ما استُلم اليوم، وقائمة الدفعات مع بحث بالتلميذ أو رقم
 /// الوصل وتصفية بالنوع، وزر تسجيل دفعة.
 class PaymentsScreen extends ConsumerStatefulWidget {
@@ -231,6 +234,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
   String? _studentId;
   String? _studentName;
   PayableItem? _selected;
+  String? _start;
   Map<String, String> _errors = const {};
   bool _saving = false;
 
@@ -275,6 +279,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
 
   void _select(PayableItem item) => setState(() {
     _selected = item;
+    _start = null;
     _amount.text = '${item.remaining}';
     _errors = const {};
   });
@@ -291,25 +296,55 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
       _errors = const {};
     });
     try {
-      final paid = await ref
-          .read(paymentServiceProvider)
-          .record(
-            studentId: studentId,
-            type: item.type,
-            groupId: item.groupId,
-            cycleNumber: item.cycleNumber,
-            periodKey: item.periodKey,
-            amount: Num.tryParse(_amount.text) ?? 0,
-            note: _note.text,
-          );
+      final payments = ref.read(paymentServiceProvider);
+      final amount = Num.tryParse(_amount.text) ?? 0;
+      final key = _startKey(studentId, item);
+      final starts = key == null
+          ? const <PayStart>[]
+          : await ref.read(payStartsProvider(key).future);
+      final paid = starts.isNotEmpty
+          // من اليوم المختار (R24)، وافتراضياً من أول حصة غير مدفوعة.
+          ? await payments.payFrom(
+              studentId: studentId,
+              groupId: key!.groupId,
+              fromCycle: key.cycle,
+              startSessionId: starts.any((s) => s.sessionId == _start)
+                  ? _start!
+                  : starts.first.sessionId,
+              amount: amount,
+              note: _note.text,
+            )
+          : [
+              await payments.record(
+                studentId: studentId,
+                type: item.type,
+                groupId: item.groupId,
+                cycleNumber: item.cycleNumber,
+                periodKey: item.periodKey,
+                amount: amount,
+                note: _note.text,
+              ),
+            ];
       ref.invalidate(payablesProvider(studentId));
-      if (mounted) context.pushReplacement('/payments/${paid.id}');
+      if (key != null) ref.invalidate(payStartsProvider(key));
+      if (mounted) {
+        // أكثر من شهر: وصل لكل شهر.
+        if (paid.length > 1) announcePayments(context, paid);
+        context.pushReplacement('/payments/${paid.first.id}');
+      }
     } on ValidationException catch (e) {
       if (mounted) setState(() => _errors = e.errors);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  PayStartKey? _startKey(String studentId, PayableItem item) =>
+      item.type == PaymentType.month &&
+          item.groupId != null &&
+          item.cycleNumber != null
+      ? (studentId: studentId, groupId: item.groupId!, cycle: item.cycleNumber!)
+      : null;
 
   @override
   Widget build(BuildContext context) {
@@ -391,12 +426,18 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                   ),
                 if (_selected != null) ...[
                   const SizedBox(height: ClaySpacing.lg),
+                  if (_startKey(_studentId!, _selected!) case final key?)
+                    PayStartField(
+                      starts: key,
+                      value: _start,
+                      onChanged: (id) => setState(() => _start = id),
+                    ),
                   ClayTextField(
                     controller: _amount,
                     label: 'المبلغ المدفوع (${Money.currency})',
                     helper:
                         'الباقي ${Money.format(_selected!.remaining)} — '
-                        'يجوز دفع جزء منه',
+                        '${_selected!.type == PaymentType.month ? 'يجوز دفع جزء منه، وما زاد ينتقل إلى الشهر التالي' : 'يجوز دفع جزء منه'}',
                     error: _errors[PaymentService.fieldAmount],
                     keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,

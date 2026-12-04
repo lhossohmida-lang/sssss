@@ -73,6 +73,7 @@ Future<void> printReceipts(
         amount: payment.amount,
         remaining: detail.remaining,
         receivedByName: detail.receivedByName,
+        startDate: payment.startDate,
         note: payment.note,
         logo: logo,
       ),
