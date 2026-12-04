@@ -48,7 +48,7 @@ class TransportLines extends Table with SyncColumns {
 
 /// حسابات الأولياء. كلمة السر يديرها الخادم ولا تُخزَّن محلياً.
 @DataClassName('ParentRow')
-@TableIndex(name: 'idx_parents_phone', columns: {#phone}, unique: true)
+@TableIndex(name: 'idx_parents_phone', columns: {#phone})
 @TableIndex(name: 'idx_parents_email', columns: {#email})
 @TableIndex(name: 'idx_parents_updated', columns: {#updatedAt})
 class Parents extends Table with SyncColumns {

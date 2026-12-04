@@ -626,12 +626,14 @@ SELECT l.student_id, l.group_id, l.cycle, l.price, l.discount_type,
     final row = await db
         .customSelect(
           'SELECT MAX(CAST(substr(receipt_number, ?) AS INTEGER)) AS last '
-          'FROM payments WHERE receipt_number LIKE ?',
+          'FROM (SELECT receipt_number FROM payments UNION ALL '
+          'SELECT receipt_number FROM deleted_records) '
+          'WHERE receipt_number LIKE ?',
           variables: [
             Variable<int>(prefix.length + 2),
             Variable<String>('$prefix-%'),
           ],
-          readsFrom: {db.payments},
+          readsFrom: {db.payments, db.deletedRecords},
         )
         .getSingle();
     final next = (row.read<int?>('last') ?? 0) + 1;

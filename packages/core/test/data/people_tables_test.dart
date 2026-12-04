@@ -55,7 +55,7 @@ void main() {
     );
   });
 
-  test('رقم هاتف الولي فريد بين حسابات الأولياء', () async {
+  test('رقم الهاتف قد يتكرر بين الأولياء (إخوة، R29)', () async {
     ParentsCompanion parent(String id) => ParentsCompanion.insert(
       id: id,
       createdAt: 1,
@@ -64,10 +64,8 @@ void main() {
       email: '0550123456@school.local',
     );
     await db.into(db.parents).insert(parent('p1'));
-    expect(
-      () => db.into(db.parents).insert(parent('p2')),
-      throwsA(isA<Exception>()),
-    );
+    await db.into(db.parents).insert(parent('p2'));
+    expect(await db.select(db.parents).get(), hasLength(2));
   });
 
   test('المفاتيح الخارجية مفعّلة: مستوى غير موجود يُرفض', () async {

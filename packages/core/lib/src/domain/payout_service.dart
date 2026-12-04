@@ -287,12 +287,14 @@ class PayoutService {
     final row = await db
         .customSelect(
           'SELECT MAX(CAST(substr(receipt_number, ?) AS INTEGER)) AS last '
-          'FROM teacher_payments WHERE receipt_number LIKE ?',
+          'FROM (SELECT receipt_number FROM teacher_payments UNION ALL '
+          'SELECT receipt_number FROM deleted_records) '
+          'WHERE receipt_number LIKE ?',
           variables: [
             Variable<int>(prefix.length + 3),
             Variable<String>('$prefix-T%'),
           ],
-          readsFrom: {db.teacherPayments},
+          readsFrom: {db.teacherPayments, db.deletedRecords},
         )
         .getSingle();
     final next = (row.read<int?>('last') ?? 0) + 1;

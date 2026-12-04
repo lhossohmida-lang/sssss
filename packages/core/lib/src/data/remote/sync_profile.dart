@@ -60,6 +60,8 @@ abstract final class SyncProfile {
     'staff_debts',
     'session_guests',
     'contacts',
+    // بعد جداولها: يُحذف به ما حُذف نهائياً (الترحيل 0016).
+    'deleted_records',
   ];
 
   /// الجداول التي يُضاف إليها فقط ولا تُعدَّل على الخادم.

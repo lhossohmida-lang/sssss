@@ -52,6 +52,7 @@ part 'app_database.g.dart';
     UserAccounts,
     AuditLog,
     UndoEntries,
+    DeletedRecords,
     Outbox,
     SyncState,
     DeviceSession,
@@ -65,7 +66,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -145,6 +146,22 @@ class AppDatabase extends _$AppDatabase {
         )) {
           await m.addColumn(settings, settings.deletedAt);
         }
+      }
+      // 12: الحضور في فوج آخر (R25)، وتاريخ بدء الدفعة (R24)، وتفاصيل وصل الأستاذ (R22)، والحذف
+      // النهائي (R27)، ورقم الهاتف لم يعد فريداً (R29). (الترحيل 0016 على الخادم.) إضافات فقط: لا يُمسّ
+      // أي سجل قائم.
+      if (from < 12 && to >= 12) {
+        await m.addColumn(attendance, attendance.attendedGroupId);
+        await m.addColumn(payments, payments.startDate);
+        // من كان على أقدم من 10 أُنشئ له الجدول أعلاه بتعريفه الحالي وفيه العمود.
+        if (from >= 10) {
+          await m.addColumn(teacherPayments, teacherPayments.details);
+        }
+        await m.createTable(deletedRecords);
+        await m.createIndex(idxDeletedRecordsTarget);
+        await m.createIndex(idxDeletedRecordsUpdated);
+        await customStatement('DROP INDEX IF EXISTS idx_parents_phone');
+        await m.createIndex(idxParentsPhone);
       }
     },
     beforeOpen: (details) async {

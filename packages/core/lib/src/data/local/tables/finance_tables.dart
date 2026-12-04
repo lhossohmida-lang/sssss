@@ -41,6 +41,9 @@ class Payments extends Table with SyncColumns {
   TextColumn get receiptNumber => text()();
 
   TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// تاريخ أول حصة تغطيها الدفعة (`YYYY-MM-DD`)، إن اختاره من سجّلها (R24).
+  TextColumn get startDate => text().nullable()();
 }
 
 /// أرصدة التلاميذ: مبلغ يُخصم من دورة قادمة (غياب برخصة أو التحاق في المنتصف).
@@ -151,6 +154,10 @@ class TeacherPayments extends Table with SyncColumns {
   TextColumn get paidBy => text()();
 
   TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// لقطة JSON لما يظهر في الوصل من الأشهر المغطاة وما دفعه كل تلميذ (R22)، فتبقى إعادة الطباعة
+  /// مطابقة ولو تغيّرت المدفوعات بعدها.
+  TextColumn get details => text().nullable()();
 }
 
 /// دفتر ديون صاحب المدرسة لأساتذته وعماله (السائق عامل).

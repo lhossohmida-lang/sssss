@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/stable_id.dart';
 import 'app_database.dart';
 
 const Object _undoScopeKey = #schoolUndoScope;
@@ -64,6 +65,13 @@ class SyncWriter {
     'chat_members',
     'notifications',
     'sms_queue',
+  };
+
+  /// الجداول التي يُحذف منها السجل نهائياً ([purge]).
+  static const Set<String> purgeable = {
+    'attendance',
+    'payments',
+    'teacher_payments',
   };
 
   /// معرّف UUID جديد.
@@ -177,7 +185,21 @@ class SyncWriter {
         final before = _decodeRow(entry.beforeJson);
         final current = await _read(entry.entity, key);
         final stamp = now();
-        if (before == null) {
+        if (current == null && before != null) {
+          // تراجع عن حذف نهائي: يعود السجل كما كان، ويُلغى أثر حذفه قبل أن يُرسَل.
+          await _revive(entry.entity, _rowId(key), stamp);
+          final restored = Map<String, Object?>.from(before)
+            ..remove('synced_at')
+            ..['updated_at'] = stamp;
+          final columns = restored.keys.toList(growable: false);
+          await db.customInsert(
+            'INSERT INTO "${entry.entity}" '
+            '(${columns.map((c) => '"$c"').join(', ')}) '
+            'VALUES (${List.filled(columns.length, '?').join(', ')})',
+            variables: [for (final c in columns) _variable(restored[c])],
+            updates: {table},
+          );
+        } else if (before == null) {
           final sets = <String>['deleted_at = ?'];
           final variables = <Variable<Object>>[Variable<int>(stamp)];
           if (table.columnsByName.containsKey('updated_at')) {
@@ -248,6 +270,10 @@ class SyncWriter {
     return db.transaction(() async {
       final name = table.actualTableName;
       final before = await _read(name, key);
+      // معرّف محسوم (حضور تلميذ في حصة) يعود بعد حذفه نهائياً: يُلغى أثر الحذف أولاً.
+      if (before == null && purgeable.contains(name)) {
+        await _revive(name, _rowId(key), now());
+      }
       // `toColumns(false)` يُبقي القيم الفارغة الصريحة، فيُمسح الحقل عند
       // التحديث بدل أن يُتجاهل.
       final values = Map<String, Expression<Object>>.from(row.toColumns(false));
@@ -345,6 +371,92 @@ class SyncWriter {
     });
   }
 
+  /// حذف نهائي (R27): يُمحى السجل من القاعدة، ويبقى أثر بمعرّفه في `deleted_records` يحذفه به الخادم
+  /// وبقية الأجهزة، وسطر في سجل العمليات بمن حذف ومتى وماذا. يمكن التراجع عنه مباشرة.
+  ///
+  /// يعيد `false` إن لم يوجد السجل.
+  Future<bool> purge(
+    TableInfo<Table, Object?> table, {
+    required Map<String, Object> key,
+  }) {
+    final name = table.actualTableName;
+    if (!purgeable.contains(name)) {
+      throw ArgumentError.value(
+        name,
+        'table',
+        'لا يُحذف من هذا الجدول نهائياً',
+      );
+    }
+    return db.transaction(() async {
+      final before = await _read(name, key);
+      if (before == null) return false;
+      final stamp = now();
+      final rowId = _rowId(key);
+      final where = _where(key);
+      await db.customUpdate(
+        'DELETE FROM "$name" WHERE ${where.sql}',
+        variables: where.variables,
+        updates: {table},
+        updateKind: UpdateKind.delete,
+      );
+      // إرسال معلّق لهذا السجل لم يعد له معنى.
+      await _dequeue(name, rowId);
+      final id = StableId.deletedRecord(name, rowId);
+      final existing = await _read('deleted_records', {'id': id});
+      await db
+          .into(db.deletedRecords)
+          .insertOnConflictUpdate(
+            DeletedRecordsCompanion.insert(
+              id: id,
+              createdAt: existing?['created_at'] as int? ?? stamp,
+              updatedAt: stamp,
+              deletedAt: const Value(null),
+              entity: name,
+              targetId: rowId,
+              receiptNumber: Value(before['receipt_number'] as String?),
+              deletedBy: actor().userId,
+            ),
+          );
+      await _enqueue(
+        'deleted_records',
+        id,
+        (await _read('deleted_records', {'id': id}))!,
+        stamp,
+      );
+      await _record(name, key, 'purge', before, null, stamp);
+      return true;
+    });
+  }
+
+  /// يلغي أثر حذف نهائي سابق لهذا السجل إن وُجد.
+  Future<void> _revive(String table, String rowId, int stamp) async {
+    final id = StableId.deletedRecord(table, rowId);
+    final changed = await db.customUpdate(
+      'UPDATE deleted_records SET deleted_at = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      variables: [
+        Variable<int>(stamp),
+        Variable<int>(stamp),
+        Variable<String>(id),
+      ],
+      updates: {db.deletedRecords},
+    );
+    if (changed == 0) return;
+    await _enqueue(
+      'deleted_records',
+      id,
+      (await _read('deleted_records', {'id': id}))!,
+      stamp,
+    );
+  }
+
+  Future<void> _dequeue(String table, String rowId) => db.customUpdate(
+    'DELETE FROM outbox WHERE target_table = ? AND row_id = ?',
+    variables: [Variable<String>(table), Variable<String>(rowId)],
+    updates: {db.outbox},
+    updateKind: UpdateKind.delete,
+  );
+
   Future<void> _stamp(
     TableInfo<Table, Object?> table,
     Map<String, Object> key,
@@ -377,11 +489,12 @@ class SyncWriter {
     Map<String, Object> key,
     String action,
     Map<String, Object?>? before,
-    Map<String, Object?> after,
+    Map<String, Object?>? after,
     int stamp,
   ) async {
     final rowId = _rowId(key);
-    await _enqueue(table, rowId, after, stamp);
+    // الحذف النهائي لا يرسل السجل نفسه؛ أثره في `deleted_records`.
+    if (after != null) await _enqueue(table, rowId, after, stamp);
     if (unaudited.contains(table)) return;
     final who = actor();
     final entry = <String, Object?>{
@@ -392,7 +505,7 @@ class SyncWriter {
       'entity': table,
       'entity_id': rowId,
       'before': before == null ? null : jsonEncode(before),
-      'after': action == 'delete' ? null : jsonEncode(after),
+      'after': action == 'delete' || after == null ? null : jsonEncode(after),
       'created_at': stamp,
       'updated_at': stamp,
     };
@@ -440,12 +553,7 @@ class SyncWriter {
     Map<String, Object?> payload,
     int stamp,
   ) async {
-    await db.customUpdate(
-      'DELETE FROM outbox WHERE target_table = ? AND row_id = ?',
-      variables: [Variable<String>(table), Variable<String>(rowId)],
-      updates: {db.outbox},
-      updateKind: UpdateKind.delete,
-    );
+    await _dequeue(table, rowId);
     await db
         .into(db.outbox)
         .insert(
@@ -483,7 +591,8 @@ class SyncWriter {
       );
 
   static Map<String, Object?>? _decodeRow(String? value) {
-    if (value == null) return null;
+    // `'null'`: لا سجل بعد العملية (حذف نهائي).
+    if (value == null || value == 'null') return null;
     return (jsonDecode(value) as Map).map(
       (key, value) => MapEntry(key.toString(), value),
     );
@@ -507,7 +616,7 @@ class SyncWriter {
   }
 
   static String _undoLabel(String action, String table) {
-    final verb = action == 'delete'
+    final verb = action == 'delete' || action == 'purge'
         ? 'حذف'
         : action == 'create'
         ? 'إضافة'

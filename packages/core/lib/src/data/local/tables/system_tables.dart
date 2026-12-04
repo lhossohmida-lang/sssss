@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+import 'sync_columns.dart';
+
 /// سجل العمليات: من أضاف أو عدّل أو حذف أو استلم مالاً ومتى.
 @DataClassName('AuditLogRow')
 @TableIndex(name: 'idx_audit_log_created', columns: {#createdAt})
@@ -37,6 +39,23 @@ class AuditLog extends Table {
 
 /// عمليات التراجع المحلية. لا تُزامَن، حتى لا يظهر زر تراجع جهاز آخر هنا.
 @DataClassName('UndoEntryRow')
+/// أثر السجل المحذوف نهائياً (R27): به يحذف الخادم وبقية الأجهزة السجل نفسه، ولا يعود إن أرسله جهاز
+/// متأخر، ولا يُعاد استعمال رقم وصله. `deleted_at` هنا يعني أن الحذف أُلغي بالتراجع. لا يحوي بيانات
+/// السجل (هي في سجل العمليات).
+@DataClassName('DeletedRecordRow')
+@TableIndex(name: 'idx_deleted_records_target', columns: {#entity, #targetId})
+@TableIndex(name: 'idx_deleted_records_updated', columns: {#updatedAt})
+class DeletedRecords extends Table with SyncColumns {
+  /// اسم جدول السجل المحذوف.
+  TextColumn get entity => text()();
+
+  TextColumn get targetId => text()();
+
+  TextColumn get receiptNumber => text().nullable()();
+
+  TextColumn get deletedBy => text()();
+}
+
 @TableIndex(
   name: 'idx_undo_entries_user_latest',
   columns: {#userId, #undoneAt, #blockedAt, #createdAt},

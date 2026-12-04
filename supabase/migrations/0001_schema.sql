@@ -26,6 +26,7 @@ create table if not exists public."attendance" (
   "status" text not null,
   "scanned_at" bigint,
   "method" text not null,
+  "attended_group_id" text,
   "synced_at" bigint not null default 0,
   primary key ("id")
 );
@@ -146,6 +147,25 @@ create index if not exists "idx_contacts_updated" on public."contacts" (updated_
 create index if not exists "idx_contacts_synced" on public."contacts" (synced_at);
 drop trigger if exists trg_sync_stamp on public."contacts";
 create trigger trg_sync_stamp before insert or update on public."contacts"
+  for each row execute function public.sync_stamp();
+
+create table if not exists public."deleted_records" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "entity" text not null,
+  "target_id" text not null,
+  "receipt_number" text,
+  "deleted_by" text not null,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_deleted_records_target" on public."deleted_records" (entity, target_id);
+create index if not exists "idx_deleted_records_updated" on public."deleted_records" (updated_at);
+create index if not exists "idx_deleted_records_synced" on public."deleted_records" (synced_at);
+drop trigger if exists trg_sync_stamp on public."deleted_records";
+create trigger trg_sync_stamp before insert or update on public."deleted_records"
   for each row execute function public.sync_stamp();
 
 create table if not exists public."expense_categories" (
@@ -367,7 +387,7 @@ create table if not exists public."parents" (
   primary key ("id")
 );
 create index if not exists "idx_parents_email" on public."parents" (email);
-create unique index if not exists "idx_parents_phone" on public."parents" (phone);
+create index if not exists "idx_parents_phone" on public."parents" (phone);
 create index if not exists "idx_parents_updated" on public."parents" (updated_at);
 create index if not exists "idx_parents_synced" on public."parents" (synced_at);
 drop trigger if exists trg_sync_stamp on public."parents";
@@ -388,6 +408,7 @@ create table if not exists public."payments" (
   "received_by" text not null,
   "receipt_number" text not null,
   "note" text not null,
+  "start_date" text,
   "synced_at" bigint not null default 0,
   primary key ("id")
 );
@@ -706,6 +727,7 @@ create table if not exists public."teacher_payments" (
   "paid_at" bigint not null,
   "paid_by" text not null,
   "note" text not null,
+  "details" text,
   "synced_at" bigint not null default 0,
   primary key ("id")
 );
@@ -922,6 +944,7 @@ begin
       'chat_messages',
       'chat_rooms',
       'contacts',
+      'deleted_records',
       'expense_categories',
       'expenses',
       'grades',

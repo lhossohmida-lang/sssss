@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../domain/device_preferences.dart';
 import '../local/app_database.dart';
 import '../local/school_data_reset.dart';
+import '../local/sync_writer.dart';
 import 'remote_store.dart';
 import 'sync_profile.dart';
 
@@ -332,6 +333,12 @@ class SyncEngine {
     final keyColumns = [for (final c in info.$primaryKey) c.name];
     if (keyColumns.any((c) => row[c] == null)) return false;
 
+    // سجل حُذف نهائياً هنا ولم يصل حذفه إلى الخادم بعد: لا يعود.
+    if (SyncWriter.purgeable.contains(table) &&
+        await _purged(table, row['id']! as String)) {
+      return false;
+    }
+
     final where = keyColumns.map((c) => '"$c" = ?').join(' AND ');
     final keyValues = [for (final c in keyColumns) Variable<Object>(row[c]!)];
     final local = await db
@@ -355,7 +362,38 @@ class SyncEngine {
       ],
       updates: {info},
     );
+    if (table == 'deleted_records' && row['deleted_at'] == null) {
+      await _purge(row['entity'] as String?, row['target_id'] as String?);
+    }
     return true;
+  }
+
+  Future<bool> _purged(String table, String rowId) async {
+    final row = await db
+        .customSelect(
+          'SELECT 1 FROM deleted_records WHERE entity = ? AND target_id = ? '
+          'AND deleted_at IS NULL',
+          variables: [Variable<String>(table), Variable<String>(rowId)],
+        )
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  /// حُذف سجل نهائياً على جهاز آخر: يُمحى هنا أيضاً مع ما كان ينتظر الإرسال منه.
+  Future<void> _purge(String? table, String? rowId) async {
+    if (rowId == null || !SyncWriter.purgeable.contains(table)) return;
+    await db.customUpdate(
+      'DELETE FROM "$table" WHERE id = ?',
+      variables: [Variable<String>(rowId)],
+      updates: {_tables[table]!},
+      updateKind: UpdateKind.delete,
+    );
+    await db.customUpdate(
+      'DELETE FROM outbox WHERE target_table = ? AND row_id = ?',
+      variables: [Variable<String>(table!), Variable<String>(rowId)],
+      updates: {db.outbox},
+      updateKind: UpdateKind.delete,
+    );
   }
 
   // ---------------------------------------------------------------------------
