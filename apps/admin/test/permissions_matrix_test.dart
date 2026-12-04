@@ -295,7 +295,13 @@ void main() {
       await tester.tap(find.text('المزيد').last);
       await tester.pumpAndSettle();
       final scrollable = find.byType(Scrollable).last;
-      for (final entry in moreEntries) {
+      // بترتيب ظهورها: مجموعة بعد مجموعة، لأن التمرير إلى الأسفل فقط.
+      final inPageOrder = [
+        for (final section in MoreSection.values)
+          ...moreEntries.where((entry) => entry.section == section),
+      ];
+      expect(inPageOrder, hasLength(moreEntries.length));
+      for (final entry in inPageOrder) {
         final finder = find.text(entry.label);
         if (finder.evaluate().isEmpty) {
           await tester.scrollUntilVisible(finder, 200, scrollable: scrollable);

@@ -4,6 +4,13 @@ import 'app_database.dart';
 
 /// استعلامات القراءة المشتركة بين التطبيقات (الشاشات تقرأ منها محلياً ولا
 /// تنتظر الشبكة). الكتابة لا تمر من هنا بل عبر `SyncWriter`.
+/// من يرى أي تلميذ من حسابات `parent`: صاحبه (حساب التلميذ) ومن ربطه المدير به (الوليّ). جدول فرعي
+/// بعمودين `owner_id` و`student_id` للاستعلامات الخام.
+const String studentOwnersSql =
+    '(SELECT parent_account_id AS owner_id, id AS student_id FROM students '
+    'WHERE parent_account_id IS NOT NULL UNION '
+    'SELECT guardian_id, student_id FROM guardian_students WHERE deleted_at IS NULL)';
+
 extension AppQueries on AppDatabase {
   /// قيمة إعداد من جدول `settings`، وتتحدث مع كل تغيير؛ فارغة إن لم تُحدَّد.
   Stream<String> watchSetting(String key) {
@@ -63,8 +70,19 @@ extension AppQueries on AppDatabase {
 
   /// أبناء الوليّ [parentId] الأحياء مرتبين بالاسم، ولحظياً.
   Stream<List<StudentRow>> watchChildren(String parentId) {
+    // ابنه صاحب الحساب، أو من ربطه المدير بحساب الوليّ.
+    final linked = selectOnly(guardianStudents)
+      ..addColumns([guardianStudents.studentId])
+      ..where(
+        guardianStudents.guardianId.equals(parentId) &
+            guardianStudents.deletedAt.isNull(),
+      );
     final query = select(students)
-      ..where((s) => s.parentAccountId.equals(parentId) & s.deletedAt.isNull())
+      ..where(
+        (s) =>
+            (s.parentAccountId.equals(parentId) | s.id.isInQuery(linked)) &
+            s.deletedAt.isNull(),
+      )
       ..orderBy([
         (s) => OrderingTerm.asc(s.firstName),
         (s) => OrderingTerm.asc(s.lastName),

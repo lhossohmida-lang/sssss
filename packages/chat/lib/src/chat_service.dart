@@ -186,7 +186,8 @@ class ChatService {
       sql =
           'SELECT DISTINCT ua.id, ua.role, ua.entity_id, ua.display_name '
           'FROM user_accounts ua '
-          'JOIN students s ON s.parent_account_id = ua.entity_id '
+          'JOIN $studentOwnersSql own ON own.owner_id = ua.entity_id '
+          'JOIN students s ON s.id = own.student_id '
           'JOIN group_students gs ON gs.student_id = s.id '
           'AND gs.deleted_at IS NULL AND gs.left_at IS NULL '
           'JOIN groups g ON g.id = gs.group_id AND g.deleted_at IS NULL '
@@ -212,7 +213,9 @@ class ChatService {
           'AND gs.deleted_at IS NULL AND gs.left_at IS NULL '
           'JOIN students s ON s.id = gs.student_id AND s.deleted_at IS NULL '
           'WHERE ua.role = ? AND ua.deleted_at IS NULL '
-          'AND s.parent_account_id = ? AND ua.id <> ? AND ua.display_name LIKE ? '
+          'AND EXISTS (SELECT 1 FROM $studentOwnersSql own '
+          'WHERE own.student_id = s.id AND own.owner_id = ?) '
+          'AND ua.id <> ? AND ua.display_name LIKE ? '
           'ORDER BY ua.display_name, ua.id LIMIT ?';
       variables = [
         Variable<String>(UserRole.teacher.code),
@@ -232,6 +235,7 @@ class ChatService {
           readsFrom: {
             db.userAccounts,
             db.students,
+            db.guardianStudents,
             db.groups,
             db.groupStudents,
           },
@@ -480,7 +484,8 @@ class ChatService {
             'WHERE active_group.id = r.group_id '
             'AND active_group.deleted_at IS NULL '
             'AND active_group.archived_at IS NULL '
-            'AND active_student.parent_account_id = ?))';
+            'AND EXISTS (SELECT 1 FROM $studentOwnersSql own '
+            'WHERE own.student_id = active_student.id AND own.owner_id = ?)))';
         variables.add(Variable<String>(ChatRoomType.group.code));
         variables.add(Variable<String>(principal.entityId!));
       } else {
@@ -522,6 +527,7 @@ class ChatService {
             db.groups,
             db.groupStudents,
             db.students,
+            db.guardianStudents,
           },
         )
         .watch()
@@ -557,6 +563,7 @@ class ChatService {
         db.groups,
         db.groupStudents,
         db.students,
+        db.guardianStudents,
       },
     );
     yield* query.watch().asyncMap((rows) async {
@@ -609,6 +616,7 @@ class ChatService {
         db.groups,
         db.groupStudents,
         db.students,
+        db.guardianStudents,
       },
     );
     yield* query.watch().asyncMap((rows) async {
@@ -634,6 +642,7 @@ class ChatService {
         db.groups,
         db.groupStudents,
         db.students,
+        db.guardianStudents,
       },
     );
     yield* query.watch().asyncMap((rows) async {
@@ -890,7 +899,8 @@ class ChatService {
           'JOIN group_students gs ON gs.group_id = g.id '
           'AND gs.deleted_at IS NULL AND gs.left_at IS NULL '
           'JOIN students s ON s.id = gs.student_id AND s.deleted_at IS NULL '
-          'WHERE g.teacher_id = ? AND s.parent_account_id = ? '
+          'WHERE g.teacher_id = ? AND EXISTS (SELECT 1 FROM $studentOwnersSql own '
+          'WHERE own.student_id = s.id AND own.owner_id = ?) '
           'AND g.deleted_at IS NULL AND g.archived_at IS NULL LIMIT 1',
           variables: [
             Variable<String>(teacherId),
@@ -909,10 +919,11 @@ class ChatService {
         .customSelect(
           'SELECT ua.id AS account_id, MAX(gs.joined_at) AS joined_at '
           'FROM group_students gs JOIN students s ON s.id = gs.student_id '
-          'JOIN user_accounts ua ON ua.entity_id = s.parent_account_id '
+          'JOIN $studentOwnersSql own ON own.student_id = s.id '
+          'JOIN user_accounts ua ON ua.entity_id = own.owner_id '
           'AND ua.role = ? AND ua.deleted_at IS NULL '
           'WHERE gs.group_id = ? AND gs.deleted_at IS NULL AND gs.left_at IS NULL '
-          'AND s.deleted_at IS NULL AND s.parent_account_id IS NOT NULL '
+          'AND s.deleted_at IS NULL '
           'GROUP BY ua.id',
           variables: [
             Variable<String>(UserRole.parent.code),
@@ -921,6 +932,7 @@ class ChatService {
           readsFrom: {
             db.groupStudents,
             db.students,
+            db.guardianStudents,
             db.userAccounts,
             db.groups,
           },

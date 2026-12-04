@@ -1,6 +1,8 @@
+import 'package:drift/drift.dart';
+
 import '../data/local/app_database.dart';
 
-/// أسماء الأشخاص (تلاميذ، أساتذة، عمال): لا يتكرر اسم بين أي شخصين (R30).
+/// أسماء الأشخاص (تلاميذ، أساتذة، عمال، أولياء لهم حساب مستقل): لا يتكرر اسم بين أي شخصين (R30).
 abstract final class PersonNames {
   /// رسالة الرفض، يتبعها صاحب الاسم الموجود.
   static const String takenMessage = 'هذا الاسم مسجَّل من قبل';
@@ -16,7 +18,8 @@ abstract final class PersonNames {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  /// نوع صاحب الاسم [name] إن كان لشخص حيّ غير [exceptId] («تلميذ»، «أستاذ»، «عامل»)، وإلا `null`.
+  /// نوع صاحب الاسم [name] إن كان لشخص حيّ غير [exceptId] («تلميذ»، «أستاذ»، «عامل»، «وليّ»)، وإلا
+  /// `null`.
   static Future<String?> takenBy(
     AppDatabase db,
     String name, {
@@ -31,8 +34,11 @@ abstract final class PersonNames {
           'UNION ALL '
           "SELECT id, name, 'أستاذ' FROM teachers WHERE deleted_at IS NULL "
           'UNION ALL '
-          "SELECT id, name, 'عامل' FROM workers WHERE deleted_at IS NULL",
-          readsFrom: {db.students, db.teachers, db.workers},
+          "SELECT id, name, 'عامل' FROM workers WHERE deleted_at IS NULL "
+          'UNION ALL '
+          "SELECT id, name, 'وليّ' FROM parents "
+          'WHERE deleted_at IS NULL AND is_guardian = 1',
+          readsFrom: {db.students, db.teachers, db.workers, db.parents},
         )
         .get();
     for (final row in rows) {
@@ -71,6 +77,11 @@ abstract final class PersonNames {
     final worker = await (db.select(
       db.workers,
     )..where((w) => w.id.equals(id))).getSingleOrNull();
-    return worker?.name;
+    if (worker != null) return worker.name;
+    final guardian =
+        await (db.select(db.parents)
+              ..where((p) => p.id.equals(id) & p.isGuardian.equals(true)))
+            .getSingleOrNull();
+    return guardian?.name;
   }
 }

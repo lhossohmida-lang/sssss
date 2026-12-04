@@ -143,6 +143,11 @@ void main() {
         'DROP TABLE deleted_records',
         'DROP INDEX idx_parents_phone',
         'CREATE UNIQUE INDEX idx_parents_phone ON parents (phone)',
+        // ما أضافته النسخة 13.
+        'ALTER TABLE parents DROP COLUMN is_guardian',
+        'DROP TABLE guardian_students',
+        'DROP TABLE activities',
+        'DROP TABLE join_requests',
         'PRAGMA user_version = 11',
       ]) {
         await db.customStatement(sql);
@@ -153,6 +158,9 @@ void main() {
       addTearDown(db.close);
       expect(await db.select(db.parents).get(), hasLength(1));
       expect(await db.select(db.deletedRecords).get(), isEmpty);
+      expect(await db.select(db.guardianStudents).get(), isEmpty);
+      expect(await db.select(db.joinRequests).get(), isEmpty);
+      expect((await db.select(db.parents).get()).single.isGuardian, isNull);
       expect(await db.select(db.payments).get(), isEmpty);
       expect(await db.select(db.attendance).get(), isEmpty);
       expect(await db.select(db.teacherPayments).get(), isEmpty);

@@ -1196,7 +1196,7 @@ class SelectedChild extends Notifier<String?> {
   @override
   String? build() => null;
 
-  void select(String studentId) => state = studentId;
+  void select(String? studentId) => state = studentId;
 }
 
 final NotifierProvider<SelectedChild, String?> selectedChildIdProvider =
@@ -1276,6 +1276,31 @@ final StreamProvider<ParentRow?> myParentProvider =
       if (me == null) return Stream.value(null);
       return ref.watch(runtimeProvider).db.watchParent(me);
     });
+
+/// هل الداخل حساب وليّ مستقل (يطلب تسجيل أبنائه)، لا حساب تلميذ؟
+final isGuardianProvider = Provider.autoDispose<bool>(
+  (ref) => ref.watch(myParentProvider).value?.isGuardian ?? false,
+);
+
+/// طلبات التسجيل. أفعال المدير (الوضع في فوج) في تطبيق الإدارة وحده.
+final Provider<JoinRequestService> joinRequestServiceProvider =
+    Provider<JoinRequestService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return JoinRequestService(
+        runtime.db,
+        runtime.writer,
+        runtime.app == AppIdentity.admin
+            ? ref.watch(enrolmentServiceProvider)
+            : null,
+      );
+    });
+
+/// طلبات التسجيل: كلها (`null`) أو طلبات وليّ بعينه.
+final joinRequestsProvider = StreamProvider.autoDispose
+    .family<List<JoinRequestItem>, String?>(
+      (ref, parentId) =>
+          ref.watch(joinRequestServiceProvider).watch(parentId: parentId),
+    );
 
 /// «سنة جديدة»: أرشفة كل المجموعات النشطة مع بقاء التلاميذ والسجل المالي.
 final Provider<NewYearService> newYearServiceProvider =

@@ -61,6 +61,10 @@ class Parents extends Table with SyncColumns {
 
   /// معرّف المستخدم في خدمة المصادقة، ويُملأ بعد إنشاء الحساب على الخادم.
   TextColumn get authUserId => text().nullable()();
+
+  /// حساب وليّ مستقل يرى أبناءه كلهم (انظر [GuardianStudents])، لا حساب تلميذ. يقبل الفراغ كي لا
+  /// يفشل إرسال ما كان ينتظر الإرسال قبل الترقية.
+  BoolColumn get isGuardian => boolean().nullable()();
 }
 
 /// التلاميذ.
@@ -235,4 +239,66 @@ class Workers extends Table with SyncColumns {
   TextColumn get permissions => text().withDefault(const Constant('{}'))();
 
   TextColumn get authUserId => text().nullable()();
+}
+
+/// ربط ابن بحساب وليّه. لا يغيّر سجل التلميذ، وفكّ الربط حذف ناعم يصل إلى جهاز الوليّ. المعرّف ثابت من
+/// الطرفين (`StableId.guardianStudent`) فلا يتكرر الربط.
+@DataClassName('GuardianStudentRow')
+@TableIndex(name: 'idx_guardian_students_guardian', columns: {#guardianId})
+@TableIndex(name: 'idx_guardian_students_student', columns: {#studentId})
+@TableIndex(name: 'idx_guardian_students_updated', columns: {#updatedAt})
+class GuardianStudents extends Table with SyncColumns {
+  /// صفّ الوليّ في `parents`. بلا مفتاح أجنبي: جهاز لا يرى الطرف الآخر.
+  TextColumn get guardianId => text()();
+
+  TextColumn get studentId => text()();
+}
+
+/// نشاط يكتبه المدير (دورة، رحلة، نادٍ...) ويراه الأولياء والزوار.
+@DataClassName('ActivityRow')
+@TableIndex(name: 'idx_activities_updated', columns: {#updatedAt})
+class Activities extends Table with SyncColumns {
+  TextColumn get title => text()();
+
+  TextColumn get body => text().withDefault(const Constant(''))();
+
+  /// `YYYY-MM-DD`، اختياري.
+  TextColumn get eventDate => text().nullable()();
+
+  /// صورة JPEG مصغّرة بترميز Base64، اختيارية.
+  TextColumn get image => text().nullable()();
+}
+
+/// طلب تسجيل في مادة يصل إلى المدير: من وليّ لأحد أبنائه، أو من زائر ترك هاتفه.
+@DataClassName('JoinRequestRow')
+@TableIndex(name: 'idx_join_requests_status', columns: {#status, #createdAt})
+@TableIndex(name: 'idx_join_requests_parent', columns: {#parentId})
+@TableIndex(name: 'idx_join_requests_updated', columns: {#updatedAt})
+class JoinRequests extends Table with SyncColumns {
+  /// `parent` أو `visitor`.
+  TextColumn get source => text()();
+
+  TextColumn get subjectId => text()();
+
+  /// للوليّ: الابن المطلوب تسجيله وصفّ الوليّ.
+  TextColumn get studentId => text().nullable()();
+
+  TextColumn get parentId => text().nullable()();
+
+  /// للزائر: اسمه (اختياري) وهاتفه.
+  TextColumn get contactName => text().withDefault(const Constant(''))();
+
+  TextColumn get phone => text().withDefault(const Constant(''))();
+
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// `pending` أو `accepted` أو `rejected`.
+  TextColumn get status => text()();
+
+  /// الفوج الذي وُضع فيه الابن عند القبول؛ `null` لقائمة الانتظار أو لزائر.
+  TextColumn get groupId => text().nullable()();
+
+  TextColumn get handledBy => text().nullable()();
+
+  IntColumn get handledAt => integer().nullable()();
 }

@@ -2,8 +2,12 @@ import '../../domain/enums.dart';
 
 /// كيف يُزامَن جدول محلي.
 class SyncTable {
-  const SyncTable(this.local, {String? remote, this.push = true})
-    : remote = remote ?? local;
+  const SyncTable(
+    this.local, {
+    String? remote,
+    this.push = true,
+    this.repullOnChange = false,
+  }) : remote = remote ?? local;
 
   /// اسم الجدول المحلي.
   final String local;
@@ -13,6 +17,10 @@ class SyncTable {
 
   /// هل يدفع هذا الدور تغييراته على هذا الجدول؟
   final bool push;
+
+  /// تغيّرٌ في هذا الجدول يغيّر ما يراه الحساب من بقية الجداول (ابن رُبط بوليّه وبياناته أقدم من آخر
+  /// سحب): يُعاد سحب الكل من أوله.
+  final bool repullOnChange;
 }
 
 /// ترتيب الجداول في السحب (الآباء قبل الأبناء) وما يخص كل دور.
@@ -62,6 +70,10 @@ abstract final class SyncProfile {
     'contacts',
     // بعد جداولها: يُحذف به ما حُذف نهائياً (الترحيل 0016).
     'deleted_records',
+    // الترحيل 0018.
+    'guardian_students',
+    'activities',
+    'join_requests',
   ];
 
   /// الجداول التي يُضاف إليها فقط ولا تُعدَّل على الخادم.
@@ -94,6 +106,11 @@ abstract final class SyncProfile {
             'groups',
             remote: 'group_cards',
             push: false,
+          ),
+          'guardian_students' when role == UserRole.parent => const SyncTable(
+            'guardian_students',
+            push: false,
+            repullOnChange: true,
           ),
           _ => SyncTable(name),
         },

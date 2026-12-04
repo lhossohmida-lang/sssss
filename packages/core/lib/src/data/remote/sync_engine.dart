@@ -274,8 +274,24 @@ class SyncEngine {
     var pulled = 0;
     await db.customStatement('PRAGMA foreign_keys = OFF');
     try {
+      var repull = false;
       for (final table in tables) {
-        pulled += await _pullTable(table);
+        final applied = await _pullTable(table);
+        pulled += applied;
+        if (applied > 0 && table.repullOnChange) repull = true;
+      }
+      if (repull) {
+        // تُمسح مؤشرات بقية الجداول فيصل ما صار مرئياً للحساب؛ وإن انقطعت الجولة أكملتها التالية.
+        await (db.delete(db.syncState)..where(
+              (s) => s.targetTable.isNotIn([
+                for (final t in tables)
+                  if (t.repullOnChange) t.local,
+              ]),
+            ))
+            .go();
+        for (final table in tables) {
+          if (!table.repullOnChange) pulled += await _pullTable(table);
+        }
       }
     } on RemoteException catch (e) {
       return SyncReport(pulled: pulled, error: e.message);

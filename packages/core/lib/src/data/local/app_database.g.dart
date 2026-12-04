@@ -1377,6 +1377,20 @@ class $ParentsTable extends Parents with TableInfo<$ParentsTable, ParentRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isGuardianMeta = const VerificationMeta(
+    'isGuardian',
+  );
+  @override
+  late final GeneratedColumn<bool> isGuardian = GeneratedColumn<bool>(
+    'is_guardian',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_guardian" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1387,6 +1401,7 @@ class $ParentsTable extends Parents with TableInfo<$ParentsTable, ParentRow> {
     email,
     name,
     authUserId,
+    isGuardian,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1458,6 +1473,12 @@ class $ParentsTable extends Parents with TableInfo<$ParentsTable, ParentRow> {
         ),
       );
     }
+    if (data.containsKey('is_guardian')) {
+      context.handle(
+        _isGuardianMeta,
+        isGuardian.isAcceptableOrUnknown(data['is_guardian']!, _isGuardianMeta),
+      );
+    }
     return context;
   }
 
@@ -1499,6 +1520,10 @@ class $ParentsTable extends Parents with TableInfo<$ParentsTable, ParentRow> {
         DriftSqlType.string,
         data['${effectivePrefix}auth_user_id'],
       ),
+      isGuardian: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_guardian'],
+      ),
     );
   }
 
@@ -1524,6 +1549,10 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
 
   /// معرّف المستخدم في خدمة المصادقة، ويُملأ بعد إنشاء الحساب على الخادم.
   final String? authUserId;
+
+  /// حساب وليّ مستقل يرى أبناءه كلهم (انظر [GuardianStudents])، لا حساب تلميذ. يقبل الفراغ كي لا
+  /// يفشل إرسال ما كان ينتظر الإرسال قبل الترقية.
+  final bool? isGuardian;
   const ParentRow({
     required this.id,
     required this.createdAt,
@@ -1533,6 +1562,7 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
     required this.email,
     required this.name,
     this.authUserId,
+    this.isGuardian,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1548,6 +1578,9 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
     map['name'] = Variable<String>(name);
     if (!nullToAbsent || authUserId != null) {
       map['auth_user_id'] = Variable<String>(authUserId);
+    }
+    if (!nullToAbsent || isGuardian != null) {
+      map['is_guardian'] = Variable<bool>(isGuardian);
     }
     return map;
   }
@@ -1566,6 +1599,9 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
       authUserId: authUserId == null && nullToAbsent
           ? const Value.absent()
           : Value(authUserId),
+      isGuardian: isGuardian == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isGuardian),
     );
   }
 
@@ -1583,6 +1619,7 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
       email: serializer.fromJson<String>(json['email']),
       name: serializer.fromJson<String>(json['name']),
       authUserId: serializer.fromJson<String?>(json['authUserId']),
+      isGuardian: serializer.fromJson<bool?>(json['isGuardian']),
     );
   }
   @override
@@ -1597,6 +1634,7 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
       'email': serializer.toJson<String>(email),
       'name': serializer.toJson<String>(name),
       'authUserId': serializer.toJson<String?>(authUserId),
+      'isGuardian': serializer.toJson<bool?>(isGuardian),
     };
   }
 
@@ -1609,6 +1647,7 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
     String? email,
     String? name,
     Value<String?> authUserId = const Value.absent(),
+    Value<bool?> isGuardian = const Value.absent(),
   }) => ParentRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1618,6 +1657,7 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
     email: email ?? this.email,
     name: name ?? this.name,
     authUserId: authUserId.present ? authUserId.value : this.authUserId,
+    isGuardian: isGuardian.present ? isGuardian.value : this.isGuardian,
   );
   ParentRow copyWithCompanion(ParentsCompanion data) {
     return ParentRow(
@@ -1631,6 +1671,9 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
       authUserId: data.authUserId.present
           ? data.authUserId.value
           : this.authUserId,
+      isGuardian: data.isGuardian.present
+          ? data.isGuardian.value
+          : this.isGuardian,
     );
   }
 
@@ -1644,7 +1687,8 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
           ..write('phone: $phone, ')
           ..write('email: $email, ')
           ..write('name: $name, ')
-          ..write('authUserId: $authUserId')
+          ..write('authUserId: $authUserId, ')
+          ..write('isGuardian: $isGuardian')
           ..write(')'))
         .toString();
   }
@@ -1659,6 +1703,7 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
     email,
     name,
     authUserId,
+    isGuardian,
   );
   @override
   bool operator ==(Object other) =>
@@ -1671,7 +1716,8 @@ class ParentRow extends DataClass implements Insertable<ParentRow> {
           other.phone == this.phone &&
           other.email == this.email &&
           other.name == this.name &&
-          other.authUserId == this.authUserId);
+          other.authUserId == this.authUserId &&
+          other.isGuardian == this.isGuardian);
 }
 
 class ParentsCompanion extends UpdateCompanion<ParentRow> {
@@ -1683,6 +1729,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
   final Value<String> email;
   final Value<String> name;
   final Value<String?> authUserId;
+  final Value<bool?> isGuardian;
   final Value<int> rowid;
   const ParentsCompanion({
     this.id = const Value.absent(),
@@ -1693,6 +1740,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
     this.email = const Value.absent(),
     this.name = const Value.absent(),
     this.authUserId = const Value.absent(),
+    this.isGuardian = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ParentsCompanion.insert({
@@ -1704,6 +1752,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
     required String email,
     this.name = const Value.absent(),
     this.authUserId = const Value.absent(),
+    this.isGuardian = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -1719,6 +1768,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
     Expression<String>? email,
     Expression<String>? name,
     Expression<String>? authUserId,
+    Expression<bool>? isGuardian,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1730,6 +1780,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
       if (email != null) 'email': email,
       if (name != null) 'name': name,
       if (authUserId != null) 'auth_user_id': authUserId,
+      if (isGuardian != null) 'is_guardian': isGuardian,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1743,6 +1794,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
     Value<String>? email,
     Value<String>? name,
     Value<String?>? authUserId,
+    Value<bool?>? isGuardian,
     Value<int>? rowid,
   }) {
     return ParentsCompanion(
@@ -1754,6 +1806,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
       email: email ?? this.email,
       name: name ?? this.name,
       authUserId: authUserId ?? this.authUserId,
+      isGuardian: isGuardian ?? this.isGuardian,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1785,6 +1838,9 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
     if (authUserId.present) {
       map['auth_user_id'] = Variable<String>(authUserId.value);
     }
+    if (isGuardian.present) {
+      map['is_guardian'] = Variable<bool>(isGuardian.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1802,6 +1858,7 @@ class ParentsCompanion extends UpdateCompanion<ParentRow> {
           ..write('email: $email, ')
           ..write('name: $name, ')
           ..write('authUserId: $authUserId, ')
+          ..write('isGuardian: $isGuardian, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2759,6 +2816,1797 @@ class StudentsCompanion extends UpdateCompanion<StudentRow> {
           ..write('qrCode: $qrCode, ')
           ..write('parentAccountId: $parentAccountId, ')
           ..write('singleUse: $singleUse, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GuardianStudentsTable extends GuardianStudents
+    with TableInfo<$GuardianStudentsTable, GuardianStudentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GuardianStudentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _guardianIdMeta = const VerificationMeta(
+    'guardianId',
+  );
+  @override
+  late final GeneratedColumn<String> guardianId = GeneratedColumn<String>(
+    'guardian_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _studentIdMeta = const VerificationMeta(
+    'studentId',
+  );
+  @override
+  late final GeneratedColumn<String> studentId = GeneratedColumn<String>(
+    'student_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    guardianId,
+    studentId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'guardian_students';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GuardianStudentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('guardian_id')) {
+      context.handle(
+        _guardianIdMeta,
+        guardianId.isAcceptableOrUnknown(data['guardian_id']!, _guardianIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_guardianIdMeta);
+    }
+    if (data.containsKey('student_id')) {
+      context.handle(
+        _studentIdMeta,
+        studentId.isAcceptableOrUnknown(data['student_id']!, _studentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_studentIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GuardianStudentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GuardianStudentRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      guardianId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}guardian_id'],
+      )!,
+      studentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}student_id'],
+      )!,
+    );
+  }
+
+  @override
+  $GuardianStudentsTable createAlias(String alias) {
+    return $GuardianStudentsTable(attachedDatabase, alias);
+  }
+}
+
+class GuardianStudentRow extends DataClass
+    implements Insertable<GuardianStudentRow> {
+  /// معرّف UUID يُولَّد على الجهاز.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+
+  /// وقت الحذف الناعم؛ `null` يعني أن السجل حيّ.
+  final int? deletedAt;
+
+  /// صفّ الوليّ في `parents`. بلا مفتاح أجنبي: جهاز لا يرى الطرف الآخر.
+  final String guardianId;
+  final String studentId;
+  const GuardianStudentRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.guardianId,
+    required this.studentId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['guardian_id'] = Variable<String>(guardianId);
+    map['student_id'] = Variable<String>(studentId);
+    return map;
+  }
+
+  GuardianStudentsCompanion toCompanion(bool nullToAbsent) {
+    return GuardianStudentsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      guardianId: Value(guardianId),
+      studentId: Value(studentId),
+    );
+  }
+
+  factory GuardianStudentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GuardianStudentRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      guardianId: serializer.fromJson<String>(json['guardianId']),
+      studentId: serializer.fromJson<String>(json['studentId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'guardianId': serializer.toJson<String>(guardianId),
+      'studentId': serializer.toJson<String>(studentId),
+    };
+  }
+
+  GuardianStudentRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? guardianId,
+    String? studentId,
+  }) => GuardianStudentRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    guardianId: guardianId ?? this.guardianId,
+    studentId: studentId ?? this.studentId,
+  );
+  GuardianStudentRow copyWithCompanion(GuardianStudentsCompanion data) {
+    return GuardianStudentRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      guardianId: data.guardianId.present
+          ? data.guardianId.value
+          : this.guardianId,
+      studentId: data.studentId.present ? data.studentId.value : this.studentId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GuardianStudentRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('guardianId: $guardianId, ')
+          ..write('studentId: $studentId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, createdAt, updatedAt, deletedAt, guardianId, studentId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GuardianStudentRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.guardianId == this.guardianId &&
+          other.studentId == this.studentId);
+}
+
+class GuardianStudentsCompanion extends UpdateCompanion<GuardianStudentRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> guardianId;
+  final Value<String> studentId;
+  final Value<int> rowid;
+  const GuardianStudentsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.guardianId = const Value.absent(),
+    this.studentId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GuardianStudentsCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String guardianId,
+    required String studentId,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       guardianId = Value(guardianId),
+       studentId = Value(studentId);
+  static Insertable<GuardianStudentRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? guardianId,
+    Expression<String>? studentId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (guardianId != null) 'guardian_id': guardianId,
+      if (studentId != null) 'student_id': studentId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GuardianStudentsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? guardianId,
+    Value<String>? studentId,
+    Value<int>? rowid,
+  }) {
+    return GuardianStudentsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      guardianId: guardianId ?? this.guardianId,
+      studentId: studentId ?? this.studentId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (guardianId.present) {
+      map['guardian_id'] = Variable<String>(guardianId.value);
+    }
+    if (studentId.present) {
+      map['student_id'] = Variable<String>(studentId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GuardianStudentsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('guardianId: $guardianId, ')
+          ..write('studentId: $studentId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ActivitiesTable extends Activities
+    with TableInfo<$ActivitiesTable, ActivityRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ActivitiesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _eventDateMeta = const VerificationMeta(
+    'eventDate',
+  );
+  @override
+  late final GeneratedColumn<String> eventDate = GeneratedColumn<String>(
+    'event_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _imageMeta = const VerificationMeta('image');
+  @override
+  late final GeneratedColumn<String> image = GeneratedColumn<String>(
+    'image',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    title,
+    body,
+    eventDate,
+    image,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'activities';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ActivityRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
+    if (data.containsKey('event_date')) {
+      context.handle(
+        _eventDateMeta,
+        eventDate.isAcceptableOrUnknown(data['event_date']!, _eventDateMeta),
+      );
+    }
+    if (data.containsKey('image')) {
+      context.handle(
+        _imageMeta,
+        image.isAcceptableOrUnknown(data['image']!, _imageMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ActivityRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ActivityRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      eventDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_date'],
+      ),
+      image: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image'],
+      ),
+    );
+  }
+
+  @override
+  $ActivitiesTable createAlias(String alias) {
+    return $ActivitiesTable(attachedDatabase, alias);
+  }
+}
+
+class ActivityRow extends DataClass implements Insertable<ActivityRow> {
+  /// معرّف UUID يُولَّد على الجهاز.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+
+  /// وقت الحذف الناعم؛ `null` يعني أن السجل حيّ.
+  final int? deletedAt;
+  final String title;
+  final String body;
+
+  /// `YYYY-MM-DD`، اختياري.
+  final String? eventDate;
+
+  /// صورة JPEG مصغّرة بترميز Base64، اختيارية.
+  final String? image;
+  const ActivityRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.title,
+    required this.body,
+    this.eventDate,
+    this.image,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    if (!nullToAbsent || eventDate != null) {
+      map['event_date'] = Variable<String>(eventDate);
+    }
+    if (!nullToAbsent || image != null) {
+      map['image'] = Variable<String>(image);
+    }
+    return map;
+  }
+
+  ActivitiesCompanion toCompanion(bool nullToAbsent) {
+    return ActivitiesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      title: Value(title),
+      body: Value(body),
+      eventDate: eventDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventDate),
+      image: image == null && nullToAbsent
+          ? const Value.absent()
+          : Value(image),
+    );
+  }
+
+  factory ActivityRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ActivityRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      eventDate: serializer.fromJson<String?>(json['eventDate']),
+      image: serializer.fromJson<String?>(json['image']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'eventDate': serializer.toJson<String?>(eventDate),
+      'image': serializer.toJson<String?>(image),
+    };
+  }
+
+  ActivityRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? title,
+    String? body,
+    Value<String?> eventDate = const Value.absent(),
+    Value<String?> image = const Value.absent(),
+  }) => ActivityRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    eventDate: eventDate.present ? eventDate.value : this.eventDate,
+    image: image.present ? image.value : this.image,
+  );
+  ActivityRow copyWithCompanion(ActivitiesCompanion data) {
+    return ActivityRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      eventDate: data.eventDate.present ? data.eventDate.value : this.eventDate,
+      image: data.image.present ? data.image.value : this.image,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('eventDate: $eventDate, ')
+          ..write('image: $image')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    title,
+    body,
+    eventDate,
+    image,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ActivityRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.eventDate == this.eventDate &&
+          other.image == this.image);
+}
+
+class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<String?> eventDate;
+  final Value<String?> image;
+  final Value<int> rowid;
+  const ActivitiesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.eventDate = const Value.absent(),
+    this.image = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ActivitiesCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String title,
+    this.body = const Value.absent(),
+    this.eventDate = const Value.absent(),
+    this.image = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       title = Value(title);
+  static Insertable<ActivityRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<String>? eventDate,
+    Expression<String>? image,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (eventDate != null) 'event_date': eventDate,
+      if (image != null) 'image': image,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ActivitiesCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? title,
+    Value<String>? body,
+    Value<String?>? eventDate,
+    Value<String?>? image,
+    Value<int>? rowid,
+  }) {
+    return ActivitiesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      eventDate: eventDate ?? this.eventDate,
+      image: image ?? this.image,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (eventDate.present) {
+      map['event_date'] = Variable<String>(eventDate.value);
+    }
+    if (image.present) {
+      map['image'] = Variable<String>(image.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivitiesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('eventDate: $eventDate, ')
+          ..write('image: $image, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $JoinRequestsTable extends JoinRequests
+    with TableInfo<$JoinRequestsTable, JoinRequestRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $JoinRequestsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subjectIdMeta = const VerificationMeta(
+    'subjectId',
+  );
+  @override
+  late final GeneratedColumn<String> subjectId = GeneratedColumn<String>(
+    'subject_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _studentIdMeta = const VerificationMeta(
+    'studentId',
+  );
+  @override
+  late final GeneratedColumn<String> studentId = GeneratedColumn<String>(
+    'student_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _parentIdMeta = const VerificationMeta(
+    'parentId',
+  );
+  @override
+  late final GeneratedColumn<String> parentId = GeneratedColumn<String>(
+    'parent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _contactNameMeta = const VerificationMeta(
+    'contactName',
+  );
+  @override
+  late final GeneratedColumn<String> contactName = GeneratedColumn<String>(
+    'contact_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+    'phone',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _handledByMeta = const VerificationMeta(
+    'handledBy',
+  );
+  @override
+  late final GeneratedColumn<String> handledBy = GeneratedColumn<String>(
+    'handled_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _handledAtMeta = const VerificationMeta(
+    'handledAt',
+  );
+  @override
+  late final GeneratedColumn<int> handledAt = GeneratedColumn<int>(
+    'handled_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    source,
+    subjectId,
+    studentId,
+    parentId,
+    contactName,
+    phone,
+    note,
+    status,
+    groupId,
+    handledBy,
+    handledAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'join_requests';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<JoinRequestRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('subject_id')) {
+      context.handle(
+        _subjectIdMeta,
+        subjectId.isAcceptableOrUnknown(data['subject_id']!, _subjectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_subjectIdMeta);
+    }
+    if (data.containsKey('student_id')) {
+      context.handle(
+        _studentIdMeta,
+        studentId.isAcceptableOrUnknown(data['student_id']!, _studentIdMeta),
+      );
+    }
+    if (data.containsKey('parent_id')) {
+      context.handle(
+        _parentIdMeta,
+        parentId.isAcceptableOrUnknown(data['parent_id']!, _parentIdMeta),
+      );
+    }
+    if (data.containsKey('contact_name')) {
+      context.handle(
+        _contactNameMeta,
+        contactName.isAcceptableOrUnknown(
+          data['contact_name']!,
+          _contactNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('phone')) {
+      context.handle(
+        _phoneMeta,
+        phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    }
+    if (data.containsKey('handled_by')) {
+      context.handle(
+        _handledByMeta,
+        handledBy.isAcceptableOrUnknown(data['handled_by']!, _handledByMeta),
+      );
+    }
+    if (data.containsKey('handled_at')) {
+      context.handle(
+        _handledAtMeta,
+        handledAt.isAcceptableOrUnknown(data['handled_at']!, _handledAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  JoinRequestRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return JoinRequestRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      subjectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subject_id'],
+      )!,
+      studentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}student_id'],
+      ),
+      parentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_id'],
+      ),
+      contactName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}contact_name'],
+      )!,
+      phone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phone'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      ),
+      handledBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}handled_by'],
+      ),
+      handledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}handled_at'],
+      ),
+    );
+  }
+
+  @override
+  $JoinRequestsTable createAlias(String alias) {
+    return $JoinRequestsTable(attachedDatabase, alias);
+  }
+}
+
+class JoinRequestRow extends DataClass implements Insertable<JoinRequestRow> {
+  /// معرّف UUID يُولَّد على الجهاز.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+
+  /// وقت الحذف الناعم؛ `null` يعني أن السجل حيّ.
+  final int? deletedAt;
+
+  /// `parent` أو `visitor`.
+  final String source;
+  final String subjectId;
+
+  /// للوليّ: الابن المطلوب تسجيله وصفّ الوليّ.
+  final String? studentId;
+  final String? parentId;
+
+  /// للزائر: اسمه (اختياري) وهاتفه.
+  final String contactName;
+  final String phone;
+  final String note;
+
+  /// `pending` أو `accepted` أو `rejected`.
+  final String status;
+
+  /// الفوج الذي وُضع فيه الابن عند القبول؛ `null` لقائمة الانتظار أو لزائر.
+  final String? groupId;
+  final String? handledBy;
+  final int? handledAt;
+  const JoinRequestRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.source,
+    required this.subjectId,
+    this.studentId,
+    this.parentId,
+    required this.contactName,
+    required this.phone,
+    required this.note,
+    required this.status,
+    this.groupId,
+    this.handledBy,
+    this.handledAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['source'] = Variable<String>(source);
+    map['subject_id'] = Variable<String>(subjectId);
+    if (!nullToAbsent || studentId != null) {
+      map['student_id'] = Variable<String>(studentId);
+    }
+    if (!nullToAbsent || parentId != null) {
+      map['parent_id'] = Variable<String>(parentId);
+    }
+    map['contact_name'] = Variable<String>(contactName);
+    map['phone'] = Variable<String>(phone);
+    map['note'] = Variable<String>(note);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || groupId != null) {
+      map['group_id'] = Variable<String>(groupId);
+    }
+    if (!nullToAbsent || handledBy != null) {
+      map['handled_by'] = Variable<String>(handledBy);
+    }
+    if (!nullToAbsent || handledAt != null) {
+      map['handled_at'] = Variable<int>(handledAt);
+    }
+    return map;
+  }
+
+  JoinRequestsCompanion toCompanion(bool nullToAbsent) {
+    return JoinRequestsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      source: Value(source),
+      subjectId: Value(subjectId),
+      studentId: studentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(studentId),
+      parentId: parentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentId),
+      contactName: Value(contactName),
+      phone: Value(phone),
+      note: Value(note),
+      status: Value(status),
+      groupId: groupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupId),
+      handledBy: handledBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(handledBy),
+      handledAt: handledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(handledAt),
+    );
+  }
+
+  factory JoinRequestRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return JoinRequestRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      source: serializer.fromJson<String>(json['source']),
+      subjectId: serializer.fromJson<String>(json['subjectId']),
+      studentId: serializer.fromJson<String?>(json['studentId']),
+      parentId: serializer.fromJson<String?>(json['parentId']),
+      contactName: serializer.fromJson<String>(json['contactName']),
+      phone: serializer.fromJson<String>(json['phone']),
+      note: serializer.fromJson<String>(json['note']),
+      status: serializer.fromJson<String>(json['status']),
+      groupId: serializer.fromJson<String?>(json['groupId']),
+      handledBy: serializer.fromJson<String?>(json['handledBy']),
+      handledAt: serializer.fromJson<int?>(json['handledAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'source': serializer.toJson<String>(source),
+      'subjectId': serializer.toJson<String>(subjectId),
+      'studentId': serializer.toJson<String?>(studentId),
+      'parentId': serializer.toJson<String?>(parentId),
+      'contactName': serializer.toJson<String>(contactName),
+      'phone': serializer.toJson<String>(phone),
+      'note': serializer.toJson<String>(note),
+      'status': serializer.toJson<String>(status),
+      'groupId': serializer.toJson<String?>(groupId),
+      'handledBy': serializer.toJson<String?>(handledBy),
+      'handledAt': serializer.toJson<int?>(handledAt),
+    };
+  }
+
+  JoinRequestRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? source,
+    String? subjectId,
+    Value<String?> studentId = const Value.absent(),
+    Value<String?> parentId = const Value.absent(),
+    String? contactName,
+    String? phone,
+    String? note,
+    String? status,
+    Value<String?> groupId = const Value.absent(),
+    Value<String?> handledBy = const Value.absent(),
+    Value<int?> handledAt = const Value.absent(),
+  }) => JoinRequestRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    source: source ?? this.source,
+    subjectId: subjectId ?? this.subjectId,
+    studentId: studentId.present ? studentId.value : this.studentId,
+    parentId: parentId.present ? parentId.value : this.parentId,
+    contactName: contactName ?? this.contactName,
+    phone: phone ?? this.phone,
+    note: note ?? this.note,
+    status: status ?? this.status,
+    groupId: groupId.present ? groupId.value : this.groupId,
+    handledBy: handledBy.present ? handledBy.value : this.handledBy,
+    handledAt: handledAt.present ? handledAt.value : this.handledAt,
+  );
+  JoinRequestRow copyWithCompanion(JoinRequestsCompanion data) {
+    return JoinRequestRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      source: data.source.present ? data.source.value : this.source,
+      subjectId: data.subjectId.present ? data.subjectId.value : this.subjectId,
+      studentId: data.studentId.present ? data.studentId.value : this.studentId,
+      parentId: data.parentId.present ? data.parentId.value : this.parentId,
+      contactName: data.contactName.present
+          ? data.contactName.value
+          : this.contactName,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      note: data.note.present ? data.note.value : this.note,
+      status: data.status.present ? data.status.value : this.status,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      handledBy: data.handledBy.present ? data.handledBy.value : this.handledBy,
+      handledAt: data.handledAt.present ? data.handledAt.value : this.handledAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('JoinRequestRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('source: $source, ')
+          ..write('subjectId: $subjectId, ')
+          ..write('studentId: $studentId, ')
+          ..write('parentId: $parentId, ')
+          ..write('contactName: $contactName, ')
+          ..write('phone: $phone, ')
+          ..write('note: $note, ')
+          ..write('status: $status, ')
+          ..write('groupId: $groupId, ')
+          ..write('handledBy: $handledBy, ')
+          ..write('handledAt: $handledAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    source,
+    subjectId,
+    studentId,
+    parentId,
+    contactName,
+    phone,
+    note,
+    status,
+    groupId,
+    handledBy,
+    handledAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is JoinRequestRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.source == this.source &&
+          other.subjectId == this.subjectId &&
+          other.studentId == this.studentId &&
+          other.parentId == this.parentId &&
+          other.contactName == this.contactName &&
+          other.phone == this.phone &&
+          other.note == this.note &&
+          other.status == this.status &&
+          other.groupId == this.groupId &&
+          other.handledBy == this.handledBy &&
+          other.handledAt == this.handledAt);
+}
+
+class JoinRequestsCompanion extends UpdateCompanion<JoinRequestRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> source;
+  final Value<String> subjectId;
+  final Value<String?> studentId;
+  final Value<String?> parentId;
+  final Value<String> contactName;
+  final Value<String> phone;
+  final Value<String> note;
+  final Value<String> status;
+  final Value<String?> groupId;
+  final Value<String?> handledBy;
+  final Value<int?> handledAt;
+  final Value<int> rowid;
+  const JoinRequestsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.subjectId = const Value.absent(),
+    this.studentId = const Value.absent(),
+    this.parentId = const Value.absent(),
+    this.contactName = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.note = const Value.absent(),
+    this.status = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.handledBy = const Value.absent(),
+    this.handledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  JoinRequestsCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String source,
+    required String subjectId,
+    this.studentId = const Value.absent(),
+    this.parentId = const Value.absent(),
+    this.contactName = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.note = const Value.absent(),
+    required String status,
+    this.groupId = const Value.absent(),
+    this.handledBy = const Value.absent(),
+    this.handledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       source = Value(source),
+       subjectId = Value(subjectId),
+       status = Value(status);
+  static Insertable<JoinRequestRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? source,
+    Expression<String>? subjectId,
+    Expression<String>? studentId,
+    Expression<String>? parentId,
+    Expression<String>? contactName,
+    Expression<String>? phone,
+    Expression<String>? note,
+    Expression<String>? status,
+    Expression<String>? groupId,
+    Expression<String>? handledBy,
+    Expression<int>? handledAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (source != null) 'source': source,
+      if (subjectId != null) 'subject_id': subjectId,
+      if (studentId != null) 'student_id': studentId,
+      if (parentId != null) 'parent_id': parentId,
+      if (contactName != null) 'contact_name': contactName,
+      if (phone != null) 'phone': phone,
+      if (note != null) 'note': note,
+      if (status != null) 'status': status,
+      if (groupId != null) 'group_id': groupId,
+      if (handledBy != null) 'handled_by': handledBy,
+      if (handledAt != null) 'handled_at': handledAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  JoinRequestsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? source,
+    Value<String>? subjectId,
+    Value<String?>? studentId,
+    Value<String?>? parentId,
+    Value<String>? contactName,
+    Value<String>? phone,
+    Value<String>? note,
+    Value<String>? status,
+    Value<String?>? groupId,
+    Value<String?>? handledBy,
+    Value<int?>? handledAt,
+    Value<int>? rowid,
+  }) {
+    return JoinRequestsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      source: source ?? this.source,
+      subjectId: subjectId ?? this.subjectId,
+      studentId: studentId ?? this.studentId,
+      parentId: parentId ?? this.parentId,
+      contactName: contactName ?? this.contactName,
+      phone: phone ?? this.phone,
+      note: note ?? this.note,
+      status: status ?? this.status,
+      groupId: groupId ?? this.groupId,
+      handledBy: handledBy ?? this.handledBy,
+      handledAt: handledAt ?? this.handledAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (subjectId.present) {
+      map['subject_id'] = Variable<String>(subjectId.value);
+    }
+    if (studentId.present) {
+      map['student_id'] = Variable<String>(studentId.value);
+    }
+    if (parentId.present) {
+      map['parent_id'] = Variable<String>(parentId.value);
+    }
+    if (contactName.present) {
+      map['contact_name'] = Variable<String>(contactName.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (handledBy.present) {
+      map['handled_by'] = Variable<String>(handledBy.value);
+    }
+    if (handledAt.present) {
+      map['handled_at'] = Variable<int>(handledAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('JoinRequestsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('source: $source, ')
+          ..write('subjectId: $subjectId, ')
+          ..write('studentId: $studentId, ')
+          ..write('parentId: $parentId, ')
+          ..write('contactName: $contactName, ')
+          ..write('phone: $phone, ')
+          ..write('note: $note, ')
+          ..write('status: $status, ')
+          ..write('groupId: $groupId, ')
+          ..write('handledBy: $handledBy, ')
+          ..write('handledAt: $handledAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -30398,6 +32246,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TransportLinesTable transportLines = $TransportLinesTable(this);
   late final $ParentsTable parents = $ParentsTable(this);
   late final $StudentsTable students = $StudentsTable(this);
+  late final $GuardianStudentsTable guardianStudents = $GuardianStudentsTable(
+    this,
+  );
+  late final $ActivitiesTable activities = $ActivitiesTable(this);
+  late final $JoinRequestsTable joinRequests = $JoinRequestsTable(this);
   late final $ContactsTable contacts = $ContactsTable(this);
   late final $SubjectsTable subjects = $SubjectsTable(this);
   late final $RoomsTable rooms = $RoomsTable(this);
@@ -30521,6 +32374,34 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxStudentsUpdated = Index(
     'idx_students_updated',
     'CREATE INDEX idx_students_updated ON students (updated_at)',
+  );
+  late final Index idxGuardianStudentsGuardian = Index(
+    'idx_guardian_students_guardian',
+    'CREATE INDEX idx_guardian_students_guardian ON guardian_students (guardian_id)',
+  );
+  late final Index idxGuardianStudentsStudent = Index(
+    'idx_guardian_students_student',
+    'CREATE INDEX idx_guardian_students_student ON guardian_students (student_id)',
+  );
+  late final Index idxGuardianStudentsUpdated = Index(
+    'idx_guardian_students_updated',
+    'CREATE INDEX idx_guardian_students_updated ON guardian_students (updated_at)',
+  );
+  late final Index idxActivitiesUpdated = Index(
+    'idx_activities_updated',
+    'CREATE INDEX idx_activities_updated ON activities (updated_at)',
+  );
+  late final Index idxJoinRequestsStatus = Index(
+    'idx_join_requests_status',
+    'CREATE INDEX idx_join_requests_status ON join_requests (status, created_at)',
+  );
+  late final Index idxJoinRequestsParent = Index(
+    'idx_join_requests_parent',
+    'CREATE INDEX idx_join_requests_parent ON join_requests (parent_id)',
+  );
+  late final Index idxJoinRequestsUpdated = Index(
+    'idx_join_requests_updated',
+    'CREATE INDEX idx_join_requests_updated ON join_requests (updated_at)',
   );
   late final Index idxContactsPhone = Index(
     'idx_contacts_phone',
@@ -30996,6 +32877,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     transportLines,
     parents,
     students,
+    guardianStudents,
+    activities,
+    joinRequests,
     contacts,
     subjects,
     rooms,
@@ -31056,6 +32940,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxStudentsLevel,
     idxStudentsTransportLine,
     idxStudentsUpdated,
+    idxGuardianStudentsGuardian,
+    idxGuardianStudentsStudent,
+    idxGuardianStudentsUpdated,
+    idxActivitiesUpdated,
+    idxJoinRequestsStatus,
+    idxJoinRequestsParent,
+    idxJoinRequestsUpdated,
     idxContactsPhone,
     idxContactsName,
     idxContactsUpdated,
@@ -32361,6 +34252,7 @@ typedef $$ParentsTableCreateCompanionBuilder = ParentsCompanion Function({
   required String email,
   Value<String> name,
   Value<String?> authUserId,
+  Value<bool?> isGuardian,
   Value<int> rowid,
 });
 typedef $$ParentsTableUpdateCompanionBuilder = ParentsCompanion Function({
@@ -32372,6 +34264,7 @@ typedef $$ParentsTableUpdateCompanionBuilder = ParentsCompanion Function({
   Value<String> email,
   Value<String> name,
   Value<String?> authUserId,
+  Value<bool?> isGuardian,
   Value<int> rowid,
 });
 
@@ -32443,6 +34336,11 @@ class $$ParentsTableFilterComposer
 
   ColumnFilters<String> get authUserId => $composableBuilder(
     column: $table.authUserId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isGuardian => $composableBuilder(
+    column: $table.isGuardian,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -32520,6 +34418,11 @@ class $$ParentsTableOrderingComposer
     column: $table.authUserId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isGuardian => $composableBuilder(
+    column: $table.isGuardian,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ParentsTableAnnotationComposer
@@ -32554,6 +34457,11 @@ class $$ParentsTableAnnotationComposer
 
   GeneratedColumn<String> get authUserId => $composableBuilder(
     column: $table.authUserId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isGuardian => $composableBuilder(
+    column: $table.isGuardian,
     builder: (column) => column,
   );
 
@@ -32619,6 +34527,7 @@ class $$ParentsTableTableManager
                 Value<String> email = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> authUserId = const Value.absent(),
+                Value<bool?> isGuardian = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ParentsCompanion(
                 id: id,
@@ -32629,6 +34538,7 @@ class $$ParentsTableTableManager
                 email: email,
                 name: name,
                 authUserId: authUserId,
+                isGuardian: isGuardian,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -32641,6 +34551,7 @@ class $$ParentsTableTableManager
                 required String email,
                 Value<String> name = const Value.absent(),
                 Value<String?> authUserId = const Value.absent(),
+                Value<bool?> isGuardian = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ParentsCompanion.insert(
                 id: id,
@@ -32651,6 +34562,7 @@ class $$ParentsTableTableManager
                 email: email,
                 name: name,
                 authUserId: authUserId,
+                isGuardian: isGuardian,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -34158,6 +36070,913 @@ typedef $$StudentsTableProcessedTableManager =
         bool registrationFeesRefs,
         bool gradesRefs,
       })
+    >;
+typedef $$GuardianStudentsTableCreateCompanionBuilder =
+    GuardianStudentsCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      required String guardianId,
+      required String studentId,
+      Value<int> rowid,
+    });
+typedef $$GuardianStudentsTableUpdateCompanionBuilder =
+    GuardianStudentsCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<String> guardianId,
+      Value<String> studentId,
+      Value<int> rowid,
+    });
+
+class $$GuardianStudentsTableFilterComposer
+    extends Composer<_$AppDatabase, $GuardianStudentsTable> {
+  $$GuardianStudentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get guardianId => $composableBuilder(
+    column: $table.guardianId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get studentId => $composableBuilder(
+    column: $table.studentId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GuardianStudentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GuardianStudentsTable> {
+  $$GuardianStudentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get guardianId => $composableBuilder(
+    column: $table.guardianId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get studentId => $composableBuilder(
+    column: $table.studentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GuardianStudentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GuardianStudentsTable> {
+  $$GuardianStudentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get guardianId => $composableBuilder(
+    column: $table.guardianId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get studentId =>
+      $composableBuilder(column: $table.studentId, builder: (column) => column);
+}
+
+class $$GuardianStudentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GuardianStudentsTable,
+          GuardianStudentRow,
+          $$GuardianStudentsTableFilterComposer,
+          $$GuardianStudentsTableOrderingComposer,
+          $$GuardianStudentsTableAnnotationComposer,
+          $$GuardianStudentsTableCreateCompanionBuilder,
+          $$GuardianStudentsTableUpdateCompanionBuilder,
+          (
+            GuardianStudentRow,
+            BaseReferences<
+              _$AppDatabase,
+              $GuardianStudentsTable,
+              GuardianStudentRow
+            >,
+          ),
+          GuardianStudentRow,
+          PrefetchHooks Function()
+        > {
+  $$GuardianStudentsTableTableManager(
+    _$AppDatabase db,
+    $GuardianStudentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GuardianStudentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GuardianStudentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GuardianStudentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> guardianId = const Value.absent(),
+                Value<String> studentId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GuardianStudentsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                guardianId: guardianId,
+                studentId: studentId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String guardianId,
+                required String studentId,
+                Value<int> rowid = const Value.absent(),
+              }) => GuardianStudentsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                guardianId: guardianId,
+                studentId: studentId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GuardianStudentsTable, GuardianStudentRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $GuardianStudentsTable,
+                    GuardianStudentRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GuardianStudentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GuardianStudentsTable,
+      GuardianStudentRow,
+      $$GuardianStudentsTableFilterComposer,
+      $$GuardianStudentsTableOrderingComposer,
+      $$GuardianStudentsTableAnnotationComposer,
+      $$GuardianStudentsTableCreateCompanionBuilder,
+      $$GuardianStudentsTableUpdateCompanionBuilder,
+      (
+        GuardianStudentRow,
+        BaseReferences<
+          _$AppDatabase,
+          $GuardianStudentsTable,
+          GuardianStudentRow
+        >,
+      ),
+      GuardianStudentRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ActivitiesTableCreateCompanionBuilder = ActivitiesCompanion Function({
+  required String id,
+  required int createdAt,
+  required int updatedAt,
+  Value<int?> deletedAt,
+  required String title,
+  Value<String> body,
+  Value<String?> eventDate,
+  Value<String?> image,
+  Value<int> rowid,
+});
+typedef $$ActivitiesTableUpdateCompanionBuilder = ActivitiesCompanion Function({
+  Value<String> id,
+  Value<int> createdAt,
+  Value<int> updatedAt,
+  Value<int?> deletedAt,
+  Value<String> title,
+  Value<String> body,
+  Value<String?> eventDate,
+  Value<String?> image,
+  Value<int> rowid,
+});
+
+class $$ActivitiesTableFilterComposer
+    extends Composer<_$AppDatabase, $ActivitiesTable> {
+  $$ActivitiesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventDate => $composableBuilder(
+    column: $table.eventDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get image => $composableBuilder(
+    column: $table.image,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ActivitiesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ActivitiesTable> {
+  $$ActivitiesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get eventDate => $composableBuilder(
+    column: $table.eventDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get image => $composableBuilder(
+    column: $table.image,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ActivitiesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ActivitiesTable> {
+  $$ActivitiesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get eventDate =>
+      $composableBuilder(column: $table.eventDate, builder: (column) => column);
+
+  GeneratedColumn<String> get image =>
+      $composableBuilder(column: $table.image, builder: (column) => column);
+}
+
+class $$ActivitiesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ActivitiesTable,
+          ActivityRow,
+          $$ActivitiesTableFilterComposer,
+          $$ActivitiesTableOrderingComposer,
+          $$ActivitiesTableAnnotationComposer,
+          $$ActivitiesTableCreateCompanionBuilder,
+          $$ActivitiesTableUpdateCompanionBuilder,
+          (
+            ActivityRow,
+            BaseReferences<_$AppDatabase, $ActivitiesTable, ActivityRow>,
+          ),
+          ActivityRow,
+          PrefetchHooks Function()
+        > {
+  $$ActivitiesTableTableManager(_$AppDatabase db, $ActivitiesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ActivitiesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ActivitiesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ActivitiesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String?> eventDate = const Value.absent(),
+                Value<String?> image = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActivitiesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                title: title,
+                body: body,
+                eventDate: eventDate,
+                image: image,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String title,
+                Value<String> body = const Value.absent(),
+                Value<String?> eventDate = const Value.absent(),
+                Value<String?> image = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActivitiesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                title: title,
+                body: body,
+                eventDate: eventDate,
+                image: image,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ActivitiesTable, ActivityRow>(table),
+                  BaseReferences<_$AppDatabase, $ActivitiesTable, ActivityRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ActivitiesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ActivitiesTable,
+      ActivityRow,
+      $$ActivitiesTableFilterComposer,
+      $$ActivitiesTableOrderingComposer,
+      $$ActivitiesTableAnnotationComposer,
+      $$ActivitiesTableCreateCompanionBuilder,
+      $$ActivitiesTableUpdateCompanionBuilder,
+      (
+        ActivityRow,
+        BaseReferences<_$AppDatabase, $ActivitiesTable, ActivityRow>,
+      ),
+      ActivityRow,
+      PrefetchHooks Function()
+    >;
+typedef $$JoinRequestsTableCreateCompanionBuilder =
+    JoinRequestsCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      required String source,
+      required String subjectId,
+      Value<String?> studentId,
+      Value<String?> parentId,
+      Value<String> contactName,
+      Value<String> phone,
+      Value<String> note,
+      required String status,
+      Value<String?> groupId,
+      Value<String?> handledBy,
+      Value<int?> handledAt,
+      Value<int> rowid,
+    });
+typedef $$JoinRequestsTableUpdateCompanionBuilder =
+    JoinRequestsCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<String> source,
+      Value<String> subjectId,
+      Value<String?> studentId,
+      Value<String?> parentId,
+      Value<String> contactName,
+      Value<String> phone,
+      Value<String> note,
+      Value<String> status,
+      Value<String?> groupId,
+      Value<String?> handledBy,
+      Value<int?> handledAt,
+      Value<int> rowid,
+    });
+
+class $$JoinRequestsTableFilterComposer
+    extends Composer<_$AppDatabase, $JoinRequestsTable> {
+  $$JoinRequestsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subjectId => $composableBuilder(
+    column: $table.subjectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get studentId => $composableBuilder(
+    column: $table.studentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contactName => $composableBuilder(
+    column: $table.contactName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+    column: $table.groupId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get handledBy => $composableBuilder(
+    column: $table.handledBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get handledAt => $composableBuilder(
+    column: $table.handledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$JoinRequestsTableOrderingComposer
+    extends Composer<_$AppDatabase, $JoinRequestsTable> {
+  $$JoinRequestsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subjectId => $composableBuilder(
+    column: $table.subjectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get studentId => $composableBuilder(
+    column: $table.studentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contactName => $composableBuilder(
+    column: $table.contactName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+    column: $table.groupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get handledBy => $composableBuilder(
+    column: $table.handledBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get handledAt => $composableBuilder(
+    column: $table.handledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$JoinRequestsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $JoinRequestsTable> {
+  $$JoinRequestsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get subjectId =>
+      $composableBuilder(column: $table.subjectId, builder: (column) => column);
+
+  GeneratedColumn<String> get studentId =>
+      $composableBuilder(column: $table.studentId, builder: (column) => column);
+
+  GeneratedColumn<String> get parentId =>
+      $composableBuilder(column: $table.parentId, builder: (column) => column);
+
+  GeneratedColumn<String> get contactName => $composableBuilder(
+    column: $table.contactName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get handledBy =>
+      $composableBuilder(column: $table.handledBy, builder: (column) => column);
+
+  GeneratedColumn<int> get handledAt =>
+      $composableBuilder(column: $table.handledAt, builder: (column) => column);
+}
+
+class $$JoinRequestsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $JoinRequestsTable,
+          JoinRequestRow,
+          $$JoinRequestsTableFilterComposer,
+          $$JoinRequestsTableOrderingComposer,
+          $$JoinRequestsTableAnnotationComposer,
+          $$JoinRequestsTableCreateCompanionBuilder,
+          $$JoinRequestsTableUpdateCompanionBuilder,
+          (
+            JoinRequestRow,
+            BaseReferences<_$AppDatabase, $JoinRequestsTable, JoinRequestRow>,
+          ),
+          JoinRequestRow,
+          PrefetchHooks Function()
+        > {
+  $$JoinRequestsTableTableManager(_$AppDatabase db, $JoinRequestsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$JoinRequestsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$JoinRequestsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$JoinRequestsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> subjectId = const Value.absent(),
+                Value<String?> studentId = const Value.absent(),
+                Value<String?> parentId = const Value.absent(),
+                Value<String> contactName = const Value.absent(),
+                Value<String> phone = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> groupId = const Value.absent(),
+                Value<String?> handledBy = const Value.absent(),
+                Value<int?> handledAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => JoinRequestsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                source: source,
+                subjectId: subjectId,
+                studentId: studentId,
+                parentId: parentId,
+                contactName: contactName,
+                phone: phone,
+                note: note,
+                status: status,
+                groupId: groupId,
+                handledBy: handledBy,
+                handledAt: handledAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String source,
+                required String subjectId,
+                Value<String?> studentId = const Value.absent(),
+                Value<String?> parentId = const Value.absent(),
+                Value<String> contactName = const Value.absent(),
+                Value<String> phone = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                required String status,
+                Value<String?> groupId = const Value.absent(),
+                Value<String?> handledBy = const Value.absent(),
+                Value<int?> handledAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => JoinRequestsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                source: source,
+                subjectId: subjectId,
+                studentId: studentId,
+                parentId: parentId,
+                contactName: contactName,
+                phone: phone,
+                note: note,
+                status: status,
+                groupId: groupId,
+                handledBy: handledBy,
+                handledAt: handledAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$JoinRequestsTable, JoinRequestRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $JoinRequestsTable,
+                    JoinRequestRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$JoinRequestsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $JoinRequestsTable,
+      JoinRequestRow,
+      $$JoinRequestsTableFilterComposer,
+      $$JoinRequestsTableOrderingComposer,
+      $$JoinRequestsTableAnnotationComposer,
+      $$JoinRequestsTableCreateCompanionBuilder,
+      $$JoinRequestsTableUpdateCompanionBuilder,
+      (
+        JoinRequestRow,
+        BaseReferences<_$AppDatabase, $JoinRequestsTable, JoinRequestRow>,
+      ),
+      JoinRequestRow,
+      PrefetchHooks Function()
     >;
 typedef $$ContactsTableCreateCompanionBuilder = ContactsCompanion Function({
   required String id,
@@ -55796,6 +58615,12 @@ class $AppDatabaseManager {
       $$ParentsTableTableManager(_db, _db.parents);
   $$StudentsTableTableManager get students =>
       $$StudentsTableTableManager(_db, _db.students);
+  $$GuardianStudentsTableTableManager get guardianStudents =>
+      $$GuardianStudentsTableTableManager(_db, _db.guardianStudents);
+  $$ActivitiesTableTableManager get activities =>
+      $$ActivitiesTableTableManager(_db, _db.activities);
+  $$JoinRequestsTableTableManager get joinRequests =>
+      $$JoinRequestsTableTableManager(_db, _db.joinRequests);
   $$ContactsTableTableManager get contacts =>
       $$ContactsTableTableManager(_db, _db.contacts);
   $$SubjectsTableTableManager get subjects =>

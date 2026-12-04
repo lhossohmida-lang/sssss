@@ -8,13 +8,19 @@ import 'providers.dart';
 /// مبدّل الأبناء: شرائح بأسمائهم الأولى يختار منها الوليّ من تُعرض بياناته.
 /// يختفي إن كان للوليّ ابن واحد.
 class ChildSwitcher extends ConsumerWidget {
-  const ChildSwitcher({super.key});
+  const ChildSwitcher({this.showAll = false, super.key});
+
+  /// شريحة «الكل» قبل الأسماء (الرئيسية)، وهي المختارة ما لم يُختر ابن.
+  final bool showAll;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final children = ref.watch(childrenProvider).value ?? const [];
     if (children.length < 2) return const SizedBox.shrink();
-    final selected = ref.watch(selectedChildProvider.select((s) => s?.id));
+    final selected = showAll
+        ? ref.watch(selectedChildIdProvider)
+        : ref.watch(selectedChildProvider.select((s) => s?.id));
+    final extra = showAll ? 1 : 0;
     return SizedBox(
       height: 48,
       child: ListView.separated(
@@ -23,10 +29,18 @@ class ChildSwitcher extends ConsumerWidget {
           horizontal: ClaySpacing.screenPadding,
           vertical: ClaySpacing.xs,
         ),
-        itemCount: children.length,
+        itemCount: children.length + extra,
         separatorBuilder: (_, _) => const SizedBox(width: ClaySpacing.sm),
         itemBuilder: (context, i) {
-          final child = children[i];
+          if (i < extra) {
+            return ClayChip(
+              label: 'الكل',
+              selected: selected == null,
+              onTap: () =>
+                  ref.read(selectedChildIdProvider.notifier).select(null),
+            );
+          }
+          final child = children[i - extra];
           return ClayChip(
             label: child.firstName,
             selected: child.id == selected,

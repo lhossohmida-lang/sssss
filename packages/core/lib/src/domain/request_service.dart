@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
+import '../data/local/queries.dart';
 import '../data/local/sync_writer.dart';
 import 'cycle_service.dart';
 import 'date_key.dart';
@@ -539,18 +540,19 @@ class RequestService {
   }) async {
     final rows = await db
         .customSelect(
-          'SELECT DISTINCT s.parent_phone, s.parent_account_id '
+          'SELECT DISTINCT own.owner_id '
           'FROM group_students gs JOIN students s ON s.id = gs.student_id '
+          'JOIN $studentOwnersSql own ON own.student_id = s.id '
           'WHERE gs.group_id = ? AND gs.deleted_at IS NULL '
           'AND gs.left_at IS NULL AND s.deleted_at IS NULL',
           variables: [Variable<String>(groupId)],
-          readsFrom: {db.groupStudents, db.students},
+          readsFrom: {db.groupStudents, db.students, db.guardianStudents},
         )
         .get();
 
     final parentIds = <String>{};
     for (final row in rows) {
-      final parentId = row.read<String?>('parent_account_id');
+      final parentId = row.read<String?>('owner_id');
       if (parentId != null) parentIds.add(parentId);
     }
 

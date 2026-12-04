@@ -155,6 +155,27 @@ const List<MoreEntry> moreEntries = [
     anyActions: {PermissionAction.view, PermissionAction.edit},
   ),
   MoreEntry(
+    label: 'طلبات التسجيل',
+    icon: ClayIcons.students,
+    path: '/join-requests',
+    section: MoreSection.team,
+    requires: PermissionModule.requests,
+  ),
+  MoreEntry(
+    label: 'حسابات الأولياء',
+    icon: ClayIcons.parents,
+    path: '/guardians',
+    section: MoreSection.team,
+    requires: PermissionModule.students,
+  ),
+  MoreEntry(
+    label: 'النشاطات',
+    icon: ClayIcons.subjects,
+    path: '/activities',
+    section: MoreSection.team,
+    requires: PermissionModule.groups,
+  ),
+  MoreEntry(
     label: 'طلبات الأساتذة',
     icon: ClayIcons.schedule,
     path: '/requests',

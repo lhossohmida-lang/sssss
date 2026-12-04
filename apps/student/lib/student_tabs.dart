@@ -2,6 +2,7 @@ import 'package:school_ui/school_ui.dart';
 
 import 'screens/account_screen.dart';
 import 'screens/attendance_screen.dart';
+import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/payments_screen.dart';
 import 'screens/qr_screen.dart';
@@ -59,6 +60,7 @@ final List<AppPage> studentPages = [
         ChatRoomScreen(roomId: state.pathParameters['roomId']!),
   ),
   AppPage(path: '/qr', builder: (context, state) => const ChildQrScreen()),
+  AppPage(path: '/explore', builder: (context, state) => const ExploreScreen()),
   AppPage(
     path: '/subjects/:groupId',
     builder: (context, state) =>

@@ -1,6 +1,7 @@
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'screens/activities_screen.dart';
 import 'screens/attendance_screens.dart';
 import 'screens/audit_log_screen.dart';
 import 'screens/bulk_people_screen.dart';
@@ -13,6 +14,8 @@ import 'screens/expenses_screen.dart';
 import 'screens/fees_screen.dart';
 import 'screens/group_details_screen.dart';
 import 'screens/groups_screens.dart';
+import 'screens/guardians_screen.dart';
+import 'screens/join_requests_screen.dart';
 import 'screens/monthly_report_screen.dart';
 import 'screens/more_page.dart';
 import 'screens/payments_screens.dart';
@@ -78,6 +81,21 @@ final List<AppTab> adminTabs = [
 
 /// صفحات بملء الشاشة خارج التبويبات؛ كل مهمة لاحقة تضيف صفحتها هنا.
 final List<AppPage> adminPages = [
+  AppPage(
+    path: '/join-requests',
+    requires: PermissionModule.requests,
+    builder: (context, state) => const JoinRequestsScreen(),
+  ),
+  AppPage(
+    path: '/guardians',
+    requires: PermissionModule.students,
+    builder: (context, state) => const GuardiansScreen(),
+  ),
+  AppPage(
+    path: '/activities',
+    requires: PermissionModule.groups,
+    builder: (context, state) => const ActivitiesScreen(),
+  ),
   AppPage(
     path: '/requests',
     requires: PermissionModule.requests,

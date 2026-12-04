@@ -20,6 +20,10 @@ abstract final class StableId {
   static String attendance(String sessionId, String studentId) =>
       _of('attendance', [sessionId, studentId]);
 
+  /// ربط ابن بحساب وليّه.
+  static String guardianStudent(String guardianId, String studentId) =>
+      _of('guardian_student', [guardianId, studentId]);
+
   /// أثر سجل حُذف نهائياً.
   static String deletedRecord(String table, String rowId) =>
       _of('deleted_record', [table, rowId]);

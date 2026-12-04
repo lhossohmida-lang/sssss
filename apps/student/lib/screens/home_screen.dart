@@ -5,7 +5,9 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 /// رئيسية الوليّ: مبدّل الأبناء، وملخص الابن المختار (اسمه ومستواه وما
-/// بقي عليه)، وبطاقة لكل مادة ينتسب إليها بأستاذها وحضوره فيها.
+/// بقي عليه)، وبطاقة لكل مادة ينتسب إليها بأستاذها وحضوره فيها. حساب الوليّ
+/// المستقل بأكثر من ابن يبدأ بهم جميعاً في صفحة واحدة. وزر «المواد
+/// والنشاطات» في كل حال.
 class ParentHomeScreen extends ConsumerWidget {
   const ParentHomeScreen({super.key});
 
@@ -13,24 +15,42 @@ class ParentHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final children = ref.watch(childrenProvider);
     final child = ref.watch(selectedChildProvider);
+    final guardian = ref.watch(isGuardianProvider);
+    final chosen = ref.watch(selectedChildIdProvider);
     return children.when(
       loading: () => const ClaySkeletonList(),
       error: (_, _) => ClayErrorView(
         message: 'تعذّرت قراءة بيانات أبنائك',
         onRetry: () => ref.invalidate(childrenProvider),
       ),
-      data: (_) {
+      data: (list) {
         if (child == null) {
-          return const ClayEmptyView(
-            title: 'لا أبناء مرتبطون بحسابك',
-            message: 'تواصل مع المدرسة لربط أبنائك بحسابك',
-            icon: ClayIcons.students,
+          return const Column(
+            children: [
+              Expanded(
+                child: ClayEmptyView(
+                  title: 'لا أبناء مرتبطون بحسابك',
+                  message: 'تواصل مع المدرسة لربط أبنائك بحسابك',
+                  icon: ClayIcons.students,
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.all(ClaySpacing.screenPadding),
+                child: _ExploreButton(),
+              ),
+            ],
           );
         }
+        final overview =
+            guardian && list.length > 1 && !list.any((c) => c.id == chosen);
         return Column(
           children: [
-            const ChildSwitcher(),
-            Expanded(child: _ChildHome(studentId: child.id)),
+            ChildSwitcher(showAll: guardian),
+            Expanded(
+              child: overview
+                  ? _AllChildren(children: list)
+                  : _ChildHome(studentId: child.id),
+            ),
           ],
         );
       },
@@ -62,6 +82,15 @@ class _ChildHome extends ConsumerWidget {
               padding: const EdgeInsets.all(ClaySpacing.screenPadding),
               sliver: SliverToBoxAdapter(child: _Summary(profile: data)),
             ),
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                ClaySpacing.screenPadding,
+                0,
+                ClaySpacing.screenPadding,
+                ClaySpacing.md,
+              ),
+              sliver: SliverToBoxAdapter(child: _ExploreButton()),
+            ),
             if (data.enrolments.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
@@ -88,6 +117,95 @@ class _ChildHome extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ExploreButton extends StatelessWidget {
+  const _ExploreButton();
+
+  @override
+  Widget build(BuildContext context) => ClayButton(
+    label: 'المواد والنشاطات',
+    icon: ClayIcons.subjects,
+    kind: ClayButtonKind.secondary,
+    expand: true,
+    onPressed: () => context.push('/explore'),
+  );
+}
+
+/// كل أبناء الوليّ في مكان واحد: لكلٍّ مواده وما بقي عليه، والضغط يفتح تفاصيله.
+class _AllChildren extends ConsumerWidget {
+  const _AllChildren({required this.children});
+
+  final List<StudentRow> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListView(
+      padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+      children: [
+        for (final child in children) _ChildOverview(student: child),
+        const SizedBox(height: ClaySpacing.sm),
+        const _ExploreButton(),
+      ],
+    );
+  }
+}
+
+class _ChildOverview extends ConsumerWidget {
+  const _ChildOverview({required this.student});
+
+  final StudentRow student;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    final profile = ref.watch(studentProfileProvider(student.id)).value;
+    final name = '${student.firstName} ${student.lastName}';
+    final subjects = [
+      for (final e in profile?.enrolments ?? const <EnrolmentInfo>[])
+        e.subjectName,
+    ];
+    final remaining = profile?.totalRemaining ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+      child: ClayCard(
+        onTap: () =>
+            ref.read(selectedChildIdProvider.notifier).select(student.id),
+        semanticLabel: 'تفاصيل $name',
+        child: Row(
+          children: [
+            ClayAvatar(
+              name: name,
+              image: localPhoto(student.photoLocalPath),
+              size: 48,
+            ),
+            const SizedBox(width: ClaySpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: text.titleMedium),
+                  Text(
+                    [
+                      ?profile?.levelName,
+                      subjects.isEmpty ? 'لا مواد بعد' : subjects.join('، '),
+                    ].join(' · '),
+                    style: text.bodySmall!.copyWith(color: p.textMuted),
+                  ),
+                  if (remaining > 0)
+                    Text(
+                      'المتبقي: ${Money.format(remaining)}',
+                      style: text.bodyMedium!.copyWith(color: p.status.warning),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

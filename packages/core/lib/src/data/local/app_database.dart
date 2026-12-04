@@ -16,6 +16,9 @@ part 'app_database.g.dart';
     TransportLines,
     Parents,
     Students,
+    GuardianStudents,
+    Activities,
+    JoinRequests,
     Contacts,
     Subjects,
     Rooms,
@@ -66,7 +69,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -162,6 +165,24 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(idxDeletedRecordsUpdated);
         await customStatement('DROP INDEX IF EXISTS idx_parents_phone');
         await m.createIndex(idxParentsPhone);
+      }
+      // 13: حساب الوليّ وأبناؤه، والنشاطات، وطلبات التسجيل. (الترحيل 0018 على الخادم.) إضافات فقط.
+      if (from < 13 && to >= 13) {
+        await m.addColumn(parents, parents.isGuardian);
+        await m.createTable(guardianStudents);
+        await m.createTable(activities);
+        await m.createTable(joinRequests);
+        for (final index in [
+          idxGuardianStudentsGuardian,
+          idxGuardianStudentsStudent,
+          idxGuardianStudentsUpdated,
+          idxActivitiesUpdated,
+          idxJoinRequestsStatus,
+          idxJoinRequestsParent,
+          idxJoinRequestsUpdated,
+        ]) {
+          await m.createIndex(index);
+        }
       }
     },
     beforeOpen: (details) async {

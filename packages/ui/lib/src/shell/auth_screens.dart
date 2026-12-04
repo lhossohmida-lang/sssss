@@ -12,6 +12,7 @@ import '../clay/clay_inputs.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'auth_scaffold.dart';
+import 'catalog_screens.dart';
 import 'device_reset.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
@@ -249,6 +250,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           loading: _busy,
           onPressed: () => _submit(setup: setup),
         ),
+        if (!setup &&
+            widget.app == AppIdentity.student &&
+            ref.watch(visitorAvailableProvider)) ...[
+          const SizedBox(height: ClaySpacing.md),
+          ClayButton(
+            label: 'تصفّح المدرسة كزائر',
+            kind: ClayButtonKind.secondary,
+            expand: true,
+            onPressed: _busy
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const VisitorScreen(),
+                    ),
+                  ),
+          ),
+        ],
         if (runtime.isLocalMode) ...[
           const SizedBox(height: ClaySpacing.lg),
           const Center(
