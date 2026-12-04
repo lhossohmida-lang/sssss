@@ -16,6 +16,24 @@ begin
 end
 $$;
 
+create table if not exists public."activities" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "title" text not null,
+  "body" text not null,
+  "event_date" text,
+  "image" text,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_activities_updated" on public."activities" (updated_at);
+create index if not exists "idx_activities_synced" on public."activities" (synced_at);
+drop trigger if exists trg_sync_stamp on public."activities";
+create trigger trg_sync_stamp before insert or update on public."activities"
+  for each row execute function public.sync_stamp();
+
 create table if not exists public."attendance" (
   "id" text not null,
   "created_at" bigint not null,
@@ -332,6 +350,51 @@ drop trigger if exists trg_sync_stamp on public."groups";
 create trigger trg_sync_stamp before insert or update on public."groups"
   for each row execute function public.sync_stamp();
 
+create table if not exists public."guardian_students" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "guardian_id" text not null,
+  "student_id" text not null,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_guardian_students_guardian" on public."guardian_students" (guardian_id);
+create index if not exists "idx_guardian_students_student" on public."guardian_students" (student_id);
+create index if not exists "idx_guardian_students_updated" on public."guardian_students" (updated_at);
+create index if not exists "idx_guardian_students_synced" on public."guardian_students" (synced_at);
+drop trigger if exists trg_sync_stamp on public."guardian_students";
+create trigger trg_sync_stamp before insert or update on public."guardian_students"
+  for each row execute function public.sync_stamp();
+
+create table if not exists public."join_requests" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "source" text not null,
+  "subject_id" text not null,
+  "student_id" text,
+  "parent_id" text,
+  "contact_name" text not null,
+  "phone" text not null,
+  "note" text not null,
+  "status" text not null,
+  "group_id" text,
+  "handled_by" text,
+  "handled_at" bigint,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_join_requests_parent" on public."join_requests" (parent_id);
+create index if not exists "idx_join_requests_status" on public."join_requests" (status, created_at);
+create index if not exists "idx_join_requests_updated" on public."join_requests" (updated_at);
+create index if not exists "idx_join_requests_synced" on public."join_requests" (synced_at);
+drop trigger if exists trg_sync_stamp on public."join_requests";
+create trigger trg_sync_stamp before insert or update on public."join_requests"
+  for each row execute function public.sync_stamp();
+
 create table if not exists public."levels" (
   "id" text not null,
   "created_at" bigint not null,
@@ -383,6 +446,7 @@ create table if not exists public."parents" (
   "email" text not null,
   "name" text not null,
   "auth_user_id" text,
+  "is_guardian" boolean,
   "synced_at" bigint not null default 0,
   primary key ("id")
 );
@@ -938,6 +1002,7 @@ declare t text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     foreach t in array array[
+      'activities',
       'attendance',
       'audit_log',
       'chat_members',
@@ -952,6 +1017,8 @@ begin
       'group_slots',
       'group_students',
       'groups',
+      'guardian_students',
+      'join_requests',
       'levels',
       'notifications',
       'parents',
