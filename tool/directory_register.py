@@ -39,7 +39,7 @@ TITLE = "directory-register"
 PUBLIC_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "directory", "public.json")
 URL_PATTERN = re.compile(r"^https://([a-z]{20})\.supabase\.co$")
 # الاسم الظاهر الافتراضي لمدرسة بلا SCHOOL_NAME في Environment: مدرسة العرض باسم بياناتها الوهمية.
-DEFAULT_NAMES = {"demo": "مدرسة العرض التجريبية"}
+DEFAULT_NAMES = {"demo": "أكاديمية أثينة"}
 
 
 def public_config(environ: dict[str, str]) -> tuple[str, str]:

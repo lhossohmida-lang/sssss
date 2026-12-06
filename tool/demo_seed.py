@@ -81,7 +81,9 @@ STAGE_ORDER = {"primary": 0, "middle": 1, "secondary": 2}
 STAGE_GRADES = {"primary": 5, "middle": 4, "secondary": 3}
 STAGE_LABEL = {"primary": "ابتدائي", "middle": "متوسط", "secondary": "ثانوي"}
 STUDENT_COUNT = 30
-DEMO_SCHOOL_NAME = "مدرسة العرض التجريبية"
+DEMO_SCHOOL_NAME = "أكاديمية أثينة"
+# الاسم القديم للمدرسة نفسها: يُقبل في الحماية ويُستبدل بالاسم الجديد عند «rename».
+LEGACY_SCHOOL_NAMES = ("مدرسة العرض التجريبية",)
 
 
 def stable_id(kind: str, *parts: Any) -> str:
@@ -569,7 +571,7 @@ class DemoSeed:
         if self._get("students?select=id&id=not.like.demo-*&limit=1"):
             raise Refused("في المدرسة تلاميذ ليسوا من بيانات العرض: يُرفض الزرع حمايةً لبياناتها الحقيقية")
         named = self._get("settings?key=eq.school_name&select=value&limit=1")
-        if named and named[0].get("value") != DEMO_SCHOOL_NAME:
+        if named and named[0].get("value") not in (DEMO_SCHOOL_NAME, *LEGACY_SCHOOL_NAMES):
             raise Refused("للمدرسة اسم غير اسم مدرسة العرض: يُرفض الزرع حمايةً لبياناتها الحقيقية")
         marker = self._get(f"settings?key=eq.{MARKER_KEY}&select=value&limit=1")
         return force or not marker
@@ -622,6 +624,25 @@ class DemoSeed:
 
     # ---- العملية
 
+    def rename(self) -> list[str]:
+        """يضع اسم المدرسة الجديد في إعداداتها؛ لا يمسّ غير هذا الصف، ويرفض إن كان لها اسم آخر."""
+        self.key = self.boot.secret_key()
+        named = self._get("settings?key=eq.school_name&select=value&limit=1")
+        current = named[0].get("value") if named else None
+        if current == DEMO_SCHOOL_NAME:
+            return ["school-rename=unchanged (الاسم محدّث سابقاً)"]
+        if current not in LEGACY_SCHOOL_NAMES:
+            raise Refused("للمدرسة اسم غير الاسم القديم لمدرسة العرض: يُرفض التغيير حمايةً لاسمها")
+        status, payload = sb.call(
+            "PATCH",
+            f"{self.cfg.url}/rest/v1/settings?key=eq.school_name",
+            self._headers({"Prefer": "return=minimal"}),
+            {"value": DEMO_SCHOOL_NAME, "updated_at": int(datetime.now(ALGIERS).timestamp() * 1000)},
+        )
+        if status not in (200, 204):
+            raise sb.ApiError(f"تعذّر تغيير اسم المدرسة ({status}) {sb.reason(payload)}", status)
+        return ["school-rename=ok"]
+
     def seed(self, force: bool = False) -> list[str]:
         self.key = self.boot.secret_key()
         if not self._guard(force):
@@ -663,8 +684,8 @@ def main(argv: list[str], environ: Optional[dict[str, str]] = None) -> int:
         data = build_dataset(datetime.now(ALGIERS).date(), "owner")
         print(" ".join(f"{t}={len(r)}" for t, r in data.items() if r))
         return 0
-    if command != "seed":
-        print("الاستعمال: demo_seed.py seed [--force] | check", file=sys.stderr)
+    if command not in ("seed", "rename"):
+        print("الاستعمال: demo_seed.py seed [--force] | rename | check", file=sys.stderr)
         return 2
     cfg = sb.Config.from_env(environ)
     missing = [
@@ -680,7 +701,8 @@ def main(argv: list[str], environ: Optional[dict[str, str]] = None) -> int:
         print(f"::error title=demo-seed::مدخلات ناقصة: {', '.join(missing)}")
         return 1
     try:
-        lines = DemoSeed(sb.Bootstrap(cfg), environ.get("DEMO_ACCOUNTS_PASSWORD", "")).seed(force)
+        seeder = DemoSeed(sb.Bootstrap(cfg), environ.get("DEMO_ACCOUNTS_PASSWORD", ""))
+        lines = seeder.rename() if command == "rename" else seeder.seed(force)
     except Refused as error:
         print(f"::warning title=demo-seed::{sb.escape(str(error))}")
         return 0

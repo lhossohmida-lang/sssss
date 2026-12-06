@@ -210,7 +210,7 @@ class DirectoryRegisterTest(unittest.TestCase):
     def test_the_demo_school_gets_its_default_name_without_a_warning(self):
         code, output = self.run_main(self.environ(SCHOOL_SLUG="demo", SCHOOL_NAME=""))
         self.assertEqual(code, 0, output)
-        self.assertEqual(self.state.requests[0][2]["p_name"], "مدرسة العرض التجريبية")
+        self.assertEqual(self.state.requests[0][2]["p_name"], "أكاديمية أثينة")
         self.assertNotIn("::warning", output)
 
     def test_an_explicit_school_name_wins_over_the_default(self):

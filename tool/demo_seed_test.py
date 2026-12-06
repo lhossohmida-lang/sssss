@@ -387,6 +387,7 @@ class FakeState:
         self.owner = True
         self.real_student = False
         self.school_name = None
+        self.patched = None
         self.fail_table = None
         self.unique_receipts = False  # يحاكي الفهرس الفريد idx_payments_receipt
 
@@ -413,7 +414,7 @@ def handler(state):
             query = urllib.parse.parse_qs(url.query)
             path = url.path
             # يُقرأ الجسم قبل أي رد فلا تنقطع الصلة والعميل ما زال يرسل (جسم كبير).
-            payload = self.body() if method == "POST" else None
+            payload = self.body() if method in ("POST", "PATCH") else None
             state.requests.append((method, path, self.headers.get("Prefer")))
             if path == f"/v1/projects/{REF}/api-keys":
                 if self.headers.get("Authorization") != f"Bearer {TOKEN}":
@@ -458,6 +459,10 @@ def handler(state):
                                 )
                     bucket[tuple(row[c] for c in conflict)] = row
                 return self.send(201)
+            if method == "PATCH" and table == "settings":
+                state.school_name = payload["value"]
+                state.patched = payload
+                return self.send(204)
             if method == "DELETE":
                 prefix = query.get("id", [""])[0].removeprefix("like.").rstrip("*")
                 bucket = state.tables.get(table, {})
@@ -474,6 +479,9 @@ def handler(state):
 
         def do_DELETE(self):
             self.route("DELETE")
+
+        def do_PATCH(self):
+            self.route("PATCH")
 
     return Handler
 
@@ -579,6 +587,25 @@ class Seeding(unittest.TestCase):
         with self.assertRaisesRegex(sb.ApiError, "حماية"):
             self.seeder().seed()
         self.assertEqual(self.state.tables, {})
+
+    def test_the_old_demo_name_is_still_accepted_by_the_guard(self):
+        self.state.school_name = demo.LEGACY_SCHOOL_NAMES[0]
+        self.assertTrue(self.seeder().seed()[0].startswith("demo-seed=ok"))
+
+    def test_rename_replaces_only_the_old_name_and_bumps_the_timestamp(self):
+        self.state.school_name = demo.LEGACY_SCHOOL_NAMES[0]
+        self.assertEqual(self.seeder().rename(), ["school-rename=ok"])
+        self.assertEqual(self.state.school_name, "أكاديمية أثينة")
+        self.assertGreater(self.state.patched["updated_at"], 1_700_000_000_000)
+        self.assertEqual(self.state.tables, {}, "لا يُكتب غير صف الاسم")
+
+    def test_rename_is_idempotent_and_refuses_other_names(self):
+        self.state.school_name = demo.DEMO_SCHOOL_NAME
+        self.assertTrue(self.seeder().rename()[0].startswith("school-rename=unchanged"))
+        self.state.school_name = "مدرسة النور"
+        with self.assertRaisesRegex(sb.ApiError, "حماية"):
+            self.seeder().rename()
+        self.assertEqual(self.state.school_name, "مدرسة النور")
 
     def test_the_demo_name_is_accepted(self):
         self.state.school_name = demo.DEMO_SCHOOL_NAME
