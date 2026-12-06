@@ -1,0 +1,54 @@
+name: school-license
+
+# يضبط ترخيص مدرسة في دليل المدارس (tool/school_license.py)، أو يعرض تراخيص كل المدارس:
+#  * بعد أن يدفع الزبون الباقي: school=<الاسم المختصر> وstate=perpetual فيصير البرنامج لمدرسته للأبد وتزول عنها كل التنبيهات.
+#  * لتمديد مدرسة العربون أو إعادتها: state=deposit وdays=عدد الأيام من الآن (الافتراضي 30).
+#  * state=list يعرض الحالة الراهنة لكل المدارس دون تغيير شيء.
+# المدارس المسجَّلة قبل ترحيل الترخيص (ومنها مدرسة العرض) مدفوعة للأبد من البداية. المفتاح السرّي للدليل من سرّ المستودع
+# DIRECTORY_SERVICE_KEY أو من رمز Supabase الموجود في Environment demo (يصل إلى مشروع الدليل). النتيجة تعليق school-license
+# دون أسماء مدارس ولا هواتف.
+on:
+  workflow_dispatch:
+    inputs:
+      school:
+        description: الاسم المختصر للمدرسة (اسم الـEnvironment)؛ يُترك فارغاً مع state=list
+        required: false
+        default: ""
+      state:
+        description: perpetual (دفعت كل الثمن) أو deposit (عربون بموعد) أو list (عرض الحالات)
+        required: true
+        default: list
+      days:
+        description: لـdeposit فقط، عدد الأيام من الآن (الافتراضي 30)
+        required: false
+        default: "30"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: school-license
+  cancel-in-progress: false
+
+jobs:
+  license:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: demo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set or list the school licenses
+        env:
+          DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+          DIRECTORY_ANON_KEY: ${{ vars.DIRECTORY_ANON_KEY }}
+          DIRECTORY_SERVICE_KEY: ${{ secrets.DIRECTORY_SERVICE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SCHOOL_SLUG: ${{ inputs.school }}
+          LICENSE_STATE: ${{ inputs.state }}
+          LICENSE_DAYS: ${{ inputs.days }}
+        run: |
+          if [ "$LICENSE_STATE" = "list" ]; then
+            python3 tool/school_license.py list
+          else
+            python3 tool/school_license.py set
+          fi
