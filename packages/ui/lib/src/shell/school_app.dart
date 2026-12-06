@@ -19,6 +19,7 @@ import 'app_tab.dart';
 import 'app_updater.dart';
 import 'assistant_screens.dart';
 import 'auth_screens.dart';
+import 'license_gate.dart';
 import 'notifications_screen.dart';
 import 'providers.dart';
 import 'pwa_install.dart';
@@ -275,6 +276,7 @@ class ShellPage extends ConsumerWidget {
       ),
       body: Column(
         children: [
+          const LicenseBanner(),
           const TutorialWelcomeBanner(),
           Expanded(child: shell),
         ],

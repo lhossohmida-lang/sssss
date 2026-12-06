@@ -5,6 +5,8 @@ import 'package:school_core/testing.dart';
 import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
+import 'license_test_support.dart';
+
 const _key = 'sb_publishable_abcdefghijklmnopqrstuvwxyz012345';
 
 DirectorySchool _school(String id, String name, String letter) =>
@@ -28,34 +30,21 @@ const _owner = TestAccount(
 
 class _MemoryStore implements PairingStore {
   SchoolPairing? pairing;
-  bool localPreview = false;
   final List<String> calls = [];
 
   @override
   Future<SchoolPairing?> load() async => pairing;
 
   @override
-  Future<bool> isLocalPreview() async => localPreview;
-
-  @override
   Future<void> save(SchoolPairing value) async {
     calls.add('save');
     pairing = value;
-    localPreview = false;
-  }
-
-  @override
-  Future<void> chooseLocalPreview() async {
-    calls.add('local');
-    pairing = null;
-    localPreview = true;
   }
 
   @override
   Future<void> clear() async {
     calls.add('clear');
     pairing = null;
-    localPreview = false;
   }
 }
 
@@ -85,6 +74,10 @@ class _Harness {
     this.wrap,
   }) : store = store ?? _MemoryStore();
 
+  final TestClock clock = TestClock();
+  final MemoryJsonBox trialBox = MemoryJsonBox();
+  final Map<String, MemoryJsonBox> boxes = {};
+
   final WidgetTester tester;
   final AppIdentity app;
   final FakeSchoolDirectory directory;
@@ -112,6 +105,10 @@ class _Harness {
         bakedConfig: const AppConfig(),
         store: store,
         directory: directory,
+        trial: TrialStore(trialBox, clock: clock.call),
+        licenseService: FakeLicenseService(),
+        jsonBoxFor: (name) async => boxes.putIfAbsent(name, MemoryJsonBox.new),
+        clock: clock.call,
         wrapApp: (child) => Builder(
           builder: (context) {
             connection = SchoolBootstrap.connectionOf(context);
@@ -164,7 +161,7 @@ void main() {
       expect(find.text('كلمة السر'), findsOneWidget);
       expect(find.text('ربط التطبيق بمدرستك'), findsNothing);
       expect(find.text('رمز الربط'), findsNothing);
-      expect(find.text('تجربة محلية بلا خادم'), findsOneWidget);
+      expect(find.text('تجريب البرنامج'), findsOneWidget);
       expect(h.started, isEmpty);
     });
 
@@ -358,13 +355,20 @@ void main() {
       expect(find.text('رمز الربط'), findsNothing);
     });
 
-    appTest('التجربة المحلية تبقى متاحة ولا تمسّ الدليل', (tester) async {
+    appTest('تجريب البرنامج: يُشرح الشرط ثم تبدأ التجربة ولا تمسّ الدليل', (
+      tester,
+    ) async {
       final directory = FakeSchoolDirectory();
       final h = _Harness(tester, app: AppIdentity.admin, directory: directory);
       await h.mount();
-      await tester.tap(find.text('تجربة محلية بلا خادم'));
+      final button = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('ابدأ التجربة'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
       await settle(tester);
-      expect(h.store.localPreview, isTrue);
+      expect(h.trialBox.value?['start'], isA<int>());
       expect(h.started.single, isNull);
       expect(directory.resolved, isEmpty);
     });

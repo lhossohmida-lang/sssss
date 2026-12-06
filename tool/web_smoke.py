@@ -29,7 +29,8 @@ FIRST_SCREENS = {
     "student": "اختر مدرستك",
 }
 TIMEOUT_MS = 90_000
-LOCAL_PREVIEW = "تجربة محلية بلا خادم"
+LOCAL_PREVIEW = "تجريب البرنامج"
+TRIAL_CONFIRM = "ابدأ التجربة"
 START_FAILED = "تعذّر تشغيل التطبيق"
 
 mimetypes.add_type("application/wasm", ".wasm")
@@ -124,7 +125,7 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
             )
         page.screenshot(path=str(out_dir / f"{app}-offline.png"))
 
-        # الإدارة: «تجربة محلية بلا خادم» يشغّل التطبيق كله في المتصفح (القاعدة والخدمات وأول الشاشات)، فيُكشف كل ما
+        # الإدارة: «تجريب البرنامج» (تجربة محلية بلا خادم) يشغّل التطبيق كله في المتصفح (القاعدة والخدمات وأول الشاشات)، فيُكشف كل ما
         # لا يعمل على الويب بعد الشاشة الأولى (مثل استعمال Platform الذي أظهر شاشة رمادية بعد الدخول).
         if app == "admin":
             context.set_offline(False)
@@ -135,6 +136,13 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
                 outcome.warnings.append(f"لا زر «{LOCAL_PREVIEW}» في الشاشة الأولى")
             else:
                 button.first.click()
+                # يُشرح شرط التجربة أولاً: التأكيد يبدأها.
+                confirm = page.locator("flt-semantics[role=button]", has_text=TRIAL_CONFIRM)
+                try:
+                    confirm.first.wait_for(timeout=15_000)
+                    confirm.first.click()
+                except Exception:  # noqa: BLE001 - لا يُفشل الفحص لتغيّر نص التأكيد
+                    outcome.warnings.append(f"لا زر «{TRIAL_CONFIRM}» بعد «{LOCAL_PREVIEW}»")
                 deadline = time.monotonic() + TIMEOUT_MS / 1000
                 started: list[str] = []
                 while time.monotonic() < deadline:

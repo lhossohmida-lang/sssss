@@ -7,7 +7,7 @@ import 'providers.dart';
 import 'school_bootstrap.dart';
 
 /// يطلب تأكيد «مسح بيانات هذا الجهاز»: خطوة واحدة، وخطوتان حين توجد بيانات معرّضة للضياع
-/// ([unsyncedChanges] تغييرات لم تصل الخادم، أو [localOnly] معاينة لا نسخة لبياناتها غير الجهاز).
+/// ([unsyncedChanges] تغييرات لم تصل الخادم، أو [localOnly] تجربة لا نسخة لبياناتها غير الجهاز).
 Future<bool> confirmDeviceReset(
   BuildContext context, {
   int unsyncedChanges = 0,
@@ -16,7 +16,7 @@ Future<bool> confirmDeviceReset(
   final risky = localOnly || unsyncedChanges > 0;
   final warnings = [
     if (localOnly)
-      'هذه معاينة محلية لا نسخة لبياناتها غير هذا الجهاز، وستضيع نهائياً.',
+      'هذه تجربة محلية لا نسخة لبياناتها غير هذا الجهاز، وستضيع نهائياً.',
     if (unsyncedChanges > 0)
       'لم يصل إلى الخادم بعد $unsyncedChanges تغيير من هذا الجهاز، وسيضيع.',
   ];

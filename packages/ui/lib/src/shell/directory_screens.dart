@@ -9,6 +9,7 @@ import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'auth_scaffold.dart';
+import 'license_gate.dart';
 
 const String _connectFailure =
     'تعذّر تشغيل التطبيق على هذه المدرسة، تحقق من الإنترنت ثم أعد المحاولة';
@@ -21,7 +22,8 @@ class DirectorySignInScreen extends StatefulWidget {
     required this.app,
     required this.directory,
     required this.onSignIn,
-    this.onLocalPreview,
+    this.trialOffer,
+    this.onTrial,
     super.key,
   });
 
@@ -37,8 +39,9 @@ class DirectorySignInScreen extends StatefulWidget {
   )
   onSignIn;
 
-  /// تجربة محلية بلا خادم؛ `null` يخفي الزر.
-  final Future<void> Function()? onLocalPreview;
+  /// «تجريب البرنامج»؛ `null` يخفي الزر.
+  final TrialOffer? trialOffer;
+  final Future<void> Function()? onTrial;
 
   @override
   State<DirectorySignInScreen> createState() => _DirectorySignInScreenState();
@@ -131,8 +134,8 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
     }
   }
 
-  Future<void> _localPreview() async {
-    final action = widget.onLocalPreview;
+  Future<void> _trial() async {
+    final action = widget.onTrial;
     if (action == null || _busy) return;
     setState(() => _busy = true);
     try {
@@ -187,14 +190,9 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
           loading: _busy,
           onPressed: _submit,
         ),
-        if (widget.onLocalPreview != null) ...[
+        if (widget.onTrial != null && widget.trialOffer != null) ...[
           const SizedBox(height: ClaySpacing.lg),
-          Center(
-            child: TextButton(
-              onPressed: _busy ? null : _localPreview,
-              child: const Text('تجربة محلية بلا خادم'),
-            ),
-          ),
+          TrialEntry(offer: widget.trialOffer!, busy: _busy, onStart: _trial),
         ],
       ],
     );

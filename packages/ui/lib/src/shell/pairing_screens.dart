@@ -13,6 +13,7 @@ import '../clay/clay_qr.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'auth_scaffold.dart';
+import 'license_gate.dart';
 import 'providers.dart';
 import 'qr_scanning.dart';
 import 'school_bootstrap.dart';
@@ -24,7 +25,8 @@ class PairingScreen extends StatefulWidget {
   const PairingScreen({
     required this.app,
     required this.onPair,
-    this.onLocalPreview,
+    this.trialOffer,
+    this.onTrial,
     this.cameraFactory,
     super.key,
   });
@@ -34,8 +36,9 @@ class PairingScreen extends StatefulWidget {
   /// يُستدعى بالربط الصحيح؛ ما يرميه يظهر خطأً على الشاشة.
   final Future<void> Function(SchoolPairing pairing) onPair;
 
-  /// تجربة محلية بلا خادم (تطبيق الإدارة)؛ `null` يخفي الزر.
-  final Future<void> Function()? onLocalPreview;
+  /// «تجريب البرنامج» (تطبيق الإدارة)؛ `null` يخفي الزر.
+  final TrialOffer? trialOffer;
+  final Future<void> Function()? onTrial;
 
   /// كاميرا المسح؛ `null` يخفي زر المسح (Windows).
   final QrCodeSource Function()? cameraFactory;
@@ -104,8 +107,8 @@ class _PairingScreenState extends State<PairingScreen> {
     if (pairing != null && mounted) await _connect(pairing);
   }
 
-  Future<void> _localPreview() async {
-    final action = widget.onLocalPreview;
+  Future<void> _trial() async {
+    final action = widget.onTrial;
     if (action == null || _busy) return;
     setState(() => _busy = true);
     try {
@@ -122,7 +125,6 @@ class _PairingScreenState extends State<PairingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     return AuthScaffold(
       app: widget.app,
       title: 'ربط التطبيق بمدرستك',
@@ -167,24 +169,9 @@ class _PairingScreenState extends State<PairingScreen> {
             onPressed: _busy ? null : _scan,
           ),
         ],
-        if (widget.onLocalPreview != null) ...[
+        if (widget.onTrial != null && widget.trialOffer != null) ...[
           const SizedBox(height: ClaySpacing.xl),
-          Divider(color: p.textMuted.withValues(alpha: 0.3)),
-          const SizedBox(height: ClaySpacing.sm),
-          Text(
-            'للتجربة فقط: يعمل التطبيق على هذا الجهاز وحده دون خادم، ولا تظهر '
-            'فيه بيانات أي مدرسة.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall!
-                .copyWith(color: p.textMuted),
-          ),
-          const SizedBox(height: ClaySpacing.sm),
-          ClayButton(
-            label: 'تجربة محلية بلا خادم',
-            kind: ClayButtonKind.secondary,
-            expand: true,
-            onPressed: _busy ? null : _localPreview,
-          ),
+          TrialEntry(offer: widget.trialOffer!, busy: _busy, onStart: _trial),
         ],
       ],
     );

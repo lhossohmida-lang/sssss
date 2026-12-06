@@ -15,6 +15,7 @@ import 'app_tab.dart';
 import 'auth_scaffold.dart';
 import 'device_reset.dart';
 import 'directory_screens.dart';
+import 'license_gate.dart';
 import 'pairing_screens.dart';
 import 'providers.dart';
 import 'pwa_install.dart';
@@ -23,7 +24,7 @@ import 'school_app.dart';
 import 'undo_action_scope.dart';
 import 'web_error_view.dart';
 
-/// يشغّل وقت تشغيل التطبيق لإعدادات مدرسة ([config] فارغ = معاينة محلية).
+/// يشغّل وقت تشغيل التطبيق لإعدادات مدرسة ([config] فارغ = تجربة محلية).
 typedef RuntimeStarter = Future<AppRuntime> Function(
   AppIdentity app,
   AppConfig? config,
@@ -37,7 +38,7 @@ typedef DeviceDataWipe = Future<void> Function(AppIdentity app);
 
 /// ما يتيحه الجذر لشاشات التطبيق المُشغَّل: أي مدرسة ربط بها الجهاز، والخروج منها.
 abstract interface class SchoolConnection {
-  /// ربط الجهاز بمدرسة، أو `null` في المعاينة المحلية وفي بناء مضمَّن الإعداد.
+  /// ربط الجهاز بمدرسة، أو `null` في التجربة المحلية وفي بناء مضمَّن الإعداد.
   SchoolPairing? get pairing;
 
   /// هل يُسمح بتغيير المدرسة من التطبيق؟ لا في بناء مضمَّن الإعداد.
@@ -65,8 +66,12 @@ abstract interface class SchoolConnection {
 /// - وإلا مدرسة محفوظة على الجهاز (من الدليل أو من رمز ربط).
 /// - وإلا، إن كان دليل المدارس مضمَّناً: تطبيق الإدارة يطلب رقم الهاتف وكلمة
 ///   السر ويعرف المدرسة من رقمه، وتطبيقا الأستاذ والتلميذ يعرضان قائمة المدارس.
-/// - وإلا شاشة الربط برمز المدرسة (بناء التطوير)، ومعها «تجربة محلية» في
-///   تطبيق الإدارة وحده.
+/// - وإلا شاشة الربط برمز المدرسة (بناء التطوير).
+///
+/// وفي تطبيق الإدارة وحده زر «تجريب البرنامج» على شاشة الدخول: مدرسة محلية على
+/// الجهاز ثلاثة أيام بلا خادم، ثم يتوقف التطبيق حتى يدفع الزبون عربون مدرسته
+/// الحقيقية. ومدرسة العربون تتوقف تطبيقاتها بعد شهر حتى يُدفع الباقي (ترخيص
+/// الدليل)، أما المدارس المدفوعة كاملة فلا يظهر لها شيء من هذا.
 ///
 /// تغيير المدرسة يفكّ واجهة التطبيق ثم يغلق وقت تشغيله ثم يبدأ وقتاً جديداً
 /// بقاعدة المدرسة الجديدة، فلا تختلط بيانات مدرستين.
@@ -82,6 +87,12 @@ class SchoolBootstrap extends StatefulWidget {
     this.bakedConfig,
     this.store,
     this.directory,
+    this.trial,
+    this.licenseService,
+    this.jsonBoxFor,
+    this.urlOpener = launchExternal,
+    this.licenseTick = const Duration(minutes: 1),
+    this.clock,
     this.startRuntime = _defaultStart,
     this.stopRuntime = _defaultStop,
     this.wipeData = defaultWipe,
@@ -114,6 +125,24 @@ class SchoolBootstrap extends StatefulWidget {
   /// ودونه تبقى شاشة الربط برمز المدرسة.
   final SchoolDirectory? directory;
 
+  /// بدء التجربة المحلية (الافتراضي صندوق على الجهاز لا يمسحه تغيير المدرسة).
+  final TrialStore? trial;
+
+  /// قراءة ترخيص المدرسة من الدليل؛ الافتراضي دليل البناء، ودونه لا قيد على أحد.
+  final LicenseService? licenseService;
+
+  /// صندوق حالة صغير باسمه (التجربة وآخر ترخيص)؛ الافتراضي ملف بجانب القاعدة.
+  final Future<JsonBox> Function(String name)? jsonBoxFor;
+
+  /// فتح واتساب لطلبات الدفع.
+  final UrlOpener urlOpener;
+
+  /// كل كم تُعاد حسابات التجربة والترخيص.
+  final Duration licenseTick;
+
+  /// ساعة الجهاز في حساب الترخيص (الاختبارات).
+  final DateTime Function()? clock;
+
   final RuntimeStarter startRuntime;
   final RuntimeStopper stopRuntime;
 
@@ -145,7 +174,15 @@ class SchoolBootstrap extends StatefulWidget {
   State<SchoolBootstrap> createState() => _SchoolBootstrapState();
 }
 
-enum _Phase { loading, pairing, directorySignIn, schoolPicker, running, failed }
+enum _Phase {
+  loading,
+  pairing,
+  directorySignIn,
+  schoolPicker,
+  trialEnded,
+  running,
+  failed,
+}
 
 class _SchoolBootstrapState extends State<SchoolBootstrap>
     implements SchoolConnection {
@@ -155,6 +192,13 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   SchoolPairing? _pairing;
   bool _baked = false;
   SchoolDirectory? _directory;
+  LicenseService? _licenses;
+  TrialStore? _trialStore;
+  TrialOffer? _trialOffer;
+
+  /// متابع التجربة أو ترخيص المدرسة الجارية، و«هل هي موقوفة الآن؟».
+  LicenseController? _license;
+  bool _blocked = false;
 
   /// بيانات دخول كتبها المستخدم قبل أن تُعرف مدرسته، تُجرَّب مرة واحدة حين يبدأ
   /// التطبيق على مدرسته (ولا تُحفظ).
@@ -184,7 +228,60 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     super.initState();
     installWebErrorView();
     _directory = widget.directory ?? _environmentDirectory();
+    _licenses = widget.licenseService ?? _environmentLicenses();
     unawaited(_boot());
+  }
+
+  /// قراءة الترخيص من الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير (لا قيد).
+  static LicenseService? _environmentLicenses() {
+    final config = DirectoryConfig.fromEnvironment();
+    return config.isConfigured ? HttpLicenseService(config) : null;
+  }
+
+  Future<JsonBox> _boxFor(String name) =>
+      (widget.jsonBoxFor ?? AppRuntime.jsonBox)(name);
+
+  Future<TrialStore> _trialStoreOf() async => _trialStore ??=
+      widget.trial ?? TrialStore(await _boxFor('trial_${widget.app.name}'));
+
+  void _disposeLicense() {
+    _license?.removeListener(_onLicense);
+    _license?.dispose();
+    _license = null;
+    _blocked = false;
+  }
+
+  void _onLicense() {
+    final blocked = _license?.snapshot.blocked ?? false;
+    if (blocked != _blocked && mounted) setState(() => _blocked = blocked);
+  }
+
+  /// متابع التجربة (الإدارة في الوضع المحلي) أو ترخيص المدرسة المربوطة، أو `null` حيث لا قيد
+  /// (بناء مضمَّن الإعداد، وبناء بلا دليل).
+  Future<LicenseController?> _licenseFor(AppConfig? config) async {
+    if (config == null) {
+      if (widget.app != AppIdentity.admin) return null;
+      return LicenseController.trial(
+        trialStore: await _trialStoreOf(),
+        app: widget.app,
+        opener: widget.urlOpener,
+        tick: widget.licenseTick,
+      );
+    }
+    final service = _licenses;
+    if (_baked || service == null) return null;
+    return LicenseController.school(
+      keeper: LicenseKeeper(
+        service: service,
+        box: await _boxFor('license_${widget.app.name}_${config.schoolKey}'),
+        schoolUrl: config.supabaseUrl,
+        clock: widget.clock,
+      ),
+      app: widget.app,
+      schoolName: config.schoolName,
+      opener: widget.urlOpener,
+      tick: widget.licenseTick,
+    );
   }
 
   /// الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير.
@@ -198,6 +295,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _epoch++;
     final runtime = _runtime;
     _runtime = null;
+    _disposeLicense();
     if (runtime != null) unawaited(widget.stopRuntime(runtime));
     super.dispose();
   }
@@ -220,19 +318,36 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         await _start(saved.toConfig(), epoch);
         return;
       }
-      if (widget.app == AppIdentity.admin && await store.isLocalPreview()) {
-        await _start(null, epoch);
-        return;
+      if (widget.app == AppIdentity.admin) {
+        final trial = await (await _trialStoreOf()).status();
+        if (trial.phase == TrialPhase.active) {
+          await _start(null, epoch);
+          return;
+        }
+        if (trial.phase == TrialPhase.ended) {
+          if (mounted && epoch == _epoch) {
+            setState(() => _phase = _Phase.trialEnded);
+          }
+          return;
+        }
       }
-      _showEntry(epoch);
+      await _showEntry(epoch);
     } on Object {
       _fail(epoch);
     }
   }
 
   /// أول شاشة بلا مدرسة: دخول الإدارة بالهاتف، أو قائمة المدارس للأستاذ والتلميذ،
-  /// أو الربط برمز المدرسة حين لا دليل.
-  void _showEntry(int epoch) {
+  /// أو الربط برمز المدرسة حين لا دليل. وفي الإدارة معها «تجريب البرنامج».
+  Future<void> _showEntry(int epoch) async {
+    if (widget.app == AppIdentity.admin) {
+      final status = await (await _trialStoreOf()).status();
+      _trialOffer = switch (status.phase) {
+        TrialPhase.none => TrialOffer.start,
+        TrialPhase.active => TrialOffer.resume,
+        TrialPhase.ended => TrialOffer.ended,
+      };
+    }
     if (!mounted || epoch != _epoch) return;
     setState(
       () => _phase = switch (_directory) {
@@ -265,6 +380,21 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       await widget.stopRuntime(runtime);
       return;
     }
+    // التجربة أو الترخيص: يُقرأ المحفوظ قبل أن يظهر التطبيق، فلا يعمل ما انتهى أجله لحظة.
+    final license = await _licenseFor(config);
+    try {
+      await license?.start();
+    } on Object {
+      // لا يُحجب أحد بسبب عجز عن معرفة ترخيصه.
+    }
+    if (!mounted || epoch != _epoch) {
+      license?.dispose();
+      await widget.stopRuntime(runtime);
+      return;
+    }
+    _disposeLicense();
+    _license = license?..addListener(_onLicense);
+    _blocked = license?.snapshot.blocked ?? false;
     // الدخول التلقائي ببيانات كتبها المستخدم قبل أن تُعرف مدرسته (تطبيق الإدارة).
     final pending = _pendingLogin;
     _pendingLogin = null;
@@ -313,9 +443,15 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     await _start(pairing.toConfig(), epoch);
   }
 
-  Future<void> _chooseLocalPreview() async {
+  /// «تجريب البرنامج»: تبدأ التجربة المحلية (مرة واحدة على الجهاز) أو تُتابَع، وإن انتهت فشاشة انتهائها.
+  Future<void> _startTrial() async {
     final epoch = ++_epoch;
-    await _store!.chooseLocalPreview();
+    final status = await (await _trialStoreOf()).start();
+    if (!mounted || epoch != _epoch) return;
+    if (status.phase == TrialPhase.ended) {
+      setState(() => _phase = _Phase.trialEnded);
+      return;
+    }
     _pairing = null;
     await _start(null, epoch);
   }
@@ -332,6 +468,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   Future<void> leaveSchool() async {
     final epoch = ++_epoch;
     final old = _runtime;
+    _disposeLicense();
     setState(() {
       _runtime = null;
       _pairing = null;
@@ -344,13 +481,14 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _hasLastConfig = false;
     _pendingLogin = null;
     _loginError = null;
-    _showEntry(epoch);
+    await _showEntry(epoch);
   }
 
   @override
   Future<void> factoryReset() async {
     final epoch = ++_epoch;
     final old = _runtime;
+    _disposeLicense();
     setState(() {
       _runtime = null;
       _pairing = null;
@@ -389,6 +527,29 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   @override
   Widget build(BuildContext context) {
     final runtime = _runtime;
+    final license = _license;
+    if (_phase == _Phase.running &&
+        runtime != null &&
+        _blocked &&
+        license != null) {
+      // موقوف: تجربة انتهت أو عربون انتهى شهره. القاعدة المحلية باقية كما هي.
+      return ClayApp(
+        app: widget.app,
+        footer: kIsWeb ? const PwaInstallOverlay() : null,
+        home: license.schoolName.isEmpty
+            ? TrialEndedScreen(
+                app: widget.app,
+                opener: widget.urlOpener,
+                onSignIn: leaveSchool,
+              )
+            : LicenseExpiredScreen(
+                app: widget.app,
+                schoolName: license.schoolName,
+                opener: widget.urlOpener,
+                onRecheck: license.refresh,
+              ),
+      );
+    }
     if (_phase == _Phase.running && runtime != null) {
       Widget app = SchoolApp(
         tabs: widget.tabs,
@@ -397,6 +558,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       );
       final wrap = widget.wrapApp;
       if (wrap != null) app = wrap(app);
+      if (license != null) app = LicenseScope(controller: license, child: app);
       return _SchoolConnectionScope(
         connection: this,
         pairing: _pairing,
@@ -426,21 +588,26 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         _Phase.pairing => PairingScreen(
           app: widget.app,
           onPair: _pair,
-          onLocalPreview: widget.app == AppIdentity.admin
-              ? _chooseLocalPreview
-              : null,
+          trialOffer: widget.app == AppIdentity.admin ? _trialOffer : null,
+          onTrial: widget.app == AppIdentity.admin ? _startTrial : null,
           cameraFactory: widget.cameraFactory,
         ),
         _Phase.directorySignIn => DirectorySignInScreen(
           app: widget.app,
           directory: _directory!,
           onSignIn: _directorySignIn,
-          onLocalPreview: _chooseLocalPreview,
+          trialOffer: _trialOffer,
+          onTrial: _startTrial,
         ),
         _Phase.schoolPicker => SchoolPickerScreen(
           app: widget.app,
           directory: _directory!,
           onPick: (school) => _pair(school.toPairing()),
+        ),
+        _Phase.trialEnded => TrialEndedScreen(
+          app: widget.app,
+          opener: widget.urlOpener,
+          onSignIn: () => _showEntry(++_epoch),
         ),
         _Phase.failed => _StartFailureScreen(
           app: widget.app,

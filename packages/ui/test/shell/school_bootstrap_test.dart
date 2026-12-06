@@ -9,6 +9,8 @@ import 'package:school_core/testing.dart';
 import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
+import 'license_test_support.dart';
+
 const _urlA = 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co';
 const _urlB = 'https://bbbbbbbbbbbbbbbbbbbb.supabase.co';
 const _key = 'sb_publishable_abcdefghijklmnopqrstuvwxyz012345';
@@ -17,34 +19,21 @@ const _b = SchoolPairing(url: _urlB, key: _key, name: 'مدرسة ب');
 
 class MemoryPairingStore implements PairingStore {
   SchoolPairing? pairing;
-  bool localPreview = false;
   final List<String> calls = [];
 
   @override
   Future<SchoolPairing?> load() async => pairing;
 
   @override
-  Future<bool> isLocalPreview() async => localPreview;
-
-  @override
   Future<void> save(SchoolPairing value) async {
     calls.add('save');
     pairing = value;
-    localPreview = false;
-  }
-
-  @override
-  Future<void> chooseLocalPreview() async {
-    calls.add('local');
-    pairing = null;
-    localPreview = true;
   }
 
   @override
   Future<void> clear() async {
     calls.add('clear');
     pairing = null;
-    localPreview = false;
   }
 }
 
@@ -67,7 +56,14 @@ class _Harness {
     this.failures = 0,
     this.wipeFails = false,
     this._reuse,
-  }) : store = store ?? MemoryPairingStore();
+    this.licenses,
+    TestClock? clock,
+    MemoryJsonBox? trialBox,
+    Map<String, MemoryJsonBox>? boxes,
+  }) : store = store ?? MemoryPairingStore(),
+       clock = clock ?? TestClock(),
+       trialBox = trialBox ?? MemoryJsonBox(),
+       boxes = boxes ?? {};
 
   final WidgetTester tester;
   final AppIdentity app;
@@ -79,6 +75,13 @@ class _Harness {
   /// هل يفشل مسح بيانات الجهاز؟
   final bool wipeFails;
   final AppRuntime? _reuse;
+
+  /// ترخيص الدليل الوهمي؛ `null` = لا دليل (بناء تطوير).
+  final FakeLicenseService? licenses;
+  final TestClock clock;
+  final MemoryJsonBox trialBox;
+  final Map<String, MemoryJsonBox> boxes;
+  final List<Uri> opened = [];
 
   final List<AppConfig?> started = [];
   final List<AppRuntime> stopped = [];
@@ -105,6 +108,14 @@ class _Harness {
         tabs: _tabs,
         bakedConfig: baked,
         store: store,
+        trial: TrialStore(trialBox, clock: clock.call),
+        licenseService: licenses,
+        jsonBoxFor: (name) async => boxes.putIfAbsent(name, MemoryJsonBox.new),
+        urlOpener: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+        clock: clock.call,
         wrapApp: (child) => Builder(
           builder: (context) {
             connection = SchoolBootstrap.connectionOf(context);
@@ -179,13 +190,11 @@ void main() {
       expect(h.store.calls, isEmpty, reason: 'لا يُكتب ربط لبناء مضمَّن');
     });
 
-    appTest('جهاز غير مربوط يعرض الربط، ولا تجربة محلية للأستاذ', (
-      tester,
-    ) async {
+    appTest('جهاز غير مربوط يعرض الربط، ولا تجريب للأستاذ', (tester) async {
       final h = _Harness(tester, app: AppIdentity.teacher);
       await h.mount();
       expect(find.text('ربط التطبيق بمدرستك'), findsOneWidget);
-      expect(find.text('تجربة محلية بلا خادم'), findsNothing);
+      expect(find.text('تجريب البرنامج'), findsNothing);
       expect(find.widgetWithText(ClayButton, 'مسح رمز QR'), findsNothing);
       expect(h.started, isEmpty);
     });
@@ -279,33 +288,38 @@ void main() {
       expect(find.text('تغيير المدرسة'), findsNothing);
     });
 
-    appTest('الإدارة: التجربة المحلية تُحفظ فلا تعود شاشة الربط', (
+    appTest('الإدارة: تجريب البرنامج يُحفظ فلا تعود شاشة الربط', (
       tester,
     ) async {
-      final store = MemoryPairingStore();
-      final h = _Harness(tester, app: AppIdentity.admin, store: store);
+      final h = _Harness(tester, app: AppIdentity.admin);
       await h.mount();
-      final preview = find.widgetWithText(ClayButton, 'تجربة محلية بلا خادم');
-      await tester.ensureVisible(preview);
-      await tester.tap(preview);
+      final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(trial);
+      await tester.tap(trial);
+      await tester.pumpAndSettle();
+      expect(find.text('ابدأ التجربة'), findsOneWidget, reason: 'يُشرح الشرط');
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
       await settle(tester);
-      expect(store.localPreview, isTrue);
-      expect(h.started.single, isNull, reason: 'معاينة بلا إعدادات خادم');
+      expect(h.trialBox.value?['start'], isA<int>());
+      expect(h.started.single, isNull, reason: 'تجربة بلا إعدادات خادم');
       expect(h.connection!.pairing, isNull);
       expect(h.connection!.canChangeSchool, isTrue);
 
-      // إقلاع ثانٍ بالمخزن نفسه يذهب إلى المعاينة دون شاشة الربط.
+      // إقلاع ثانٍ بالصندوق نفسه يتابع التجربة دون شاشة الربط.
       await tester.pumpWidget(const SizedBox());
       final again = _Harness(
         tester,
         app: AppIdentity.admin,
-        store: store,
+        store: h.store,
         reuse: h.runtime,
+        trialBox: h.trialBox,
+        clock: h.clock,
       );
       await again.mount();
       await settle(tester);
       expect(again.started.single, isNull);
       expect(find.text('ربط التطبيق بمدرستك'), findsNothing);
+      expect(find.text('تجريب البرنامج'), findsNothing);
     });
   });
 
@@ -668,18 +682,341 @@ void main() {
       expect(find.text('تغيير المدرسة'), findsNothing);
     });
 
-    appTest('المعاينة المحلية: «ربط بمدرسة» ولا رمز ربط', (tester) async {
-      final store = MemoryPairingStore()..localPreview = true;
+    appTest('التجربة المحلية: «ربط بمدرسة» ولا رمز ربط', (tester) async {
+      final trialBox = MemoryJsonBox({
+        'v': 1,
+        'start': DateTime.utc(2026, 12, 6, 10).millisecondsSinceEpoch,
+        'seen': DateTime.utc(2026, 12, 6, 10).millisecondsSinceEpoch,
+      });
       final h = _Harness(
         tester,
         app: AppIdentity.admin,
-        store: store,
+        trialBox: trialBox,
         wrap: section,
       );
       await h.mount();
       await settle(tester);
       expect(find.text('ربط بمدرسة'), findsOneWidget);
       expect(find.text('رمز ربط الأجهزة الأخرى'), findsNothing);
+    });
+  });
+
+  group('التجربة المحلية والترخيص', () {
+    Future<_Harness> startTrial(
+      WidgetTester tester, {
+      MemoryJsonBox? trialBox,
+      TestClock? clock,
+      AppRuntime? reuse,
+    }) async {
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: trialBox,
+        clock: clock,
+        reuse: reuse,
+      );
+      await h.mount();
+      final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(trial);
+      await tester.tap(trial);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
+      await settle(tester);
+      return h;
+    }
+
+    LicenseInfo deposit(TestClock clock, Duration left) => LicenseInfo(
+      kind: LicenseKind.deposit,
+      until: clock.now.add(left),
+      serverNow: clock.now,
+    );
+
+    appTest('تنتهي التجربة أثناء العمل فيتوقف التطبيق ويبقى «لدي مدرسة»', (
+      tester,
+    ) async {
+      final h = await startTrial(tester);
+      expect(find.text('انتهت أيام التجربة'), findsNothing);
+
+      h.clock.now = h.clock.now.add(const Duration(days: 4));
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('انتهت أيام التجربة'), findsOneWidget);
+      expect(find.textContaining('9000'), findsOneWidget);
+      expect(find.textContaining('36000'), findsOneWidget);
+      expect(find.text('صفحة الرئيسية'), findsNothing);
+
+      // «لدي مدرسة» يغلق التجربة ويعرض الدخول، وتجريب البرنامج صار «انتهت أيام التجربة».
+      unawaited(h.connection!.leaveSchool());
+      await tester.pump();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(h.stopped, [h.runtime]);
+    });
+
+    appTest('جهاز انتهت تجربته: شاشة الانتهاء عند الإقلاع بلا تشغيل', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      clock.now = clock.now.add(const Duration(days: 5));
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(find.text('انتهت أيام التجربة'), findsOneWidget);
+      expect(h.started, isEmpty);
+
+      // الدخول بحساب مدرسة حقيقية متاح، والتجربة لا تُعاد.
+      await tester.tap(
+        find.widgetWithText(ClayButton, 'لدي مدرسة: تسجيل الدخول'),
+      );
+      await settle(tester);
+      expect(find.text('ربط التطبيق بمدرستك'), findsOneWidget);
+      final again = find.widgetWithText(ClayButton, 'انتهت أيام التجربة');
+      await tester.ensureVisible(again);
+      await tester.tap(again);
+      await settle(tester);
+      expect(find.text('اطلب مدرستك الحقيقية (واتساب)'), findsOneWidget);
+      expect(h.started, isEmpty, reason: 'لا تجربة ثانية');
+    });
+
+    appTest('طلب المدرسة الحقيقية يفتح واتساب برقم الدفع ورسالة العربون', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      clock.now = clock.now.add(const Duration(days: 5));
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+      );
+      await h.mount();
+      await settle(tester);
+      await tester.tap(
+        find.widgetWithText(ClayButton, 'اطلب مدرستك الحقيقية (واتساب)'),
+      );
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'مدرسة النور');
+      await tester.enterText(fields.at(1), '0550123456');
+      await tester.tap(find.widgetWithText(ClayButton, 'فتح واتساب'));
+      await tester.pumpAndSettle();
+      final uri = h.opened.single;
+      expect(uri.host, 'wa.me');
+      expect(uri.path, '/213774752368');
+      final text = uri.queryParameters['text']!;
+      expect(text, contains('مدرسة النور'));
+      expect(text, contains('0550123456'));
+      expect(text, contains('9000'));
+    });
+
+    appTest('نموذج الطلب يرفض اسماً فارغاً وهاتفاً خاطئاً', (tester) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      clock.now = clock.now.add(const Duration(days: 5));
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+      );
+      await h.mount();
+      await settle(tester);
+      await tester.tap(
+        find.widgetWithText(ClayButton, 'اطلب مدرستك الحقيقية (واتساب)'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'فتح واتساب'));
+      await tester.pumpAndSettle();
+      expect(find.text('أدخل اسم مدرستك'), findsOneWidget);
+      expect(find.text('أدخل رقم هاتف صحيحاً'), findsOneWidget);
+      expect(h.opened, isEmpty);
+    });
+
+    appTest('مدرسة مدفوعة كاملة أو غير مسجَّلة: لا حجب ولا شيء يظهر', (
+      tester,
+    ) async {
+      final licenses = FakeLicenseService();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.teacher,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(licenses.asked, [_urlA], reason: 'يسأل الدليل بعنوان المدرسة');
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+      expect(find.text('انتهى شهر العربون'), findsNothing);
+
+      licenses.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: h.clock.now,
+      );
+      h.clock.now = h.clock.now.add(const Duration(days: 500));
+      await tester.pump(const Duration(hours: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('انتهى شهر العربون'), findsNothing);
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+    });
+
+    appTest('الإدارة: انتهى شهر العربون فيتوقف ويُطلب الباقي بواتساب', (
+      tester,
+    ) async {
+      final licenses = FakeLicenseService();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+      );
+      licenses.info = deposit(h.clock, const Duration(days: -1));
+      await h.mount();
+      await settle(tester);
+      expect(find.text('انتهى شهر العربون'), findsOneWidget);
+      expect(find.textContaining('36000'), findsOneWidget);
+      expect(find.text('تسجيل الدخول'), findsNothing);
+
+      await tester.tap(find.widgetWithText(ClayButton, 'ادفع الباقي (واتساب)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'فتح واتساب'));
+      await tester.pumpAndSettle();
+      final uri = h.opened.single;
+      expect(uri.path, '/213774752368');
+      final text = uri.queryParameters['text']!;
+      expect(text, contains('مدرسة أ'));
+      expect(text, contains('36000'));
+    });
+
+    appTest('الأستاذ: الحجب بلا زر دفع ويُحال إلى الإدارة', (tester) async {
+      final licenses = FakeLicenseService();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.teacher,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+      );
+      licenses.info = deposit(h.clock, const Duration(days: -1));
+      await h.mount();
+      await settle(tester);
+      expect(find.text('انتهى شهر العربون'), findsOneWidget);
+      expect(find.textContaining('أبلغ إدارة المدرسة'), findsOneWidget);
+      expect(find.text('ادفع الباقي (واتساب)'), findsNothing);
+    });
+
+    appTest('الدفع يرفع الحجب عند «تحقق من الدفع»، وإلا رسالة واضحة', (
+      tester,
+    ) async {
+      final licenses = FakeLicenseService();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+      );
+      licenses.info = deposit(h.clock, const Duration(days: -1));
+      await h.mount();
+      await settle(tester);
+
+      await tester.tap(find.widgetWithText(ClayButton, 'تحقق من الدفع'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('لم يصل تأكيد الدفع'), findsOneWidget);
+
+      licenses.offline = true;
+      await tester.tap(find.widgetWithText(ClayButton, 'تحقق من الدفع'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('تعذّر الاتصال بالإنترنت'), findsOneWidget);
+      expect(find.text('انتهى شهر العربون'), findsOneWidget);
+
+      licenses
+        ..offline = false
+        ..info = LicenseInfo(
+          kind: LicenseKind.perpetual,
+          serverNow: h.clock.now,
+        );
+      await tester.tap(find.widgetWithText(ClayButton, 'تحقق من الدفع'));
+      await settle(tester);
+      expect(find.text('انتهى شهر العربون'), findsNothing);
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+    });
+
+    appTest('عربون ساريّ ثم يُغلق دون إنترنت بعد انتهائه (من المحفوظ)', (
+      tester,
+    ) async {
+      final licenses = FakeLicenseService();
+      final first = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+      );
+      licenses.info = deposit(first.clock, const Duration(days: 10));
+      await first.mount();
+      await settle(tester);
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+
+      // بعد أربعين يوماً وبلا إنترنت: المحفوظ يكفي للحجب.
+      licenses.offline = true;
+      first.clock.now = first.clock.now.add(const Duration(days: 40));
+      final second = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+        clock: first.clock,
+        boxes: first.boxes,
+        reuse: first.runtime,
+      );
+      await second.mount();
+      await settle(tester);
+      expect(find.text('انتهى شهر العربون'), findsOneWidget);
+    });
+
+    appTest('بناء مضمَّن الإعداد لا يُسأل عن ترخيصه', (tester) async {
+      final licenses = FakeLicenseService();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        baked: const AppConfig(supabaseUrl: _urlA, supabaseAnonKey: _key),
+        licenses: licenses,
+      );
+      licenses.info = deposit(h.clock, const Duration(days: -1));
+      await h.mount();
+      await settle(tester);
+      expect(licenses.asked, isEmpty);
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+    });
+
+    appTest('الدليل لا يردّ ولا محفوظ: لا يُحجب أحد', (tester) async {
+      final licenses = FakeLicenseService()..offline = true;
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
     });
   });
 }

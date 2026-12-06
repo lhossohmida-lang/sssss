@@ -1,0 +1,622 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:school_core/school_core.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../clay/clay_button.dart';
+import '../clay/clay_container.dart';
+import '../clay/clay_inputs.dart';
+import '../clay/clay_overlays.dart';
+import '../theme/clay_theme.dart';
+import '../theme/clay_tokens.dart';
+import 'auth_scaffold.dart';
+
+/// يفتح رابطاً خارج التطبيق (واتساب)؛ يعيد `false` إن تعذّر.
+typedef UrlOpener = Future<bool> Function(Uri uri);
+
+/// الافتتاح الحقيقي بالمتصفح أو واتساب.
+Future<bool> launchExternal(Uri uri) async {
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } on Object {
+    return false;
+  }
+}
+
+/// ما تعرضه شاشة الدخول من «تجريب البرنامج».
+enum TrialOffer {
+  /// لم تُجرَّب على هذا الجهاز: يُشرح الشرط ثم تبدأ.
+  start('تجريب البرنامج'),
+
+  /// جارية: متابعتها.
+  resume('متابعة التجربة'),
+
+  /// انتهت أيامها.
+  ended('انتهت أيام التجربة');
+
+  const TrialOffer(this.label);
+
+  final String label;
+}
+
+/// ما يخصّ التقييد الآن: لا قيد، أو تجربة محلية، أو عربون مدرسة حقيقية.
+enum LicenseMode { none, trial, deposit }
+
+/// لقطة ما يُعرض للمستخدم من حال التجربة أو الترخيص.
+class LicenseSnapshot {
+  const LicenseSnapshot(this.mode, {this.daysLeft = 0, this.blocked = false});
+
+  static const LicenseSnapshot none = LicenseSnapshot(LicenseMode.none);
+
+  final LicenseMode mode;
+  final int daysLeft;
+  final bool blocked;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LicenseSnapshot &&
+      other.mode == mode &&
+      other.daysLeft == daysLeft &&
+      other.blocked == blocked;
+
+  @override
+  int get hashCode => Object.hash(mode, daysLeft, blocked);
+}
+
+/// يتابع تجربة التطبيق المحلية أو ترخيص مدرسته طوال تشغيله: يقرأ ما حُفظ فوراً (فيُحجب المنتهي قبل أن يعمل)، ثم يسأل
+/// الدليل في الخلفية كل ساعة، ويعيد الحساب كل دقيقة بساعة الجهاز المحروسة. ما يعجز عن معرفته لا يحجب أحداً.
+class LicenseController extends ChangeNotifier {
+  LicenseController.trial({
+    required TrialStore this.trialStore,
+    required this.app,
+    this.opener = launchExternal,
+    this.tick = const Duration(minutes: 1),
+    this.refreshEvery = const Duration(hours: 1),
+  }) : keeper = null,
+       schoolName = '';
+
+  LicenseController.school({
+    required LicenseKeeper this.keeper,
+    required this.app,
+    required this.schoolName,
+    this.opener = launchExternal,
+    this.tick = const Duration(minutes: 1),
+    this.refreshEvery = const Duration(hours: 1),
+  }) : trialStore = null;
+
+  final AppIdentity app;
+  final UrlOpener opener;
+  final Duration tick;
+  final Duration refreshEvery;
+
+  /// اسم المدرسة في رسالة الدفع (فارغ في التجربة).
+  final String schoolName;
+
+  /// أحدهما فقط غير فارغ: التجربة المحلية، أو ترخيص مدرسة مربوطة.
+  final TrialStore? trialStore;
+  final LicenseKeeper? keeper;
+
+  LicenseSnapshot _snapshot = LicenseSnapshot.none;
+  Timer? _timer;
+  Duration _sinceRefresh = Duration.zero;
+  bool _disposed = false;
+
+  LicenseSnapshot get snapshot => _snapshot;
+
+  /// الدفع من تطبيق الإدارة وحده؛ الأستاذ والوليّ يُحالان إلى الإدارة.
+  bool get canPay => app == AppIdentity.admin;
+
+  /// يقرأ المحفوظ ثم يبدأ المتابعة. السؤال عن الدليل لا يُنتظر.
+  Future<void> start() async {
+    await _evaluate();
+    _timer = Timer.periodic(tick, (_) => unawaited(_onTick()));
+    if (keeper != null) unawaited(refresh());
+  }
+
+  Future<void> _onTick() async {
+    await _evaluate();
+    _sinceRefresh += tick;
+    if (keeper != null && _sinceRefresh >= refreshEvery) await refresh();
+  }
+
+  /// يسأل الدليل الآن. يعيد `true` إن وصل الجواب (ولو لم يتغيّر شيء)، و`false` إن تعذّر الاتصال.
+  Future<bool> refresh() async {
+    final source = keeper;
+    if (source == null) return true;
+    _sinceRefresh = Duration.zero;
+    try {
+      await source.refresh();
+    } on Object {
+      return false;
+    }
+    await _evaluate();
+    return true;
+  }
+
+  Future<void> _evaluate() async {
+    final LicenseSnapshot next;
+    final trial = trialStore;
+    final source = keeper;
+    if (trial != null) {
+      final status = await trial.status();
+      next = switch (status.phase) {
+        TrialPhase.none => LicenseSnapshot.none,
+        TrialPhase.active => LicenseSnapshot(
+          LicenseMode.trial,
+          daysLeft: status.daysLeft,
+        ),
+        TrialPhase.ended => const LicenseSnapshot(
+          LicenseMode.trial,
+          blocked: true,
+        ),
+      };
+    } else if (source != null) {
+      final standing = await source.restore();
+      next = switch (standing?.phase) {
+        null || LicensePhase.perpetual => LicenseSnapshot.none,
+        LicensePhase.active => LicenseSnapshot(
+          LicenseMode.deposit,
+          daysLeft: standing!.daysLeft,
+        ),
+        LicensePhase.expired => const LicenseSnapshot(
+          LicenseMode.deposit,
+          blocked: true,
+        ),
+      };
+    } else {
+      next = LicenseSnapshot.none;
+    }
+    if (_disposed || next == _snapshot) return;
+    _snapshot = next;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
+/// يمرّر [LicenseController] إلى الشاشات تحت الجذر (البطاقة العليا).
+class LicenseScope extends InheritedNotifier<LicenseController> {
+  const LicenseScope({
+    required LicenseController controller,
+    required super.child,
+    super.key,
+  }) : super(notifier: controller);
+
+  static LicenseController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LicenseScope>()?.notifier;
+}
+
+/// نصّ يتّسع لعرض الرسالة وإرسالها: يفتح واتساب، وإن تعذّر عرض الرسالة والرقم لنسخها.
+Future<void> sendWhatsAppRequest(
+  BuildContext context,
+  String message,
+  UrlOpener opener,
+) async {
+  final opened = await opener(LicenseTerms.whatsappLink(message));
+  if (opened || !context.mounted) return;
+  await showClayDialog<void>(
+    context,
+    title: 'تعذّر فتح واتساب',
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'أرسل هذه الرسالة بنفسك إلى الرقم ${LicenseTerms.whatsappDisplay}:',
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        SelectableText(message),
+      ],
+    ),
+    actions: [
+      Builder(
+        builder: (context) => ClayButton(
+          label: 'نسخ الرسالة',
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: message));
+            if (context.mounted) Navigator.of(context).pop();
+          },
+        ),
+      ),
+      Builder(
+        builder: (context) => ClayButton(
+          label: 'إغلاق',
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+    ],
+  );
+}
+
+/// طلب إنشاء مدرسة حقيقية بعد التجربة: يسأل اسم المدرسة وهاتف المدير ثم يفتح واتساب برسالة العربون.
+Future<void> requestRealSchool(BuildContext context, UrlOpener opener) async {
+  final answer = await showClayDialog<({String name, String phone})>(
+    context,
+    title: 'طلب مدرسة حقيقية',
+    content: const _DepositRequestForm(),
+  );
+  if (answer == null || !context.mounted) return;
+  await sendWhatsAppRequest(
+    context,
+    LicenseTerms.depositRequest(
+      schoolName: answer.name,
+      ownerPhone: answer.phone,
+    ),
+    opener,
+  );
+}
+
+/// طلب دفع الباقي: يعرض المبلغ ثم يفتح واتساب برسالته.
+Future<void> requestRemainder(
+  BuildContext context, {
+  required String schoolName,
+  required UrlOpener opener,
+}) async {
+  final ok = await showClayConfirm(
+    context,
+    title: 'دفع الباقي',
+    message:
+        'الباقي ${LicenseTerms.remainder} دج من ثمن البرنامج ${LicenseTerms.price} دج '
+        '(دُفع منه العربون ${LicenseTerms.deposit} دج). بعد الدفع يصير البرنامج '
+        'لمدرستك للأبد ولا يظهر هذا التنبيه. سيُفتح واتساب برسالة جاهزة تُرسَل '
+        'إلى ${LicenseTerms.whatsappDisplay}.',
+    confirmLabel: 'فتح واتساب',
+  );
+  if (!ok || !context.mounted) return;
+  await sendWhatsAppRequest(
+    context,
+    LicenseTerms.remainderRequest(schoolName: schoolName),
+    opener,
+  );
+}
+
+class _DepositRequestForm extends StatefulWidget {
+  const _DepositRequestForm();
+
+  @override
+  State<_DepositRequestForm> createState() => _DepositRequestFormState();
+}
+
+class _DepositRequestFormState extends State<_DepositRequestForm> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  String? _nameError;
+  String? _phoneError;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    final nameProblem = name.length < 2 ? 'أدخل اسم مدرستك' : null;
+    final phoneProblem = PhoneNumbers.isValid(_phone.text)
+        ? null
+        : 'أدخل رقم هاتف صحيحاً';
+    setState(() {
+      _nameError = nameProblem;
+      _phoneError = phoneProblem;
+    });
+    if (nameProblem != null || phoneProblem != null) return;
+    Navigator.of(context).pop((name: name, phone: _phone.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'ادفع العربون ${LicenseTerms.deposit} دج (${LicenseTerms.depositPercent}% '
+          'من ${LicenseTerms.price} دج) فتُنشأ لك مدرسة حقيقية مربوطة بالتطبيقات '
+          'الثلاثة لمدة شهر، ثم تدفع الباقي ${LicenseTerms.remainder} دج فيصير '
+          'البرنامج لك للأبد. بيانات التجربة لا تنتقل إليها.',
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        ClayTextField(
+          controller: _name,
+          label: 'اسم المدرسة',
+          error: _nameError,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        ClayTextField(
+          controller: _phone,
+          label: 'هاتف المدير',
+          error: _phoneError,
+          keyboardType: TextInputType.phone,
+          textDirection: TextDirection.ltr,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: ClaySpacing.lg),
+        ClayButton(label: 'فتح واتساب', expand: true, onPressed: _submit),
+        const SizedBox(height: ClaySpacing.sm),
+        ClayButton(
+          label: 'إلغاء',
+          kind: ClayButtonKind.secondary,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// زر «تجريب البرنامج» في شاشتي الدخول (تطبيق الإدارة وحده) مع تعريفه.
+class TrialEntry extends StatelessWidget {
+  const TrialEntry({
+    required this.offer,
+    required this.onStart,
+    this.busy = false,
+    super.key,
+  });
+
+  final TrialOffer offer;
+  final Future<void> Function() onStart;
+  final bool busy;
+
+  Future<void> _tap(BuildContext context) async {
+    if (offer == TrialOffer.start) {
+      final ok = await showClayConfirm(
+        context,
+        title: 'تجريب البرنامج',
+        message:
+            'تُنشأ مدرسة تجريبية على هذا الجهاز لمدة ${LicenseTerms.trialDays} أيام، '
+            'بتطبيق الإدارة وحده، وكل بياناتها على هذا الجهاز لا تصل إلى أي خادم '
+            'ولا تنتقل إلى مدرستك الحقيقية. بعد الأيام الثلاثة تختار: تدفع '
+            'العربون فتُنشأ لك مدرسة حقيقية، أو يتوقف التطبيق. تُجرَّب مرة واحدة '
+            'على الجهاز.',
+        confirmLabel: 'ابدأ التجربة',
+      );
+      if (!ok) return;
+    }
+    await onStart();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(color: p.textMuted.withValues(alpha: 0.3)),
+        const SizedBox(height: ClaySpacing.sm),
+        Text(
+          'لم تشترِ البرنامج بعد؟ جرّبه ${LicenseTerms.trialDays} أيام مجاناً على '
+          'هذا الجهاز، بلا خادم وبلا حساب.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall!
+              .copyWith(color: p.textMuted),
+        ),
+        const SizedBox(height: ClaySpacing.sm),
+        ClayButton(
+          label: offer.label,
+          kind: ClayButtonKind.secondary,
+          expand: true,
+          onPressed: busy ? null : () => _tap(context),
+        ),
+      ],
+    );
+  }
+}
+
+/// شاشة انتهاء التجربة: بيانات التجربة تبقى على الجهاز لكن التطبيق متوقف، والزبون يطلب مدرسته الحقيقية أو يدخل بحسابه.
+class TrialEndedScreen extends StatelessWidget {
+  const TrialEndedScreen({
+    required this.app,
+    required this.opener,
+    required this.onSignIn,
+    super.key,
+  });
+
+  final AppIdentity app;
+  final UrlOpener opener;
+
+  /// «لدي مدرسة»: يعرض شاشة الدخول.
+  final Future<void> Function() onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthScaffold(
+      app: app,
+      title: 'انتهت أيام التجربة',
+      subtitle:
+          'توقّف التطبيق. لمتابعة العمل أنشئ مدرستك الحقيقية بدفع العربون '
+          '${LicenseTerms.deposit} دج (${LicenseTerms.depositPercent}% من '
+          '${LicenseTerms.price} دج): تعمل لك تطبيقات الإدارة والأستاذ والوليّ '
+          'على خادم مدرستك شهراً، ثم تدفع الباقي ${LicenseTerms.remainder} دج '
+          'فيصير البرنامج لك للأبد. بيانات التجربة بقيت على هذا الجهاز ولا '
+          'تنتقل إلى المدرسة الحقيقية.',
+      children: [
+        ClayButton(
+          label: 'اطلب مدرستك الحقيقية (واتساب)',
+          expand: true,
+          onPressed: () => requestRealSchool(context, opener),
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        ClayButton(
+          label: 'لدي مدرسة: تسجيل الدخول',
+          kind: ClayButtonKind.secondary,
+          expand: true,
+          onPressed: onSignIn,
+        ),
+      ],
+    );
+  }
+}
+
+/// شاشة انتهاء شهر العربون: التطبيقات الثلاثة متوقفة حتى يُدفع الباقي.
+class LicenseExpiredScreen extends StatefulWidget {
+  const LicenseExpiredScreen({
+    required this.app,
+    required this.schoolName,
+    required this.opener,
+    required this.onRecheck,
+    super.key,
+  });
+
+  final AppIdentity app;
+  final String schoolName;
+  final UrlOpener opener;
+
+  /// يسأل الدليل من جديد؛ يعيد `false` إن تعذّر الاتصال. عند رفع الحجب تزول الشاشة وحدها.
+  final Future<bool> Function() onRecheck;
+
+  @override
+  State<LicenseExpiredScreen> createState() => _LicenseExpiredScreenState();
+}
+
+class _LicenseExpiredScreenState extends State<LicenseExpiredScreen> {
+  bool _busy = false;
+  String? _message;
+
+  Future<void> _recheck() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final reached = await widget.onRecheck();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _message = reached
+          ? 'لم يصل تأكيد الدفع بعد. إن دفعت فانتظر قليلاً ثم أعد التحقق.'
+          : 'تعذّر الاتصال بالإنترنت، تحقق منه ثم أعد المحاولة.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final admin = widget.app == AppIdentity.admin;
+    return AuthScaffold(
+      app: widget.app,
+      title: 'انتهى شهر العربون',
+      subtitle: admin
+          ? 'توقّفت التطبيقات الثلاثة. ادفع الباقي ${LicenseTerms.remainder} دج '
+                'من ثمن البرنامج ${LicenseTerms.price} دج فيعود كل شيء ويصير '
+                'البرنامج لمدرستك للأبد. بياناتك كلها محفوظة ولم يُمسّ منها شيء.'
+          : 'توقّف التطبيق مؤقتاً. أبلغ إدارة المدرسة ليجدّدوا الاشتراك، وستعود '
+                'بياناتك كاملة بعد ذلك.',
+      children: [
+        if (_message != null) FormErrorText(_message!),
+        if (admin) ...[
+          ClayButton(
+            label: 'ادفع الباقي (واتساب)',
+            expand: true,
+            onPressed: () => requestRemainder(
+              context,
+              schoolName: widget.schoolName,
+              opener: widget.opener,
+            ),
+          ),
+          const SizedBox(height: ClaySpacing.md),
+        ],
+        ClayButton(
+          label: 'تحقق من الدفع',
+          kind: admin ? ClayButtonKind.secondary : ClayButtonKind.primary,
+          expand: true,
+          loading: _busy,
+          onPressed: _recheck,
+        ),
+      ],
+    );
+  }
+}
+
+/// بطاقة أعلى صفحات تطبيق الإدارة: أيام التجربة المتبقية، أو اقتراب نهاية شهر العربون. لا تظهر لمدرسة مدفوعة.
+class LicenseBanner extends StatelessWidget {
+  const LicenseBanner({super.key});
+
+  /// تظهر بطاقة العربون في آخر هذه الأيام.
+  static const int depositWarnDays = 7;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = LicenseScope.maybeOf(context);
+    if (controller == null || !controller.canPay) {
+      return const SizedBox.shrink();
+    }
+    final snapshot = controller.snapshot;
+    final trial = snapshot.mode == LicenseMode.trial;
+    final soon =
+        snapshot.mode == LicenseMode.deposit &&
+        snapshot.daysLeft <= depositWarnDays;
+    if (snapshot.blocked || !(trial || soon)) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    final days = _days(snapshot.daysLeft);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        ClaySpacing.screenPadding,
+        ClaySpacing.sm,
+        ClaySpacing.screenPadding,
+        0,
+      ),
+      child: ClayCard(
+        flat: true,
+        padding: const EdgeInsets.all(ClaySpacing.md),
+        child: Row(
+          children: [
+            Icon(
+              trial ? Icons.science_rounded : Icons.hourglass_bottom_rounded,
+              color: p.accent,
+            ),
+            const SizedBox(width: ClaySpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    trial
+                        ? 'تجربة محلية: بقي $days'
+                        : 'ينتهي شهر العربون بعد $days',
+                    style: text.titleSmall,
+                  ),
+                  Text(
+                    trial
+                        ? 'بياناتها على هذا الجهاز وحده ولا تنتقل إلى المدرسة الحقيقية.'
+                        : 'ادفع الباقي ${LicenseTerms.remainder} دج ليصير البرنامج '
+                              'لمدرستك للأبد.',
+                    style: text.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: ClaySpacing.sm),
+            ClayButton(
+              label: trial ? 'اطلب مدرستك' : 'ادفع الباقي',
+              onPressed: () => trial
+                  ? requestRealSchool(context, controller.opener)
+                  : requestRemainder(
+                      context,
+                      schoolName: controller.schoolName,
+                      opener: controller.opener,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _days(int days) => switch (days) {
+    <= 1 => 'يوم واحد',
+    2 => 'يومان',
+    <= 10 => '$days أيام',
+    _ => '$days يوماً',
+  };
+}
