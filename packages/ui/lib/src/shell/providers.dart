@@ -709,6 +709,47 @@ final StreamProvider<String?> attendanceArchiveFolderProvider =
       (ref) => ref.watch(attendanceArchiveServiceProvider).watchFolder(),
     );
 
+/// نسخة إكسل من ورقة حضور كل فوج وكل شهر، تُحدَّث فور كل تغيير (تطبيق الإدارة، في مجلد على هذا الجهاز).
+final Provider<AttendanceWorkbookService> attendanceWorkbookServiceProvider =
+    Provider<AttendanceWorkbookService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      final service = AttendanceWorkbookService(
+        db: runtime.db,
+        grids: GroupGridQueries(
+          runtime.db,
+          cycles: CycleService(runtime.db, runtime.writer),
+        ),
+        preferences: DevicePreferences(runtime.db),
+      );
+      ref.onDispose(service.dispose);
+      return service;
+    });
+
+/// مجلد نسخ الإكسل المضبوط على هذا الجهاز، أو `null`.
+final StreamProvider<String?> attendanceWorkbookFolderProvider =
+    StreamProvider.autoDispose<String?>(
+      (ref) => ref.watch(attendanceWorkbookServiceProvider).watchFolder(),
+    );
+
+/// يتابع تغييرات الحضور ويحدّث ملفات الإكسل (تطبيق الإدارة، لمن يملك صلاحية الحضور أو الماسح).
+final Provider<void> attendanceWorkbookSyncProvider = Provider<void>((ref) {
+  if (!ref.watch(sessionCloserEnabledProvider)) return;
+  final runtime = ref.watch(runtimeProvider);
+  if (runtime.app != AppIdentity.admin) return;
+  final eligible = ref.watch(
+    sessionProvider.select((s) {
+      final session = s.value;
+      if (session == null || !session.allowsApp(AppIdentity.admin)) {
+        return false;
+      }
+      return session.policy.canAnyOf(PermissionModule.attendance) ||
+          session.policy.canAnyOf(PermissionModule.scanner);
+    }),
+  );
+  if (!eligible) return;
+  ref.watch(attendanceWorkbookServiceProvider).start();
+});
+
 /// مهمة الخلفية: تغلق الحصص المنتهية وتغيّب من لم يُسجَّل (تطبيق الإدارة،
 /// لمن يملك صلاحية الحضور أو الماسح فقط).
 final Provider<void> sessionCloserProvider = Provider<void>((ref) {

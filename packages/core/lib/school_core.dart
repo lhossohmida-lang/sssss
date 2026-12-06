@@ -45,6 +45,7 @@ export 'src/domain/activity_service.dart';
 export 'src/domain/attendance_archive_service.dart';
 export 'src/domain/attendance_pdf.dart';
 export 'src/domain/attendance_service.dart';
+export 'src/domain/attendance_workbook.dart';
 export 'src/domain/audit_log_service.dart';
 export 'src/domain/catalog_service.dart';
 export 'src/domain/child_attendance.dart';

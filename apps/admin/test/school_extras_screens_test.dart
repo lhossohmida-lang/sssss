@@ -363,6 +363,53 @@ void main() {
       );
     });
 
+    appTest('نسخة إكسل لأوراق الحضور: اختيار المجلد وإيقافه', (tester) async {
+      final dir = Directory.systemTemp.createTempSync('workbook_ui_test');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+      final source = FakeDirectorySource(dir.path);
+      final runtime = await openSettings(tester, directory: source);
+      expect(
+        find.text('لم يُحدَّد مجلد: نسخ الإكسل متوقفة على هذا الجهاز'),
+        findsOneWidget,
+      );
+
+      final choose = find.widgetWithText(ClayButton, 'اختيار مجلد الإكسل');
+      await tester.ensureVisible(choose);
+      await tester.tap(choose);
+      await settleIo(tester);
+      expect(source.requests, 1);
+      expect(
+        find.text('تم ضبط المجلد؛ تُكتب أوراق كل الأفواج وتُحدَّث مع كل تغيير'),
+        findsOneWidget,
+      );
+      expect(
+        await runDb(
+          tester,
+          () =>
+              DevicePreferences(runtime.db)
+                  .read(AttendanceWorkbookService.folderKey),
+        ),
+        dir.path,
+      );
+
+      final stop = find.widgetWithText(ClayButton, 'إيقاف نسخ الإكسل');
+      await tester.ensureVisible(stop);
+      await tester.tap(stop);
+      await tester.pumpAndSettle();
+      expect(find.text('أُوقفت نسخ الإكسل'), findsOneWidget);
+      expect(
+        await runDb(
+          tester,
+          () =>
+              DevicePreferences(runtime.db)
+                  .read(AttendanceWorkbookService.folderKey),
+        ),
+        isNull,
+      );
+    });
+
     appTest('الطور «أخرى» لدورات ومواد بلا سنة دراسية', (tester) async {
       await openSettings(tester);
       expect(find.text('أخرى (دورات ومواد خاصة)'), findsOneWidget);

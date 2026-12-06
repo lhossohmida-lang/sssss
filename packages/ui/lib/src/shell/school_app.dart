@@ -345,6 +345,7 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
   Widget build(BuildContext context) {
     // مهام الخلفية (التغييب التلقائي) تعيش ما دام التطبيق مفتوحاً.
     ref.watch(sessionCloserProvider);
+    ref.watch(attendanceWorkbookSyncProvider);
     ref.read(pushNavigationHandlerProvider).value = _router.go;
     ref.watch(pushNotificationsProvider);
     // يبدأ فحص النسخ الجديدة وتنزيلها في الخلفية ما دام التطبيق مفتوحاً (معطَّل في بناء التطوير).

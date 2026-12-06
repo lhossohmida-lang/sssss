@@ -526,6 +526,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     section('أرشيف سجل الحضور (PDF)', [
                       _AttendanceArchiveField(canEdit: canEdit),
                     ]),
+                    section('نسخة إكسل لأوراق الحضور', [
+                      _AttendanceWorkbookField(canEdit: canEdit),
+                    ]),
                     if (_message != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: ClaySpacing.md),
@@ -650,6 +653,112 @@ class _AttendanceArchiveFieldState
             if (folder != null)
               ClayButton(
                 label: 'إيقاف الأرشفة',
+                kind: ClayButtonKind.secondary,
+                onPressed: widget.canEdit && !_busy ? () => _set(null) : null,
+              ),
+          ],
+        ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: ClaySpacing.sm),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(_message!, style: text.bodySmall),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// مجلد نسخ إكسل لأوراق الحضور على هذا الجهاز: ملف لكل فوج ولكل شهر منه، يُعاد كتابته فور كل تغيير.
+/// المجلد خاص بهذا الجهاز لا يُزامَن مع غيره.
+class _AttendanceWorkbookField extends ConsumerStatefulWidget {
+  const _AttendanceWorkbookField({required this.canEdit});
+
+  final bool canEdit;
+
+  @override
+  ConsumerState<_AttendanceWorkbookField> createState() =>
+      _AttendanceWorkbookFieldState();
+}
+
+class _AttendanceWorkbookFieldState
+    extends ConsumerState<_AttendanceWorkbookField> {
+  String? _message;
+  bool _busy = false;
+
+  Future<void> _choose() async {
+    final path = await ref
+        .read(directorySourceProvider)
+        .pick(context, title: 'اختر مجلد نسخ إكسل لأوراق الحضور');
+    if (path == null || !mounted) return;
+    await _set(path);
+  }
+
+  Future<void> _set(String? path) async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await ref.read(attendanceWorkbookServiceProvider).setFolder(path);
+      if (mounted) {
+        setState(
+          () => _message = path == null
+              ? 'أُوقفت نسخ الإكسل'
+              : 'تم ضبط المجلد؛ تُكتب أوراق كل الأفواج وتُحدَّث مع كل تغيير',
+        );
+      }
+    } on FileSystemException catch (e) {
+      if (mounted) {
+        setState(() => _message = 'تعذّرت الكتابة في المجلد: ${e.message}');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    final folder = ref.watch(attendanceWorkbookFolderProvider).value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'يُحفظ في هذا المجلد ملف إكسل لورقة حضور كل فوج وكل شهر منه '
+          '(مجلد لكل فوج، وملف لكل شهر)، ويُحدَّث خلال ثوانٍ من أي تغيير في الحضور أو '
+          'التلاميذ أو الحصص. اغلق الملف في إكسل قبل التغيير وإلا أُعيدت كتابته لاحقاً. '
+          'المجلد خاص بهذا الجهاز.',
+          style: text.bodySmall!.copyWith(color: p.textMuted),
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SelectableText(
+            folder ?? 'لم يُحدَّد مجلد: نسخ الإكسل متوقفة على هذا الجهاز',
+            style: text.bodyMedium,
+          ),
+        ),
+        const SizedBox(height: ClaySpacing.sm),
+        Wrap(
+          spacing: ClaySpacing.sm,
+          runSpacing: ClaySpacing.sm,
+          children: [
+            ClayButton(
+              label: folder == null
+                  ? 'اختيار مجلد الإكسل'
+                  : 'تغيير مجلد الإكسل',
+              icon: Icons.table_chart_rounded,
+              kind: ClayButtonKind.secondary,
+              loading: _busy,
+              onPressed: widget.canEdit && !_busy ? _choose : null,
+            ),
+            if (folder != null)
+              ClayButton(
+                label: 'إيقاف نسخ الإكسل',
                 kind: ClayButtonKind.secondary,
                 onPressed: widget.canEdit && !_busy ? () => _set(null) : null,
               ),
