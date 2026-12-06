@@ -1,0 +1,40 @@
+name: keepalive
+
+# يبقي مشاريع Supabase المجانية حيّة: Supabase يوقف المشروع المجاني بعد أسبوع بلا نشاط (عطلة الصيف مثلاً)، فتطلب هذه
+# الأداة (tool/keepalive.py) يومياً طلباً قصيراً من الدليل ومن كل مدرسة مسجَّلة فيه بمفتاحها العام. المدارس تُقرأ من الدليل
+# نفسه، فتدخل المدرسة الجديدة تلقائياً بلا تعديل هنا، ولو كان مشروعها في حساب Supabase آخر.
+#
+# لقراءة كل المدارس (حتى غير المعلنة) يلزم مفتاح الدليل السرّي: سرّ المستودع DIRECTORY_SERVICE_KEY، أو رمز Supabase في
+# Environment demo يصل إلى مشروع الدليل (يُجلب به المفتاح). دونهما تُبقى المعلنة وحدها وتظهر ملاحظة.
+# فشل أي مشروع يُفشل التشغيل فيصلك بريد GitHub: افتح لوحة Supabase واضغط Restore project إن كان متوقفاً.
+# GitHub يوقف المسارات المجدولة بعد 60 يوماً بلا أي نشاط في المستودع؛ كل إصدار أو دفعة يعيد العدّ، وتشغيله يدوياً كذلك.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - tool/keepalive.py
+      - .github/workflows/keepalive.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: demo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping the directory and every school
+        env:
+          DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+          DIRECTORY_ANON_KEY: ${{ vars.DIRECTORY_ANON_KEY }}
+          DIRECTORY_SERVICE_KEY: ${{ secrets.DIRECTORY_SERVICE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 tool/keepalive.py
