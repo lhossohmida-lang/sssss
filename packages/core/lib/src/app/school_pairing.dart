@@ -185,23 +185,16 @@ class SchoolPairing {
   }
 }
 
-/// مكان حفظ ما اختاره الجهاز: مدرسة بخادمها، أو معاينة محلية بلا خادم
-/// (تطبيق الإدارة وحده).
+/// مكان حفظ ما اختاره الجهاز: المدرسة التي رُبط بها.
 abstract interface class PairingStore {
   /// الربط المحفوظ، أو `null` إن لم يُربط الجهاز أو كان المحفوظ تالفاً.
   Future<SchoolPairing?> load();
 
-  /// هل اختار هذا الجهاز المعاينة المحلية بدل مدرسة؟
-  Future<bool> isLocalPreview();
-
-  /// يحفظ ربطاً بمدرسة (ويلغي اختيار المعاينة المحلية).
+  /// يحفظ ربطاً بمدرسة.
   Future<void> save(SchoolPairing pairing);
 
-  /// يحفظ اختيار المعاينة المحلية (ويفك أي ربط).
-  Future<void> chooseLocalPreview();
-
-  /// يفك الربط واختيار المعاينة معاً (لا يمسّ قاعدة المدرسة المحلية فتعود كما
-  /// كانت عند إعادة الربط بالمدرسة نفسها).
+  /// يفك الربط (لا يمسّ قاعدة المدرسة المحلية فتعود كما كانت عند إعادة الربط
+  /// بالمدرسة نفسها).
   Future<void> clear();
 }
 
@@ -235,18 +228,8 @@ class PreferencesPairingStore implements PairingStore {
   }
 
   @override
-  Future<bool> isLocalPreview() async {
-    final map = _read();
-    return map != null && map['local'] == true && !map.containsKey('u');
-  }
-
-  @override
   Future<void> save(SchoolPairing pairing) =>
       preferences.setString(key, jsonEncode(pairing.toJson()));
-
-  @override
-  Future<void> chooseLocalPreview() =>
-      preferences.setString(key, jsonEncode({'v': 1, 'local': true}));
 
   @override
   Future<void> clear() => preferences.remove(key);
@@ -282,16 +265,7 @@ class FilePairingStore implements PairingStore {
   }
 
   @override
-  Future<bool> isLocalPreview() async {
-    final map = await _read();
-    return map != null && map['local'] == true && !map.containsKey('u');
-  }
-
-  @override
   Future<void> save(SchoolPairing pairing) => _write(pairing.toJson());
-
-  @override
-  Future<void> chooseLocalPreview() => _write({'v': 1, 'local': true});
 
   @override
   Future<void> clear() async {

@@ -37,6 +37,7 @@ import '../domain/schedule_service.dart';
 import '../domain/settings_service.dart';
 import 'app_config.dart';
 import 'defaults_seeder.dart';
+import 'local_state.dart';
 import 'school_pairing.dart';
 import 'school_reset.dart';
 
@@ -367,9 +368,19 @@ class AppRuntime {
     return FilePairingStore(File(p.join(dir.path, 'pairing_${app.name}.json')));
   }
 
+  /// صندوق حالة صغير بملف `<name>.json` بجانب القاعدة (أو تفضيلات المتصفح): بدء التجربة وآخر ترخيص قُرئ.
+  /// لا يمسحه تغيير المدرسة ولا مسح بيانات الجهاز، فلا تتجدد به تجربة ولا يُنسى ترخيص.
+  static Future<JsonBox> jsonBox(String name) async {
+    if (kIsWeb) {
+      return PreferencesJsonBox(await SharedPreferences.getInstance(), name);
+    }
+    final dir = await getApplicationSupportDirectory();
+    return FileJsonBox(File(p.join(dir.path, '$name.json')));
+  }
+
   /// بادئة ملفات المدرسة المحلية: اسم التطبيق، ومعه مفتاح المدرسة حين يُربط
   /// بخادم، فلا تختلط بيانات مدرستين على جهاز واحد (مزامنة قاعدة مدرسة بخادم
-  /// أخرى كارثة). الوضع المحلي للمعاينة يبقى باسمه القديم.
+  /// أخرى كارثة). الوضع المحلي للتجربة يبقى باسمه القديم.
   static String _scope(AppIdentity app, AppConfig config) =>
       config.isConfigured ? '${app.name}_${config.schoolKey}' : app.name;
 

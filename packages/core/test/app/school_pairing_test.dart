@@ -246,22 +246,13 @@ void main() {
       expect(File('${store.file.path}.tmp').existsSync(), isFalse);
     });
 
-    test(
-      'المعاينة المحلية: تُحفظ، وربط مدرسة يلغيها، وفكّ الربط يمحوها',
-      () async {
-        expect(await store.isLocalPreview(), isFalse);
-        await store.chooseLocalPreview();
-        expect(await store.isLocalPreview(), isTrue);
-        expect(await store.load(), isNull, reason: 'لا مدرسة في المعاينة');
-        await store.save(pairing);
-        expect(await store.isLocalPreview(), isFalse);
-        expect(await store.load(), pairing);
-        await store.chooseLocalPreview();
-        expect(await store.load(), isNull, reason: 'المعاينة تفك الربط');
-        await store.clear();
-        expect(await store.isLocalPreview(), isFalse);
-      },
-    );
+    test('ملف قديم من «المعاينة المحلية» يُقرأ غير مربوط', () async {
+      await store.file.parent.create(recursive: true);
+      await store.file.writeAsString(jsonEncode({'v': 1, 'local': true}));
+      expect(await store.load(), isNull);
+      await store.save(pairing);
+      expect(await store.load(), pairing);
+    });
 
     test('ملف تالف أو بمفتاح سري يُعدّ غير مربوط ولا يرمي', () async {
       await store.file.parent.create(recursive: true);
@@ -277,7 +268,6 @@ void main() {
         }),
       );
       expect(await store.load(), isNull);
-      expect(await store.isLocalPreview(), isFalse);
     });
   });
 
@@ -289,15 +279,11 @@ void main() {
         'pairing_admin',
       );
       expect(await store.load(), isNull);
-      expect(await store.isLocalPreview(), isFalse);
-      await store.chooseLocalPreview();
-      expect(await store.isLocalPreview(), isTrue);
       final pairing = SchoolPairing.parse(
         _code({'v': 1, 'u': _url, 'k': _key}),
       );
       await store.save(pairing);
       expect((await store.load())?.url, pairing.url);
-      expect(await store.isLocalPreview(), isFalse);
       await store.clear();
       expect(await store.load(), isNull);
     });

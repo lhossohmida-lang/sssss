@@ -1,0 +1,366 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:school_core/school_core.dart';
+
+class _Clock {
+  _Clock(this.now);
+
+  DateTime now;
+
+  DateTime call() => now;
+}
+
+class _FakeService implements LicenseService {
+  LicenseInfo? info;
+  Object? failure;
+  int calls = 0;
+
+  @override
+  Future<LicenseInfo?> fetch(String schoolUrl) async {
+    calls++;
+    final failure = this.failure;
+    if (failure != null) throw failure;
+    return info;
+  }
+}
+
+const _url = 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co';
+
+void main() {
+  group('LicenseTerms', () {
+    test('الأرقام: ثمن 45000 وعربون 20% = 9000 والباقي 36000', () {
+      expect(LicenseTerms.price, 45000);
+      expect(LicenseTerms.deposit, 9000);
+      expect(LicenseTerms.remainder, 36000);
+      expect(LicenseTerms.trialDays, 3);
+    });
+
+    test('رابط واتساب للرقم المطلوب بنص مرمَّز', () {
+      final uri = LicenseTerms.whatsappLink('مرحبا 1 & 2');
+      expect(uri.host, 'wa.me');
+      expect(uri.path, '/213774752368');
+      expect(uri.queryParameters['text'], 'مرحبا 1 & 2');
+      expect(LicenseTerms.whatsappDisplay, '+213774752368');
+    });
+
+    test('نصّا الطلب يذكران المبلغ والمدرسة', () {
+      final deposit = LicenseTerms.depositRequest(
+        schoolName: ' مدرسة النور ',
+        ownerPhone: '0550123456',
+      );
+      expect(deposit, contains('مدرسة النور'));
+      expect(deposit, contains('0550123456'));
+      expect(deposit, contains('9000'));
+      expect(deposit, contains('45000'));
+      final rest = LicenseTerms.remainderRequest(schoolName: 'مدرسة النور');
+      expect(rest, contains('36000'));
+      expect(rest, contains('مدرسة النور'));
+    });
+  });
+
+  group('TrialStore', () {
+    late MemoryJsonBox box;
+    late _Clock clock;
+    late TrialStore store;
+
+    setUp(() {
+      box = MemoryJsonBox();
+      clock = _Clock(DateTime.utc(2026, 12, 6, 10));
+      store = TrialStore(box, clock: clock.call);
+    });
+
+    test('قبل البدء لا تجربة', () async {
+      expect((await store.status()).phase, TrialPhase.none);
+    });
+
+    test('تبدأ ثلاثة أيام وتنقص وتنتهي', () async {
+      final started = await store.start();
+      expect(started.phase, TrialPhase.active);
+      expect(started.remaining, const Duration(days: 3));
+      expect(started.daysLeft, 3);
+
+      clock.now = clock.now.add(const Duration(days: 2, hours: 5));
+      final later = await store.status();
+      expect(later.phase, TrialPhase.active);
+      expect(later.remaining, const Duration(hours: 19));
+      expect(later.daysLeft, 1);
+
+      clock.now = clock.now.add(const Duration(hours: 19));
+      expect((await store.status()).phase, TrialPhase.ended);
+      expect((await store.status()).daysLeft, 0);
+    });
+
+    test('البدء مرة واحدة: لا يتجدد بعد الانتهاء ولا يعيد العدّ', () async {
+      await store.start();
+      clock.now = clock.now.add(const Duration(days: 1));
+      final again = await store.start();
+      expect(again.remaining, const Duration(days: 2));
+      clock.now = clock.now.add(const Duration(days: 5));
+      expect((await store.start()).phase, TrialPhase.ended);
+    });
+
+    test('إرجاع ساعة الجهاز لا يطيل التجربة', () async {
+      await store.start();
+      clock.now = clock.now.add(const Duration(days: 2));
+      expect((await store.status()).daysLeft, 1);
+      clock.now = clock.now.subtract(const Duration(days: 2));
+      final back = await store.status();
+      expect(back.remaining, const Duration(days: 1), reason: 'يبقى ما رآه');
+      clock.now = clock.now.add(const Duration(days: 3));
+      expect((await store.status()).phase, TrialPhase.ended);
+    });
+
+    test('يعمل من صندوق جديد بالقيمة المحفوظة (إعادة تشغيل التطبيق)', () async {
+      await store.start();
+      clock.now = clock.now.add(const Duration(days: 4));
+      final reopened = TrialStore(box, clock: clock.call);
+      expect((await reopened.status()).phase, TrialPhase.ended);
+    });
+
+    test('قيمة تالفة تُعدّ لا تجربة', () async {
+      box.value = {'start': 'x'};
+      expect((await store.status()).phase, TrialPhase.none);
+    });
+  });
+
+  group('LicenseInfo.tryParse', () {
+    test('عربون وللأبد', () {
+      final deposit = LicenseInfo.tryParse({
+        'state': 'deposit',
+        'until': '2027-01-05T10:00:00+00:00',
+        'now': '2026-12-06T10:00:00+00:00',
+      });
+      expect(deposit?.kind, LicenseKind.deposit);
+      expect(deposit?.until, DateTime.utc(2027, 1, 5, 10));
+      final perpetual = LicenseInfo.tryParse({
+        'state': 'perpetual',
+        'until': null,
+        'now': '2026-12-06T10:00:00Z',
+      });
+      expect(perpetual?.kind, LicenseKind.perpetual);
+      expect(perpetual?.until, isNull);
+    });
+
+    test('تالف أو null أو عربون بلا موعد لا يُحجب به أحد', () {
+      expect(LicenseInfo.tryParse(null), isNull);
+      expect(LicenseInfo.tryParse('x'), isNull);
+      expect(
+        LicenseInfo.tryParse({'state': 'other', 'now': '2026-12-06'}),
+        isNull,
+      );
+      expect(
+        LicenseInfo.tryParse({'state': 'deposit', 'now': '2026-12-06'}),
+        isNull,
+      );
+      expect(LicenseInfo.tryParse({'state': 'perpetual'}), isNull);
+    });
+  });
+
+  group('LicenseKeeper', () {
+    late MemoryJsonBox box;
+    late _Clock clock;
+    late _FakeService service;
+    late LicenseKeeper keeper;
+
+    LicenseKeeper make() => LicenseKeeper(
+      service: service,
+      box: box,
+      schoolUrl: _url,
+      clock: clock.call,
+    );
+
+    setUp(() {
+      box = MemoryJsonBox();
+      clock = _Clock(DateTime.utc(2026, 12, 6, 10));
+      service = _FakeService();
+      keeper = make();
+    });
+
+    LicenseInfo deposit({
+      required Duration left,
+      Duration skew = Duration.zero,
+    }) => LicenseInfo(
+      kind: LicenseKind.deposit,
+      until: clock.now.add(skew).add(left),
+      serverNow: clock.now.add(skew),
+    );
+
+    test('جهاز لم يقرأ ترخيصاً ولا اتصال: لا قيد', () async {
+      expect(await keeper.restore(), isNull);
+      service.failure = const DirectoryException(DirectoryFailure.offline);
+      await expectLater(keeper.refresh(), throwsA(isA<DirectoryException>()));
+      expect(keeper.standing(), isNull);
+    });
+
+    test('خادم غير مسجَّل في الدليل: لا قيد ويُمسح المحفوظ', () async {
+      service.info = deposit(left: const Duration(days: 5));
+      await keeper.refresh();
+      service.info = null;
+      expect(await keeper.refresh(), isNull);
+      expect(await make().restore(), isNull);
+    });
+
+    test('للأبد: لا شيء يظهر ولا يُحجب', () async {
+      service.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: clock.now,
+      );
+      final standing = await keeper.refresh();
+      expect(standing?.phase, LicensePhase.perpetual);
+      expect(standing?.blocked, isFalse);
+      clock.now = clock.now.add(const Duration(days: 900));
+      expect(keeper.standing()?.phase, LicensePhase.perpetual);
+    });
+
+    test('عربون: ينقص ثم يتوقف عند الموعد، حتى دون إنترنت', () async {
+      service.info = deposit(left: const Duration(days: 30));
+      final standing = await keeper.refresh();
+      expect(standing?.phase, LicensePhase.active);
+      expect(standing?.daysLeft, 30);
+
+      service.failure = const DirectoryException(DirectoryFailure.offline);
+      clock.now = clock.now.add(const Duration(days: 29, hours: 12));
+      final reopened = make();
+      final near = await reopened.restore();
+      expect(near?.phase, LicensePhase.active);
+      expect(near?.daysLeft, 1);
+      await expectLater(reopened.refresh(), throwsA(isA<DirectoryException>()));
+
+      clock.now = clock.now.add(const Duration(days: 1));
+      final expired = reopened.standing();
+      expect(expired?.phase, LicensePhase.expired);
+      expect(expired?.blocked, isTrue);
+    });
+
+    test('الدفع يرفع الحجب عند الفحص التالي', () async {
+      service.info = deposit(left: const Duration(days: 1));
+      await keeper.refresh();
+      clock.now = clock.now.add(const Duration(days: 2));
+      expect(keeper.standing()?.blocked, isTrue);
+      service.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: clock.now,
+      );
+      expect((await keeper.refresh())?.phase, LicensePhase.perpetual);
+      expect(keeper.standing()?.blocked, isFalse);
+    });
+
+    test('ساعة جهاز متأخرة عن الدليل: الموعد بوقت الدليل', () async {
+      // ساعة الجهاز متأخرة يومين عن الدليل: العربون ينتهي بعد يوم بوقت الدليل.
+      service.info = LicenseInfo(
+        kind: LicenseKind.deposit,
+        until: clock.now.add(const Duration(days: 1)),
+        serverNow: clock.now.add(const Duration(days: 2)),
+      );
+      expect((await keeper.refresh())?.blocked, isTrue);
+    });
+
+    test('إرجاع ساعة الجهاز بعد الانتهاء لا يفك الحجب', () async {
+      service.info = deposit(left: const Duration(days: 2));
+      await keeper.refresh();
+      clock.now = clock.now.add(const Duration(days: 3));
+      expect(keeper.standing()?.blocked, isTrue);
+      clock.now = clock.now.subtract(const Duration(days: 3));
+      expect(keeper.standing()?.blocked, isTrue);
+    });
+
+    test('محفوظ تالف يُعدّ لا ترخيص', () async {
+      box.value = {'k': 'deposit', 'u': 'x', 'o': 0, 's': 0};
+      expect(await keeper.restore(), isNull);
+    });
+  });
+
+  group('HttpLicenseService', () {
+    const config = DirectoryConfig(
+      url: 'https://directorydirectorydi.supabase.co',
+      key: 'sb_publishable_directory-key-1234',
+    );
+
+    HttpLicenseService serviceFor(
+      Future<http.Response> Function(http.Request) handler,
+    ) => HttpLicenseService(config, client: MockClient(handler));
+
+    test('يطلب school_license بعنوان المدرسة ويقرأ الجواب', () async {
+      late http.Request seen;
+      final service = serviceFor((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'state': 'deposit',
+            'until': '2027-01-05T10:00:00+00:00',
+            'now': '2026-12-06T10:00:00+00:00',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final info = await service.fetch(_url);
+      expect(info?.kind, LicenseKind.deposit);
+      expect(seen.url.path, '/rest/v1/rpc/school_license');
+      expect(seen.headers['apikey'], config.key);
+      expect(seen.headers.containsKey('Authorization'), isFalse);
+      expect(jsonDecode(seen.body), {'p_url': _url});
+    });
+
+    test('null (خادم غير مسجَّل) و404 (دليل بلا ترخيص بعد): لا قيد', () async {
+      expect(
+        await serviceFor((_) async => http.Response('null', 200)).fetch(_url),
+        isNull,
+      );
+      expect(
+        await serviceFor((_) async => http.Response('{}', 404)).fetch(_url),
+        isNull,
+      );
+    });
+
+    test('أعطال الشبكة والدليل تُرمى استثناءات دليل', () async {
+      Future<void> expectFailure(
+        Future<http.Response> Function(http.Request) handler,
+        DirectoryFailure failure,
+      ) async {
+        try {
+          await serviceFor(handler).fetch(_url);
+          fail('كان يجب أن يرمي');
+        } on DirectoryException catch (e) {
+          expect(e.failure, failure);
+        }
+      }
+
+      await expectFailure(
+        (_) async => throw const SocketException('x'),
+        DirectoryFailure.offline,
+      );
+      await expectFailure(
+        (_) async => http.Response('{}', 429),
+        DirectoryFailure.rateLimited,
+      );
+      await expectFailure(
+        (_) async => http.Response('{}', 500),
+        DirectoryFailure.unavailable,
+      );
+      await expectFailure(
+        (_) async => http.Response('not json', 200),
+        DirectoryFailure.unavailable,
+      );
+    });
+  });
+
+  group('FileJsonBox', () {
+    test('يكتب ويقرأ ولا يترك ملفاً مؤقتاً، والتالف يُقرأ null', () async {
+      final dir = Directory.systemTemp.createTempSync('json_box_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/sub/state.json');
+      final box = FileJsonBox(file);
+      expect(await box.read(), isNull);
+      await box.write({'a': 1});
+      expect(await box.read(), {'a': 1});
+      expect(File('${file.path}.tmp').existsSync(), isFalse);
+      await file.writeAsString('{bad');
+      expect(await box.read(), isNull);
+    });
+  });
+}

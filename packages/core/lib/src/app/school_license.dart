@@ -1,0 +1,365 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import 'local_state.dart';
+import 'school_directory.dart';
+
+/// ثمن البرنامج وشروط التجربة والعربون.
+///
+/// مدرسة التجربة تعمل ثلاثة أيام على الجهاز وحده (تطبيق الإدارة)، ثم يدفع الزبون عربوناً (20% من الثمن) فتُنشأ له
+/// مدرسة حقيقية مربوطة بالتطبيقات الثلاثة شهراً، ثم تتوقف التطبيقات إلى أن يدفع الباقي فيصير البرنامج له للأبد.
+/// المدارس المدفوعة كاملة (ومنها مدرسة العرض) لا يظهر لها شيء من هذا.
+abstract final class LicenseTerms {
+  /// الثمن الكامل بالدينار.
+  static const int price = 45000;
+
+  /// نسبة العربون.
+  static const int depositPercent = 20;
+
+  /// العربون بالدينار.
+  static const int deposit = price * depositPercent ~/ 100;
+
+  /// الباقي بعد العربون.
+  static const int remainder = price - deposit;
+
+  /// أيام التجربة المحلية.
+  static const int trialDays = 3;
+
+  /// رقم واتساب الذي تصله طلبات الدفع، بصيغة wa.me (دون + ولا أصفار).
+  static const String whatsappNumber = '213774752368';
+
+  /// الرقم كما يُعرض للمستخدم.
+  static const String whatsappDisplay = '+213774752368';
+
+  /// رابط واتساب بنص طلب جاهز.
+  static Uri whatsappLink(String message) =>
+      Uri.https('wa.me', '/$whatsappNumber', {'text': message});
+
+  /// طلب إنشاء مدرسة حقيقية بعد التجربة (دفع العربون).
+  static String depositRequest({
+    required String schoolName,
+    required String ownerPhone,
+  }) =>
+      'السلام عليكم، أريد إنشاء مدرسة حقيقية في برنامج إدارة المدرسة بعد '
+      'التجربة.\n'
+      'اسم المدرسة: ${schoolName.trim()}\n'
+      'هاتف المدير: ${ownerPhone.trim()}\n'
+      'سأدفع العربون $depositدج ($depositPercent% من $priceدج).';
+
+  /// طلب دفع الباقي ليصير البرنامج للمدرسة للأبد.
+  static String remainderRequest({required String schoolName}) =>
+      'السلام عليكم، أريد دفع باقي ثمن برنامج إدارة المدرسة ليصير لمدرستي '
+      'للأبد.\n'
+      'المدرسة: ${schoolName.trim()}\n'
+      'المبلغ المتبقي: $remainderدج (من $priceدج، دُفع منها $depositدج).';
+}
+
+/// حال التجربة المحلية.
+enum TrialPhase {
+  /// لم تبدأ على هذا الجهاز.
+  none,
+
+  /// جارية.
+  active,
+
+  /// انتهت أيامها.
+  ended,
+}
+
+/// حال التجربة ومتبقّيها.
+class TrialStatus {
+  const TrialStatus(this.phase, [this.remaining = Duration.zero]);
+
+  final TrialPhase phase;
+
+  /// المتبقي (صفر إن لم تبدأ أو انتهت).
+  final Duration remaining;
+
+  /// الأيام المتبقية بالتقريب إلى الأعلى (يومان وخمس ساعات = 3).
+  int get daysLeft => remaining.inMinutes <= 0
+      ? 0
+      : (remaining.inMinutes / Duration.minutesPerDay).ceil();
+
+  @override
+  bool operator ==(Object other) =>
+      other is TrialStatus &&
+      other.phase == phase &&
+      other.remaining == remaining;
+
+  @override
+  int get hashCode => Object.hash(phase, remaining);
+}
+
+/// ساعة لا ترجع إلى الوراء: أكبر وقت رآه الجهاز، فتأخير ساعة الجهاز لا يطيل تجربة ولا ترخيصاً.
+int _advance(int now, int seen) => now > seen ? now : seen;
+
+/// بدء التجربة المحلية ومتبقّيها. تُحفظ خارج ربط المدرسة وقاعدتها فلا يمسحها «تغيير المدرسة» ولا مسح بيانات الجهاز.
+///
+/// مسّها يتطلب حذف التطبيق من الجهاز؛ وهذا حدّ معلن: التجربة بيانات محلية لثلاثة أيام لا أكثر.
+class TrialStore {
+  TrialStore(this._box, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  final JsonBox _box;
+  final DateTime Function() _clock;
+
+  static const Duration length = Duration(days: LicenseTerms.trialDays);
+
+  /// أقل فارق بين وقتين يُعاد حفظ «آخر وقت رُئي» عنده، لئلا تُكتب القيمة في كل فحص.
+  static const int _saveEveryMs = 60 * 1000;
+
+  Future<TrialStatus> status() async {
+    final record = await _box.read();
+    final start = record?['start'];
+    if (start is! int) return const TrialStatus(TrialPhase.none);
+    final seenRaw = record?['seen'];
+    final seen = seenRaw is int ? seenRaw : start;
+    final now = _advance(_clock().millisecondsSinceEpoch, seen);
+    if (now - seen >= _saveEveryMs) {
+      await _box.write({'v': 1, 'start': start, 'seen': now});
+    }
+    final remaining = length - Duration(milliseconds: now - start);
+    return remaining <= Duration.zero
+        ? const TrialStatus(TrialPhase.ended)
+        : TrialStatus(TrialPhase.active, remaining);
+  }
+
+  /// يبدأ التجربة إن لم تكن بدأت (مرة واحدة على الجهاز)، ويعيد حالها.
+  Future<TrialStatus> start() async {
+    final current = await status();
+    if (current.phase != TrialPhase.none) return current;
+    final now = _clock().millisecondsSinceEpoch;
+    await _box.write({'v': 1, 'start': now, 'seen': now});
+    return const TrialStatus(TrialPhase.active, length);
+  }
+}
+
+/// نوع ترخيص المدرسة عند الدليل.
+enum LicenseKind {
+  /// دفعت العربون: تعمل حتى موعد معلوم ثم تتوقف حتى يُدفع الباقي.
+  deposit,
+
+  /// دفعت الثمن كاملاً: لا يظهر لها شيء ولا تنتهي.
+  perpetual,
+}
+
+/// ما يعيده الدليل لمدرسة: النوع وموعد الانتهاء ووقت الدليل.
+class LicenseInfo {
+  const LicenseInfo({required this.kind, this.until, required this.serverNow});
+
+  /// يقرأ ردّ `school_license`، أو يعيد `null` لتالف أو لـ`null` (خادم غير مسجَّل: لا قيد عليه).
+  static LicenseInfo? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final kind = switch (json['state']) {
+      'perpetual' => LicenseKind.perpetual,
+      'deposit' => LicenseKind.deposit,
+      _ => null,
+    };
+    final now = DateTime.tryParse('${json['now']}');
+    if (kind == null || now == null) return null;
+    final untilRaw = json['until'];
+    final until = untilRaw is String ? DateTime.tryParse(untilRaw) : null;
+    // عربون بلا موعد ردّ تالف لا يُحجب به أحد.
+    if (kind == LicenseKind.deposit && until == null) return null;
+    return LicenseInfo(kind: kind, until: until, serverNow: now);
+  }
+
+  final LicenseKind kind;
+  final DateTime? until;
+  final DateTime serverNow;
+}
+
+/// يقرأ ترخيص مدرسة من الدليل بعنوان خادمها.
+abstract interface class LicenseService {
+  /// ترخيص المدرسة، أو `null` إن لم تُسجَّل في الدليل (فلا قيد عليها).
+  ///
+  /// يرمي [DirectoryException] عند تعذّر الاتصال.
+  Future<LicenseInfo?> fetch(String schoolUrl);
+}
+
+/// الدالة `school_license` عبر REST بالمفتاح العام للدليل.
+class HttpLicenseService implements LicenseService {
+  HttpLicenseService(
+    this.config, {
+    http.Client? client,
+    this.timeout = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client();
+
+  final DirectoryConfig config;
+  final Duration timeout;
+  final http.Client _client;
+
+  @override
+  Future<LicenseInfo?> fetch(String schoolUrl) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse(
+              '${config.url.replaceAll(RegExp(r'/+$'), '')}'
+              '/rest/v1/rpc/school_license',
+            ),
+            headers: {
+              'apikey': config.key,
+              if (config.key.startsWith('eyJ'))
+                'Authorization': 'Bearer ${config.key}',
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({'p_url': schoolUrl}),
+          )
+          .timeout(timeout);
+    } on TimeoutException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    } on SocketException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    } on http.ClientException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    }
+    if (response.statusCode == 404) {
+      // دليل لم يُطبَّق عليه ترخيص بعد: لا قيد.
+      return null;
+    }
+    if (response.statusCode == 429 || response.body.contains('rate_limited')) {
+      throw const DirectoryException(DirectoryFailure.rateLimited);
+    }
+    if (response.statusCode != 200) {
+      throw const DirectoryException(DirectoryFailure.unavailable);
+    }
+    try {
+      return LicenseInfo.tryParse(jsonDecode(utf8.decode(response.bodyBytes)));
+    } on FormatException {
+      throw const DirectoryException(DirectoryFailure.unavailable);
+    }
+  }
+
+  void close() => _client.close();
+}
+
+/// وضع ترخيص مدرسة الآن.
+enum LicensePhase {
+  /// مدفوعة كاملة: لا قيد ولا ظهور.
+  perpetual,
+
+  /// عربون سارٍ.
+  active,
+
+  /// انتهى شهر العربون: تتوقف التطبيقات.
+  expired,
+}
+
+class LicenseStanding {
+  const LicenseStanding(this.phase, [this.remaining = Duration.zero]);
+
+  final LicensePhase phase;
+  final Duration remaining;
+
+  bool get blocked => phase == LicensePhase.expired;
+
+  int get daysLeft => remaining.inMinutes <= 0
+      ? 0
+      : (remaining.inMinutes / Duration.minutesPerDay).ceil();
+
+  @override
+  bool operator ==(Object other) =>
+      other is LicenseStanding &&
+      other.phase == phase &&
+      other.remaining == remaining;
+
+  @override
+  int get hashCode => Object.hash(phase, remaining);
+}
+
+/// يحفظ آخر ترخيص قرأه الجهاز من الدليل، فيعمل فحصه دون إنترنت، ويحسب الموعد بوقت الدليل لا بساعة الجهاز وحدها.
+class LicenseKeeper {
+  LicenseKeeper({
+    required this.service,
+    required this.box,
+    required this.schoolUrl,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final LicenseService service;
+  final String schoolUrl;
+  final JsonBox box;
+  final DateTime Function() _clock;
+
+  static const int _saveEveryMs = 60 * 1000;
+
+  LicenseKind? _kind;
+  int? _untilMs;
+  int _offsetMs = 0;
+  int _seenMs = 0;
+  bool _restored = false;
+
+  /// يقرأ المحفوظ ويعيد وضعه، أو `null` إن لم يُعرف ترخيص (جهاز لم يقرأه بعد: لا قيد).
+  Future<LicenseStanding?> restore() async {
+    if (_restored) return standing();
+    _restored = true;
+    final map = await box.read();
+    final kind = switch (map?['k']) {
+      'perpetual' => LicenseKind.perpetual,
+      'deposit' => LicenseKind.deposit,
+      _ => null,
+    };
+    final until = map?['u'];
+    final offset = map?['o'];
+    final seen = map?['s'];
+    if (kind == null || offset is! int || seen is! int) return null;
+    if (kind == LicenseKind.deposit && until is! int) return null;
+    _kind = kind;
+    _untilMs = until is int ? until : null;
+    _offsetMs = offset;
+    _seenMs = seen;
+    return standing();
+  }
+
+  /// يسأل الدليل ويحفظ الجواب. يعيد الوضع الجديد، أو `null` إن لم تُسجَّل المدرسة (لا قيد).
+  ///
+  /// إن تعذّر الاتصال يرمي [DirectoryException] ويبقى المحفوظ كما هو (فيستمر الحجب بعد الانتهاء ولو دون إنترنت).
+  Future<LicenseStanding?> refresh() async {
+    await restore();
+    final info = await service.fetch(schoolUrl);
+    if (info == null) {
+      _kind = null;
+      _untilMs = null;
+      await box.write(const {});
+      return null;
+    }
+    final device = _clock().millisecondsSinceEpoch;
+    _kind = info.kind;
+    _untilMs = info.until?.millisecondsSinceEpoch;
+    _offsetMs = info.serverNow.millisecondsSinceEpoch - device;
+    _seenMs = info.serverNow.millisecondsSinceEpoch;
+    await _save();
+    return standing();
+  }
+
+  /// الوضع من المحفوظ الآن (يتقدّم مع الوقت)، أو `null` إن لم يُعرف ترخيص.
+  LicenseStanding? standing() {
+    final kind = _kind;
+    if (kind == null) return null;
+    if (kind == LicenseKind.perpetual) {
+      return const LicenseStanding(LicensePhase.perpetual);
+    }
+    final now = _advance(_clock().millisecondsSinceEpoch + _offsetMs, _seenMs);
+    final advanced = now - _seenMs >= _saveEveryMs;
+    _seenMs = now;
+    if (advanced) unawaited(_save());
+    final remaining = Duration(milliseconds: _untilMs! - now);
+    return remaining <= Duration.zero
+        ? const LicenseStanding(LicensePhase.expired)
+        : LicenseStanding(LicensePhase.active, remaining);
+  }
+
+  Future<void> _save() => box.write({
+    'v': 1,
+    'k': _kind!.name,
+    'u': _untilMs,
+    'o': _offsetMs,
+    's': _seenMs,
+  });
+}
