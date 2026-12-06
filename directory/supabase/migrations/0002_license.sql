@@ -71,7 +71,7 @@ begin
   perform app.throttle(120);
   select s.license_state, s.license_until into lic
   from public.schools s
-  where s.url = lower(btrim(coalesce(p_url, '')));
+  where s.url = rtrim(lower(btrim(coalesce(p_url, ''))), '/');
   if not found then
     return null;
   end if;
