@@ -30,6 +30,7 @@ class State:
         self.list = [{"id": "1", "name": "مدرسة النور"}]
         self.resolve = (200, [])
         self.register_as_anon = 403
+        self.license_admin_as_anon = 403
         self.table_as_anon = 401
 
 
@@ -63,6 +64,8 @@ def make_handler(state):
                 self.reply(*state.resolve)
             elif self.path.endswith("/register_school") and anon:
                 self.reply(state.register_as_anon, {"message": "permission denied"})
+            elif (self.path.endswith("/set_school_license") or self.path.endswith("/admin_list_schools")) and anon:
+                self.reply(state.license_admin_as_anon, {"message": "permission denied"})
             elif state.status == 200:
                 self.reply(200, "6b1d1c2e-0000-4000-8000-000000000001")
             else:
@@ -257,6 +260,17 @@ class DirectoryRegisterTest(unittest.TestCase):
         code, output = self.run_verify(self.verify_environ())
         self.assertEqual(code, 1)
         self.assertIn("تسجيل المدارس مفتوح", output)
+
+    def test_verify_fails_when_the_license_admin_functions_are_open(self):
+        self.state.license_admin_as_anon = 200
+        code, output = self.run_verify(self.verify_environ())
+        self.assertEqual(code, 1)
+        self.assertIn("set_school_license", output)
+
+    def test_verify_accepts_a_directory_without_the_license_migration_yet(self):
+        self.state.license_admin_as_anon = 404
+        code, output = self.run_verify(self.verify_environ())
+        self.assertEqual(code, 0, output)
 
     def test_verify_fails_when_a_table_is_readable(self):
         self.state.table_as_anon = 200

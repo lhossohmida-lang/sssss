@@ -193,6 +193,14 @@ def verify(environ: dict[str, str]) -> list[str]:
     )
     if status not in (401, 403, 404):
         raise sb.ApiError(f"تسجيل المدارس مفتوح بالمفتاح العام ({status})! راجع صلاحيات register_school", status)
+    # دالتا الترخيص الإداريتان (ترحيل 0002) مغلقتان بالمفتاح العام؛ غيابهما (404) مقبول قبل تطبيق الترحيل.
+    for name, body in (
+        ("set_school_license", {"p_slug": "verify-probe", "p_state": "perpetual", "p_until": None}),
+        ("admin_list_schools", {}),
+    ):
+        status, _ = rpc(name, body)
+        if status not in (401, 403, 404):
+            raise sb.ApiError(f"الدالة {name} مفتوحة بالمفتاح العام ({status})! راجع صلاحياتها", status)
     status, _ = sb.call("GET", f"{url}/rest/v1/schools?select=id&limit=1", headers)
     if status == 200:
         raise sb.ApiError("جدول schools مقروء بالمفتاح العام! يجب أن تبقى الجداول مغلقة", status)
