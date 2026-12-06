@@ -22,3 +22,18 @@ class FakeLicenseService implements LicenseService {
     return info;
   }
 }
+
+/// تسجيل تجارب الدليل الوهمي: يعيد وقت أول بدء لبصمة، أو الآن إن كانت أول مرة.
+class FakeTrialClaims implements TrialClaimService {
+  /// ما يعيده الدليل؛ `null` = يعيد وقت الطلب (أول مرة).
+  DateTime? firstStart;
+  bool offline = false;
+  final List<String> claimed = [];
+
+  @override
+  Future<DateTime?> claim(String deviceHash) async {
+    claimed.add(deviceHash);
+    if (offline) throw const DirectoryException(DirectoryFailure.offline);
+    return firstStart ?? DateTime.now();
+  }
+}

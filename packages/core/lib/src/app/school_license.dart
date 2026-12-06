@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import 'local_state.dart';
@@ -98,7 +99,8 @@ int _advance(int now, int seen) => now > seen ? now : seen;
 
 /// بدء التجربة المحلية ومتبقّيها. تُحفظ خارج ربط المدرسة وقاعدتها فلا يمسحها «تغيير المدرسة» ولا مسح بيانات الجهاز.
 ///
-/// مسّها يتطلب حذف التطبيق من الجهاز؛ وهذا حدّ معلن: التجربة بيانات محلية لثلاثة أيام لا أكثر.
+/// التجربة مرة واحدة على الجهاز: حذف التطبيق وإعادة تثبيته يمسح هذا الملف، فيسجّل الدليل بصمة الجهاز عند أول بدء
+/// ([TrialClaimService]) ويعيد وقت أول بدء، فتُعاد به التجربة إلى حالها ([adopt]).
 class TrialStore {
   TrialStore(this._box, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -113,6 +115,8 @@ class TrialStore {
 
   Future<TrialStatus> status() async {
     final record = await _box.read();
+    // استُهلكت التجربة (دفع الزبون وصارت بياناتها في مدرسته): لا تعود ولا تتجدد.
+    if (record?['ended'] == true) return const TrialStatus(TrialPhase.ended);
     final start = record?['start'];
     if (start is! int) return const TrialStatus(TrialPhase.none);
     final seenRaw = record?['seen'];
@@ -127,14 +131,61 @@ class TrialStore {
         : TrialStatus(TrialPhase.active, remaining);
   }
 
-  /// يبدأ التجربة إن لم تكن بدأت (مرة واحدة على الجهاز)، ويعيد حالها.
-  Future<TrialStatus> start() async {
+  /// يبدأ التجربة إن لم تكن بدأت (مرة واحدة على الجهاز)، ويعيد حالها. [firstStart] وقت أول بدء سجّله الدليل لهذا
+  /// الجهاز إن كان أقدم من الآن (تثبيت جديد على جهاز جرّب من قبل).
+  Future<TrialStatus> start({DateTime? firstStart}) async {
     final current = await status();
     if (current.phase != TrialPhase.none) return current;
     final now = _clock().millisecondsSinceEpoch;
-    await _box.write({'v': 1, 'start': now, 'seen': now});
-    return const TrialStatus(TrialPhase.active, length);
+    final begin = firstStart != null && firstStart.millisecondsSinceEpoch < now
+        ? firstStart.millisecondsSinceEpoch
+        : now;
+    await _box.write({'v': 1, 'start': begin, 'seen': now});
+    return status();
   }
+
+  /// يقبل وقت أول بدء سجّله الدليل إن كان أقدم من المحفوظ (أو لم يُحفظ شيء)، ويعيد الحال الجديدة.
+  Future<TrialStatus> adopt(DateTime firstStart) async {
+    final record = await _box.read();
+    final saved = record?['start'];
+    final first = firstStart.millisecondsSinceEpoch;
+    if (record?['ended'] != true && (saved is! int || first < saved)) {
+      final now = _clock().millisecondsSinceEpoch;
+      final seen = record?['seen'];
+      await _box.write({
+        'v': 1,
+        'start': first,
+        'seen': seen is int && seen > now ? seen : now,
+      });
+    }
+    return status();
+  }
+
+  /// يُنهي التجربة نهائياً (دفع الزبون ونُقلت بياناته إلى مدرسته).
+  Future<void> consume() async {
+    final record = await _box.read();
+    final start = record?['start'];
+    final seen = record?['seen'];
+    final now = _clock().millisecondsSinceEpoch;
+    await _box.write({
+      'v': 1,
+      'start': start is int ? start : now,
+      'seen': seen is int ? seen : now,
+      'ended': true,
+    });
+  }
+}
+
+/// بصمة الجهاز التي تُرسل إلى الدليل: تشفير أحادي الاتجاه لمعرّف الجهاز، فلا يغادر المعرّف نفسه الجهاز.
+String trialDeviceHash({required String platform, required String deviceId}) =>
+    sha256.convert(utf8.encode('school-trial|$platform|$deviceId')).toString();
+
+/// يسجّل بدء التجربة على جهاز عند الدليل، ويعيد وقت أول بدء له.
+abstract interface class TrialClaimService {
+  /// وقت أول بدء لهذه البصمة (الآن إن كانت أول مرة)، أو `null` إن لم يدعم الدليل ذلك (فلا قيد).
+  ///
+  /// يرمي [DirectoryException] عند تعذّر الاتصال.
+  Future<DateTime?> claim(String deviceHash);
 }
 
 /// نوع ترخيص المدرسة عند الدليل.
@@ -231,6 +282,64 @@ class HttpLicenseService implements LicenseService {
     }
     try {
       return LicenseInfo.tryParse(jsonDecode(utf8.decode(response.bodyBytes)));
+    } on FormatException {
+      throw const DirectoryException(DirectoryFailure.unavailable);
+    }
+  }
+
+  void close() => _client.close();
+}
+
+/// الدالة `claim_trial` عبر REST بالمفتاح العام للدليل.
+class HttpTrialClaimService implements TrialClaimService {
+  HttpTrialClaimService(
+    this.config, {
+    http.Client? client,
+    this.timeout = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client();
+
+  final DirectoryConfig config;
+  final Duration timeout;
+  final http.Client _client;
+
+  @override
+  Future<DateTime?> claim(String deviceHash) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse(
+              '${config.url.replaceAll(RegExp(r'/+$'), '')}'
+              '/rest/v1/rpc/claim_trial',
+            ),
+            headers: {
+              'apikey': config.key,
+              if (config.key.startsWith('eyJ'))
+                'Authorization': 'Bearer ${config.key}',
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({'p_device': deviceHash}),
+          )
+          .timeout(timeout);
+    } on TimeoutException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    } on SocketException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    } on http.ClientException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    }
+    if (response.statusCode == 404) return null;
+    if (response.statusCode == 429 || response.body.contains('rate_limited')) {
+      throw const DirectoryException(DirectoryFailure.rateLimited);
+    }
+    if (response.statusCode != 200) {
+      throw const DirectoryException(DirectoryFailure.unavailable);
+    }
+    try {
+      final json = jsonDecode(utf8.decode(response.bodyBytes));
+      if (json is! Map) return null;
+      return DateTime.tryParse('${json['started_at']}');
     } on FormatException {
       throw const DirectoryException(DirectoryFailure.unavailable);
     }

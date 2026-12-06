@@ -89,6 +89,9 @@ class SchoolBootstrap extends StatefulWidget {
     this.directory,
     this.trial,
     this.licenseService,
+    this.trialClaims,
+    this.deviceHash,
+    this.importTrial,
     this.jsonBoxFor,
     this.urlOpener = launchExternal,
     this.licenseTick = const Duration(minutes: 1),
@@ -130,6 +133,15 @@ class SchoolBootstrap extends StatefulWidget {
 
   /// قراءة ترخيص المدرسة من الدليل؛ الافتراضي دليل البناء، ودونه لا قيد على أحد.
   final LicenseService? licenseService;
+
+  /// تسجيل بدء التجربة على الجهاز عند الدليل (مرة واحدة لكل جهاز)؛ الافتراضي دليل البناء، ودونه تُحسب على الجهاز وحده.
+  final TrialClaimService? trialClaims;
+
+  /// بصمة هذا الجهاز لتسجيل التجربة ([trialDeviceHash])، أو `null` حيث لا معرّف ثابت للجهاز (المتصفح).
+  final Future<String?> Function()? deviceHash;
+
+  /// ينقل بيانات التجربة إلى مدرسة حقيقية جديدة؛ الافتراضي ينقل قاعدة التجربة على الجهاز (الاختبارات تستبدله).
+  final Future<TrialTransferResult> Function(AppRuntime runtime)? importTrial;
 
   /// صندوق حالة صغير باسمه (التجربة وآخر ترخيص)؛ الافتراضي ملف بجانب القاعدة.
   final Future<JsonBox> Function(String name)? jsonBoxFor;
@@ -193,12 +205,16 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   bool _baked = false;
   SchoolDirectory? _directory;
   LicenseService? _licenses;
+  TrialClaimService? _claims;
   TrialStore? _trialStore;
   TrialOffer? _trialOffer;
 
   /// متابع التجربة أو ترخيص المدرسة الجارية، و«هل هي موقوفة الآن؟».
   LicenseController? _license;
   bool _blocked = false;
+
+  /// ناقل بيانات التجربة إلى مدرسة الجهاز الحقيقية الجديدة (تطبيق الإدارة).
+  TrialTransferWatcher? _transfer;
 
   /// بيانات دخول كتبها المستخدم قبل أن تُعرف مدرسته، تُجرَّب مرة واحدة حين يبدأ
   /// التطبيق على مدرسته (ولا تُحفظ).
@@ -229,6 +245,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     installWebErrorView();
     _directory = widget.directory ?? _environmentDirectory();
     _licenses = widget.licenseService ?? _environmentLicenses();
+    _claims = widget.trialClaims ?? _environmentClaims();
     unawaited(_boot());
   }
 
@@ -236,6 +253,12 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   static LicenseService? _environmentLicenses() {
     final config = DirectoryConfig.fromEnvironment();
     return config.isConfigured ? HttpLicenseService(config) : null;
+  }
+
+  /// تسجيل التجارب عند الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير (التجربة على الجهاز وحده).
+  static TrialClaimService? _environmentClaims() {
+    final config = DirectoryConfig.fromEnvironment();
+    return config.isConfigured ? HttpTrialClaimService(config) : null;
   }
 
   Future<JsonBox> _boxFor(String name) =>
@@ -249,6 +272,65 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _license?.dispose();
     _license = null;
     _blocked = false;
+    final transfer = _transfer;
+    _transfer = null;
+    if (transfer != null) unawaited(transfer.dispose());
+  }
+
+  /// وقت أول بدء سجّله الدليل لهذا الجهاز (الآن إن كانت أول مرة)، أو `null` إن لم يُعرف (لا إنترنت، لا معرّف جهاز، دليل
+  /// بلا دالة التجارب): فالعجز عن السؤال لا يمنع التجربة، ويُعاد السؤال كلما شُغّلت.
+  Future<DateTime?> _claimDevice() async {
+    final claims = _claims;
+    final hash = widget.deviceHash;
+    if (claims == null || hash == null) return null;
+    try {
+      final device = await hash();
+      if (device == null) return null;
+      return await claims.claim(device);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// تجربة جارية بدأت دون أن يعرف الدليل جهازها (دون إنترنت وقتها، أو أعيد تثبيت التطبيق): يُسجَّل الآن، وإن كان أقدم بدءاً
+  /// فتُقبل به فتنتهي في موعدها الحقيقي.
+  Future<void> _reclaimTrial(int epoch) async {
+    final first = await _claimDevice();
+    if (first == null || !mounted || epoch != _epoch) return;
+    await (await _trialStoreOf()).adopt(first);
+  }
+
+  /// يهيّئ ناقل بيانات التجربة لمدرسة حقيقية جديدة على هذا الجهاز (تطبيق الإدارة في بناء غير مضمَّن).
+  void _watchTrialTransfer(AppConfig config, AppRuntime runtime) {
+    if (widget.app != AppIdentity.admin || _baked) return;
+    _transfer = TrialTransferWatcher(
+      auth: runtime.auth,
+      coordinator: () => runtime.sync,
+      attempt: () => _transferTrial(config, runtime),
+    );
+  }
+
+  /// ينقل بيانات التجربة إلى المدرسة الحقيقية الجديدة (انظر [transferTrialToSchool]).
+  Future<bool> _transferTrial(AppConfig config, AppRuntime runtime) async =>
+      transferTrialToSchool(
+        box: await _boxFor('trial_transfer_${widget.app.name}'),
+        store: await _trialStoreOf(),
+        licenses: _licenses,
+        schoolUrl: config.supabaseUrl,
+        importTrial: () => (widget.importTrial ?? _importTrial)(runtime),
+      );
+
+  Future<TrialTransferResult> _importTrial(AppRuntime runtime) async {
+    final path = await AppRuntime.trialDatabasePath(widget.app);
+    if (path == null) {
+      return const TrialTransferResult(TrialTransferOutcome.nothingToTransfer);
+    }
+    final result = await TrialTransfer.run(runtime.db, trialDatabasePath: path);
+    // ما نُقل صار في قاعدة المدرسة وطابور إرسالها؛ نسخة التجربة القديمة لا حاجة لها.
+    if (result.outcome != TrialTransferOutcome.schoolHasData) {
+      await TrialTransfer.discard(path);
+    }
+    return result;
   }
 
   void _onLicense() {
@@ -395,6 +477,12 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _disposeLicense();
     _license = license?..addListener(_onLicense);
     _blocked = license?.snapshot.blocked ?? false;
+    if (config == null) {
+      // تجربة جارية: يعرف الدليل جهازها فلا تتجدد بإعادة التثبيت.
+      unawaited(_reclaimTrial(epoch));
+    } else {
+      _watchTrialTransfer(config, runtime);
+    }
     // الدخول التلقائي ببيانات كتبها المستخدم قبل أن تُعرف مدرسته (تطبيق الإدارة).
     final pending = _pendingLogin;
     _pendingLogin = null;
@@ -446,7 +534,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   /// «تجريب البرنامج»: تبدأ التجربة المحلية (مرة واحدة على الجهاز) أو تُتابَع، وإن انتهت فشاشة انتهائها.
   Future<void> _startTrial() async {
     final epoch = ++_epoch;
-    final status = await (await _trialStoreOf()).start();
+    // الدليل يعرف إن جُرِّب البرنامج على هذا الجهاز من قبل (ولو أعيد تثبيته) فيرجع بوقت أول بدء.
+    final firstStart = await _claimDevice();
+    final status = await (await _trialStoreOf()).start(firstStart: firstStart);
     if (!mounted || epoch != _epoch) return;
     if (status.phase == TrialPhase.ended) {
       setState(() => _phase = _Phase.trialEnded);

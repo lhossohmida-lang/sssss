@@ -7,12 +7,15 @@ import 'admin_tabs.dart';
 import 'screens/drive_screen.dart';
 import 'screens/global_scan_host.dart';
 import 'screens/sms_auto_sender.dart';
+import 'trial_device.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
     SchoolBootstrap(
       app: AppIdentity.admin,
+      // «تجريب البرنامج» مرة واحدة لكل جهاز ولو أعيد تثبيت التطبيق.
+      deviceHash: trialDeviceFingerprint,
       tabs: adminTabs,
       pages: adminPages,
       // مسح الكاميرا على Android وiPhone؛ وقارئ الباركود في كل الشاشات (R15).

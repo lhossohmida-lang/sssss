@@ -29,6 +29,8 @@ dependencies:
     path: ../../packages/ui
   school_sms:
     path: ../../packages/sms
+  android_id: ^1.0.0
+  device_info_plus: ^13.3.0
 
 dev_dependencies:
   drift: ^2.35.4

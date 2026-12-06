@@ -121,6 +121,55 @@ void main() {
       expect((await reopened.status()).phase, TrialPhase.ended);
     });
 
+    test(
+      'بدء بوقت أول بدء قديم من الدليل (إعادة تثبيت): تعود إلى حالها',
+      () async {
+        final first = clock.now.subtract(const Duration(days: 2));
+        final started = await store.start(firstStart: first);
+        expect(started.phase, TrialPhase.active);
+        expect(started.remaining, const Duration(days: 1));
+        final ended = TrialStore(MemoryJsonBox(), clock: clock.call);
+        expect(
+          (await ended.start(
+            firstStart: clock.now.subtract(const Duration(days: 4)),
+          )).phase,
+          TrialPhase.ended,
+        );
+      },
+    );
+
+    test('وقت أول بدء في المستقبل لا يطيل التجربة', () async {
+      final started = await store.start(
+        firstStart: clock.now.add(const Duration(days: 9)),
+      );
+      expect(started.remaining, const Duration(days: 3));
+    });
+
+    test('adopt يقبل الأقدم فقط', () async {
+      await store.start();
+      final older = clock.now.subtract(const Duration(days: 1));
+      expect((await store.adopt(older)).remaining, const Duration(days: 2));
+      // أحدث من المحفوظ: لا يغيّر شيئاً.
+      expect((await store.adopt(clock.now)).remaining, const Duration(days: 2));
+    });
+
+    test('adopt على جهاز لم يبدأ يبدأ من الوقت المسجَّل', () async {
+      final status = await store.adopt(
+        clock.now.subtract(const Duration(days: 5)),
+      );
+      expect(status.phase, TrialPhase.ended);
+    });
+
+    test('consume ينهي التجربة نهائياً ولو بقيت أيامها', () async {
+      await store.start();
+      await store.consume();
+      expect((await store.status()).phase, TrialPhase.ended);
+      expect((await store.start()).phase, TrialPhase.ended);
+      expect((await store.adopt(clock.now)).phase, TrialPhase.ended);
+      final fresh = TrialStore(box, clock: clock.call);
+      expect((await fresh.status()).phase, TrialPhase.ended);
+    });
+
     test('قيمة تالفة تُعدّ لا تجربة', () async {
       box.value = {'start': 'x'};
       expect((await store.status()).phase, TrialPhase.none);
@@ -344,6 +393,89 @@ void main() {
       );
       await expectFailure(
         (_) async => http.Response('not json', 200),
+        DirectoryFailure.unavailable,
+      );
+    });
+  });
+
+  group('trialDeviceHash', () {
+    test('بصمة ثابتة من 64 خانة لا تكشف المعرّف', () {
+      final hash = trialDeviceHash(platform: 'android', deviceId: 'abc123');
+      expect(hash, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(hash, isNot(contains('abc123')));
+      expect(trialDeviceHash(platform: 'android', deviceId: 'abc123'), hash);
+      expect(
+        trialDeviceHash(platform: 'windows', deviceId: 'abc123'),
+        isNot(hash),
+      );
+    });
+  });
+
+  group('HttpTrialClaimService', () {
+    const config = DirectoryConfig(
+      url: 'https://directorydirectorydi.supabase.co',
+      key: 'sb_publishable_directory-key-1234',
+    );
+    final hash = trialDeviceHash(platform: 'android', deviceId: 'x');
+
+    HttpTrialClaimService serviceFor(
+      Future<http.Response> Function(http.Request) handler,
+    ) => HttpTrialClaimService(config, client: MockClient(handler));
+
+    test('يطلب claim_trial بالبصمة ويقرأ وقت أول بدء', () async {
+      late http.Request seen;
+      final service = serviceFor((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'started_at': '2026-12-01T10:00:00+00:00',
+            'now': '2026-12-06T10:00:00+00:00',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final first = await service.claim(hash);
+      expect(first, DateTime.utc(2026, 12, 1, 10));
+      expect(seen.url.path, '/rest/v1/rpc/claim_trial');
+      expect(seen.headers['apikey'], config.key);
+      expect(jsonDecode(seen.body), {'p_device': hash});
+    });
+
+    test('404 وnull: لا قيد', () async {
+      expect(
+        await serviceFor((_) async => http.Response('{}', 404)).claim(hash),
+        isNull,
+      );
+      expect(
+        await serviceFor((_) async => http.Response('null', 200)).claim(hash),
+        isNull,
+      );
+    });
+
+    test('أعطال الشبكة والدليل تُرمى استثناءات دليل', () async {
+      Future<void> expectFailure(
+        Future<http.Response> Function(http.Request) handler,
+        DirectoryFailure failure,
+      ) async {
+        try {
+          await serviceFor(handler).claim(hash);
+          fail('كان يجب أن يرمي');
+        } on DirectoryException catch (e) {
+          expect(e.failure, failure);
+        }
+      }
+
+      await expectFailure(
+        (_) async => throw const SocketException('x'),
+        DirectoryFailure.offline,
+      );
+      await expectFailure(
+        (_) async => http.Response('{}', 429),
+        DirectoryFailure.rateLimited,
+      );
+      await expectFailure(
+        (_) async => http.Response('{}', 500),
         DirectoryFailure.unavailable,
       );
     });

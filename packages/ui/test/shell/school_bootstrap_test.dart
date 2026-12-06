@@ -57,6 +57,7 @@ class _Harness {
     this.wipeFails = false,
     this._reuse,
     this.licenses,
+    this.claims,
     TestClock? clock,
     MemoryJsonBox? trialBox,
     Map<String, MemoryJsonBox>? boxes,
@@ -78,6 +79,9 @@ class _Harness {
 
   /// ترخيص الدليل الوهمي؛ `null` = لا دليل (بناء تطوير).
   final FakeLicenseService? licenses;
+
+  /// تسجيل التجارب الوهمي عند الدليل؛ `null` = دليل بلا هذه الدالة.
+  final FakeTrialClaims? claims;
   final TestClock clock;
   final MemoryJsonBox trialBox;
   final Map<String, MemoryJsonBox> boxes;
@@ -110,6 +114,8 @@ class _Harness {
         store: store,
         trial: TrialStore(trialBox, clock: clock.call),
         licenseService: licenses,
+        trialClaims: claims,
+        deviceHash: claims == null ? null : () async => 'a' * 64,
         jsonBoxFor: (name) async => boxes.putIfAbsent(name, MemoryJsonBox.new),
         urlOpener: (uri) async {
           opened.add(uri);
@@ -707,6 +713,7 @@ void main() {
       MemoryJsonBox? trialBox,
       TestClock? clock,
       AppRuntime? reuse,
+      FakeTrialClaims? claims,
     }) async {
       final h = _Harness(
         tester,
@@ -714,6 +721,7 @@ void main() {
         trialBox: trialBox,
         clock: clock,
         reuse: reuse,
+        claims: claims,
       );
       await h.mount();
       final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
@@ -751,6 +759,64 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
       expect(h.stopped, [h.runtime]);
+    });
+
+    appTest('التجربة تُسجَّل عند الدليل ببصمة الجهاز عند بدئها', (
+      tester,
+    ) async {
+      final claims = FakeTrialClaims();
+      final h = await startTrial(tester, claims: claims);
+      expect(claims.claimed, isNotEmpty);
+      expect(claims.claimed.first, 'a' * 64);
+      expect(h.started.single, isNull);
+      expect(find.text('انتهت أيام التجربة'), findsNothing);
+    });
+
+    appTest('جهاز جُرّب عليه قبل إعادة التثبيت: لا تبدأ تجربة جديدة', (
+      tester,
+    ) async {
+      final claims = FakeTrialClaims()
+        ..firstStart = DateTime.now().subtract(const Duration(days: 10));
+      final h = await startTrial(tester, claims: claims);
+      expect(find.text('انتهت أيام التجربة'), findsOneWidget);
+      expect(h.started, isEmpty, reason: 'لا تشغيل للتجربة');
+      expect(find.text('صفحة الرئيسية'), findsNothing);
+    });
+
+    appTest('تعذّر الدليل عند البدء لا يمنع التجربة ويُسجَّل لاحقاً', (
+      tester,
+    ) async {
+      final claims = FakeTrialClaims()..offline = true;
+      final h = await startTrial(tester, claims: claims);
+      expect(h.started.single, isNull);
+      expect(find.text('انتهت أيام التجربة'), findsNothing);
+      expect(h.trialBox.value?['start'], isA<int>());
+    });
+
+    appTest('تجربة جارية يعرف الدليل أنها أقدم: تنتهي في موعدها الحقيقي', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      final claims = FakeTrialClaims()
+        ..firstStart = clock.now.subtract(const Duration(days: 5));
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+        claims: claims,
+      );
+      await h.mount();
+      await settle(tester);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(claims.claimed, isNotEmpty);
+      expect(find.text('انتهت أيام التجربة'), findsOneWidget);
     });
 
     appTest('جهاز انتهت تجربته: شاشة الانتهاء عند الإقلاع بلا تشغيل', (

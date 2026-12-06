@@ -326,6 +326,127 @@ void main() {
     });
   });
 
+  group('TrialTransferWatcher', () {
+    Future<void> until(Future<bool> Function() condition) async {
+      for (var i = 0; i < 200; i++) {
+        if (await condition()) return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        await condition(),
+        isTrue,
+        reason: 'لم يتحقق الشرط في الوقت المحدد',
+      );
+    }
+
+    test('لا محاولة قبل أول مزامنة ناجحة، وتتوقف بعد النجاح', () async {
+      final remote = FakeRemote()..offline = true;
+      late SyncCoordinator coordinator;
+      var attempts = 0;
+      final runtime = await startTestRuntime(
+        gateway: gateway,
+        syncFactory: (session) => coordinator = SyncCoordinator(
+          env.db,
+          SyncEngine(env.db, remote, tables: SyncProfile.forRole(session.role)),
+          debounce: const Duration(milliseconds: 5),
+          interval: const Duration(hours: 1),
+        ),
+        database: env.db,
+      );
+      addTearDown(runtime.dispose);
+      final watcher = TrialTransferWatcher(
+        auth: runtime.auth,
+        coordinator: () => runtime.sync,
+        attempt: () async {
+          attempts++;
+          return true;
+        },
+      );
+      addTearDown(watcher.dispose);
+      await runtime.auth.signIn(
+        email: 'a@school.local',
+        password: 'password-a',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(attempts, 0, reason: 'الخادم غير متاح بعد');
+      remote.offline = false;
+      await coordinator.syncNow();
+      await until(() async => attempts == 1);
+      await coordinator.syncNow();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(attempts, 1, reason: 'انتهى الأمر فلا تُعاد المحاولة');
+    });
+
+    test('محاولة فاشلة تُعاد بعد المزامنة الناجحة التالية', () async {
+      final remote = FakeRemote();
+      late SyncCoordinator coordinator;
+      var attempts = 0;
+      final runtime = await startTestRuntime(
+        gateway: gateway,
+        syncFactory: (session) => coordinator = SyncCoordinator(
+          env.db,
+          SyncEngine(env.db, remote, tables: SyncProfile.forRole(session.role)),
+          debounce: const Duration(milliseconds: 5),
+          interval: const Duration(hours: 1),
+        ),
+        database: env.db,
+      );
+      addTearDown(runtime.dispose);
+      final watcher = TrialTransferWatcher(
+        auth: runtime.auth,
+        coordinator: () => runtime.sync,
+        attempt: () async {
+          attempts++;
+          if (attempts == 1) throw StateError('لا اتصال بالدليل');
+          return true;
+        },
+      );
+      addTearDown(watcher.dispose);
+      await runtime.auth.signIn(
+        email: 'a@school.local',
+        password: 'password-a',
+      );
+      await until(() async => runtime.sync != null);
+      await coordinator.syncNow();
+      await until(() async => attempts >= 1);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await coordinator.syncNow();
+      await until(() async => attempts == 2);
+    });
+
+    test('غير صاحب المدرسة لا محاولة', () async {
+      var attempts = 0;
+      final runtime = await startTestRuntime(
+        accounts: const [
+          TestAccount(
+            id: 'u-w',
+            email: 'w@school.local',
+            password: 'password-w',
+            role: UserRole.worker,
+            entityId: 'w1',
+          ),
+        ],
+        database: env.db,
+      );
+      addTearDown(runtime.auth.dispose);
+      final watcher = TrialTransferWatcher(
+        auth: runtime.auth,
+        coordinator: () => runtime.sync,
+        attempt: () async {
+          attempts++;
+          return true;
+        },
+      );
+      addTearDown(watcher.dispose);
+      await runtime.auth.signIn(
+        email: 'w@school.local',
+        password: 'password-w',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(attempts, 0);
+    });
+  });
+
   group('SyncLifecycle', () {
     late AuthService auth;
     late List<String> log;

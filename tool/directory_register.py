@@ -204,6 +204,10 @@ def verify(environ: dict[str, str]) -> list[str]:
     status, _ = sb.call("GET", f"{url}/rest/v1/schools?select=id&limit=1", headers)
     if status == 200:
         raise sb.ApiError("جدول schools مقروء بالمفتاح العام! يجب أن تبقى الجداول مغلقة", status)
+    # جدول بصمات التجارب (ترحيل 0004): مغلق بالمفتاح العام؛ غيابه (404) مقبول قبل تطبيق الترحيل.
+    status, _ = sb.call("GET", f"{url}/rest/v1/trial_devices?select=device_hash&limit=1", headers)
+    if status == 200:
+        raise sb.ApiError("جدول trial_devices مقروء بالمفتاح العام! يجب أن تبقى الجداول مغلقة", status)
     return [f"الدليل سليم: القائمة تعمل ({schools} مدرسة معلنة) والبحث يعمل والتسجيل والجداول مغلقة"]
 
 

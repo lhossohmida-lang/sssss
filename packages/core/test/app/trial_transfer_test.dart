@@ -1,0 +1,345 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_core/school_core.dart';
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late Directory dir;
+  late String trialPath;
+  late AppDatabase target;
+
+  setUp(() async {
+    dir = Directory.systemTemp.createTempSync('trial_transfer_');
+    trialPath = '${dir.path}/school_admin.sqlite';
+    target = AppDatabase(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await target.close();
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  });
+
+  /// قاعدة تجربة فيها مستوى ومادة وأستاذ بحساب محلي وولي وتلميذ مربوط به وإعداد.
+  Future<void> seedTrial() async {
+    final trial = openAppDatabase(File(trialPath));
+    await trial
+        .into(trial.levels)
+        .insert(
+          LevelsCompanion.insert(
+            id: 'l1',
+            createdAt: 1,
+            updatedAt: 2,
+            name: 'سنة أولى',
+            stage: 'primary',
+            sortOrder: 1,
+          ),
+        );
+    await trial
+        .into(trial.subjects)
+        .insert(
+          SubjectsCompanion.insert(
+            id: 'sub1',
+            createdAt: 1,
+            updatedAt: 2,
+            name: 'رياضيات',
+            levelId: const Value('l1'),
+            monthlyPrice: const Value(2000),
+          ),
+        );
+    await trial
+        .into(trial.teachers)
+        .insert(
+          TeachersCompanion.insert(
+            id: 't1',
+            createdAt: 1,
+            updatedAt: 2,
+            name: 'الأستاذ كمال',
+            phone: '0550000001',
+            email: 'kamal@school.local',
+            qrCode: 'T-AAAAAAAAAA',
+            authUserId: const Value('local-account-1'),
+          ),
+        );
+    await trial
+        .into(trial.parents)
+        .insert(
+          ParentsCompanion.insert(
+            id: 'p1',
+            createdAt: 1,
+            updatedAt: 2,
+            phone: '0550000002',
+            email: 'p1@school.local',
+            authUserId: const Value('local-account-2'),
+          ),
+        );
+    await trial
+        .into(trial.students)
+        .insert(
+          StudentsCompanion.insert(
+            id: 's1',
+            createdAt: 1,
+            updatedAt: 2,
+            firstName: 'أحمد',
+            lastName: 'بن علي',
+            parentPhone: '0550000002',
+            qrCode: 'S-AAAAAAAAAA',
+            levelId: const Value('l1'),
+            parentAccountId: const Value('p1'),
+          ),
+        );
+    await trial
+        .into(trial.settings)
+        .insert(
+          SettingsCompanion.insert(
+            key: 'school_name',
+            value: 'مدرسة التجربة',
+            updatedAt: 2,
+          ),
+        );
+    await trial
+        .into(trial.settings)
+        .insert(
+          SettingsCompanion.insert(
+            key: 'registration_fee',
+            value: '1500',
+            updatedAt: 2,
+          ),
+        );
+    await trial.customStatement(
+      'INSERT INTO user_accounts (id, created_at, updated_at, email, role, '
+      "display_name) VALUES ('u1', 1, 2, 'owner@school.local', 'owner', 'المالك')",
+    );
+    await trial.close();
+  }
+
+  Future<List<QueryRow>> outbox() =>
+      target.customSelect('SELECT * FROM outbox ORDER BY seq').get();
+
+  test('ينقل بيانات المدرسة ويضعها كلها في طابور الإرسال', () async {
+    await seedTrial();
+    await target
+        .into(target.settings)
+        .insert(
+          SettingsCompanion.insert(
+            key: 'school_name',
+            value: 'مدرسة النور',
+            updatedAt: 5,
+          ),
+        );
+
+    final result = await TrialTransfer.run(
+      target,
+      trialDatabasePath: trialPath,
+    );
+
+    expect(result.outcome, TrialTransferOutcome.transferred);
+    // مستوى ومادة وأستاذ وتلميذ وإعداد واحد (اسم المدرسة لا يُنقل).
+    expect(result.rows, 5);
+    final student = await target.select(target.students).getSingle();
+    expect(student.firstName, 'أحمد');
+    expect(student.levelId, 'l1');
+    expect(student.parentAccountId, isNull, reason: 'حساب الوليّ محلي');
+    final teacher = await target.select(target.teachers).getSingle();
+    expect(teacher.name, 'الأستاذ كمال');
+    expect(teacher.authUserId, isNull, reason: 'حساب الأستاذ محلي');
+    final settings = {
+      for (final row in await target.select(target.settings).get())
+        row.key: row.value,
+    };
+    expect(settings['school_name'], 'مدرسة النور');
+    expect(settings['registration_fee'], '1500');
+    expect(await target.select(target.parents).get(), isEmpty);
+    expect(await target.select(target.userAccounts).get(), isEmpty);
+
+    final queued = await outbox();
+    expect(queued.length, 5);
+    final byTable = {
+      for (final row in queued) row.read<String>('target_table'): row,
+    };
+    expect(queued.map((r) => r.read<String>('target_table')).toList(), [
+      'settings',
+      'levels',
+      'subjects',
+      'teachers',
+      'students',
+    ], reason: 'الآباء قبل الأبناء');
+    final payload = jsonDecode(
+      byTable['students']!.read<String>('payload'),
+    ) as Map<String, Object?>;
+    expect(payload['id'], 's1');
+    expect(payload['parent_account_id'], isNull);
+    expect(byTable['settings']!.read<String>('row_id'), 'registration_fee');
+    expect(byTable['students']!.read<String>('row_id'), 's1');
+  });
+
+  test('لا ينقل إلى مدرسة فيها بيانات', () async {
+    await seedTrial();
+    await target
+        .into(target.rooms)
+        .insert(
+          RoomsCompanion.insert(
+            id: 'r1',
+            createdAt: 1,
+            updatedAt: 1,
+            name: 'قاعة',
+          ),
+        );
+    final result = await TrialTransfer.run(
+      target,
+      trialDatabasePath: trialPath,
+    );
+    expect(result.outcome, TrialTransferOutcome.schoolHasData);
+    expect(await target.select(target.students).get(), isEmpty);
+    expect(await outbox(), isEmpty);
+  });
+
+  test('بلا ملف تجربة: لا شيء يُنقل', () async {
+    final result = await TrialTransfer.run(
+      target,
+      trialDatabasePath: '${dir.path}/missing.sqlite',
+    );
+    expect(result.outcome, TrialTransferOutcome.nothingToTransfer);
+  });
+
+  test('تجربة بلا بيانات تُحتسب لا شيء يُنقل', () async {
+    final trial = openAppDatabase(File(trialPath));
+    await trial.close();
+    final result = await TrialTransfer.run(
+      target,
+      trialDatabasePath: trialPath,
+    );
+    expect(result.outcome, TrialTransferOutcome.nothingToTransfer);
+    expect(await outbox(), isEmpty);
+  });
+
+  test('الصف المنقول مرتين لا يتكرر (استبدال لا إضافة)', () async {
+    await seedTrial();
+    await TrialTransfer.run(target, trialDatabasePath: trialPath);
+    await target.customStatement('DELETE FROM outbox');
+    // مدرسة فيها تلميذ منقول الآن «فيها بيانات»، فلا إعادة نقل.
+    final again = await TrialTransfer.run(target, trialDatabasePath: trialPath);
+    expect(again.outcome, TrialTransferOutcome.schoolHasData);
+    expect((await target.select(target.students).get()).length, 1);
+  });
+
+  test('discard يحذف الملف ومرافقاته ويتجاوز غير الموجود', () async {
+    await seedTrial();
+    File('$trialPath-wal').writeAsStringSync('x');
+    await TrialTransfer.discard(trialPath);
+    expect(File(trialPath).existsSync(), isFalse);
+    expect(File('$trialPath-wal').existsSync(), isFalse);
+    await TrialTransfer.discard(trialPath);
+  });
+
+  group('transferTrialToSchool', () {
+    late MemoryJsonBox box;
+    late TrialStore store;
+    late _Licenses licenses;
+    var imports = 0;
+    var outcome = TrialTransferOutcome.transferred;
+
+    setUp(() async {
+      box = MemoryJsonBox();
+      store = TrialStore(MemoryJsonBox());
+      await store.start();
+      licenses = _Licenses(
+        LicenseInfo(
+          kind: LicenseKind.deposit,
+          until: DateTime.utc(2030),
+          serverNow: DateTime.utc(2026),
+        ),
+      );
+      imports = 0;
+      outcome = TrialTransferOutcome.transferred;
+    });
+
+    Future<bool> run() => transferTrialToSchool(
+      box: box,
+      store: store,
+      licenses: licenses,
+      schoolUrl: 'https://school.supabase.co',
+      importTrial: () async {
+        imports++;
+        return TrialTransferResult(outcome, 7);
+      },
+    );
+
+    test('مدرسة عربون جديدة: تُنقل البيانات وتُنهى التجربة ويُسجَّل', () async {
+      expect(await run(), isTrue);
+      expect(imports, 1);
+      expect((await store.status()).phase, TrialPhase.ended);
+      expect(box.value?['done'], isTrue);
+      expect(box.value?['rows'], 7);
+      expect(licenses.urls, ['https://school.supabase.co']);
+      // مرة واحدة: لا نقل ثانٍ ولا سؤال للدليل.
+      expect(await run(), isTrue);
+      expect(imports, 1);
+      expect(licenses.urls.length, 1);
+    });
+
+    test('مدرسة فيها بيانات: تُنهى التجربة ولا يُعاد النقل', () async {
+      outcome = TrialTransferOutcome.schoolHasData;
+      expect(await run(), isTrue);
+      expect(box.value?['outcome'], 'schoolHasData');
+      expect((await store.status()).phase, TrialPhase.ended);
+    });
+
+    test('مدرسة مدفوعة كاملة أو غير مسجَّلة: لا نقل ولا إنهاء', () async {
+      licenses.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: DateTime.utc(2026),
+      );
+      expect(await run(), isTrue);
+      licenses.info = null;
+      expect(await run(), isTrue);
+      expect(imports, 0);
+      expect(box.value, isNull);
+      expect((await store.status()).phase, TrialPhase.active);
+    });
+
+    test('جهاز بلا تجربة أو بناء بلا دليل: لا شيء', () async {
+      store = TrialStore(MemoryJsonBox());
+      expect(await run(), isTrue);
+      expect(imports, 0);
+      store = TrialStore(MemoryJsonBox());
+      await store.start();
+      licenses = _Licenses(null);
+      final noDirectory = await transferTrialToSchool(
+        box: box,
+        store: store,
+        licenses: null,
+        schoolUrl: 'https://school.supabase.co',
+        importTrial: () async => fail('لا نقل'),
+      );
+      expect(noDirectory, isTrue);
+    });
+
+    test('تعذّر سؤال الدليل يرمي ليُعاد لاحقاً ولا يُسجَّل شيء', () async {
+      licenses.failure = const DirectoryException(DirectoryFailure.offline);
+      await expectLater(run(), throwsA(isA<DirectoryException>()));
+      expect(imports, 0);
+      expect(box.value, isNull);
+      expect((await store.status()).phase, TrialPhase.active);
+    });
+  });
+}
+
+class _Licenses implements LicenseService {
+  _Licenses(this.info);
+
+  LicenseInfo? info;
+  Object? failure;
+  final List<String> urls = [];
+
+  @override
+  Future<LicenseInfo?> fetch(String schoolUrl) async {
+    urls.add(schoolUrl);
+    final failure = this.failure;
+    if (failure != null) throw failure;
+    return info;
+  }
+}

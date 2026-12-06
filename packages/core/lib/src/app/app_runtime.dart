@@ -378,6 +378,12 @@ class AppRuntime {
     return FileJsonBox(File(p.join(dir.path, '$name.json')));
   }
 
+  /// مسار قاعدة «تجريب البرنامج» المحلية (ما قبل ربط الجهاز بمدرسة)، أو `null` في المتصفح (لا ملفات).
+  static Future<String?> trialDatabasePath(AppIdentity app) async {
+    if (kIsWeb) return null;
+    return (await _databaseFile(app, const AppConfig())).path;
+  }
+
   /// بادئة ملفات المدرسة المحلية: اسم التطبيق، ومعه مفتاح المدرسة حين يُربط
   /// بخادم، فلا تختلط بيانات مدرستين على جهاز واحد (مزامنة قاعدة مدرسة بخادم
   /// أخرى كارثة). الوضع المحلي للتجربة يبقى باسمه القديم.
