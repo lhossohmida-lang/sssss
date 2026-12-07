@@ -1,0 +1,273 @@
+import 'dart:convert';
+
+import 'package:admin/developer/developer_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:school_core/school_core.dart';
+import 'package:school_ui/school_ui.dart';
+
+const _school = 'https://bbbbbbbbbbbbbbbbbbbb.supabase.co';
+
+/// دليل مزيَّف: يتحقق من كلمة السر ويحفظ المدفوعات والطلبات.
+class _Directory {
+  final calls = <String, Map<String, Object?>>{};
+  final List<Map<String, Object?>> payments = [];
+  String state = 'deposit';
+  String? until = '2026-11-30T10:00:00Z';
+  bool recoveryPending = true;
+  final devices = <String>[];
+
+  Map<String, Object?> school() => {
+    'slug': 'athena',
+    'name': 'أكاديمية أثينة',
+    'url': _school,
+    'key': 'sb_publishable_school',
+    'license_state': state,
+    'license_until': until,
+    'paid': payments.fold<int>(0, (s, p) => s + (p['amount']! as int)),
+    'payments': payments,
+  };
+
+  http.Response reply(http.Request request) {
+    final name = request.url.pathSegments.last;
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    calls[name] = body;
+    if (name == 'complete_password_recovery') {
+      return _json({
+        'ok': true,
+        'name': 'أحمد بن علي',
+        'email': 'n-rt1@name.school.local',
+        'role': 'teacher',
+        'phone': '0661234567',
+      });
+    }
+    if (body['p_key'] != 'developer-secret') return _json({'error': 'denied'});
+    switch (name) {
+      case 'dev_overview':
+        return _json({
+          'now': '2026-12-07T10:00:00Z',
+          'schools': [school()],
+          'recoveries': [
+            if (recoveryPending)
+              {
+                'id': 'r1',
+                'request_id': '11111111-2222-3333-4444-555555555555',
+                'token': 't' * 64,
+                'name': 'أحمد بن علي',
+                'role': 'teacher',
+                'phone': '0661234567',
+                'created_at': '2026-12-07T09:00:00Z',
+                'school_name': 'أكاديمية أثينة',
+                'school_url': _school,
+                'school_key': 'sb_publishable_school',
+              },
+          ],
+        });
+      case 'dev_record_payment':
+        final kind = body['p_kind']! as String;
+        payments.add({
+          'id': 'p${payments.length + 1}',
+          'amount': body['p_amount'],
+          'kind': kind,
+          'note': body['p_note'],
+          'paid_at': '2026-12-07T10:00:00Z',
+        });
+        if (kind == 'deposit') until = '2027-01-07T10:00:00Z';
+        if (kind == 'remainder') {
+          state = 'perpetual';
+          until = null;
+        }
+        return _json({'ok': true, 'school': school()});
+      case 'dev_resolve_recovery':
+        recoveryPending = false;
+        return _json({'ok': true});
+      case 'dev_register_device':
+        devices.add(body['p_installation']! as String);
+        return _json({'ok': true});
+    }
+    return _json({'error': 'invalid'});
+  }
+}
+
+http.Response _json(Object? body) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+Future<(_Directory, MemoryDeveloperKeyStore, List<Uri>)> _open(
+  WidgetTester tester, {
+  String? saved,
+  String? deviceId = 'fid-developer-phone-1',
+}) async {
+  tester.view.physicalSize = const Size(1000, 1800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final directory = _Directory();
+  final store = MemoryDeveloperKeyStore(saved);
+  final opened = <Uri>[];
+  final console = DeveloperConsole(
+    const DirectoryConfig(
+      url: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co',
+      key: 'sb_publishable_directory',
+    ),
+    client: MockClient((request) async => directory.reply(request)),
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        developerConsoleProvider.overrideWithValue(console),
+        developerKeyStoreProvider.overrideWithValue(store),
+        developerUrlOpenerProvider.overrideWithValue((uri) async {
+          opened.add(uri);
+          return true;
+        }),
+        developerDeviceIdProvider.overrideWithValue(() async => deviceId),
+      ],
+      child: const ClayApp(app: AppIdentity.admin, home: DeveloperScreen()),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (directory, store, opened);
+}
+
+Future<void> _type(WidgetTester tester, String label, String value) =>
+    tester.enterText(
+      find.descendant(
+        of: find.widgetWithText(ClayTextField, label),
+        matching: find.byType(TextField),
+      ),
+      value,
+    );
+
+void main() {
+  testWidgets('كلمة سر خاطئة تُرفض، والصحيحة تُحفظ وتعرض المدارس', (
+    tester,
+  ) async {
+    final (_, store, _) = await _open(tester);
+    await _type(tester, 'كلمة سر المطوّر', 'wrong');
+    await tester.tap(find.text('دخول'));
+    await tester.pumpAndSettle();
+    expect(find.text(DeveloperFailure.denied.message), findsOneWidget);
+    expect(store.value, isNull);
+
+    await _type(tester, 'كلمة سر المطوّر', 'developer-secret');
+    await tester.tap(find.text('دخول'));
+    await tester.pumpAndSettle();
+    expect(store.value, 'developer-secret');
+    // طلب استعادة معلَّق: يُفتح تبويبه أولاً.
+    expect(find.text('كلمات السر (1)'), findsOneWidget);
+    await tester.tap(find.text('المدارس (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('أكاديمية أثينة'), findsOneWidget);
+    expect(find.text('متوقفة منذ 2026/11/30'), findsOneWidget);
+  });
+
+  testWidgets('العربون يعطي شهراً، والباقي يجعل البرنامج نهائياً', (
+    tester,
+  ) async {
+    final (directory, _, _) = await _open(tester, saved: 'developer-secret');
+    await tester.tap(find.text('المدارس (1)'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تسجيل العربون (شهر)'));
+    await tester.pumpAndSettle();
+    expect(find.text('${LicenseTerms.deposit}'), findsOneWidget);
+    await tester.tap(find.text('تسجيل'));
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_record_payment'], {
+      'p_key': 'developer-secret',
+      'p_slug': 'athena',
+      'p_amount': LicenseTerms.deposit,
+      'p_kind': 'deposit',
+      'p_note': null,
+    });
+    expect(find.text('حتى 2027/1/7'), findsOneWidget);
+
+    await tester.tap(find.text('تسجيل الباقي (نهائي)'));
+    await tester.pumpAndSettle();
+    // المقترح: ما بقي من السعر.
+    expect(find.text('${LicenseTerms.remainder}'), findsOneWidget);
+    await tester.tap(find.text('تسجيل'));
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_record_payment']!['p_kind'], 'remainder');
+    expect(find.text('نهائي'), findsOneWidget);
+    expect(find.text('تسجيل العربون (شهر)'), findsNothing);
+    expect(
+      find.text(
+        'دفعت ${Money.format(LicenseTerms.price)} من '
+        '${Money.format(LicenseTerms.price)}',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('طلب استعادة: كلمة سر مؤقتة تُرسل عبر واتساب ويُغلق الطلب', (
+    tester,
+  ) async {
+    final (directory, _, opened) = await _open(
+      tester,
+      saved: 'developer-secret',
+    );
+    expect(find.text('أحمد بن علي'), findsOneWidget);
+    expect(find.text('أستاذ · أكاديمية أثينة'), findsOneWidget);
+    await tester.tap(find.text('إنشاء كلمة سر مؤقتة'));
+    await tester.pumpAndSettle();
+
+    final school = directory.calls['complete_password_recovery']!;
+    expect(school['p_token'], 't' * 64);
+    final password = school['p_password']! as String;
+    expect(password.length, greaterThanOrEqualTo(8));
+    expect(directory.calls['dev_resolve_recovery']!['p_status'], 'done');
+    expect(find.text(password), findsOneWidget);
+    expect(find.text('الدخول: أحمد بن علي'), findsOneWidget);
+
+    await tester.tap(find.text('إرسال عبر واتساب'));
+    await tester.pumpAndSettle();
+    expect(opened.single.path, '/213661234567');
+    expect(opened.single.queryParameters['text'], contains(password));
+
+    await tester.tap(find.text('تم'));
+    await tester.pumpAndSettle();
+    expect(find.text('كلمات السر (0)'), findsOneWidget);
+    expect(find.text('لا طلبات استعادة كلمة سر الآن.'), findsOneWidget);
+  });
+
+  testWidgets('تسجيل الجهاز للإشعارات، والخروج ينسى كلمة السر', (tester) async {
+    final (directory, store, _) = await _open(
+      tester,
+      saved: 'developer-secret',
+    );
+    await tester.tap(find.byTooltip('إشعارات هذا الجهاز'));
+    await tester.pumpAndSettle();
+    expect(directory.devices, ['fid-developer-phone-1']);
+
+    await tester.tap(find.byTooltip('خروج المطوّر'));
+    await tester.pumpAndSettle();
+    expect(store.value, isNull);
+    expect(find.text('كلمة سر المطوّر'), findsOneWidget);
+  });
+
+  testWidgets('كلمة سر محفوظة لم تعد صحيحة تُنسى', (tester) async {
+    final (_, store, _) = await _open(tester, saved: 'old-secret');
+    expect(store.value, isNull);
+    expect(find.text(DeveloperFailure.denied.message), findsOneWidget);
+  });
+
+  testWidgets('دون إشعارات على الجهاز يُخبر المطوّر ولا يسجّل شيئاً', (
+    tester,
+  ) async {
+    final (directory, _, _) = await _open(
+      tester,
+      saved: 'developer-secret',
+      deviceId: null,
+    );
+    await tester.tap(find.byTooltip('إشعارات هذا الجهاز'));
+    await tester.pumpAndSettle();
+    expect(directory.devices, isEmpty);
+    expect(find.textContaining('الإشعارات غير متاحة'), findsOneWidget);
+  });
+}

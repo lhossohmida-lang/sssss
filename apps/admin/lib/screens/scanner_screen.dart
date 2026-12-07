@@ -45,11 +45,15 @@ Color scanToneColor(ClayPalette p, ClayTone tone) => switch (tone) {
 class ScannerScreen extends ConsumerStatefulWidget {
   const ScannerScreen({
     this.indexRefreshAfter = const Duration(seconds: 10),
+    this.openPhoneScanner = false,
     super.key,
   });
 
   /// أقل مدة بين تحديثين لفهرس الرموز عند ظهور رمز مجهول.
   final Duration indexRefreshAfter;
+
+  /// يُفتح ماسح الهاتف الأصلي فور فتح الشاشة (زر «ماسح الهاتف» في اللوحة) حيث يوجد.
+  final bool openPhoneScanner;
 
   @override
   ConsumerState<ScannerScreen> createState() => _ScannerScreenState();
@@ -83,6 +87,11 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
 
   Future<void> _start() async {
     await _loadIndex();
+    if (widget.openPhoneScanner && _system.available) {
+      if (mounted) setState(() => _ready = true);
+      await _useSystemScanner();
+      return;
+    }
     await _startCamera();
   }
 
@@ -217,6 +226,14 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
         title: 'الماسح',
         showBack: true,
         actions: [
+          if (_system.available)
+            IconButton(
+              tooltip: 'ماسح الهاتف',
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              onPressed: _systemOpen
+                  ? null
+                  : () => unawaited(_useSystemScanner()),
+            ),
           IconButton(
             tooltip: 'بحث بالاسم أو كتابة الرمز',
             icon: const Icon(ClayIcons.search),

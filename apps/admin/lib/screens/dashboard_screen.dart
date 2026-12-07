@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'system_scanner.dart';
+
 /// بطاقة رقم في لوحة التحكم.
 class _Kpi {
   const _Kpi({
@@ -60,7 +62,14 @@ class DashboardScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('أهلاً ${session.displayName}', style: text.headlineSmall),
+          // ضغطة مطوّلة على الترحيب تفتح واجهة المطوّر (بكلمة سره).
+          GestureDetector(
+            onLongPress: () => context.push('/developer'),
+            child: Text(
+              'أهلاً ${session.displayName}',
+              style: text.headlineSmall,
+            ),
+          ),
           Text(
             [
               if (school.isNotEmpty) school,
@@ -90,6 +99,14 @@ class DashboardScreen extends ConsumerWidget {
         ),
       if (use(PermissionModule.scanner, PermissionAction.use))
         const _Quick(icon: ClayIcons.scan, label: 'الماسح', path: '/scanner'),
+      // ماسح الباركود الأصلي في الهاتف (Android): يقرّب وحده ويقرأ الرموز الصغيرة.
+      if (use(PermissionModule.scanner, PermissionAction.use) &&
+          ref.watch(systemBarcodeScannerProvider).available)
+        const _Quick(
+          icon: Icons.qr_code_scanner_rounded,
+          label: 'ماسح الهاتف',
+          path: '/scanner?phone=1',
+        ),
       if (can(PermissionModule.attendance))
         const _Quick(
           icon: ClayIcons.attendance,

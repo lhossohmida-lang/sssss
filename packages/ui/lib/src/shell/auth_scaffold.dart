@@ -20,10 +20,19 @@ class AuthScaffold extends StatelessWidget {
   final String? subtitle;
   final List<Widget> children;
 
+  /// يفتح واجهة المطوّر بضغطة مطوّلة على اسم التطبيق (يضبطه تطبيق الإدارة في `main`).
+  static void Function(BuildContext context)? developerEntry;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
+    final entry = developerEntry;
+    final name = Text(
+      app.displayName,
+      textAlign: TextAlign.center,
+      style: text.bodyMedium!.copyWith(color: p.accent),
+    );
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -38,11 +47,13 @@ class AuthScaffold extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      app.displayName,
-                      textAlign: TextAlign.center,
-                      style: text.bodyMedium!.copyWith(color: p.accent),
-                    ),
+                    if (entry == null)
+                      name
+                    else
+                      GestureDetector(
+                        onLongPress: () => entry(context),
+                        child: name,
+                      ),
                     const SizedBox(height: ClaySpacing.xs),
                     Semantics(
                       header: true,

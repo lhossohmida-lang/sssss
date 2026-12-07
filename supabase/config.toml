@@ -21,3 +21,8 @@ verify_jwt = true
 # تستدعيها قاعدة البيانات (pg_net) لا مستخدم بجلسة، وتتحقق بنفسها من سرّ مشترك في الترويسة.
 [functions.send-push]
 verify_jwt = false
+
+# إشعار المطوّر بطلبات استعادة كلمة السر: يُنشر في مشروع دليل المدارس وحده (directory-deploy)، وتستدعيه
+# قاعدة الدليل (pg_net) بسرّ مشترك لا مستخدم بجلسة.
+[functions.notify-developer]
+verify_jwt = false

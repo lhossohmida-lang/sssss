@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""يضبط في دليل المدارس ما تحتاجه واجهة المطوّر وإشعارات استعادة كلمة السر.
+
+الاستعمال (مسار directory-deploy بعد تطبيق ترحيلات الدليل):
+  python3 tool/directory_developer.py ref         # يصدّر DIRECTORY_REF (معرّف مشروع الدليل) إلى GITHUB_ENV
+  python3 tool/directory_developer.py configure   # كلمة سر المطوّر، وأسرار دالة notify-developer، وربط قاعدة الدليل بها
+
+configure:
+- DEVELOPER_PASSWORD (سرّ في GitHub يضعه المطوّر بنفسه، 10 أحرف على الأقل): تُخزَّن بصمته (sha256 بملح) في الدليل، فتفتح
+  واجهة المطوّر في تطبيق الإدارة. دونه تبقى كلمة السر السابقة (أو تبقى الواجهة مقفلة إن لم تُضبط قط).
+- FIREBASE_SERVICE_ACCOUNT (سرّ المستودع نفسه الذي تستعمله الإشعارات): يوضع مع سرّ مشترك جديد NOTIFY_SECRET في أسرار
+  دالة notify-developer في مشروع الدليل، ويُكتب عنوانها والسرّ نفسه في قاعدة الدليل (app.set_notify_config) فيستدعيها مشغِّل
+  الطلبات الجديدة. دونه تصل الطلبات إلى الواجهة دون إشعار.
+
+لا يُطبع أي سرّ: الرسائل فيها الأسباب فقط.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets as randomness
+import sys
+import time
+from typing import Any, Callable, Optional
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import directory_setup as ds  # noqa: E402
+import supabase_bootstrap as sb  # noqa: E402
+
+TITLE = "directory-developer"
+FUNCTION = "notify-developer"
+MIN_PASSWORD = 10
+
+
+def literal(value: str) -> str:
+    """نصّ SQL بعلامات دولار بوسم عشوائي لا يظهر في القيمة، فلا تكسرها أي علامة فيها."""
+    while True:
+        tag = "v" + randomness.token_hex(6)
+        if f"${tag}$" not in value:
+            return f"${tag}${value}${tag}$"
+
+
+def find_ref(api: "ds.Management") -> str:
+    found = api.find(ds.NAME)
+    if found is None:
+        raise sb.ApiError("لا مشروع باسم directory يصل إليه الرمز: شغّل directory-deploy أولاً")
+    ref = str(found.get("ref", ""))
+    if not re.fullmatch(r"[a-z]{20}", ref):
+        raise sb.ApiError("معرّف مشروع الدليل غير صالح")
+    return ref
+
+
+def compact_account(raw: str) -> Optional[str]:
+    try:
+        account = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(account, dict) or not all(
+        isinstance(account.get(k), str) and account[k] for k in ("client_email", "private_key", "project_id")
+    ):
+        return None
+    return json.dumps(account, separators=(",", ":"))
+
+
+def set_secrets(api: "ds.Management", ref: str, values: dict[str, str]) -> None:
+    status, payload = api.request(
+        "POST",
+        f"/v1/projects/{ref}/secrets",
+        [{"name": k, "value": v} for k, v in values.items()],
+    )
+    if status not in (200, 201, 204):
+        raise sb.ApiError(f"تعذّر ضبط أسرار دالة {FUNCTION} في الدليل ({status}) {sb.reason(payload)}", status)
+
+
+def configure(
+    environ: dict[str, str],
+    *,
+    api: Optional["ds.Management"] = None,
+    sleep: Callable[[float], None] = time.sleep,
+    poll: float = 5.0,
+) -> list[tuple[str, str]]:
+    config = sb.Config.from_env(environ)
+    if not config.token:
+        raise sb.ApiError("SUPABASE_ACCESS_TOKEN ناقص في Environment المدرسة")
+    api = api or ds.Management(config)
+    ref = find_ref(api)
+    notes: list[tuple[str, str]] = []
+
+    password = environ.get("DEVELOPER_PASSWORD", "")
+    if not password:
+        notes.append((
+            "warning",
+            "لا سرّ DEVELOPER_PASSWORD في GitHub: تبقى كلمة سر المطوّر كما كانت (أو الواجهة مقفلة). أنشئه ثم أعد التشغيل",
+        ))
+    elif len(password) < MIN_PASSWORD:
+        notes.append(("warning", f"DEVELOPER_PASSWORD أقصر من {MIN_PASSWORD} أحرف فلم يُضبط: اختر كلمة أطول"))
+    else:
+        api.run_sql(ref, f"select app.set_developer_password({literal(password)});", sleep, poll)
+        notes.append(("notice", "ضُبطت كلمة سر المطوّر في الدليل (تُحفظ بصمتها فقط)"))
+
+    raw = environ.get("FIREBASE_SERVICE_ACCOUNT", "")
+    account = compact_account(raw) if raw else None
+    if not raw:
+        notes.append((
+            "warning",
+            "لا FIREBASE_SERVICE_ACCOUNT: تصل طلبات استعادة كلمة السر إلى واجهة المطوّر دون إشعار على الهاتف",
+        ))
+    elif account is None:
+        notes.append(("warning", "FIREBASE_SERVICE_ACCOUNT ليس حساب خدمة صالحاً: لا إشعارات للمطوّر"))
+    else:
+        secret = randomness.token_hex(32)
+        set_secrets(api, ref, {"FIREBASE_SERVICE_ACCOUNT": account, "NOTIFY_SECRET": secret})
+        url = f"{ds.project_url(ref)}/functions/v1/{FUNCTION}"
+        api.run_sql(ref, f"select app.set_notify_config({literal(url)}, {literal(secret)});", sleep, poll)
+        notes.append(("notice", "ضُبطت إشعارات المطوّر: كل طلب استعادة جديد يصل إلى أجهزته المسجّلة"))
+    return notes
+
+
+def export_ref(environ: dict[str, str], api: Optional["ds.Management"] = None) -> str:
+    config = sb.Config.from_env(environ)
+    if not config.token:
+        raise sb.ApiError("SUPABASE_ACCESS_TOKEN ناقص في Environment المدرسة")
+    ref = find_ref(api or ds.Management(config))
+    path = environ.get("GITHUB_ENV")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"DIRECTORY_REF={ref}\n")
+    return ref
+
+
+def main(argv: list[str], environ: Optional[dict[str, str]] = None, api: Optional[Any] = None) -> int:
+    environ = dict(os.environ) if environ is None else environ
+    if len(argv) != 2 or argv[1] not in ("ref", "configure"):
+        print("الاستعمال: directory_developer.py ref|configure", file=sys.stderr)
+        return 2
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        if argv[1] == "ref":
+            ref = export_ref(environ, api)
+            print(f"::notice title={TITLE}::مشروع الدليل {ref}")
+            return 0
+        notes = configure(environ, api=api)
+    except sb.ApiError as error:
+        print(f"::error title={TITLE}::{sb.escape(str(error))}")
+        return 1
+    for level, text in notes:
+        print(f"::{level} title={TITLE}::{sb.escape(text)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

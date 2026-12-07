@@ -1,6 +1,8 @@
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'developer/developer_screen.dart';
+
 import 'screens/activities_screen.dart';
 import 'screens/attendance_screens.dart';
 import 'screens/audit_log_screen.dart';
@@ -81,6 +83,14 @@ final List<AppTab> adminTabs = [
 
 /// صفحات بملء الشاشة خارج التبويبات؛ كل مهمة لاحقة تضيف صفحتها هنا.
 final List<AppPage> adminPages = [
+  // واجهة المطوّر: محمية بكلمة سره في الدليل لا بصلاحيات المدرسة. يفتحها إشعار طلب
+  // استعادة كلمة سر، أو ضغطة مطوّلة على الترحيب في اللوحة أو على اسم التطبيق عند الدخول.
+  // داخل التطبيق لمن يملك الإعدادات (المطوّر يدخل مدرسته مالكاً)؛ ومن شاشة الدخول تُفتح دون جلسة.
+  AppPage(
+    path: '/developer',
+    requires: PermissionModule.settings,
+    builder: (context, state) => const DeveloperScreen(),
+  ),
   AppPage(
     path: '/join-requests',
     requires: PermissionModule.requests,
@@ -282,7 +292,10 @@ final List<AppPage> adminPages = [
     path: '/scanner',
     requires: PermissionModule.scanner,
     action: PermissionAction.use,
-    builder: (context, state) => const ScannerScreen(),
+    // `?phone=1` يفتح ماسح الهاتف الأصلي مباشرة (زر «ماسح الهاتف» في اللوحة).
+    builder: (context, state) => ScannerScreen(
+      openPhoneScanner: state.uri.queryParameters['phone'] == '1',
+    ),
   ),
   AppPage(
     path: '/waiting',

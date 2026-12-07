@@ -285,8 +285,40 @@ class PushNotificationCoordinator {
   }
 }
 
+/// معرّف تثبيت Firebase لهذا الجهاز (لتسجيل جهاز المطوّر في دليل المدارس)، أو
+/// `null` حين لا تتوفر الإشعارات (غير Android، أو بناء دون Firebase، أو رفض الإذن).
+Future<String?> currentPushInstallationId({
+  PushMessagingClient? messaging,
+  bool enabled = firebasePushEnabled,
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  var client = messaging;
+  if (client == null) {
+    if (!enabled || kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return null;
+    }
+    try {
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+      client = FirebasePushMessagingClient(FirebaseMessaging.instance);
+    } on Exception {
+      return null;
+    }
+  }
+  try {
+    if (!await client.requestPermission()) return null;
+    final next = client.registrations.first.timeout(timeout);
+    await client.register();
+    final id = await next;
+    return id.length < 10 || id.length > 256 ? null : id;
+  } on Exception {
+    return null;
+  }
+}
+
 /// Accept only known in-app destinations; never route to an arbitrary payload.
 String? notificationDestination(Map<String, String> data) {
+  // طلب استعادة كلمة سر وصل المطوّر (تطبيق الإدارة وحده يعرّف الصفحة).
+  if (data['type'] == 'developer_recovery') return '/developer';
   if (data['type'] == 'chat') {
     final roomId = data['room_id']?.trim();
     if (roomId == null || roomId.isEmpty) return null;

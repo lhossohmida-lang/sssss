@@ -230,4 +230,20 @@ void main() {
     await denied.dispose();
     await messaging.close();
   });
+
+  test('developer device: installation id for the directory', () async {
+    expect(
+      notificationDestination({'type': 'developer_recovery'}),
+      '/developer',
+    );
+    final messaging = _FakePushMessaging();
+    expect(
+      await currentPushInstallationId(messaging: messaging),
+      'fid-initial-1234567890123456',
+    );
+    messaging.permissionGranted = false;
+    expect(await currentPushInstallationId(messaging: messaging), isNull);
+    expect(await currentPushInstallationId(enabled: false), isNull);
+    await messaging.close();
+  });
 }

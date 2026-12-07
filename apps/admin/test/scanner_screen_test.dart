@@ -135,6 +135,7 @@ openScanner(
   Duration indexRefresh = const Duration(seconds: 10),
   SystemBarcodeScanner? system,
   List<FakeQrSource>? cameras,
+  bool openPhone = false,
 }) async {
   final source = camera ? FakeQrSource(requiresPreview: true) : null;
   final feedback = RecordingScanFeedback();
@@ -148,8 +149,10 @@ openScanner(
         path: '/scanner',
         requires: PermissionModule.scanner,
         action: PermissionAction.use,
-        builder: (context, state) =>
-            ScannerScreen(indexRefreshAfter: indexRefresh),
+        builder: (context, state) => ScannerScreen(
+          indexRefreshAfter: indexRefresh,
+          openPhoneScanner: openPhone,
+        ),
       ),
     ],
     qrCamera: source == null
@@ -328,6 +331,30 @@ void main() {
     expect(find.text('سمير بن علي'), findsWidgets);
     expect(find.text('دخول الأستاذ'), findsWidgets);
     expect(env.fb.events, ['success', 'success']);
+  });
+
+  appTest('زر «ماسح الهاتف»: يُفتح الماسح الأصلي مباشرة دون الكاميرا', (
+    tester,
+  ) async {
+    final system = _FakeSystemScanner(['S-SAMIR00001']);
+    final cameras = <FakeQrSource>[];
+    final env = await openScanner(
+      tester,
+      system: system,
+      cameras: cameras,
+      openPhone: true,
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await tester.pumpAndSettle();
+    // فُتح الماسح الأصلي أولاً (رمز ثم إغلاق)، ثم عادت كاميرا التطبيق.
+    expect(system.opened, 2);
+    expect(cameras, hasLength(1));
+    expect(find.text('سمير بن علي'), findsWidgets);
+    expect(env.fb.events, ['success']);
+    // وزر في شريط العنوان يعيد فتحه.
+    expect(find.byTooltip('ماسح الهاتف'), findsOneWidget);
   });
 
   appTest('من لا يملك صلاحية الماسح لا يرى القسم', (tester) async {

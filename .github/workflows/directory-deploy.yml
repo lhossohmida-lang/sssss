@@ -60,3 +60,43 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
           OWNER_PHONE: ${{ vars.OWNER_PHONE || secrets.OWNER_PHONE }}
         run: python3 tool/directory_register.py register
+
+      # واجهة المطوّر وإشعارات استعادة كلمة السر: تُنشر دالة notify-developer في مشروع الدليل وحده، ثم تُضبط كلمة سر
+      # المطوّر (سرّ DEVELOPER_PASSWORD في GitHub يضعه المطوّر بنفسه) وأسرار الدالة (حساب خدمة Firebase وسرّ مشترك جديد
+      # في كل تشغيل) وربط قاعدة الدليل بها. دون السرّين تكتفي الخطوة بتحذير. لا يُطبع أي سرّ.
+      - name: Install the Supabase CLI
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 3 "https://github.com/supabase/cli/releases/latest/download/supabase_linux_amd64.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin" supabase
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "::notice title=supabase-cli::$("$HOME/.local/bin/supabase" --version)"
+
+      - name: Find the directory project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 tool/directory_developer.py ref
+
+      - name: Deploy the developer notification function to the directory
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MASK_ENV: SUPABASE_ACCESS_TOKEN
+        run: |
+          set +e
+          supabase functions deploy notify-developer --remote="$DIRECTORY_REF" --yes > directory-functions.log 2>&1
+          status=$?
+          cat directory-functions.log
+          if [ "$status" != "0" ]; then
+            python3 tool/ci_error.py directory-functions directory-functions.log 40
+          fi
+          exit "$status"
+
+      - name: Set the developer password and notifications
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DEVELOPER_PASSWORD: ${{ secrets.DEVELOPER_PASSWORD }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: python3 tool/directory_developer.py configure

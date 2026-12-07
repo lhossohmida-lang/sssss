@@ -4,6 +4,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'admin_tabs.dart';
+import 'developer/developer_screen.dart';
 import 'screens/drive_screen.dart';
 import 'screens/global_scan_host.dart';
 import 'screens/sms_auto_sender.dart';
@@ -11,6 +12,8 @@ import 'trial_device.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // ضغطة مطوّلة على اسم التطبيق في شاشة الدخول تفتح واجهة المطوّر (بكلمة سره).
+  AuthScaffold.developerEntry = openDeveloperScreen;
   runApp(
     SchoolBootstrap(
       app: AppIdentity.admin,

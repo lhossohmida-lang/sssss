@@ -14,6 +14,7 @@ import '../theme/clay_tokens.dart';
 import 'auth_scaffold.dart';
 import 'catalog_screens.dart';
 import 'device_reset.dart';
+import 'password_recovery_dialog.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
 
@@ -250,6 +251,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           loading: _busy,
           onPressed: () => _submit(setup: setup),
         ),
+        if (!setup && !runtime.isLocalMode && runtime.config.isConfigured)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => showPasswordRecoveryDialog(
+                      context,
+                      schoolUrl: runtime.config.supabaseUrl,
+                      schoolKey: runtime.config.supabaseAnonKey,
+                    ),
+              child: const Text('نسيت كلمة السر؟'),
+            ),
+          ),
         if (!setup &&
             widget.app == AppIdentity.student &&
             ref.watch(visitorAvailableProvider)) ...[
