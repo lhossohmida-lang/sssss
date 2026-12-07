@@ -15,6 +15,12 @@ final teacherAccountProvider = FutureProvider.autoDispose
           ref.watch(payoutServiceProvider).teacherAccount(groupId),
     );
 
+/// مال الفوج في دورة: ما دفعه التلاميذ، وحق الأستاذ منه، وما يبقى للمدير (كما في ورقة الفوج).
+final groupMoneyProvider = FutureProvider.autoDispose
+    .family<GroupMoney, (String, int)>(
+      (ref, key) => ref.watch(payoutServiceProvider).groupMoney(key.$1, key.$2),
+    );
+
 /// «دفع الأستاذ» تحت مال الفوج (R12؛ كان «طباعة ورقة الفوج»): يعرض ما يحسبه التطبيق مستحقاً للأستاذ
 /// عن هذا الفوج، ويُختار كم يُدفع الآن، ويُسجَّل الدفع بوصل يُعاين ثم يُطبع (R13)، والباقي يبقى مستحقاً.
 /// وورقة الفوج للطباعة رابط داخل النافذة.
@@ -126,6 +132,9 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
     final text = Theme.of(context).textTheme;
     final item = ref.watch(groupItemProvider(_groupId));
     final account = ref.watch(teacherAccountProvider(_groupId));
+    final money = ref.watch(
+      groupMoneyProvider((_groupId, widget.grid.cycleNumber)),
+    );
     // A payment inserts teacher_payments and may update an existing payout row.
     // The server therefore requires both add and edit, matching the UI gate.
     final canPay =
@@ -189,6 +198,28 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                     'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
+                  if (money case AsyncData(value: final m)) ...[
+                    const SizedBox(height: ClaySpacing.md),
+                    Text(
+                      'الدورة ${widget.grid.cycleNumber} (كما في ورقة الفوج)',
+                      style: text.titleSmall,
+                    ),
+                    Text(
+                      'دفع التلاميذ: ${Money.format(m.paid)}',
+                      key: const ValueKey('group-students-paid'),
+                      style: text.bodyMedium,
+                    ),
+                    Text(
+                      'يأخذ الأستاذ: ${Money.format(m.teacher)}',
+                      key: const ValueKey('group-teacher-share'),
+                      style: text.bodyMedium,
+                    ),
+                    Text(
+                      'أخذه المدير: ${Money.format(m.admin)}',
+                      key: const ValueKey('group-admin-share'),
+                      style: text.bodyMedium,
+                    ),
+                  ],
                   if (canPay && a.remaining > 0) ...[
                     const SizedBox(height: ClaySpacing.md),
                     ClayTextField(

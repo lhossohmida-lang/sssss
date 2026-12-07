@@ -26,6 +26,9 @@
 <body>
   <div id="splash"><img src="icons/Icon-192.png" alt=""><div>وليّ التلميذ</div></div>
   <script>
+    // معاينة PDF (الأوراق والوصولات): نسخة pdf.js «legacy» تعمل على Safari في iPhone؛ النسخة الحديثة
+    // التي تطلبها مكتبة الطباعة افتراضياً قد لا تُحمَّل فيه فتبقى المعاينة تدور بلا نهاية.
+    window.dartPdfJsBaseUrl = 'https://unpkg.com/pdfjs-dist@6.2.108/legacy/build/';
     // التثبيت بضغطة (Chrome وEdge): يُحفظ عرض المتصفح ليستعمله زر «تثبيت» في التطبيق.
     window.addEventListener('beforeinstallprompt', function (event) {
       event.preventDefault();
