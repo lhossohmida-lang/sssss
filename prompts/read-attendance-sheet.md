@@ -15,7 +15,8 @@
 
 1) الاستدعاء (askOnce وreadSheet)
 - ضع البرومت الجديد (أسفل هذا النص، بين ===بداية البرومت=== و===نهاية البرومت===) في رسالة system كما هو، والصورة في رسالة user مع سطر واحد: «اقرأ هذه الورقة».
-- أضف response_format: {"type":"json_object"} وreasoning: {"effort":"low"}، وارفع max_tokens إلى 8000.
+- أضف response_format: {"type":"json_object"}، وارفع max_tokens إلى 8000. لتقليل «التفكير»: reasoning: {"effort":"low"} على OpenRouter فقط، وreasoning_effort: "low" لغيره (واجهة Google المتوافقة مع OpenAI ترفض الحقول التي لا تعرفها).
+- مفتاح خاص لقراءة الأوراق: إن وُجد LLM_VISION_API_KEY وLLM_VISION_BASE_URL فاستعملهما، وإلا LLM_API_KEY وLLM_BASE_URL كما الآن. مرّرهما في directory-deploy.yml (السرّ من secrets والعنوان من vars أو secrets) وفي tool/directory_developer.py إلى أسرار الدالة، ولا تطبعهما. هكذا تُقرأ الأوراق بمفتاح Gemini من Google AI Studio (العنوان https://generativelanguage.googleapis.com/v1beta/openai والنموذج مثلاً gemini-2.5-flash) ويبقى المساعد على OpenRouter. حدّث preflight.py فلا يحذّر من مفتاح Google في هذا السرّ.
 - اجعل مهلة النموذج الواحد 45 ثانية بدل 90: مهلة التطبيق 150 ثانية، وقد يُجرَّب نموذجان متتاليان.
 - سجّل في console.error سبب الفشل الدقيق (empty_content أو bad_json أو no_students) واسم النموذج، دون أي محتوى من الورقة.
 - إن احتوى الرد أرقام المثال (0600000001 إلى 0600000005) أو أحد أسمائه فاعتبره model_bad_response وجرّب النموذج التالي.
