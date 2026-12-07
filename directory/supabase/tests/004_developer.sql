@@ -85,7 +85,9 @@ begin
   perform test.expect(jsonb_array_length(paid -> 'school' -> 'payments') = 4, 'أربع دفعات');
 
   -- حذف دفعة خاطئة، وضبط الترخيص يدوياً، ومدخلات غير صالحة.
-  payment := (paid -> 'school' -> 'payments' -> 0 ->> 'id')::uuid;
+  perform test.expect((paid -> 'school' -> 'payments' -> 0 ->> 'amount')::int = 1000, 'الأحدث أولاً');
+  select (p.value ->> 'id')::uuid into payment from jsonb_array_elements(paid -> 'school' -> 'payments') p
+   where (p.value ->> 'amount')::int = 1000;
   set local role anon;
   paid := public.dev_delete_payment('dev-password-123', payment);
   school := public.dev_set_license('dev-password-123', 'devtest', 'deposit', now() - interval '1 minute');

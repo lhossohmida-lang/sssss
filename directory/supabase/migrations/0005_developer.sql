@@ -27,7 +27,8 @@ create table if not exists public.school_payments (
   amount integer not null check (amount > 0 and amount <= 100000000),
   kind text not null check (kind in ('deposit', 'remainder', 'other')),
   note text check (note is null or char_length(note) <= 200),
-  paid_at timestamptz not null default now()
+  -- clock_timestamp لا now: دفعتان في معاملة واحدة تبقيان مرتّبتين.
+  paid_at timestamptz not null default clock_timestamp()
 );
 create index if not exists school_payments_school_idx on public.school_payments (school_id, paid_at desc);
 
