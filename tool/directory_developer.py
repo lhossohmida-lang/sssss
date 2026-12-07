@@ -11,8 +11,10 @@ configure:
 - FIREBASE_SERVICE_ACCOUNT (سرّ المستودع نفسه الذي تستعمله الإشعارات): يوضع مع سرّ مشترك جديد NOTIFY_SECRET في أسرار
   دالة notify-developer في مشروع الدليل، ويُكتب عنوانها والسرّ نفسه في قاعدة الدليل (app.set_notify_config) فيستدعيها مشغِّل
   الطلبات الجديدة. دونه تصل الطلبات إلى الواجهة دون إشعار.
-- LLM_API_KEY (سرّ المساعد نفسه في Environment المدرسة) ومعه اختيارياً LLM_VISION_MODEL وLLM_BASE_URL: توضع في أسرار
-  دالة read-attendance-sheet (قراءة صورة ورقة حضور فوج). دونه يردّ الزر بأن القراءة غير مهيّأة.
+- GEMINI_API_KEY (مفتاح Google AI Studio لقراءة أوراق الحضور وحدها، سرّ في Environment المدرسة) ومعه اختيارياً
+  GEMINI_MODEL (الافتراضي gemini-2.5-flash): توضع في أسرار دالة read-attendance-sheet فتقرأ به الأوراق (10.70).
+- LLM_API_KEY (سرّ المساعد نفسه) ومعه اختيارياً LLM_VISION_MODEL وLLM_BASE_URL: قراءة الأوراق القديمة عبر OpenRouter، لا
+  تُستعمل إلا إن لم يوجد GEMINI_API_KEY. دون المفتاحين يردّ الزر بأن القراءة غير مهيّأة.
 
 لا يُطبع أي سرّ: الرسائل فيها الأسباب فقط.
 """
@@ -119,13 +121,25 @@ def configure(
         api.run_sql(ref, f"select app.set_notify_config({literal(url)}, {literal(secret)});", sleep, poll)
         notes.append(("notice", "ضُبطت إشعارات المطوّر: كل طلب استعادة جديد يصل إلى أجهزته المسجّلة"))
 
-    # قراءة صورة ورقة الحضور (دالة read-attendance-sheet): مفتاح النموذج نفسه الذي يستعمله المساعد.
+    # قراءة صورة ورقة الحضور (دالة read-attendance-sheet): مفتاح Gemini الخاص بها، وإلا مفتاح المساعد عبر OpenRouter.
+    gemini_key = environ.get("GEMINI_API_KEY", "").strip()
+    if gemini_key:
+        values = {"GEMINI_API_KEY": gemini_key}
+        model = environ.get("GEMINI_MODEL", "").strip()
+        if model:
+            values["GEMINI_MODEL"] = model
+        set_secrets(api, ref, values)
+        notes.append(("notice", f"ضُبط Gemini لقراءة أوراق الحضور في الدليل ({model or 'gemini-2.5-flash'})"))
     llm_key = environ.get("LLM_API_KEY", "")
     if not llm_key:
-        notes.append((
-            "warning",
-            "لا LLM_API_KEY في Environment المدرسة: زر «إدخال من صورة ورقة الحضور» يردّ بأن القراءة غير مهيّأة",
-        ))
+        if not gemini_key:
+            notes.append((
+                "warning",
+                "لا GEMINI_API_KEY ولا LLM_API_KEY في Environment المدرسة: زر «إدخال من صورة ورقة الحضور» يردّ بأن "
+                "القراءة غير مهيّأة",
+            ))
+    elif gemini_key:
+        pass  # Gemini يقرأ الأوراق؛ مفتاح المساعد لا يُنسخ إلى الدليل.
     else:
         values = {"LLM_API_KEY": llm_key}
         for name in ("LLM_VISION_MODEL", "LLM_BASE_URL"):
@@ -134,7 +148,10 @@ def configure(
                 values[name] = value
         set_secrets(api, ref, values)
         model = values.get("LLM_VISION_MODEL", "openrouter/free")
-        notes.append(("notice", f"ضُبط نموذج قراءة أوراق الحضور في الدليل ({model})"))
+        notes.append((
+            "warning",
+            f"أوراق الحضور تُقرأ عبر OpenRouter ({model}): أضف سرّ GEMINI_API_KEY لقراءة أسرع وأدق بـgemini-2.5-flash",
+        ))
     return notes
 
 

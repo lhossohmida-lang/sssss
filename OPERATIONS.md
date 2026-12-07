@@ -589,14 +589,31 @@ Supabase يوقف أي مشروع **مجاني** بعد أسبوع بلا نشا
   شاشة الحضور. ما زاد على سعة الدورة لا يُسجَّل ويُذكر في النتيجة.
 - تلميذ تعذّرت إضافته (رقم مكرر لحساب آخر مثلاً) لا يوقف الباقين، ويظهر سببه في النتيجة.
 
-**ضبطها مرة واحدة:** تستعمل مفتاح المساعد نفسه. تأكد أن سرّ `LLM_API_KEY` موجود في Environment `demo`:
-<https://github.com/lhossohmida-lang/sssss/settings/environments> ← **demo** ← **Environment secrets**. ثم شغّل
-<https://github.com/lhossohmida-lang/sssss/actions/workflows/directory-deploy.yml> ← **Run workflow** (school = `demo`): ينشر
-الدالة في الدليل ويضع المفتاح في أسرارها. تعليق `directory-developer` يقول «ضُبط نموذج قراءة أوراق الحضور».
+**ضبطها مرة واحدة (Gemini، 10.70):** تُقرأ الأوراق بنموذج **`gemini-2.5-flash`** من Google بمفتاح خاص بها وحدها؛ المساعد الذكي
+يبقى على OpenRouter بمفتاحه `LLM_API_KEY` ولا يتغيّر.
 
-- **النموذج:** دون متغيّر `LLM_VISION_MODEL` تُستعمل `openrouter/free` (يختار OpenRouter نموذجاً مجانياً؛ للتجربة فقط، وبحدود الاستعمال
-  المجاني، وقد تضعف قراءته للخط اليدوي). للعمل الحقيقي ضع نموذجاً مدفوعاً يقرأ الصور في متغيّر **`LLM_VISION_MODEL`** في Environment
-  `demo` (**Environment variables** ← **Add variable**)، ثم أعد تشغيل `directory-deploy`.
-- الصورة لا تُحفظ في أي مكان، ولا تُسجَّل الأسماء ولا الأرقام في سجلات الدالة؛ لكنها تمرّ بمزوّد النموذج (OpenRouter ومن
-  يختاره).
+1. أنشئ المفتاح: <https://aistudio.google.com/apikey> ← **Create API key** ← اختر مشروعاً (أو **Create API key in new project**) ←
+   انسخ المفتاح (يبدأ بـ`AIza`). لا تلصقه في أي محادثة.
+2. ضعه في GitHub: <https://github.com/lhossohmida-lang/sssss/settings/environments> ← **demo** ← **Environment secrets** ←
+   **Add environment secret**:
+
+   | الحقل | القيمة |
+   |---|---|
+   | **Name** | `GEMINI_API_KEY` |
+   | **Value** | المفتاح الذي نسخته |
+
+3. شغّل <https://github.com/lhossohmida-lang/sssss/actions/workflows/directory-deploy.yml> ← **Run workflow** (school = `demo`):
+   ينشر الدالة ويضع المفتاح في أسرارها. تعليق `directory-developer` يقول «ضُبط Gemini لقراءة أوراق الحضور في الدليل
+   (gemini-2.5-flash)».
+
+- **النموذج:** `gemini-2.5-flash` افتراضياً، بإخراج JSON مقيّد بشكل الورقة وتفكير قصير (1024 رمزاً) ودرجة حرارة صفر: أسرع
+  وأدق في الخط اليدوي من النماذج المجانية. لتغييره ضع متغيّر **`GEMINI_MODEL`** (مثل `gemini-2.5-pro`، أبطأ وأغلى) في
+  Environment `demo` ← **Environment variables**، ثم أعد تشغيل `directory-deploy`.
+- **الزحام:** إن ردّت Google بزحام عابر (429 أو 5xx) تُعاد المحاولة مرة بعد ثانية ونصف؛ مهلة كل محاولة 60 ثانية.
+- **الحدود والكلفة:** حدود الطبقة المجانية والأسعار في <https://ai.google.dev/gemini-api/docs/rate-limits> و
+  <https://ai.google.dev/gemini-api/docs/pricing>. في الطبقة المجانية قد تستعمل Google المدخلات لتحسين منتجاتها؛ فعّل الفوترة
+  للمشروع (**Set up billing** في AI Studio) قبل قراءة أوراق تلاميذ حقيقيين إن أردت ألا يحدث ذلك.
+- **دون `GEMINI_API_KEY`:** تبقى القراءة القديمة عبر OpenRouter بمفتاح المساعد (`LLM_API_KEY` و`LLM_VISION_MODEL`، الافتراضي
+  `openrouter/free`)، ويحذّر `directory-developer` بأنها أبطأ وأقل دقة. دون المفتاحين يقول الزر إن القراءة غير مهيّأة.
+- الصورة لا تُحفظ في أي مكان، ولا تُسجَّل الأسماء ولا الأرقام في سجلات الدالة؛ لكنها تمرّ بمزوّد النموذج (Google).
 - الخط اليدوي يُخطئ أحياناً: الأسماء والأرقام خاصة. لذلك لا يُكتب شيء قبل المراجعة.

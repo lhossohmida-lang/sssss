@@ -41,7 +41,7 @@ begin
     'المرفوض لا يُسجَّل');
   perform test.expect(closed, 'الجدول مغلق بالمفتاح العام');
   perform test.expect(denied ->> 'error' = 'denied', 'كلمة سر خاطئة لا ترى التجارب');
-  perform test.expect(jsonb_array_length(overview -> 'trials') = 2, 'تجربتان باسم: ' || (overview -> 'trials'));
+  perform test.expect(jsonb_array_length(overview -> 'trials') = 2, 'تجربتان باسم: ' || (overview -> 'trials')::text);
   perform test.expect((overview ->> 'anonymous_trials')::int = 2, 'تجربتا 003 بلا اسم');
 
   select t.value into lead from jsonb_array_elements(overview -> 'trials') t

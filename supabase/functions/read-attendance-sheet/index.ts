@@ -1,6 +1,10 @@
 // قراءة صورة ورقة حضور فوج ورقية (اسم التلميذ، هاتفه، حقوق التسجيل والنقل، الحصص المدفوعة، والحضور في كل
-// تاريخ) بنموذج يرى الصور عبر OpenRouter، لإدخالها في فوج فارغ من تطبيق الإدارة. تُنشر في مشروع دليل المدارس
-// وحده (مسار directory-deploy) فتخدم كل المدارس بمفتاح نموذج واحد للمطوّر.
+// تاريخ) لإدخالها في فوج فارغ من تطبيق الإدارة. تُنشر في مشروع دليل المدارس وحده (مسار directory-deploy) فتخدم كل
+// المدارس بمفتاح واحد للمطوّر.
+//
+// النموذج: Gemini من Google AI Studio (GEMINI_API_KEY، مفتاح لقراءة الأوراق وحدها، والنموذج GEMINI_MODEL وافتراضه
+// gemini-2.5-flash) بإخراج JSON مقيّد بمخطط الورقة (10.70). دون هذا المفتاح تبقى القراءة القديمة عبر OpenRouter
+// (LLM_API_KEY). المساعد الذكي لا يمسّه شيء من هذا.
 //
 // يستدعيها تطبيق الإدارة برمز جلسة مستخدم المدرسة (لا رمز الدليل، فهي منشورة دون فحص JWT في البوابة):
 // تتحقق الدالة بنفسها أن عنوان المدرسة مسجَّل في الدليل، ثم من الجلسة لدى خادم المدرسة نفسه (مالك أو عامل).
@@ -9,6 +13,13 @@ import { getCaller, isRecord, json, rejection, adminHeaders, corsHeaders, secret
 import { canTryNext, modelChain, ProviderError } from "../assistant/index.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
+export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+/** تفكير قصير: يكفي لمطابقة الصفوف والأعمدة في خط اليد دون أن يطيل الانتظار. */
+export const GEMINI_THINKING_BUDGET = 1024;
+const GEMINI_RETRY_MS = 1500;
+/** مهلة كل محاولة: محاولتان مع الانتظار بينهما أقل من مهلة التطبيق (150 ثانية). */
+const GEMINI_TIMEOUT_MS = 60_000;
 const MODEL_TIMEOUT_MS = 90_000;
 /** أكبر طلب مقبول: صورة JPEG مضغوطة (أطول ضلع 2000 بكسل) بترميز base64 مع هامش. */
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
@@ -43,6 +54,8 @@ export const PROMPT = `أنت تقرأ صورة ورقة حضور فوج مكت�
 - خانة «ح التسجيل» ملونة بالأخضر = دفع حقوق التسجيل (registration_paid=true).
 - «ح النقل»: إن كان فيها شيء فالتلميذ يستعمل النقل (transport=true)، وإن كان فيها مبلغ ضعه في transport_amount.
 - رقم الهاتف أرقام فقط كما كُتب (10 أرقام تبدأ بـ05 أو 06 أو 07 عادة)، وفارغ إن لم يُكتب.
+- اكتب الأسماء بالعربية كما في الورقة حرفاً بحرف، وبترتيب الصفوف من الأعلى إلى الأسفل.
+- تتبّع كل صف أفقياً بعناية حتى لا تنتقل خانة من صف إلى صف آخر.
 - لا تخترع تلاميذ ولا تواريخ: اقرأ ما في الورقة فقط، وتجاهل الصفوف الفارغة.
 أجب بكائن JSON وحده دون أي نص آخر، بهذا الشكل تماماً:
 {"header":{"teacher":"","subject":"","price":null,"time":"","group":""},
@@ -216,6 +229,143 @@ export async function readSheet(config: VisionConfig, dataUrl: string, today: st
   throw last ?? new ProviderError(502, "model_unreachable");
 }
 
+export type GeminiConfig = { apiKey: string; model: string };
+
+/** مخطط الإخراج الذي يقيّد به Gemini ردّه (صيغة OpenAPI التي يقبلها generateContent). */
+export const SHEET_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    header: {
+      type: "OBJECT",
+      properties: {
+        teacher: { type: "STRING" },
+        subject: { type: "STRING" },
+        price: { type: "INTEGER", nullable: true },
+        time: { type: "STRING" },
+        group: { type: "STRING" },
+      },
+      required: ["teacher", "subject", "price", "time", "group"],
+      propertyOrdering: ["teacher", "subject", "price", "time", "group"],
+    },
+    dates: { type: "ARRAY", items: { type: "STRING" } },
+    students: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          phone: { type: "STRING" },
+          registration_paid: { type: "BOOLEAN" },
+          transport: { type: "BOOLEAN" },
+          transport_amount: { type: "INTEGER", nullable: true },
+          paid_sessions: { type: "INTEGER" },
+          attendance: { type: "ARRAY", items: { type: "STRING", enum: ["present", "absent", "none"] } },
+        },
+        required: [
+          "name",
+          "phone",
+          "registration_paid",
+          "transport",
+          "transport_amount",
+          "paid_sessions",
+          "attendance",
+        ],
+        propertyOrdering: [
+          "name",
+          "phone",
+          "registration_paid",
+          "transport",
+          "transport_amount",
+          "paid_sessions",
+          "attendance",
+        ],
+      },
+    },
+  },
+  required: ["header", "dates", "students"],
+  propertyOrdering: ["header", "dates", "students"],
+};
+
+/** النموذج المضبوط إن كان اسماً سليماً لنموذج Gemini، وإلا الافتراضي. */
+export function geminiModel(raw: string | undefined): string {
+  const value = (raw ?? "").trim();
+  return /^gemini-[a-z0-9.\-]{1,60}$/.test(value) ? value : DEFAULT_GEMINI_MODEL;
+}
+
+/** طلب generateContent: الصورة قبل التعليمات (كما توصي Google لصورة واحدة)، وإخراج JSON بالمخطط، ودرجة حرارة صفر. */
+export function geminiRequest(mime: string, image: string): Record<string, unknown> {
+  return {
+    contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data: image } }, { text: PROMPT }] }],
+    generationConfig: {
+      temperature: 0,
+      maxOutputTokens: 16384,
+      responseMimeType: "application/json",
+      responseSchema: SHEET_SCHEMA,
+      thinkingConfig: { thinkingBudget: GEMINI_THINKING_BUDGET },
+    },
+  };
+}
+
+async function askGemini(config: GeminiConfig, mime: string, image: string): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(`${GEMINI_BASE_URL}/models/${config.model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify(geminiRequest(mime, image)),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") throw new ProviderError(504, "model_timeout");
+    throw new ProviderError(502, "model_unreachable");
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    if (response.status === 429) throw new ProviderError(429, "model_rate_limited", 429);
+    throw new ProviderError(502, "model_rejected", response.status);
+  }
+  const payload: unknown = await response.json().catch(() => null);
+  const candidates = isRecord(payload) && Array.isArray(payload.candidates) ? payload.candidates : [];
+  const content = isRecord(candidates[0]) && isRecord(candidates[0].content) ? candidates[0].content : null;
+  const parts = content && Array.isArray(content.parts) ? content.parts : [];
+  // أجزاء التفكير لا تُقرأ؛ الجواب في أجزاء النص الأخرى.
+  const reply = parts
+    .filter((part) => isRecord(part) && part.thought !== true && typeof part.text === "string")
+    .map((part) => (part as { text: string }).text)
+    .join("");
+  if (reply.trim().length === 0) throw new ProviderError(502, "model_bad_response");
+  return reply;
+}
+
+/** يقرأ الورقة بـGemini، ويعيد المحاولة مرة عند زحام عابر (429 أو 5xx) أو ردّ لا يُقرأ. */
+export async function readSheetGemini(
+  config: GeminiConfig,
+  mime: string,
+  image: string,
+  today: string,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<Sheet> {
+  let last: ProviderError | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await wait(GEMINI_RETRY_MS);
+    try {
+      return normalizeSheet(extractJson(await askGemini(config, mime, image)), today);
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        last = new ProviderError(502, "model_bad_response");
+        continue;
+      }
+      if (!(error instanceof ProviderError)) throw error;
+      last = error;
+      const upstream = error.upstream ?? 0;
+      const transient = error.code === "model_rate_limited" || error.code === "model_unreachable" ||
+        upstream >= 500;
+      if (!transient) break;
+    }
+  }
+  throw last ?? new ProviderError(502, "model_unreachable");
+}
+
 /** المفتاح العام للمدرسة إن كان عنوانها مسجَّلاً في الدليل، وإلا `null`. */
 async function schoolKey(directoryUrl: string, key: string, schoolUrl: string): Promise<string | null> {
   const url = new URL(`${directoryUrl}/rest/v1/schools`);
@@ -238,9 +388,11 @@ export async function handle(req: Request): Promise<Response> {
 
   const directoryUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
   const key = secretKey();
+  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
   const llmKey = Deno.env.get("LLM_API_KEY");
   const baseUrl = (Deno.env.get("LLM_BASE_URL") || DEFAULT_BASE_URL).replace(/\/$/, "");
-  if (!directoryUrl || !key || !llmKey || !baseUrl.startsWith("https://")) {
+  const openRouterReady = !!llmKey && baseUrl.startsWith("https://");
+  if (!directoryUrl || !key || (!geminiKey && !openRouterReady)) {
     return json(503, { error: "reader_not_configured" });
   }
 
@@ -269,15 +421,22 @@ export async function handle(req: Request): Promise<Response> {
     const caller = await getCaller(authorization, schoolUrl, publishable);
     if (caller.role !== "owner" && caller.role !== "worker") return json(403, { error: "forbidden" });
 
-    const sheet = await readSheet(
-      {
-        baseUrl,
-        apiKey: llmKey,
-        models: modelChain(Deno.env.get("LLM_VISION_MODEL") || Deno.env.get("LLM_MODEL"), baseUrl),
-      },
-      `data:${mime};base64,${image}`,
-      today,
-    );
+    const sheet = geminiKey
+      ? await readSheetGemini(
+        { apiKey: geminiKey, model: geminiModel(Deno.env.get("GEMINI_MODEL")) },
+        mime,
+        image,
+        today,
+      )
+      : await readSheet(
+        {
+          baseUrl,
+          apiKey: llmKey!,
+          models: modelChain(Deno.env.get("LLM_VISION_MODEL") || Deno.env.get("LLM_MODEL"), baseUrl),
+        },
+        `data:${mime};base64,${image}`,
+        today,
+      );
     return json(200, sheet);
   } catch (error) {
     if (error instanceof Response) return rejection(error);

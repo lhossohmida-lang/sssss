@@ -99,6 +99,8 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           DEVELOPER_PASSWORD: ${{ secrets.DEVELOPER_PASSWORD }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || secrets.GEMINI_MODEL }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_VISION_MODEL: ${{ vars.LLM_VISION_MODEL || secrets.LLM_VISION_MODEL }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL || secrets.LLM_BASE_URL }}

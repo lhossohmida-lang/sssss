@@ -127,6 +127,30 @@ class ConfigureTest(unittest.TestCase):
         self.assertIn("LLM_API_KEY", output)
         self.assertEqual(api.secrets, [])
 
+    def test_gemini_sheet_key(self):
+        api = FakeApi()
+        code, output = run(
+            ["x", "configure"],
+            env(GEMINI_API_KEY="AIza-SENTINEL", LLM_API_KEY="sk-or-SENTINEL"),
+            api,
+        )
+        self.assertEqual(code, 0, output)
+        self.assertEqual(len(api.secrets), 1, "مفتاح المساعد لا يُنسخ إلى الدليل مع Gemini")
+        values = {item["name"]: item["value"] for item in api.secrets[0][2]}
+        self.assertEqual(values, {"GEMINI_API_KEY": "AIza-SENTINEL"})
+        self.assertIn("gemini-2.5-flash", output)
+        self.assertNotIn("SENTINEL", output)
+
+        api = FakeApi()
+        code, output = run(
+            ["x", "configure"],
+            env(GEMINI_API_KEY="AIza-SENTINEL", GEMINI_MODEL="gemini-2.5-pro"),
+            api,
+        )
+        self.assertEqual(code, 0, output)
+        values = {item["name"]: item["value"] for item in api.secrets[0][2]}
+        self.assertEqual(values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-2.5-pro"})
+
     def test_failures_are_errors(self):
         code, output = run(["x", "configure"], env(DEVELOPER_PASSWORD=PASSWORD), FakeApi(projects=[]))
         self.assertEqual(code, 1)
