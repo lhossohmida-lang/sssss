@@ -468,29 +468,31 @@ class PayoutService {
     if (cycles.isEmpty) {
       return const TeacherStatement(cycles: [], students: [], teacher: 0);
     }
-    final rows = await db
-        .customSelect(
-          'SELECT s.first_name, s.last_name, SUM(p.amount) AS total '
-          'FROM payments p JOIN students s ON s.id = p.student_id '
-          'WHERE p.group_id = ? AND p.deleted_at IS NULL '
-          'AND p.cycle_number IN (${List.filled(cycles.length, '?').join(', ')}) '
-          'GROUP BY p.student_id ORDER BY s.last_name, s.first_name',
-          variables: [
-            Variable<String>(account.groupId),
-            for (final cycle in cycles) Variable<int>(cycle),
-          ],
-          readsFrom: {db.payments, db.students},
-        )
-        .get();
+    // حق الأستاذ عن كل تلميذ في هذه الأشهر (لا ما دفعه التلميذ: الوصل للأستاذ).
+    final payouts = await computeCycles(account.groupId, cycles);
+    final shares = <String, int>{};
+    for (final payout in payouts.values) {
+      for (final line in payout.lines) {
+        if (line.earned <= 0) continue;
+        shares[line.studentId] = (shares[line.studentId] ?? 0) + line.earned;
+      }
+    }
+    final names = shares.isEmpty
+        ? const <StudentRow>[]
+        : await (db.select(db.students)
+                ..where((s) => s.id.isIn(shares.keys))
+                ..orderBy([
+                  (s) => OrderingTerm(expression: s.lastName),
+                  (s) => OrderingTerm(expression: s.firstName),
+                ]))
+              .get();
     return TeacherStatement(
       cycles: cycles,
       students: [
-        for (final row in rows)
+        for (final student in names)
           (
-            name:
-                '${row.read<String>('first_name')} '
-                '${row.read<String>('last_name')}',
-            amount: row.read<int>('total'),
+            name: '${student.firstName} ${student.lastName}',
+            amount: shares[student.id]!,
           ),
       ],
       teacher: teacher,

@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 /// تفصيل وصل دفع الأستاذ (R22)، يُحفظ مع الدفعة كما كان لحظتها: الأشهر (الدورات) التي يغطيها المبلغ
-/// من الأقدم غير المدفوع، وما دفعه كل تلميذ عنها، وحق الأستاذ، وما أخذه المدير.
+/// من الأقدم غير المدفوع، وحق الأستاذ عن كل تلميذ فيها، ومجموعه.
+///
+/// الوصل يُسلَّم للأستاذ، فلا يحوي ما دفعه التلاميذ ولا ما أخذه المدير (10.68). التفاصيل المحفوظة قبل
+/// ذلك كانت بما دفعه كل تلميذ: تُقرأ بلا قائمة التلاميذ فلا يظهر منها شيء من ذلك.
 class TeacherStatement {
   const TeacherStatement({
     required this.cycles,
@@ -9,19 +12,19 @@ class TeacherStatement {
     required this.teacher,
   });
 
+  /// صيغة التفصيل: قائمة التلاميذ بحق الأستاذ عن كل منهم.
+  static const String kindTeacherShare = 'teacher_share';
+
   final List<int> cycles;
+
+  /// حق الأستاذ عن كل تلميذ في هذه الأشهر.
   final List<({String name, int amount})> students;
 
   /// حق الأستاذ عن هذه الأشهر.
   final int teacher;
 
-  /// مجموع ما دفعه التلاميذ.
-  int get total => students.fold(0, (sum, s) => sum + s.amount);
-
-  /// ما أخذه المدير: دفع التلاميذ ناقص حق الأستاذ.
-  int get manager => total - teacher;
-
   String toJson() => jsonEncode({
+    'kind': kindTeacherShare,
     'cycles': cycles,
     'students': [
       for (final s in students) {'name': s.name, 'amount': s.amount},
@@ -34,15 +37,19 @@ class TeacherStatement {
     if (text == null || text.isEmpty) return null;
     try {
       final json = jsonDecode(text) as Map<String, Object?>;
+      final shares = json['kind'] == kindTeacherShare;
       return TeacherStatement(
         cycles: [for (final c in json['cycles']! as List<Object?>) c! as int],
-        students: [
-          for (final s in json['students']! as List<Object?>)
-            (
-              name: (s! as Map)['name'] as String,
-              amount: (s as Map)['amount'] as int,
-            ),
-        ],
+        // صيغة قديمة (ما دفعه التلاميذ): لا تُعرض.
+        students: shares
+            ? [
+                for (final s in json['students']! as List<Object?>)
+                  (
+                    name: (s! as Map)['name'] as String,
+                    amount: (s as Map)['amount'] as int,
+                  ),
+              ]
+            : const [],
         teacher: json['teacher']! as int,
       );
     } on Object {

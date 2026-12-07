@@ -52,6 +52,7 @@ class GroupSheetData {
     required this.teacherTotal,
     required this.teacherPending,
     required this.dateText,
+    this.forTeacher = false,
   });
 
   final String schoolName;
@@ -73,10 +74,29 @@ class GroupSheetData {
   /// تاريخ الطباعة.
   final String dateText;
 
+  /// نسخة تُسلَّم للأستاذ مع دفعه (10.68): حقه عن كل تلميذ ومجموعه فقط، بلا ما دفعه التلميذ ولا ما
+  /// أخذه المدير.
+  final bool forTeacher;
+
+  GroupSheetData teacherCopy() => GroupSheetData(
+    schoolName: schoolName,
+    title: title,
+    subtitle: subtitle,
+    cycleNumber: cycleNumber,
+    sessionLabels: sessionLabels,
+    rows: rows,
+    paidTotal: paidTotal,
+    teacherTotal: teacherTotal,
+    teacherPending: teacherPending,
+    dateText: dateText,
+    forTeacher: true,
+  );
+
   int get adminTotal => paidTotal - teacherTotal;
 }
 
 /// ورقة الفوج A4 أفقياً: شبكة الحضور، ولكل تلميذ ما دفعه وحق الأستاذ عنه وما يبقى للمدير، ومجاميعها.
+/// ونسخة الأستاذ ([GroupSheetData.forTeacher]) بحقه وحده.
 abstract final class GroupSheetPdf {
   static final PdfPageFormat format = PdfPageFormat.a4.landscape.copyWith(
     marginLeft: 10 * PdfPageFormat.mm,
@@ -201,15 +221,16 @@ abstract final class GroupSheetPdf {
 
   static pw.Widget _table(GroupSheetData data) {
     final n = data.sessionLabels.length;
+    final owner = !data.forTeacher;
     // جدول PDF يُرسم من اليسار دائماً: تُبنى الأعمدة بالترتيب العربي (الاسم، الحصص، المجاميع) ثم
     // تُقلب، فيظهر الاسم يميناً والحصة الأولى بجانبه.
     final widths = <pw.TableColumnWidth>[
       const pw.FixedColumnWidth(110),
       for (var i = 0; i < n; i++) const pw.FlexColumnWidth(),
       const pw.FixedColumnWidth(30),
-      const pw.FixedColumnWidth(54),
+      if (owner) const pw.FixedColumnWidth(54),
       const pw.FixedColumnWidth(58),
-      const pw.FixedColumnWidth(54),
+      if (owner) const pw.FixedColumnWidth(54),
     ].reversed.toList();
     List<pw.Widget> rtl(List<pw.Widget> cells) => cells.reversed.toList();
     return pw.Table(
@@ -224,9 +245,9 @@ abstract final class GroupSheetPdf {
             for (final label in data.sessionLabels)
               _cell(label, bold: true, size: 7),
             _cell('حضر', bold: true),
-            _cell('دفع التلميذ', bold: true, size: 7),
+            if (owner) _cell('دفع التلميذ', bold: true, size: 7),
             _cell('حق الأستاذ', bold: true, size: 7),
-            _cell('للمدير', bold: true, size: 7),
+            if (owner) _cell('للمدير', bold: true, size: 7),
           ]),
         ),
         for (final row in data.rows)
@@ -243,9 +264,9 @@ abstract final class GroupSheetPdf {
                   bold: true,
                 ),
               _cell('${row.present}'),
-              _cell(Money.format(row.paid)),
+              if (owner) _cell(Money.format(row.paid)),
               _cell(Money.format(row.teacherAmount), bold: true),
-              _cell(Money.format(row.adminAmount)),
+              if (owner) _cell(Money.format(row.adminAmount)),
             ]),
           ),
         pw.TableRow(
@@ -258,9 +279,9 @@ abstract final class GroupSheetPdf {
             ),
             for (var i = 0; i < n; i++) _cell(''),
             _cell(''),
-            _cell(Money.format(data.paidTotal), bold: true),
+            if (owner) _cell(Money.format(data.paidTotal), bold: true),
             _cell(Money.format(data.teacherTotal), bold: true),
-            _cell(Money.format(data.adminTotal), bold: true),
+            if (owner) _cell(Money.format(data.adminTotal), bold: true),
           ]),
         ),
       ],
@@ -296,9 +317,9 @@ abstract final class GroupSheetPdf {
       children: [
         pw.Row(
           children: [
-            box('دفع التلاميذ', data.paidTotal, _line),
+            if (!data.forTeacher) box('دفع التلاميذ', data.paidTotal, _line),
             box('يأخذ الأستاذ', data.teacherTotal, _accent),
-            box('أخذه المدير', data.adminTotal, _line),
+            if (!data.forTeacher) box('أخذه المدير', data.adminTotal, _line),
           ],
         ),
         if (data.teacherPending > 0)

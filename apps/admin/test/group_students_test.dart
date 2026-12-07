@@ -303,19 +303,16 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text('الباقي له: ${Money.format(100)}'), findsOneWidget);
-      // ما دفعه التلاميذ وما أخذه المدير، كما في ورقة الفوج.
-      expect(find.text('دفع التلاميذ: ${Money.format(2000)}'), findsOneWidget);
+      // حق الأستاذ عن كل تلميذ ومجموعه، ولا شيء مما دفعه التلاميذ أو أخذه المدير (10.68).
+      expect(find.text('حق الأستاذ عن كل تلميذ · الدورة 1'), findsOneWidget);
+      expect(find.text('أحمد بن علي: ${Money.format(100)}'), findsOneWidget);
       expect(find.text('يأخذ الأستاذ: ${Money.format(100)}'), findsOneWidget);
-      expect(find.text('أخذه المدير: ${Money.format(1900)}'), findsOneWidget);
-      // حق الأستاذ عن كل تلميذ.
-      expect(find.text('حق الأستاذ عن كل تلميذ'), findsOneWidget);
-      expect(
-        find.text(
-          'أحمد بن علي: ${Money.format(100)} (دفع ${Money.format(2000)}، '
-          'للمدير ${Money.format(1900)})',
-        ),
-        findsOneWidget,
-      );
+      Finder inDialog(Finder finder) =>
+          find.descendant(of: find.byType(AlertDialog), matching: finder);
+      expect(inDialog(find.textContaining('دفع التلاميذ')), findsNothing);
+      expect(inDialog(find.textContaining('المدير')), findsNothing);
+      expect(inDialog(find.textContaining(Money.format(2000))), findsNothing);
+      expect(inDialog(find.textContaining(Money.format(1900))), findsNothing);
       expect(find.text('ورقة الفوج (طباعة)'), findsOneWidget);
       await tester.enterText(fieldOf('المبلغ المدفوع الآن (دج)'), '60');
       await tester.tap(find.widgetWithText(ClayButton, 'دفع وطباعة الوصل'));

@@ -7,7 +7,8 @@ import 'package:school_core/school_core.dart';
 
 import '../support/fixtures.dart';
 
-/// R22: وصل دفع الأستاذ يُظهر ما دفعه كل تلميذ عن الأشهر المغطاة ومجموعه وما أخذه المدير.
+/// R22 و10.68: وصل دفع الأستاذ يُظهر حق الأستاذ عن كل تلميذ في الأشهر المغطاة ومجموعه، ولا
+/// شيء مما دفعه التلميذ أو أخذه المدير.
 void main() {
   late TestEnv env;
   late PaymentService payments;
@@ -65,13 +66,13 @@ void main() {
     );
     final statement = TeacherStatement.tryParse(row.details)!;
     expect(statement.cycles, [1]);
-    expect([for (final s in statement.students) s.amount]..sort(), [
-      1000,
-      2000,
-    ]);
-    expect(statement.total, 3000);
+    expect(statement.students, hasLength(2));
+    final shares = [for (final s in statement.students) s.amount];
+    expect(shares.every((amount) => amount > 0), isTrue);
+    expect(shares, isNot(contains(2000)), reason: 'ما دفعه التلميذ لا يظهر');
+    expect(shares.reduce((a, b) => a + b), account.earned);
     expect(statement.teacher, account.earned);
-    expect(statement.manager, 3000 - account.earned);
+    expect(row.details, isNot(contains('manager')));
 
     final bytes = await ReceiptPdf.build(
       ReceiptData.teacher(
@@ -88,12 +89,27 @@ void main() {
       fontData: File('../ui/assets/fonts/Cairo.ttf').readAsBytesSync(),
     );
     final text = latin1.decode(bytes, allowInvalid: true);
-    // وصل ثم صفحة ما دفعه التلاميذ.
+    // وصل ثم صفحة حق الأستاذ عن كل تلميذ.
     expect(RegExp(r'/Type\s*/Page\b').allMatches(text), hasLength(2));
   });
 
   test('دفعة قديمة بلا تفصيل', () {
     expect(TeacherStatement.tryParse(null), isNull);
     expect(TeacherStatement.tryParse('x'), isNull);
+  });
+
+  test('تفصيل قديم بما دفعه التلاميذ لا يُعرض', () {
+    final old = TeacherStatement.tryParse(
+      jsonEncode({
+        'cycles': [1],
+        'students': [
+          {'name': 'أحمد', 'amount': 2000},
+        ],
+        'teacher': 600,
+      }),
+    )!;
+    expect(old.cycles, [1]);
+    expect(old.teacher, 600);
+    expect(old.students, isEmpty);
   });
 }

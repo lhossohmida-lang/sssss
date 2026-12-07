@@ -53,4 +53,16 @@ void main() {
   test('حق المدير ما دفعه التلاميذ ناقص حق الأستاذ', () {
     expect(data(3).adminTotal, 3000 - 1140);
   });
+
+  test('نسخة الأستاذ: حقه وحده، PDF صالح', () async {
+    final copy = data(12).teacherCopy();
+    expect(copy.forTeacher, isTrue);
+    expect(data(12).forTeacher, isFalse);
+    expect(copy.teacherTotal, 380 * 12);
+    final bytes = await GroupSheetPdf.build(copy, fontData: cairo());
+    expect(
+      latin1.decode(bytes, allowInvalid: true).startsWith('%PDF-'),
+      isTrue,
+    );
+  });
 }

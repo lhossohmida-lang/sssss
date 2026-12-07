@@ -228,8 +228,6 @@ abstract final class ReceiptPdf {
         if (data.note.isNotEmpty) _row('ملاحظة', data.note),
         if (data.statement != null && data.statement!.cycles.isNotEmpty) ...[
           _row('يغطي', _months(data.statement!)),
-          _row('دفع التلاميذ', Money.format(data.statement!.total)),
-          _row('أخذه المدير', Money.format(data.statement!.manager)),
         ],
         pw.SizedBox(height: 14),
         pw.Container(
@@ -311,7 +309,7 @@ abstract final class ReceiptPdf {
     );
   }
 
-  /// صفحات «ما دفعه التلاميذ» بعد وصل الأستاذ (R22).
+  /// صفحات «حق الأستاذ عن كل تلميذ» بعد وصل الأستاذ (R22): لا ما دفعه التلميذ ولا ما أخذه المدير (10.68).
   static List<pw.Widget> _statementPage(
     ReceiptData data,
     TeacherStatement statement,
@@ -347,7 +345,7 @@ abstract final class ReceiptPdf {
         );
     return [
       PdfText.of(
-        'ما دفعه التلاميذ · وصل ${data.receiptNumber}',
+        'حق الأستاذ عن كل تلميذ · وصل ${data.receiptNumber}',
         style: pw.TextStyle(
           color: _accent,
           fontSize: 14,
@@ -363,12 +361,10 @@ abstract final class ReceiptPdf {
         line(student.name, student.amount),
       pw.SizedBox(height: 6),
       line(
-        'مجموع ما دفعه التلاميذ (${statement.students.length})',
-        statement.total,
+        'حق الأستاذ عن هذه الأشهر (${statement.students.length} تلميذاً)',
+        statement.teacher,
         bold: true,
       ),
-      line('حق الأستاذ عن هذه الأشهر', statement.teacher, bold: true),
-      line('أخذه المدير', statement.manager, bold: true),
     ];
   }
 

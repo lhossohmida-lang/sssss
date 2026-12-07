@@ -15,15 +15,10 @@ final teacherAccountProvider = FutureProvider.autoDispose
           ref.watch(payoutServiceProvider).teacherAccount(groupId),
     );
 
-/// مال الفوج في دورة: ما دفعه التلاميذ، وحق الأستاذ منه، وما يبقى للمدير (كما في ورقة الفوج).
-final groupMoneyProvider = FutureProvider.autoDispose
-    .family<GroupMoney, (String, int)>(
-      (ref, key) => ref.watch(payoutServiceProvider).groupMoney(key.$1, key.$2),
-    );
-
 /// «دفع الأستاذ» تحت مال الفوج (R12؛ كان «طباعة ورقة الفوج»): يعرض ما يحسبه التطبيق مستحقاً للأستاذ
 /// عن هذا الفوج، ويُختار كم يُدفع الآن، ويُسجَّل الدفع بوصل يُعاين ثم يُطبع (R13)، والباقي يبقى مستحقاً.
-/// وورقة الفوج للطباعة رابط داخل النافذة.
+/// وورقة الفوج للطباعة رابط داخل النافذة. النافذة وما يُطبع منها يُعرض على الأستاذ: لا يظهر فيها ما
+/// دفعه التلاميذ ولا ما أخذه المدير، بل حق الأستاذ وحده (10.68).
 class TeacherPayButton extends ConsumerWidget {
   const TeacherPayButton({required this.grid, super.key});
 
@@ -138,9 +133,6 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
     final text = Theme.of(context).textTheme;
     final item = ref.watch(groupItemProvider(_groupId));
     final account = ref.watch(teacherAccountProvider(_groupId));
-    final money = ref.watch(
-      groupMoneyProvider((_groupId, widget.grid.cycleNumber)),
-    );
     // A payment inserts teacher_payments and may update an existing payout row.
     // The server therefore requires both add and edit, matching the UI gate.
     final canPay =
@@ -204,50 +196,36 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                     'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
-                  if (money case AsyncData(value: final m)) ...[
-                    const SizedBox(height: ClaySpacing.md),
-                    Text(
-                      'الدورة ${widget.grid.cycleNumber} (كما في ورقة الفوج)',
-                      style: text.titleSmall,
-                    ),
-                    Text(
-                      'دفع التلاميذ: ${Money.format(m.paid)}',
-                      key: const ValueKey('group-students-paid'),
-                      style: text.bodyMedium,
-                    ),
-                    Text(
-                      'يأخذ الأستاذ: ${Money.format(m.teacher)}',
-                      key: const ValueKey('group-teacher-share'),
-                      style: text.bodyMedium,
-                    ),
-                    Text(
-                      'أخذه المدير: ${Money.format(m.admin)}',
-                      key: const ValueKey('group-admin-share'),
-                      style: text.bodyMedium,
-                    ),
-                  ],
                   FutureBuilder<GroupSheetData>(
                     future: _sheet,
                     builder: (context, snapshot) {
-                      final rows = snapshot.data?.rows ?? const [];
-                      if (rows.isEmpty) return const SizedBox.shrink();
+                      final sheet = snapshot.data;
+                      if (sheet == null || sheet.rows.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
                       return Padding(
-                        padding: const EdgeInsets.only(top: ClaySpacing.sm),
+                        padding: const EdgeInsets.only(top: ClaySpacing.md),
                         child: Column(
                           key: const ValueKey('teacher-per-student'),
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'حق الأستاذ عن كل تلميذ',
+                              'حق الأستاذ عن كل تلميذ · الدورة '
+                              '${widget.grid.cycleNumber}',
                               style: text.titleSmall,
                             ),
-                            for (final row in rows)
+                            for (final row in sheet.rows)
                               Text(
-                                '${row.name}: ${Money.format(row.teacherAmount)}'
-                                ' (دفع ${Money.format(row.paid)}، للمدير '
-                                '${Money.format(row.adminAmount)})',
+                                '${row.name}: '
+                                '${Money.format(row.teacherAmount)}',
                                 style: text.bodySmall,
                               ),
+                            Text(
+                              'يأخذ الأستاذ: '
+                              '${Money.format(sheet.teacherTotal)}',
+                              key: const ValueKey('group-teacher-share'),
+                              style: text.bodyMedium,
+                            ),
                           ],
                         ),
                       );
@@ -280,8 +258,14 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                     icon: ClayIcons.print,
                     kind: ClayButtonKind.secondary,
                     expand: true,
-                    onPressed: () =>
-                        unawaited(printGroupSheet(context, ref, widget.grid)),
+                    onPressed: () => unawaited(
+                      printGroupSheet(
+                        context,
+                        ref,
+                        widget.grid,
+                        forTeacher: true,
+                      ),
+                    ),
                   ),
                   if (a.payments.isNotEmpty) ...[
                     const SizedBox(height: ClaySpacing.md),
@@ -389,13 +373,16 @@ Future<void> printTeacherReceipt(
       );
 }
 
-/// ورقة الفوج A4 للطباعة (الحضور وما يأخذه الأستاذ عن كل تلميذ ومجموعه).
+/// ورقة الفوج A4 للطباعة (الحضور وما يأخذه الأستاذ عن كل تلميذ ومجموعه). [forTeacher]: نسخة
+/// الأستاذ بلا ما دفعه التلاميذ وما أخذه المدير (10.68).
 Future<void> printGroupSheet(
   BuildContext context,
   WidgetRef ref,
-  GroupGrid grid,
-) async {
-  final data = await collectGroupSheet(ref, grid);
+  GroupGrid grid, {
+  bool forTeacher = false,
+}) async {
+  final full = await collectGroupSheet(ref, grid);
+  final data = forTeacher ? full.teacherCopy() : full;
   final font = await rootBundle.load(
     'packages/school_ui/assets/fonts/Cairo.ttf',
   );
