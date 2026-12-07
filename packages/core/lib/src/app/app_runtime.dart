@@ -141,6 +141,12 @@ class AppRuntime {
   /// بمدرسة أخرى في العملية نفسها (التهيئة الثانية تُتجاهل دون ذلك).
   final bool _ownsSupabase;
 
+  /// رمز جلسة المستخدم الحالية لدى خادم المدرسة (لخدمات خارج المدرسة تتحقق منه، كقراءة أوراق الحضور)؛
+  /// `null` دون خادم أو دون جلسة.
+  String? get accessToken => _ownsSupabase
+      ? Supabase.instance.client.auth.currentSession?.accessToken
+      : null;
+
   /// هل يعمل التطبيق بلا خادم (معاينة)؟
   bool get isLocalMode => localGateway != null;
 

@@ -46,7 +46,15 @@ class GroupSetupStudent {
     this.discountValue = 0,
     this.bearer = DiscountBearer.school,
     this.customTeacherAmount,
+    this.usesTransport = false,
+    this.transportPrice = 0,
+    this.transportLineId,
   });
+
+  /// يستعمل نقل المدرسة بسعر شهري [transportPrice] (مضاعف 10) على الخط [transportLineId] إن عُيِّن.
+  final bool usesTransport;
+  final int transportPrice;
+  final String? transportLineId;
 
   /// عدد الحصص المسدَّدة حين يكون [payment] بالحصص.
   final int paidSessions;
@@ -176,6 +184,9 @@ class GroupSetupService {
     return group;
   }
 
+  /// الفوج [groupId] إن كان متاحاً (حياً غير مؤرشف)، وإلا يرمي [ValidationException].
+  Future<GroupRow> groupOf(String groupId) => _group(groupId);
+
   /// سعر شهر الفوج الذي يُسجَّل به التلميذ فيه: ما عُيِّن عند إنشاء الفوج (انظر [GroupPrice]).
   Future<int> priceOf(GroupRow group) => GroupPrice.of(db, group);
 
@@ -214,6 +225,9 @@ class GroupSetupService {
           ),
         ],
         date: DateKey.of(_clock()),
+        usesTransport: input.usesTransport,
+        transportPrice: input.usesTransport ? input.transportPrice : 0,
+        transportLineId: input.usesTransport ? input.transportLineId : null,
       ),
       settings: settings,
     );

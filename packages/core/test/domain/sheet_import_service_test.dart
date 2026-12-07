@@ -1,0 +1,279 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:school_core/school_core.dart';
+import 'package:school_core/testing.dart';
+
+import '../support/fixtures.dart';
+
+void main() {
+  late TestEnv env;
+  late GroupSetupService setup;
+  late PaymentService payments;
+  late SheetImportService service;
+
+  // الفوج يدرس الثلاثاء (2) والسبت (6) من 10:00 إلى 11:30، ودورته 8 حصص بسعر 2000.
+  // اليوم الأربعاء 2026-11-18.
+  final now = DateTime(2026, 11, 18, 9);
+  const settings = SchoolSettings(registrationFee: 500);
+  const dates = ['2026-11-10', '2026-11-14', '2026-11-17', '2026-11-21'];
+  const p = SheetMark.present;
+  const a = SheetMark.absent;
+  const n = SheetMark.none;
+
+  setUp(() async {
+    env = TestEnv();
+    final dues = DuesService(env.db, env.writer);
+    final cycles = CycleService(env.db, env.writer);
+    payments = PaymentService(
+      env.db,
+      env.writer,
+      dues,
+      DeviceInfoStore(env.db, random: Random(3)),
+    );
+    final registration = RegistrationService(
+      env.db,
+      env.writer,
+      accounts: AccountService(env.db, env.writer, FakeAccountProvisioner()),
+      enrolments: EnrolmentService(env.db, env.writer, dues, cycles),
+      dues: dues,
+    );
+    setup = GroupSetupService(
+      env.db,
+      () => registration,
+      payments,
+      dues,
+      cycles,
+      clock: () => now,
+    );
+    service = SheetImportService(
+      groupSetup: setup,
+      payments: payments,
+      pastSessions: PastSessionsService(
+        env.db,
+        env.writer,
+        cycles,
+        AttendanceService(env.db, env.writer, cycles, dues),
+      ),
+    );
+    await env.subject();
+    await env.teacher();
+    await env.group();
+    await env.slot(id: 'sl-tue', weekday: 2);
+    await env.slot(id: 'sl-sat', weekday: 6);
+    await cycles.topUp('g1', fromDate: '2026-11-18');
+  });
+  tearDown(() => env.close());
+
+  SheetReading sheet(List<SheetStudent> students) =>
+      SheetReading(dates: dates, students: students);
+
+  const ahmed = SheetStudent(
+    firstName: 'أحمد',
+    lastName: 'بلقاسم',
+    phone: '0550123456',
+    marks: [p, p, a, n],
+    registrationPaid: true,
+    paidSessions: 2,
+  );
+  const sara = SheetStudent(
+    firstName: 'سارة',
+    lastName: 'مراد',
+    phone: '0661234567',
+    marks: [n, p, p, n],
+    transport: true,
+    transportPrice: 1500,
+  );
+
+  test(
+    'فوج فارغ: التلاميذ ودفعاتهم وحقوق التسجيل والنقل والحصص الماضية بحضورها',
+    () async {
+      final result = await service.apply(
+        'g1',
+        sheet([ahmed, sara]),
+        settings: settings,
+        now: now,
+      );
+
+      expect(result.failed, isEmpty);
+      expect(result.added, hasLength(2));
+      expect(result.sessions, 3, reason: 'عمود 21 فارغ: لم ينعقد');
+      expect(result.sessionsError, isNull);
+      expect(
+        result.payments.map((p) => (p.type, p.amount)),
+        unorderedEquals([
+          (PaymentType.month.code, 500),
+          (PaymentType.registrationFee.code, 500),
+        ]),
+        reason: 'حصتان مدفوعتان من 8 بسعر 2000، وحقوق تسجيل أحمد وحده',
+      );
+
+      final students = await env.db.select(env.db.students).get();
+      final saraRow = students.singleWhere((s) => s.firstName == 'سارة');
+      expect(saraRow.usesTransport, isTrue);
+      expect(saraRow.transportPrice, 1500);
+
+      final sessions = await (env.db.select(
+        env.db.sessions,
+      )..where((s) => s.closedAt.isNotNull())).get();
+      expect(sessions.map((s) => s.date).toList()..sort(), dates.take(3));
+      final marks = await env.db.select(env.db.attendance).get();
+      final ahmedId = result.added.first.student.id;
+      final saraId = saraRow.id;
+      expect(marks.where((m) => m.studentId == ahmedId), hasLength(3));
+      expect(
+        marks.where((m) => m.studentId == saraId),
+        hasLength(2),
+        reason: 'لم تكن منتسبة في الحصة الأولى',
+      );
+      expect(
+        marks
+            .where((m) => m.studentId == ahmedId)
+            .where((m) => m.status == AttendanceStatus.absent.code),
+        hasLength(1),
+      );
+    },
+  );
+
+  test('الفوج غير الفارغ يُرفض دون كتابة', () async {
+    await service.apply('g1', sheet([ahmed]), settings: settings, now: now);
+    final before = await env.db.select(env.db.students).get();
+    await expectLater(
+      service.apply('g1', sheet([sara]), settings: settings, now: now),
+      throwsA(isA<ValidationException>()),
+    );
+    expect(
+      await env.db.select(env.db.students).get(),
+      hasLength(before.length),
+    );
+  });
+
+  test('دون إذن استلام المال: يُضاف التلاميذ والحضور بلا دفعات', () async {
+    final result = await service.apply(
+      'g1',
+      sheet([ahmed]),
+      settings: settings,
+      now: now,
+      canPay: false,
+    );
+    expect(result.payments, isEmpty);
+    expect(result.sessions, 3);
+  });
+
+  test('المراجعة: اسم ولقب، وهاتف صالح، وسعر نقل مضاعف 10', () {
+    final errors = SheetImportService.check(
+      sheet([
+        ahmed,
+        ahmed.copyWith(lastName: ''),
+        ahmed.copyWith(phone: '12345'),
+        sara.copyWith(transportPrice: 1505),
+      ]),
+    );
+    expect(errors.keys, [1, 2, 3]);
+  });
+
+  group('SheetReading', () {
+    test(
+      'من ردّ الدالة: الاسم الأول اسم والباقي لقب، وخانات بطول التواريخ',
+      () {
+        final reading = SheetReading.fromJson({
+          'header': {'teacher': 'بن علي', 'price': 2000},
+          'dates': ['2026-11-10', 'bad', '2026-11-14'],
+          'students': [
+            {
+              'name': 'أحمد بن علي',
+              'phone': '0550 12 34 56',
+              'registration_paid': true,
+              'transport_amount': 1500,
+              'transport': true,
+              'paid_sessions': 2,
+              'attendance': ['present', 'absent'],
+            },
+          ],
+        });
+        expect(reading.dates, ['2026-11-10', '2026-11-14']);
+        final s = reading.students.single;
+        expect(
+          (s.firstName, s.lastName, s.phone),
+          ('أحمد', 'بن علي', '0550123456'),
+        );
+        expect(s.marks, [SheetMark.present, SheetMark.absent]);
+        expect(
+          (s.transport, s.transportPrice, s.paidSessions),
+          (true, 1500, 2),
+        );
+        expect(reading.price, 2000);
+      },
+    );
+
+    test(
+      'DirectorySheetReader يرسل الصورة برمز المدرسة ويترجم الأخطاء',
+      () async {
+        late http.Request sent;
+        var status = 200;
+        Object body = {
+          'dates': ['2026-11-10'],
+          'students': [
+            {
+              'name': 'أحمد بن علي',
+              'phone': '0550123456',
+              'attendance': ['present'],
+            },
+          ],
+        };
+        final reader = DirectorySheetReader(
+          directory: const DirectoryConfig(
+            url: 'https://directory.example.co',
+            key: 'sb_publishable_dir',
+          ),
+          schoolUrl: 'https://abcdefghijklmnopqrst.supabase.co/',
+          accessToken: () => 'school-jwt',
+          client: MockClient((request) async {
+            sent = request;
+            return http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+          }),
+        );
+        final image = Uint8List.fromList([1, 2, 3]);
+        final reading = await reader.read(image, today: '2026-11-18');
+        expect(reading.students.single.firstName, 'أحمد');
+        expect(
+          sent.url.toString(),
+          'https://directory.example.co/functions/v1/read-attendance-sheet',
+        );
+        expect(sent.headers['Authorization'], 'Bearer school-jwt');
+        final payload = jsonDecode(sent.body) as Map<String, Object?>;
+        expect(
+          payload['school_url'],
+          'https://abcdefghijklmnopqrst.supabase.co',
+        );
+        expect(payload['image'], base64Encode(image));
+
+        Future<SheetReadFailure> failure() async {
+          try {
+            await reader.read(image, today: '2026-11-18');
+          } on SheetReadException catch (e) {
+            return e.failure;
+          }
+          fail('لم يُرمَ خطأ');
+        }
+
+        status = 429;
+        body = {'error': 'model_rate_limited'};
+        expect(await failure(), SheetReadFailure.busy);
+        status = 502;
+        body = {'error': 'model_bad_response'};
+        expect(await failure(), SheetReadFailure.unreadable);
+        status = 403;
+        body = {'error': 'forbidden'};
+        expect(await failure(), SheetReadFailure.denied);
+        status = 200;
+        body = {'dates': <String>[], 'students': <Object>[]};
+        expect(await failure(), SheetReadFailure.unreadable);
+      },
+    );
+  });
+}

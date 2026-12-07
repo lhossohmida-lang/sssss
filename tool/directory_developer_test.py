@@ -108,6 +108,25 @@ class ConfigureTest(unittest.TestCase):
         self.assertEqual(api.secrets, [])
         self.assertNotIn("short", output.replace("أقصر", ""))
 
+    def test_sheet_reader_key(self):
+        api = FakeApi()
+        code, output = run(
+            ["x", "configure"],
+            env(LLM_API_KEY="sk-or-SENTINEL", LLM_VISION_MODEL="vision/model:free", LLM_BASE_URL=""),
+            api,
+        )
+        self.assertEqual(code, 0, output)
+        self.assertEqual(len(api.secrets), 1)
+        values = {item["name"]: item["value"] for item in api.secrets[0][2]}
+        self.assertEqual(values, {"LLM_API_KEY": "sk-or-SENTINEL", "LLM_VISION_MODEL": "vision/model:free"})
+        self.assertIn("vision/model:free", output)
+        self.assertNotIn("SENTINEL", output)
+
+        api = FakeApi()
+        code, output = run(["x", "configure"], env(), api)
+        self.assertIn("LLM_API_KEY", output)
+        self.assertEqual(api.secrets, [])
+
     def test_failures_are_errors(self):
         code, output = run(["x", "configure"], env(DEVELOPER_PASSWORD=PASSWORD), FakeApi(projects=[]))
         self.assertEqual(code, 1)

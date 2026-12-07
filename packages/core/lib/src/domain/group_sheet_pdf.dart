@@ -28,8 +28,12 @@ class GroupSheetRow {
   final int present;
   final int paid;
 
-  /// ما يأخذه الأستاذ عنه في هذه الدورة.
+  /// حق الأستاذ عنه في هذه الدورة.
   final int teacherAmount;
+
+  /// ما يبقى للمدير عنه: المدفوع ناقص حق الأستاذ (سالب لمجاني على الإدارة يأخذ الأستاذ حقه عنه)،
+  /// فمجموعها «أخذه المدير».
+  int get adminAmount => paid - teacherAmount;
 
   /// ملاحظة قصيرة (مجاني، غادر الفوج...).
   final String note;
@@ -72,7 +76,7 @@ class GroupSheetData {
   int get adminTotal => paidTotal - teacherTotal;
 }
 
-/// ورقة الفوج A4 أفقياً: شبكة الحضور، وما دفعه كل تلميذ، وما يأخذه الأستاذ عن كل تلميذ ومجموعه.
+/// ورقة الفوج A4 أفقياً: شبكة الحضور، ولكل تلميذ ما دفعه وحق الأستاذ عنه وما يبقى للمدير، ومجاميعها.
 abstract final class GroupSheetPdf {
   static final PdfPageFormat format = PdfPageFormat.a4.landscape.copyWith(
     marginLeft: 10 * PdfPageFormat.mm,
@@ -202,9 +206,10 @@ abstract final class GroupSheetPdf {
     final widths = <pw.TableColumnWidth>[
       const pw.FixedColumnWidth(110),
       for (var i = 0; i < n; i++) const pw.FlexColumnWidth(),
-      const pw.FixedColumnWidth(34),
+      const pw.FixedColumnWidth(30),
+      const pw.FixedColumnWidth(54),
       const pw.FixedColumnWidth(58),
-      const pw.FixedColumnWidth(62),
+      const pw.FixedColumnWidth(54),
     ].reversed.toList();
     List<pw.Widget> rtl(List<pw.Widget> cells) => cells.reversed.toList();
     return pw.Table(
@@ -219,8 +224,9 @@ abstract final class GroupSheetPdf {
             for (final label in data.sessionLabels)
               _cell(label, bold: true, size: 7),
             _cell('حضر', bold: true),
-            _cell('دفع', bold: true),
-            _cell('للأستاذ', bold: true),
+            _cell('دفع التلميذ', bold: true, size: 7),
+            _cell('حق الأستاذ', bold: true, size: 7),
+            _cell('للمدير', bold: true, size: 7),
           ]),
         ),
         for (final row in data.rows)
@@ -239,6 +245,7 @@ abstract final class GroupSheetPdf {
               _cell('${row.present}'),
               _cell(Money.format(row.paid)),
               _cell(Money.format(row.teacherAmount), bold: true),
+              _cell(Money.format(row.adminAmount)),
             ]),
           ),
         pw.TableRow(
@@ -253,6 +260,7 @@ abstract final class GroupSheetPdf {
             _cell(''),
             _cell(Money.format(data.paidTotal), bold: true),
             _cell(Money.format(data.teacherTotal), bold: true),
+            _cell(Money.format(data.adminTotal), bold: true),
           ]),
         ),
       ],

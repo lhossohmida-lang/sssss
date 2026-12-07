@@ -68,6 +68,12 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
   bool _busy = false;
   String? _error;
 
+  /// حق الأستاذ عن كل تلميذ في الدورة المعروضة (كما في ورقة الفوج).
+  late final Future<GroupSheetData> _sheet = collectGroupSheet(
+    ref,
+    widget.grid,
+  );
+
   String get _groupId => widget.grid.group.id;
 
   @override
@@ -220,6 +226,33 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                       style: text.bodyMedium,
                     ),
                   ],
+                  FutureBuilder<GroupSheetData>(
+                    future: _sheet,
+                    builder: (context, snapshot) {
+                      final rows = snapshot.data?.rows ?? const [];
+                      if (rows.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: ClaySpacing.sm),
+                        child: Column(
+                          key: const ValueKey('teacher-per-student'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'حق الأستاذ عن كل تلميذ',
+                              style: text.titleSmall,
+                            ),
+                            for (final row in rows)
+                              Text(
+                                '${row.name}: ${Money.format(row.teacherAmount)}'
+                                ' (دفع ${Money.format(row.paid)}، للمدير '
+                                '${Money.format(row.adminAmount)})',
+                                style: text.bodySmall,
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   if (canPay && a.remaining > 0) ...[
                     const SizedBox(height: ClaySpacing.md),
                     ClayTextField(

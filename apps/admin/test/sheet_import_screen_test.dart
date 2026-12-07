@@ -1,0 +1,173 @@
+import 'package:admin/admin_tabs.dart';
+import 'package:admin/screens/sheet_import_screen.dart';
+import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:school_core/school_core.dart';
+import 'package:school_core/testing.dart';
+import 'package:school_ui/school_ui.dart';
+import 'package:school_ui/testing.dart';
+
+import 'support/groups_nav.dart';
+
+const _owner = TestAccount(
+  id: 'u-owner',
+  email: 'owner@school.local',
+  password: 'owner-pass-1',
+  role: UserRole.owner,
+  displayName: 'المدير',
+);
+
+final Uint8List _photo = Uint8List.fromList([1, 2, 3]);
+
+class _FakePhotos implements PhotoSource {
+  @override
+  Future<Uint8List?> capture(BuildContext context) async => _photo;
+}
+
+class _FakeReader implements SheetReader {
+  _FakeReader(this.reading);
+
+  final SheetReading reading;
+  int calls = 0;
+
+  @override
+  Future<SheetReading> read(Uint8List jpeg, {required String today}) async {
+    calls++;
+    return reading;
+  }
+}
+
+void main() {
+  appTest('فوج فارغ: صورة الورقة ← مراجعة وتصحيح ← إدخال التلاميذ والحضور', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 2600);
+    // الحصص الماضية قبل اليوم (أي يوم يجري فيه الاختبار): سبتان مضتا.
+    final today = DateTime.now();
+    final lastSaturday = today.subtract(
+      Duration(days: (today.weekday - DateTime.saturday) % 7 + 7),
+    );
+    final first = DateKey.of(lastSaturday.subtract(const Duration(days: 7)));
+    final second = DateKey.of(lastSaturday);
+    final reader = _FakeReader(
+      SheetReading(
+        subject: 'رياضيات',
+        dates: [first, second],
+        students: const [
+          SheetStudent(
+            firstName: 'أحمد',
+            lastName: 'بلقاسم',
+            phone: '0550123456',
+            marks: [SheetMark.present, SheetMark.absent],
+            registrationPaid: true,
+          ),
+          SheetStudent(
+            firstName: 'سارة',
+            lastName: '',
+            phone: '0661234567',
+            marks: [SheetMark.none, SheetMark.present],
+          ),
+        ],
+      ),
+    );
+    final runtime = await bootApp(
+      tester,
+      adminTabs,
+      app: AppIdentity.admin,
+      accounts: const [_owner],
+      pages: adminPages,
+      provisioner: FakeAccountProvisioner(),
+      overrides: [
+        sheetReaderProvider.overrideWithValue(reader),
+        photoSourceProvider.overrideWithValue(_FakePhotos()),
+        sheetImageCompressorProvider.overrideWithValue((raw) async => raw),
+      ],
+    );
+    await loginWith(tester, _owner.email, _owner.password);
+    final db = runtime.db;
+    await runDb(tester, () async {
+      await db
+          .into(db.subjects)
+          .insert(
+            SubjectsCompanion.insert(
+              id: 'math',
+              createdAt: 1,
+              updatedAt: 1,
+              name: 'رياضيات',
+              monthlyPrice: const Value(2000),
+            ),
+          );
+      await db
+          .into(db.teachers)
+          .insert(
+            TeachersCompanion.insert(
+              id: 't1',
+              createdAt: 1,
+              updatedAt: 1,
+              name: 'كمال',
+              phone: '0660000001',
+              email: 't1@school.local',
+              qrCode: 'T-t1',
+            ),
+          );
+      await db
+          .into(db.teacherSubjects)
+          .insert(
+            TeacherSubjectsCompanion.insert(
+              teacherId: 't1',
+              subjectId: 'math',
+              updatedAt: 1,
+            ),
+          );
+      await GroupService(
+        db,
+        runtime.writer,
+        ScheduleService(db),
+        CycleService(db, runtime.writer),
+      ).create(
+        subjectId: 'math',
+        teacherId: 't1',
+        slots: const [
+          GroupSlotInput(weekday: 6, startMinutes: 600, endMinutes: 690),
+        ],
+        startDate: first,
+      );
+    });
+    await tester.tap(find.text('الأفواج').last);
+    await tester.pumpAndSettle();
+    await tapGroup(tester);
+
+    final open = find.widgetWithText(ClayButton, 'إدخال من صورة ورقة الحضور');
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'تصوير الورقة'));
+    await tester.pumpAndSettle();
+
+    expect(reader.calls, 1);
+    expect(find.textContaining('قُرئ 2 تلميذاً'), findsOneWidget);
+
+    // لقب سارة ناقص: لا إدخال قبل تصحيحه.
+    await tester.tap(find.widgetWithText(ClayButton, 'إدخال 2 تلميذ'));
+    await tester.pumpAndSettle();
+    expect(find.text('أدخل الاسم واللقب'), findsOneWidget);
+    final saraLast = find.descendant(
+      of: find.widgetWithText(ClayTextField, 'اللقب').at(1),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(saraLast, 'مراد');
+    await tester.tap(find.widgetWithText(ClayButton, 'إدخال 2 تلميذ'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('أُضيف 2 تلميذاً'), findsOneWidget);
+    expect(find.textContaining('سُجِّلت 2 حصة'), findsOneWidget);
+    final students = await runDb(tester, () => db.select(db.students).get());
+    expect(
+      students.map((s) => s.lastName),
+      unorderedEquals(['بلقاسم', 'مراد']),
+    );
+    final marks = await runDb(tester, () => db.select(db.attendance).get());
+    expect(marks, hasLength(3), reason: 'سارة لم تكن منتسبة في الأولى');
+  });
+}

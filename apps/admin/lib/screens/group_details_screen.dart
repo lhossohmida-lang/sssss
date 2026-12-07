@@ -12,6 +12,7 @@ import 'guests_panel.dart';
 import 'past_sessions_screen.dart';
 import 'payment_receipt.dart';
 import 'permanent_delete.dart';
+import 'sheet_import_screen.dart';
 import 'teacher_pay_dialog.dart';
 
 /// تفاصيل المجموعة: أستاذها وجدولها وقاعتها، وشبكة حضور الدورة (صفوف
@@ -165,8 +166,9 @@ class GroupDetailsScreen extends ConsumerWidget {
               'مدفوعة من رصيد الشهر السابق',
               style: Theme.of(sheet).textTheme.bodySmall,
               textAlign: TextAlign.center,
-            )
-          else if (canPay && (!paid || canUnpay)) ...[
+            ),
+          // كل خانة زرقاء يُلغى دفعها، ولو في شهر قادم أو من رصيد الشهر السابق.
+          if (canPay && (!paid || canUnpay)) ...[
             const SizedBox(height: ClaySpacing.sm),
             ClayButton(
               label: paid ? 'إلغاء دفع هذه الحصة' : 'دفع هذه الحصة',
@@ -187,6 +189,9 @@ class GroupDetailsScreen extends ConsumerWidget {
         title: choice == clearThis ? 'حذف الحضور' : 'إلغاء دفع الحصة',
         message: choice == clearThis
             ? 'حضور ${student.name} في حصة ${session.date}.'
+            : credit
+            ? 'رصيد ${student.name} من الشهر السابق ينقص ثمن حصة: تعود آخر حصة منه '
+                  'مستحقةً عليه.'
             : 'دفع ${student.name} لحصة ${session.date}: تعود مستحقةً عليه.',
       );
       if (!sure || !context.mounted) return;
@@ -553,6 +558,19 @@ class GroupDetailsScreen extends ConsumerWidget {
                           groupId,
                         ),
                       ),
+                      // فوج فارغ: تلاميذه وحضورهم من صورة ورقة الحضور الورقية.
+                      if (canPast &&
+                          waiting == null &&
+                          item.studentCount == 0) ...[
+                        const SizedBox(height: ClaySpacing.sm),
+                        ClayButton(
+                          label: 'إدخال من صورة ورقة الحضور',
+                          icon: ClayIcons.camera,
+                          kind: ClayButtonKind.secondary,
+                          expand: true,
+                          onPressed: () => openSheetImport(context, groupId),
+                        ),
+                      ],
                       const SizedBox(height: ClaySpacing.sm),
                       ClayButton(
                         label: 'إضافة تلاميذ مسجَّلين',

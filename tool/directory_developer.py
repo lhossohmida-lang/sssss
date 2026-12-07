@@ -3,7 +3,7 @@
 
 الاستعمال (مسار directory-deploy بعد تطبيق ترحيلات الدليل):
   python3 tool/directory_developer.py ref         # يصدّر DIRECTORY_REF (معرّف مشروع الدليل) إلى GITHUB_ENV
-  python3 tool/directory_developer.py configure   # كلمة سر المطوّر، وأسرار دالة notify-developer، وربط قاعدة الدليل بها
+  python3 tool/directory_developer.py configure   # كلمة سر المطوّر، وأسرار دالتي notify-developer وread-attendance-sheet
 
 configure:
 - DEVELOPER_PASSWORD (سرّ في GitHub يضعه المطوّر بنفسه، 10 أحرف على الأقل): تُخزَّن بصمته (sha256 بملح) في الدليل، فتفتح
@@ -11,6 +11,8 @@ configure:
 - FIREBASE_SERVICE_ACCOUNT (سرّ المستودع نفسه الذي تستعمله الإشعارات): يوضع مع سرّ مشترك جديد NOTIFY_SECRET في أسرار
   دالة notify-developer في مشروع الدليل، ويُكتب عنوانها والسرّ نفسه في قاعدة الدليل (app.set_notify_config) فيستدعيها مشغِّل
   الطلبات الجديدة. دونه تصل الطلبات إلى الواجهة دون إشعار.
+- LLM_API_KEY (سرّ المساعد نفسه في Environment المدرسة) ومعه اختيارياً LLM_VISION_MODEL وLLM_BASE_URL: توضع في أسرار
+  دالة read-attendance-sheet (قراءة صورة ورقة حضور فوج). دونه يردّ الزر بأن القراءة غير مهيّأة.
 
 لا يُطبع أي سرّ: الرسائل فيها الأسباب فقط.
 """
@@ -72,7 +74,7 @@ def set_secrets(api: "ds.Management", ref: str, values: dict[str, str]) -> None:
         [{"name": k, "value": v} for k, v in values.items()],
     )
     if status not in (200, 201, 204):
-        raise sb.ApiError(f"تعذّر ضبط أسرار دالة {FUNCTION} في الدليل ({status}) {sb.reason(payload)}", status)
+        raise sb.ApiError(f"تعذّر ضبط أسرار دوال الدليل ({status}) {sb.reason(payload)}", status)
 
 
 def configure(
@@ -116,6 +118,23 @@ def configure(
         url = f"{ds.project_url(ref)}/functions/v1/{FUNCTION}"
         api.run_sql(ref, f"select app.set_notify_config({literal(url)}, {literal(secret)});", sleep, poll)
         notes.append(("notice", "ضُبطت إشعارات المطوّر: كل طلب استعادة جديد يصل إلى أجهزته المسجّلة"))
+
+    # قراءة صورة ورقة الحضور (دالة read-attendance-sheet): مفتاح النموذج نفسه الذي يستعمله المساعد.
+    llm_key = environ.get("LLM_API_KEY", "")
+    if not llm_key:
+        notes.append((
+            "warning",
+            "لا LLM_API_KEY في Environment المدرسة: زر «إدخال من صورة ورقة الحضور» يردّ بأن القراءة غير مهيّأة",
+        ))
+    else:
+        values = {"LLM_API_KEY": llm_key}
+        for name in ("LLM_VISION_MODEL", "LLM_BASE_URL"):
+            value = environ.get(name, "").strip()
+            if value:
+                values[name] = value
+        set_secrets(api, ref, values)
+        model = values.get("LLM_VISION_MODEL", "openrouter/free")
+        notes.append(("notice", f"ضُبط نموذج قراءة أوراق الحضور في الدليل ({model})"))
     return notes
 
 

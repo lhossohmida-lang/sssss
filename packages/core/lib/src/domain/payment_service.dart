@@ -755,8 +755,8 @@ class PaymentService {
 
   /// يلغي دفع حصة [sessionId] بعينها (الضغط الثاني على «دفع هذه الحصة»): تُنقص دفعتها بثمن حصة أو
   /// تُحذف، فتعود الحصة غير مدفوعة وحدها. إن كانت مدفوعة من دفعة لم تُعيَّن لحصص، تُعيَّن تلك الدفعات
-  /// أولاً للحصص التي كانت تغطيها حتى لا تنتقل التغطية إلى حصة أخرى. لا يُلغى ما دُفع من رصيد الشهر
-  /// السابق.
+  /// أولاً للحصص التي كانت تغطيها حتى لا تنتقل التغطية إلى حصة أخرى. وما دُفع من رصيد الشهر السابق
+  /// يُنقص رصيده ثمن حصة.
   Future<void> unpaySession({
     required String studentId,
     required String sessionId,
@@ -829,11 +829,17 @@ class PaymentService {
         groupId: session.groupId,
         cycleNumber: session.cycleNumber,
       );
+      // مدفوعة من رصيد الشهر السابق (التحاق في منتصفه أو غياب برخصة): يُنقص الرصيد ثمن حصة. الرصيد
+      // يغطي أول حصص الشهر بالترتيب، فتعود آخر حصة منها غير مدفوعة.
       if (coverage != null && coverage.credit.contains(sessionId)) {
-        throw ValidationException.field(
-          fieldAmount,
-          'هذه الحصة مدفوعة من رصيد الشهر السابق',
+        await _dropCredit(
+          studentId: studentId,
+          groupId: session.groupId,
+          cycleNumber: session.cycleNumber,
+          amount: value,
         );
+        await _payouts.syncOpenPayouts(session.groupId);
+        return;
       }
       if (coverage == null || !coverage.filled.contains(sessionId)) {
         throw ValidationException.field(fieldAmount, 'الحصة غير مدفوعة');
@@ -862,6 +868,44 @@ class PaymentService {
         }
       }
     });
+  }
+
+  /// يُنقص أرصدة التلميذ المخصومة من الدورة [cycleNumber] بمبلغ [amount]، من أحدثها. الرصيد الذي ينفد
+  /// يبقى بمبلغ صفر (لا يُحذف) فلا يُنشأ رصيد الالتحاق من جديد.
+  Future<void> _dropCredit({
+    required String studentId,
+    required String groupId,
+    required int cycleNumber,
+    required int amount,
+  }) async {
+    final credits =
+        await (db.select(db.studentCredits)
+              ..where(
+                (c) =>
+                    c.studentId.equals(studentId) &
+                    c.groupId.equals(groupId) &
+                    c.targetCycleNumber.equals(cycleNumber) &
+                    c.amount.isBiggerThanValue(0) &
+                    c.deletedAt.isNull(),
+              )
+              ..orderBy([
+                (c) => OrderingTerm(
+                  expression: c.createdAt,
+                  mode: OrderingMode.desc,
+                ),
+              ]))
+            .get();
+    var left = amount;
+    for (final credit in credits) {
+      if (left <= 0) break;
+      final take = credit.amount < left ? credit.amount : left;
+      await writer.patch(
+        db.studentCredits,
+        key: {'id': credit.id},
+        values: {'amount': credit.amount - take},
+      );
+      left -= take;
+    }
   }
 
   /// يدفع [sessions] حصة غير مدفوعة من الدورة [cycleNumber] بالترتيب، من أول حصة للتلميذ فيها (حصة

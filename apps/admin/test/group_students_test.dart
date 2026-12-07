@@ -307,6 +307,15 @@ void main() {
       expect(find.text('دفع التلاميذ: ${Money.format(2000)}'), findsOneWidget);
       expect(find.text('يأخذ الأستاذ: ${Money.format(100)}'), findsOneWidget);
       expect(find.text('أخذه المدير: ${Money.format(1900)}'), findsOneWidget);
+      // حق الأستاذ عن كل تلميذ.
+      expect(find.text('حق الأستاذ عن كل تلميذ'), findsOneWidget);
+      expect(
+        find.text(
+          'أحمد بن علي: ${Money.format(100)} (دفع ${Money.format(2000)}، '
+          'للمدير ${Money.format(1900)})',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('ورقة الفوج (طباعة)'), findsOneWidget);
       await tester.enterText(fieldOf('المبلغ المدفوع الآن (دج)'), '60');
       await tester.tap(find.widgetWithText(ClayButton, 'دفع وطباعة الوصل'));

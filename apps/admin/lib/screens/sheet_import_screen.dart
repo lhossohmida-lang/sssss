@@ -1,0 +1,594 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:school_core/school_core.dart';
+import 'package:school_ui/school_ui.dart';
+
+import 'group_students_panel.dart';
+import 'payment_receipt.dart';
+
+/// يقرأ صورة ورقة الحضور في دليل المدارس؛ `null` في الوضع المحلي أو دون دليل مهيّأ.
+final Provider<SheetReader?> sheetReaderProvider = Provider<SheetReader?>((
+  ref,
+) {
+  final runtime = ref.watch(runtimeProvider);
+  final directory = DirectoryConfig.fromEnvironment();
+  if (runtime.isLocalMode ||
+      !runtime.config.isConfigured ||
+      !directory.isConfigured) {
+    return null;
+  }
+  final reader = DirectorySheetReader(
+    directory: directory,
+    schoolUrl: runtime.config.supabaseUrl,
+    accessToken: () => runtime.accessToken,
+  );
+  ref.onDispose(reader.close);
+  return reader;
+});
+
+final Provider<SheetImportService> sheetImportServiceProvider =
+    Provider<SheetImportService>(
+      (ref) => SheetImportService(
+        groupSetup: ref.watch(groupSetupServiceProvider),
+        payments: ref.watch(paymentServiceProvider),
+        pastSessions: ref.watch(pastSessionsServiceProvider),
+      ),
+    );
+
+/// يفتح «إدخال من صورة ورقة الحضور» لفوج فارغ في نافذة كاملة.
+Future<void> openSheetImport(BuildContext context, String groupId) =>
+    showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      builder: (_) =>
+          Dialog.fullscreen(child: SheetImportScreen(groupId: groupId)),
+    );
+
+/// يضغط صورة الورقة قبل إرسالها (يُستبدل في الاختبارات).
+final Provider<Future<Uint8List> Function(Uint8List)>
+sheetImageCompressorProvider = Provider<Future<Uint8List> Function(Uint8List)>(
+  (_) =>
+      (raw) async => kIsWeb
+      // الويب بلا isolates: يُضغط مباشرة (ثانية أو اثنتان).
+      ? PhotoProcessor.compressSync(raw, sheetImageSide, sheetImageQuality)
+      : PhotoProcessor.compress(
+          raw,
+          maxSide: sheetImageSide,
+          quality: sheetImageQuality,
+        ),
+);
+
+/// أطول ضلع لصورة الورقة المرسلة وجودتها: تكفي لقراءة الخط اليدوي وتبقى نحو نصف ميغابايت.
+const int sheetImageSide = 2000;
+const int sheetImageQuality = 80;
+
+/// تاريخ عمود الحصة كما في الورقة: يوم/شهر.
+String _short(String date) => '${date.substring(8)}/${date.substring(5, 7)}';
+
+enum _Stage { pick, reading, review, saving, done }
+
+/// إدخال تلاميذ فوج فارغ وحضورهم من صورة ورقة الحضور الورقية: صورة ← قراءة ← مراجعة وتصحيح ← إدخال.
+class SheetImportScreen extends ConsumerStatefulWidget {
+  const SheetImportScreen({required this.groupId, super.key});
+
+  final String groupId;
+
+  @override
+  ConsumerState<SheetImportScreen> createState() => _SheetImportScreenState();
+}
+
+class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
+  _Stage _stage = _Stage.pick;
+  String? _error;
+  SheetReading? _reading;
+  final List<_Row> _rows = [];
+  Map<int, String> _rowErrors = const {};
+  SheetImportResult? _result;
+
+  @override
+  void dispose() {
+    for (final row in _rows) {
+      row.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _take({required bool camera}) async {
+    final reader = ref.read(sheetReaderProvider);
+    if (reader == null) {
+      setState(() => _error = SheetReadFailure.notConfigured.message);
+      return;
+    }
+    Uint8List? raw;
+    try {
+      if (camera) {
+        raw = await ref.read(photoSourceProvider).capture(context);
+      } else {
+        raw =
+            (await ref
+                    .read(fileSourceProvider)
+                    .pick(
+                      context,
+                      extensions: const ['jpg', 'jpeg', 'png', 'webp'],
+                    ))
+                ?.bytes;
+      }
+    } on Exception {
+      raw = null;
+      if (mounted) setState(() => _error = 'تعذّرت قراءة الصورة من الجهاز');
+      return;
+    }
+    if (raw == null || !mounted) return;
+    setState(() {
+      _stage = _Stage.reading;
+      _error = null;
+    });
+    try {
+      final jpeg = await ref.read(sheetImageCompressorProvider)(raw);
+      final reading = await reader.read(
+        jpeg,
+        today: DateKey.of(DateTime.now()),
+      );
+      if (!mounted) return;
+      for (final row in _rows) {
+        row.dispose();
+      }
+      _rows
+        ..clear()
+        ..addAll(reading.students.map(_Row.new));
+      setState(() {
+        _reading = reading;
+        _rowErrors = const {};
+        _stage = _Stage.review;
+      });
+    } on FormatException catch (e) {
+      if (mounted) {
+        setState(() {
+          _stage = _Stage.pick;
+          _error = e.message;
+        });
+      }
+    } on SheetReadException catch (e) {
+      if (mounted) {
+        setState(() {
+          _stage = _Stage.pick;
+          _error = e.failure.message;
+        });
+      }
+    }
+  }
+
+  SheetReading _edited() =>
+      _reading!.copyWith(students: [for (final r in _rows) r.value]);
+
+  Future<void> _save() async {
+    final reading = _edited();
+    final errors = SheetImportService.check(reading);
+    if (errors.isNotEmpty) {
+      setState(() => _rowErrors = errors);
+      return;
+    }
+    setState(() {
+      _rowErrors = const {};
+      _stage = _Stage.saving;
+    });
+    try {
+      final settings = await ref.read(settingsServiceProvider).load();
+      final result = await ref
+          .read(sheetImportServiceProvider)
+          .apply(
+            widget.groupId,
+            reading,
+            settings: settings,
+            now: DateTime.now(),
+            canPay: ref.can(
+              PermissionModule.receiveMoney,
+              PermissionAction.use,
+            ),
+          );
+      ref.invalidate(groupSetupRowsProvider(widget.groupId));
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _stage = _Stage.done;
+      });
+    } on ValidationException catch (e) {
+      if (mounted) {
+        setState(() {
+          _stage = _Stage.review;
+          _error = e.toString();
+        });
+      }
+    } on Object catch (e) {
+      // خطأ غير متوقَّع: لا تبقى الشاشة تدور، ويُعرض سببه (ما أُدخل قبله يبقى).
+      if (mounted) {
+        setState(() {
+          _stage = _Stage.review;
+          _error = 'تعذّر الإدخال: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const ClayAppBar(
+        title: 'إدخال من صورة ورقة الحضور',
+        showBack: true,
+      ),
+      body: SafeArea(
+        child: switch (_stage) {
+          _Stage.pick => _pick(context),
+          _Stage.reading => const ClayLoadingView(
+            message: 'جارٍ قراءة الورقة… قد يستغرق ذلك دقيقة',
+          ),
+          _Stage.review => _review(context),
+          _Stage.saving => const ClayLoadingView(
+            message: 'جارٍ إدخال التلاميذ والحضور…',
+          ),
+          _Stage.done => _done(context),
+        },
+      ),
+    );
+  }
+
+  Widget _pick(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(ClaySpacing.lg),
+      children: [
+        Text(
+          'صوّر ورقة حضور هذا الفوج مستقيمة وفي ضوء جيد بحيث تظهر كل الأعمدة. '
+          'يُقرأ منها كل تلميذ وهاتفه، وحضوره (✓ حضر، وغ أو أي رمز آخر غاب)، وحقوق '
+          'التسجيل (الخانة الخضراء)، والنقل، والحصص المدفوعة (المظللة بالأزرق). '
+          'تراجع كل شيء وتصحّحه قبل الإدخال.',
+          style: text.bodyLarge,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: ClaySpacing.lg),
+          FormErrorText(_error!),
+        ],
+        const SizedBox(height: ClaySpacing.xl),
+        ClayButton(
+          label: 'تصوير الورقة',
+          icon: ClayIcons.camera,
+          expand: true,
+          onPressed: () => _take(camera: true),
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        ClayButton(
+          label: 'اختيار صورة من الجهاز',
+          icon: Icons.image_rounded,
+          kind: ClayButtonKind.secondary,
+          expand: true,
+          onPressed: () => _take(camera: false),
+        ),
+      ],
+    );
+  }
+
+  Widget _review(BuildContext context) {
+    final reading = _reading!;
+    final text = Theme.of(context).textTheme;
+    final header = [
+      if (reading.subject.isNotEmpty) reading.subject,
+      if (reading.teacher.isNotEmpty) 'الأستاذ ${reading.teacher}',
+      if (reading.group.isNotEmpty) 'الفوج ${reading.group}',
+      if (reading.time.isNotEmpty) reading.time,
+    ].join(' · ');
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(ClaySpacing.lg),
+            children: [
+              if (header.isNotEmpty) Text(header, style: text.titleMedium),
+              const SizedBox(height: ClaySpacing.sm),
+              Text(
+                'قُرئ ${_rows.length} تلميذاً و${reading.dates.length} حصة. انقر خانة '
+                'الحصة لتغييرها (✓ حضر ← غ غاب ← — لم يكن منتسباً). الحصص قبل اليوم '
+                'تُسجَّل منعقدة بحضورها، والعمود الفارغ يُترك.',
+                style: text.bodyMedium,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: ClaySpacing.md),
+                FormErrorText(_error!),
+              ],
+              for (var i = 0; i < _rows.length; i++) ...[
+                const SizedBox(height: ClaySpacing.md),
+                _StudentCard(
+                  key: ObjectKey(_rows[i]),
+                  row: _rows[i],
+                  dates: reading.dates,
+                  error: _rowErrors[i],
+                  onChanged: () => setState(() {}),
+                  onRemove: () => setState(() {
+                    _rows.removeAt(i).dispose();
+                    _rowErrors = const {};
+                  }),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(ClaySpacing.lg),
+          child: Row(
+            children: [
+              Expanded(
+                child: ClayButton(
+                  label: 'صورة أخرى',
+                  kind: ClayButtonKind.secondary,
+                  expand: true,
+                  onPressed: () => setState(() {
+                    _stage = _Stage.pick;
+                    _error = null;
+                  }),
+                ),
+              ),
+              const SizedBox(width: ClaySpacing.md),
+              Expanded(
+                child: ClayButton(
+                  label: 'إدخال ${_rows.length} تلميذ',
+                  icon: ClayIcons.add,
+                  expand: true,
+                  onPressed: _rows.isEmpty ? null : _save,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _done(BuildContext context) {
+    final result = _result!;
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(ClaySpacing.lg),
+      children: [
+        Text(
+          'أُضيف ${result.added.length} تلميذاً، وسُجِّلت ${result.sessions} حصة '
+          'ماضية بحضورها${result.payments.isEmpty ? '' : '، و${result.payments.length} دفعة بوصولها'}.',
+          style: text.titleMedium,
+        ),
+        if (result.sessionsError != null) ...[
+          const SizedBox(height: ClaySpacing.md),
+          FormErrorText('لم تُسجَّل الحصص الماضية: ${result.sessionsError}'),
+        ],
+        for (final entry in result.failed.entries) ...[
+          const SizedBox(height: ClaySpacing.sm),
+          FormErrorText('${entry.key}: ${entry.value}'),
+        ],
+        for (final entry in result.skippedDates.entries) ...[
+          const SizedBox(height: ClaySpacing.sm),
+          Text(
+            'حصة ${_short(entry.key)} لم تُسجَّل: ${entry.value}',
+            style: text.bodyMedium,
+          ),
+        ],
+        const SizedBox(height: ClaySpacing.xl),
+        if (result.payments.isNotEmpty) ...[
+          ClayButton(
+            label: 'وصولات الدفعات',
+            icon: Icons.receipt_long_rounded,
+            kind: ClayButtonKind.secondary,
+            expand: true,
+            onPressed: () => announcePayments(
+              context,
+              result.payments,
+              message: 'دفعات ورقة الحضور',
+            ),
+          ),
+          const SizedBox(height: ClaySpacing.md),
+        ],
+        ClayButton(
+          label: 'تم',
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// سطر تلميذ قيد المراجعة: حقوله النصية وما يُختار بالنقر.
+class _Row {
+  _Row(SheetStudent s)
+    : first = TextEditingController(text: s.firstName),
+      last = TextEditingController(text: s.lastName),
+      phone = TextEditingController(text: s.phone),
+      transportPrice = TextEditingController(
+        text: s.transportPrice > 0 ? '${s.transportPrice}' : '',
+      ),
+      marks = [...s.marks],
+      registrationPaid = s.registrationPaid,
+      transport = s.transport,
+      paidSessions = s.paidSessions;
+
+  final TextEditingController first;
+  final TextEditingController last;
+  final TextEditingController phone;
+  final TextEditingController transportPrice;
+  final List<SheetMark> marks;
+  bool registrationPaid;
+  bool transport;
+  int paidSessions;
+
+  SheetStudent get value => SheetStudent(
+    firstName: first.text.trim(),
+    lastName: last.text.trim(),
+    phone: phone.text.replaceAll(RegExp(r'\D'), ''),
+    marks: marks,
+    registrationPaid: registrationPaid,
+    transport: transport,
+    transportPrice: int.tryParse(transportPrice.text.trim()) ?? 0,
+    paidSessions: paidSessions,
+  );
+
+  void dispose() {
+    first.dispose();
+    last.dispose();
+    phone.dispose();
+    transportPrice.dispose();
+  }
+}
+
+class _StudentCard extends StatelessWidget {
+  const _StudentCard({
+    required this.row,
+    required this.dates,
+    required this.onChanged,
+    required this.onRemove,
+    this.error,
+    super.key,
+  });
+
+  final _Row row;
+  final List<String> dates;
+  final String? error;
+  final VoidCallback onChanged;
+  final VoidCallback onRemove;
+
+  static String _symbol(SheetMark mark) => switch (mark) {
+    SheetMark.present => '✓',
+    SheetMark.absent => 'غ',
+    SheetMark.none => '—',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ClayCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ClayTextField(controller: row.first, label: 'الاسم'),
+              ),
+              const SizedBox(width: ClaySpacing.sm),
+              Expanded(
+                child: ClayTextField(controller: row.last, label: 'اللقب'),
+              ),
+              IconButton(
+                tooltip: 'حذف من الإدخال',
+                icon: const Icon(ClayIcons.delete),
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+          ClayTextField(
+            controller: row.phone,
+            label: 'هاتف الوليّ',
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+          _Switch(
+            label: 'دفع حقوق التسجيل',
+            value: row.registrationPaid,
+            onChanged: (v) {
+              row.registrationPaid = v;
+              onChanged();
+            },
+          ),
+          _Switch(
+            label: 'يستعمل النقل',
+            value: row.transport,
+            onChanged: (v) {
+              row.transport = v;
+              onChanged();
+            },
+          ),
+          if (row.transport)
+            ClayTextField(
+              controller: row.transportPrice,
+              label: 'سعر النقل الشهري (دج)',
+              keyboardType: TextInputType.number,
+            ),
+          Row(
+            children: [
+              const Expanded(child: Text('حصص مدفوعة (المظللة بالأزرق)')),
+              IconButton(
+                tooltip: 'أقل',
+                icon: const Icon(Icons.remove_rounded),
+                onPressed: row.paidSessions == 0
+                    ? null
+                    : () {
+                        row.paidSessions--;
+                        onChanged();
+                      },
+              ),
+              Text('${row.paidSessions}'),
+              IconButton(
+                tooltip: 'أكثر',
+                icon: const Icon(Icons.add_rounded),
+                onPressed: row.paidSessions >= dates.length
+                    ? null
+                    : () {
+                        row.paidSessions++;
+                        onChanged();
+                      },
+              ),
+            ],
+          ),
+          if (dates.isNotEmpty)
+            Wrap(
+              spacing: ClaySpacing.xs,
+              runSpacing: ClaySpacing.xs,
+              children: [
+                for (var i = 0; i < dates.length; i++)
+                  ClayChip(
+                    label: '${_short(dates[i])} ${_symbol(row.marks[i])}',
+                    selected: row.marks[i] == SheetMark.present,
+                    color: row.marks[i] == SheetMark.absent
+                        ? p.status.danger
+                        : null,
+                    onTap: () {
+                      row.marks[i] = row.marks[i].next;
+                      onChanged();
+                    },
+                  ),
+              ],
+            ),
+          if (error != null) ...[
+            const SizedBox(height: ClaySpacing.sm),
+            FormErrorText(error!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Switch extends StatelessWidget {
+  const _Switch({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        ClayToggle(value: value, onChanged: onChanged, semanticLabel: label),
+      ],
+    ),
+  );
+}

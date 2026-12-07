@@ -1,0 +1,304 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show SocketException;
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import 'school_directory.dart';
+
+/// خانة تلميذ في عمود حصة من ورقة الحضور الورقية.
+enum SheetMark {
+  /// ✓ حضر.
+  present,
+
+  /// غ أو أي رمز آخر: غاب.
+  absent,
+
+  /// فارغة أو مشطوبة (لم يكن منتسباً بعد): لا شيء.
+  none;
+
+  static SheetMark parse(Object? value) => switch (value) {
+    'present' => present,
+    'absent' => absent,
+    _ => none,
+  };
+
+  /// الخانة التالية عند النقر في شاشة المراجعة: حضر ← غاب ← لا شيء ← حضر.
+  SheetMark get next => switch (this) {
+    present => absent,
+    absent => none,
+    none => present,
+  };
+}
+
+/// تلميذ قرأه النموذج من الورقة (أو صحّحه المستخدم في المراجعة).
+class SheetStudent {
+  const SheetStudent({
+    required this.firstName,
+    required this.lastName,
+    required this.phone,
+    required this.marks,
+    this.registrationPaid = false,
+    this.transport = false,
+    this.transportPrice = 0,
+    this.paidSessions = 0,
+  });
+
+  /// من «الاسم واللقب» كما كُتب: الكلمة الأولى اسم والباقي لقب (تُصحَّح في المراجعة).
+  factory SheetStudent.fromJson(Map<String, Object?> json, int dateCount) {
+    final words = '${json['name'] ?? ''}'
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final raw = json['attendance'];
+    final marks = raw is List ? raw : const <Object?>[];
+    final amount = json['transport_amount'];
+    final paid = json['paid_sessions'];
+    return SheetStudent(
+      firstName: words.isEmpty ? '' : words.first,
+      lastName: words.length < 2 ? '' : words.skip(1).join(' '),
+      phone: '${json['phone'] ?? ''}'.replaceAll(RegExp(r'\D'), ''),
+      registrationPaid: json['registration_paid'] == true,
+      transport: json['transport'] == true,
+      transportPrice: amount is num && amount > 0 ? amount.round() : 0,
+      paidSessions: paid is num && paid > 0 ? paid.round() : 0,
+      marks: [
+        for (var i = 0; i < dateCount; i++)
+          SheetMark.parse(i < marks.length ? marks[i] : null),
+      ],
+    );
+  }
+
+  final String firstName;
+  final String lastName;
+
+  /// هاتف الوليّ بالأرقام فقط.
+  final String phone;
+
+  /// خانة لكل تاريخ من [SheetReading.dates] وبترتيبه.
+  final List<SheetMark> marks;
+
+  /// خانة «ح التسجيل» ملوّنة بالأخضر.
+  final bool registrationPaid;
+
+  /// خانة «ح النقل» فيها شيء، و[transportPrice] مبلغها إن كُتب (صفر إن لم يُقرأ).
+  final bool transport;
+  final int transportPrice;
+
+  /// عدد الخانات المظللة بالأزرق (حصص مدفوعة).
+  final int paidSessions;
+
+  String get name => '$firstName $lastName'.trim();
+
+  /// رقم أول عمود له فيه حضور أو غياب (قبله لم يكن منتسباً)، أو `null` إن لم يكن.
+  int? get firstMarked {
+    final index = marks.indexWhere((m) => m != SheetMark.none);
+    return index < 0 ? null : index;
+  }
+
+  SheetStudent copyWith({
+    String? firstName,
+    String? lastName,
+    String? phone,
+    List<SheetMark>? marks,
+    bool? registrationPaid,
+    bool? transport,
+    int? transportPrice,
+    int? paidSessions,
+  }) => SheetStudent(
+    firstName: firstName ?? this.firstName,
+    lastName: lastName ?? this.lastName,
+    phone: phone ?? this.phone,
+    marks: marks ?? this.marks,
+    registrationPaid: registrationPaid ?? this.registrationPaid,
+    transport: transport ?? this.transport,
+    transportPrice: transportPrice ?? this.transportPrice,
+    paidSessions: paidSessions ?? this.paidSessions,
+  );
+}
+
+/// ما قُرئ من صورة ورقة حضور فوج: رأسها، وتواريخ أعمدة الحصص (`YYYY-MM-DD` مرتبة)، والتلاميذ.
+class SheetReading {
+  const SheetReading({
+    required this.dates,
+    required this.students,
+    this.teacher = '',
+    this.subject = '',
+    this.price,
+    this.time = '',
+    this.group = '',
+  });
+
+  factory SheetReading.fromJson(Map<String, Object?> json) {
+    final header = json['header'] is Map
+        ? (json['header']! as Map).cast<String, Object?>()
+        : const <String, Object?>{};
+    final rawDates = json['dates'] is List
+        ? json['dates']! as List
+        : const <Object?>[];
+    final dates = [
+      for (final d in rawDates)
+        if (d is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(d)) d,
+    ];
+    final rawStudents = json['students'] is List
+        ? json['students']! as List
+        : const <Object?>[];
+    final price = header['price'];
+    return SheetReading(
+      teacher: '${header['teacher'] ?? ''}',
+      subject: '${header['subject'] ?? ''}',
+      price: price is num && price > 0 ? price.round() : null,
+      time: '${header['time'] ?? ''}',
+      group: '${header['group'] ?? ''}',
+      dates: dates,
+      students: [
+        for (final s in rawStudents)
+          if (s is Map)
+            SheetStudent.fromJson(s.cast<String, Object?>(), dates.length),
+      ],
+    );
+  }
+
+  final String teacher;
+  final String subject;
+  final int? price;
+  final String time;
+  final String group;
+  final List<String> dates;
+  final List<SheetStudent> students;
+
+  SheetReading copyWith({List<SheetStudent>? students}) => SheetReading(
+    teacher: teacher,
+    subject: subject,
+    price: price,
+    time: time,
+    group: group,
+    dates: dates,
+    students: students ?? this.students,
+  );
+}
+
+/// سبب تعذّر قراءة الورقة، برسالة تُعرض كما هي.
+enum SheetReadFailure {
+  notConfigured(
+    'قراءة الأوراق بالصور غير مهيّأة في هذه النسخة. أدخل التلاميذ يدوياً.',
+  ),
+  offline('لا اتصال بالإنترنت. أعد المحاولة بعد الاتصال.'),
+  denied('هذا الحساب لا يملك قراءة الأوراق (للمدير والعمال فقط).'),
+  busy('خدمة القراءة مزدحمة الآن. أعد المحاولة بعد دقيقة.'),
+  tooLarge('الصورة كبيرة جداً. صوّر الورقة وحدها من مسافة أقرب.'),
+  unreadable(
+    'لم تُقرأ الورقة. صوّرها مستقيمة في ضوء جيد بحيث تظهر كل الأعمدة.',
+  ),
+  unavailable('تعذّرت قراءة الورقة الآن. أعد المحاولة بعد قليل.');
+
+  const SheetReadFailure(this.message);
+
+  final String message;
+}
+
+class SheetReadException implements Exception {
+  const SheetReadException(this.failure);
+
+  final SheetReadFailure failure;
+
+  @override
+  String toString() => failure.message;
+}
+
+/// يرسل صورة ورقة الحضور إلى دالة `read-attendance-sheet` في دليل المدارس برمز جلسة المدرسة.
+abstract interface class SheetReader {
+  /// [jpeg] صورة مضغوطة؛ [today] تاريخ اليوم `YYYY-MM-DD` (لسنة التواريخ المكتوبة دونها).
+  Future<SheetReading> read(Uint8List jpeg, {required String today});
+}
+
+class DirectorySheetReader implements SheetReader {
+  DirectorySheetReader({
+    required this.directory,
+    required this.schoolUrl,
+    required this.accessToken,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
+
+  final DirectoryConfig directory;
+  final String schoolUrl;
+
+  /// رمز جلسة المستخدم الحالية لدى خادم المدرسة.
+  final String? Function() accessToken;
+  final http.Client _client;
+
+  static const Duration timeout = Duration(seconds: 150);
+
+  @override
+  Future<SheetReading> read(Uint8List jpeg, {required String today}) async {
+    final token = accessToken();
+    if (!directory.isConfigured || token == null || token.isEmpty) {
+      throw const SheetReadException(SheetReadFailure.notConfigured);
+    }
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse(
+              '${directory.url.replaceAll(RegExp(r'/$'), '')}'
+              '/functions/v1/read-attendance-sheet',
+            ),
+            headers: {
+              'apikey': directory.key,
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'school_url': schoolUrl.replaceAll(RegExp(r'/$'), ''),
+              'mime': 'image/jpeg',
+              'image': base64Encode(jpeg),
+              'today': today,
+            }),
+          )
+          .timeout(timeout);
+    } on TimeoutException {
+      throw const SheetReadException(SheetReadFailure.unavailable);
+    } on SocketException {
+      throw const SheetReadException(SheetReadFailure.offline);
+    } on http.ClientException {
+      throw const SheetReadException(SheetReadFailure.offline);
+    }
+    final failure = switch (response.statusCode) {
+      200 => null,
+      401 || 403 => SheetReadFailure.denied,
+      413 => SheetReadFailure.tooLarge,
+      429 => SheetReadFailure.busy,
+      503 => SheetReadFailure.notConfigured,
+      404 => SheetReadFailure.notConfigured,
+      _ => SheetReadFailure.unavailable,
+    };
+    Object? body;
+    try {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      body = null;
+    }
+    if (failure != null) {
+      final code = body is Map ? body['error'] : null;
+      if (code == 'model_bad_response') {
+        throw const SheetReadException(SheetReadFailure.unreadable);
+      }
+      if (code == 'model_rate_limited') {
+        throw const SheetReadException(SheetReadFailure.busy);
+      }
+      throw SheetReadException(failure);
+    }
+    if (body is! Map) {
+      throw const SheetReadException(SheetReadFailure.unavailable);
+    }
+    final reading = SheetReading.fromJson(body.cast<String, Object?>());
+    if (reading.students.isEmpty) {
+      throw const SheetReadException(SheetReadFailure.unreadable);
+    }
+    return reading;
+  }
+
+  void close() => _client.close();
+}

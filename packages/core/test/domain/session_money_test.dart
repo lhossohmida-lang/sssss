@@ -290,6 +290,64 @@ void main() {
     expect(await paidIds('a'), hasLength(8));
   });
 
+  test('إلغاء دفع حصة مدفوعة من رصيد الشهر السابق ينقص الرصيد حصة', () async {
+    await enrol('a', firstSession: 3);
+    await payments.paySessions(
+      studentId: 'a',
+      groupId: 'g1',
+      cycleNumber: 1,
+      sessions: 8,
+    );
+    await cycles.materializeThrough('g1', 2);
+    await env.db.customStatement(
+      "UPDATE groups SET current_cycle_number = 2 WHERE id = 'g1'",
+    );
+    Future<SessionCoverage> coverage() async => (await dues.sessionCoverage(
+      studentId: 'a',
+      groupId: 'g1',
+      cycleNumber: 2,
+    ))!;
+    final before = await coverage();
+    expect(before.credit, hasLength(2));
+    await payments.unpaySession(studentId: 'a', sessionId: before.credit.last);
+    final after = await coverage();
+    expect(after.credit, hasLength(1));
+    expect(after.paid, hasLength(1));
+    // ثم الثانية: لا رصيد بعدها، ويبقى سطر الرصيد بصفر فلا يُعاد إنشاؤه.
+    await payments.unpaySession(studentId: 'a', sessionId: after.credit.first);
+    expect((await coverage()).paid, isEmpty);
+    final credits = await env.db.select(env.db.studentCredits).get();
+    expect(credits.map((c) => c.amount), [0]);
+  });
+
+  test('إلغاء دفع حصة من الشهر التالي ونحن في الشهر الأول', () async {
+    await enrol('a');
+    await cycles.materializeThrough('g1', 2);
+    // يُحتسب الشهر التالي شهراً قائماً عند الدفع له مسبقاً.
+    final next =
+        await (env.db.select(env.db.sessions)
+              ..where((s) => s.groupId.equals('g1') & s.cycleNumber.equals(2))
+              ..orderBy([(s) => OrderingTerm(expression: s.date)]))
+            .get();
+    expect(next, isNotEmpty);
+    await payments.paySessions(
+      studentId: 'a',
+      groupId: 'g1',
+      cycleNumber: 2,
+      sessions: 8,
+    );
+    Future<Set<String>> paid2() async => (await dues.sessionCoverage(
+      studentId: 'a',
+      groupId: 'g1',
+      cycleNumber: 2,
+    ))!.paid;
+    expect(await paid2(), hasLength(8));
+    await payments.unpaySession(studentId: 'a', sessionId: next[1].id);
+    final paid = await paid2();
+    expect(paid, hasLength(7));
+    expect(paid.contains(next[1].id), isFalse);
+  });
+
   test('الدفع عند الانتساب: 3 حصص من الحصة الثالثة', () async {
     await enrol('a', firstSession: 3);
     final payment = await payments.payAtEnrolment(
