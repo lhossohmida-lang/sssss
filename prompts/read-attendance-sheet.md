@@ -1,46 +1,52 @@
-# برومت: قراءة صورة ورقة الحضور بسرعة ودقة
+# برومت: قراءة صورة ورقة الحضور بمفتاح Gemini
 
-انسخ كل ما في الكتلة التالية وأعطه لـ Codex أو Claude Code في مستودع التطبيق (فرع `main`).
+انسخ كل ما في الكتلة التالية وأعطه لـ Claude Code في مستودع التطبيق (فرع `main`).
 
-```text
-المهمة: اجعل «إدخال من صورة ورقة الحضور» يقرأ أوراق الحضور الورقية بسرعة ودقة.
+````text
+المهمة: اجعل «إدخال من صورة ورقة الحضور» يقرأ أوراق الحضور الورقية بسرعة ودقة، بمفتاح Gemini خاص بقراءة الأوراق وحدها (Google AI Studio، النموذج gemini-2.5-flash). المساعد الذكي يبقى على OpenRouter كما هو، لا تغيّر فيه شيئاً.
 
 السياق
-- الدالة: supabase/functions/read-attendance-sheet/index.ts (PROMPT وaskOnce وreadSheet وnormalizeSheet وmark).
-- القارئ في التطبيق: packages/core/lib/src/app/sheet_reader.dart
-- الإدخال: packages/core/lib/src/domain/sheet_import_service.dart
-- شاشة المراجعة: apps/admin/lib/screens/sheet_import_screen.dart
-- العَرَض: تظهر دائماً «لم تُقرأ الورقة. صوّرها مستقيمة…». هذه الرسالة تعني أن النموذج ردّ بما لا يُقرأ JSON (model_bad_response) أو بقائمة تلاميذ فارغة.
-- السبب الأرجح: LLM_VISION_MODEL غير مضبوط فتُستعمل openrouter/free (نموذج مجاني عشوائي قد لا يرى الصور أو يضعف في الخط اليدوي، أو نموذج «تفكير» يستهلك max_tokens فيرجع content فارغاً)، والبرومت الحالي عام ولا يشرح ألوان الورقة ورموزها.
+- الدالة: supabase/functions/read-attendance-sheet/index.ts (PROMPT وaskOnce وreadSheet وnormalizeSheet وmark وhandle)، وتستورد modelChain وcanTryNext وProviderError من supabase/functions/assistant/index.ts.
+- النشر والأسرار: .github/workflows/directory-deploy.yml وtool/directory_developer.py (configure) وtool/preflight.py.
+- التطبيق: packages/core/lib/src/app/sheet_reader.dart وpackages/core/lib/src/domain/sheet_import_service.dart وapps/admin/lib/screens/sheet_import_screen.dart.
+- العَرَض: تظهر دائماً «لم تُقرأ الورقة. صوّرها مستقيمة…»، أي أن النموذج ردّ بما لا يُقرأ JSON (model_bad_response) أو بقائمة تلاميذ فارغة. السبب الأرجح: النموذج الحالي openrouter/free (نموذج مجاني عشوائي ضعيف في الخط اليدوي)، والبرومت الحالي عام لا يشرح ألوان الورقة ورموزها.
 
-1) الاستدعاء (askOnce وreadSheet)
-- ضع البرومت الجديد (أسفل هذا النص، بين ===بداية البرومت=== و===نهاية البرومت===) في رسالة system كما هو، والصورة في رسالة user مع سطر واحد: «اقرأ هذه الورقة».
-- أضف response_format: {"type":"json_object"}، وارفع max_tokens إلى 8000. لتقليل «التفكير»: reasoning: {"effort":"low"} على OpenRouter فقط، وreasoning_effort: "low" لغيره (واجهة Google المتوافقة مع OpenAI ترفض الحقول التي لا تعرفها).
-- مفتاح خاص لقراءة الأوراق: إن وُجد LLM_VISION_API_KEY وLLM_VISION_BASE_URL فاستعملهما، وإلا LLM_API_KEY وLLM_BASE_URL كما الآن. مرّرهما في directory-deploy.yml (السرّ من secrets والعنوان من vars أو secrets) وفي tool/directory_developer.py إلى أسرار الدالة، ولا تطبعهما. هكذا تُقرأ الأوراق بمفتاح Gemini من Google AI Studio (العنوان https://generativelanguage.googleapis.com/v1beta/openai والنموذج مثلاً gemini-2.5-flash) ويبقى المساعد على OpenRouter. حدّث preflight.py فلا يحذّر من مفتاح Google في هذا السرّ.
-- اجعل مهلة النموذج الواحد 45 ثانية بدل 90: مهلة التطبيق 150 ثانية، وقد يُجرَّب نموذجان متتاليان.
-- سجّل في console.error سبب الفشل الدقيق (empty_content أو bad_json أو no_students) واسم النموذج، دون أي محتوى من الورقة.
-- إن احتوى الرد أرقام المثال (0600000001 إلى 0600000005) أو أحد أسمائه فاعتبره model_bad_response وجرّب النموذج التالي.
+1) مفتاح Gemini لقراءة الأوراق وحدها
+- سرّ جديد GEMINI_API_KEY، ومتغير اختياري GEMINI_MODEL: الافتراضي gemini-2.5-flash، ويقبل قائمة مفصولة بفواصل (مثل gemini-2.5-flash,gemini-2.5-flash-lite) فيُجرَّب التالي عند نفاد حصة الأول.
+- directory-deploy.yml: مرّرهما إلى خطوة configure (GEMINI_API_KEY من secrets، وGEMINI_MODEL من vars أو secrets)، وأخفِ GEMINI_API_KEY من السجلات كما تُخفى الأسرار الأخرى.
+- tool/directory_developer.py (configure): إن وُجد GEMINI_API_KEY فضعه مع GEMINI_MODEL في أسرار دالة read-attendance-sheet، واكتب ملاحظة «ضُبطت قراءة الأوراق بـ Gemini (اسم النموذج)». إن غاب فاحذفهما من أسرار الدالة فتعود القراءة إلى OpenRouter. يكفي GEMINI_API_KEY وحده لتهيئة القراءة ولو غاب LLM_API_KEY. لا تطبع أي سرّ.
+- index.ts (handle): إن وُجد GEMINI_API_KEY فالعنوان https://generativelanguage.googleapis.com/v1beta/openai والمفتاح GEMINI_API_KEY والنماذج من GEMINI_MODEL. انتبه: modelChain تعيد openrouter/free إن أخذت قيمة فارغة، فمرّر gemini-2.5-flash عند غياب GEMINI_MODEL. وإلا فالمسار الحالي (LLM_API_KEY وLLM_BASE_URL وLLM_VISION_MODEL) دون تغيير.
+- tool/preflight.py: بند اختياري GEMINI_API_KEY، وتحذير إن لم يبدأ بـ AIza.
 
-2) التطبيع (normalizeSheet وmark)
+2) الاستدعاء (askOnce)
+- ضع البرومت الجديد (بين ===بداية البرومت=== و===نهاية البرومت=== أسفل هذا النص) في رسالة system كما هو، والصورة في رسالة user مع سطر واحد: «اقرأ هذه الورقة».
+- في مسار Gemini: temperature 0 وmax_tokens 8000 وresponse_format {"type":"json_object"} وreasoning_effort "low"، ولا تُرسل حقولاً خاصة بـ OpenRouter (reasoning والترويسة X-Title). إن ردّ Google بـ 400 بسبب response_format أو reasoning_effort فأعد الطلب مرة واحدة دونهما.
+- مهلة النموذج الواحد 45 ثانية بدل 90: مهلة التطبيق 150 ثانية، ولزمن الدالة حدّ في Supabase.
+- ردّ 429 من Google: اقرأ نص الرد بدل إلغائه (body.cancel)، فإن ذكر حداً يومياً (PerDay أو per day) فارمِ ProviderError(429, "model_daily_quota", 429)، وإلا model_rate_limited كما الآن. كلاهما يسمح بتجربة النموذج التالي.
+- سجّل في console.error سبب الفشل (empty_content أو bad_json أو no_students، أو رمز الخطأ وحالة Google مثل INVALID_ARGUMENT أو PERMISSION_DENIED) واسم النموذج، دون أي محتوى من الورقة أو الصورة.
+- إن ظهر في الرد رقمان أو أكثر من أرقام المثال (0600000001 إلى 0600000005)، أو ثلاثة أسماء أو أكثر من أسمائه، فهو نسخ للمثال: اعتبره model_bad_response. (اسم واحد لا يكفي: قد يحمله تلميذ حقيقي.)
+
+3) التطبيع (normalizeSheet وmark)
 - حوّل الأرقام العربية ٠-٩ والفارسية ۰-۹ إلى 0-9 قبل قراءة التواريخ والهاتف والمبالغ. الآن \D يحذفها، فيضيع الهاتف ويسقط عمود التاريخ.
 - mark: اقبل "✓" و"✔" و"√" و"v" و"present" حضوراً.
 - حقلان جديدان لكل تلميذ: free_sessions (عدد صحيح من 0 إلى MAX_DATES) وpayment_date (نص "dd/mm" أو فارغ).
 
-3) التطبيق
-- SheetStudent: الحقلان freeSessions وpaymentDate (في fromJson وcopyWith).
+4) التطبيق
+- sheet_reader.dart: الحقلان freeSessions وpaymentDate في SheetStudent (fromJson وcopyWith)، وفشل جديد dailyLimit لرمز model_daily_quota برسالة: «بلغت قراءة الأوراق حدّها لهذا اليوم. أعد المحاولة غداً أو أدخل التلاميذ يدوياً.»
 - شاشة المراجعة: اعرض «حصص مجانية: N» و«تاريخ الدفع»، وخيار «مجاني» يُفعَّل تلقائياً إذا كان free_sessions أكبر من 0 وpaid_sessions يساوي 0. إن اجتمع أزرق وبرتقالي في سطر واحد فنبّه المراجِع.
 - SheetImportService.apply: التلميذ «المجاني» يُضاف بـ discountType: DiscountType.exempt وbearer: DiscountBearer.school ودون دفع حصص.
 
-4) الاختبارات والوثائق
-- index_test.ts: أرقام عربية في الهاتف والتواريخ، و"✔"، والحقلان free_sessions وpayment_date، ورفض ردّ نسخ المثال، وترتيب الرسائل (system ثم user).
-- اختبارات Dart للمجاني (sheet_import_service_test وsheet_import_screen_test).
+5) الاختبارات والوثائق
+- index_test.ts: اختيار مسار Gemini عند وجود GEMINI_API_KEY (العنوان والمفتاح والنموذج الافتراضي وغياب حقول OpenRouter)، وإعادة الطلب دون الحقول الاختيارية بعد 400، وmodel_daily_quota، والأرقام العربية، و"✔"، والحقلان الجديدان، ورفض نسخ المثال، وترتيب الرسائل (system ثم user).
+- directory_developer_test.py واختبارات preflight: ضبط GEMINI_API_KEY وحذفه.
+- اختبارات Dart: dailyLimit والتلميذ المجاني (sheet_import_service_test وsheet_import_screen_test).
 - لا تُضف صورة ورقة حقيقية إلى المستودع: المستودع عام، والورقة فيها أسماء تلاميذ قاصرين وأرقام أوليائهم.
-- حدّث OPERATIONS.md (اختيار LLM_VISION_MODEL: نموذج مدفوع سريع يقرأ الصور) وDECISIONS.md.
+- OPERATIONS.md: إنشاء المفتاح (aistudio.google.com ثم Get API key)، ووضعه سرّاً باسم GEMINI_API_KEY في Environment demo، ثم تشغيل directory-deploy. واذكر أن الحصة المجانية محدودة (نحو 20 قراءة يومياً لـ gemini-2.5-flash لكل المدارس معاً حسب قراءات 2026، والرقم الدقيق في AI Studio)، وأن Google تستعمل بيانات الحصة المجانية لتحسين منتجاتها، وأن تفعيل الفوترة على مشروع Google نفسه يرفع الحد ويمنع ذلك دون تغيير المفتاح. وسجّل القرار في DECISIONS.md.
 - بعد الدمج: شغّل directory-deploy لنشر الدالة، وأصدر نسخة جديدة للتطبيق لأن كود Dart تغيّر.
 
-5) القبول
-- صورة الورقة الحقيقية (يصوّرها المالك على مدرسة demo) تُقرأ في أقل من 20 ثانية، وتطابق «الجدول المتوقع» في آخر هذا النص.
-- اختياري إن بقيت الدقة ضعيفة: ورقة تجريبية بأسماء وأرقام وهمية تُصوَّر وتُرسل مع جوابها مثالاً مصوَّراً (user صورة ثم assistant JSON) قبل صورة الطلب. يزيد الوقت والكلفة قليلاً.
+6) القبول
+- بعد وضع GEMINI_API_KEY وتشغيل directory-deploy: صورة الورقة الحقيقية (يصوّرها المالك على مدرسة demo) تُقرأ في أقل من 30 ثانية، وتطابق «الجدول المتوقع» في آخر هذا النص.
+- اختياري إن بقيت الدقة ضعيفة: ورقة تجريبية بأسماء وأرقام وهمية تُصوَّر وتُرسل مع جوابها مثالاً مصوَّراً (user صورة ثم assistant JSON) قبل صورة الطلب. يزيد الوقت قليلاً.
 
 ===بداية البرومت===
 أنت قارئ دقيق لصور أوراق حضور أفواج الدروس الخصوصية في الجزائر: جدول مطبوع تُملأ خاناته باليد وبأقلام التلوين. حوّل الورقة إلى كائن JSON واحد فقط.
@@ -121,4 +127,4 @@
 13 | نعم | نعم | 0 | - - P P P A -
 14 | نعم | نعم | 0 | - - P P P A -
 15 | نعم | نعم | 2 | - - - - - - P
-```
+````
