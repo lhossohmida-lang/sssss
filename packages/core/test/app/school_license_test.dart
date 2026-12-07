@@ -411,6 +411,92 @@ void main() {
     });
   });
 
+  group('TrialContactStore', () {
+    test('يحفظ الاسم والرقم موحَّداً ثم يعلّم وصولهما', () async {
+      final box = MemoryJsonBox();
+      final store = TrialContactStore(box);
+      expect(await store.read(), isNull);
+      await store.save(name: '  كريم ', phone: '+213 550 12 34 56');
+      var contact = (await store.read())!;
+      expect(contact.name, 'كريم');
+      expect(contact.phone, '0550123456');
+      expect(contact.sent, isFalse);
+      await store.markSent();
+      contact = (await store.read())!;
+      expect(contact.sent, isTrue);
+    });
+
+    test('معرّف محلي ثابت لا يمسحه حفظ الاسم', () async {
+      final store = TrialContactStore(MemoryJsonBox());
+      final id = await store.localId();
+      expect(id, matches(RegExp(r'^[0-9a-f]{64}$')));
+      await store.save(name: 'سعاد', phone: '0661234567');
+      expect(await store.localId(), id);
+    });
+
+    test('شروط الاسم والرقم', () {
+      expect(TrialContact.nameProblem(' أ '), isNotNull);
+      expect(TrialContact.nameProblem('سعاد'), isNull);
+      expect(TrialContact.phoneProblem('12345'), isNotNull);
+      expect(TrialContact.phoneProblem('0661234567'), isNull);
+    });
+  });
+
+  group('HttpTrialContactService', () {
+    const config = DirectoryConfig(
+      url: 'https://directorydirectorydi.supabase.co',
+      key: 'sb_publishable_directory-key-1234',
+    );
+
+    test('يطلب trial_contact بالبصمة والاسم والرقم', () async {
+      late http.Request seen;
+      final service = HttpTrialContactService(
+        config,
+        client: MockClient((request) async {
+          seen = request;
+          return http.Response('true', 200);
+        }),
+      );
+      final ok = await service.send(
+        device: 'a' * 64,
+        name: 'كريم',
+        phone: '0550123456',
+      );
+      expect(ok, isTrue);
+      expect(seen.url.path, '/rest/v1/rpc/trial_contact');
+      expect(jsonDecode(seen.body), {
+        'p_device': 'a' * 64,
+        'p_name': 'كريم',
+        'p_phone': '0550123456',
+      });
+    });
+
+    test('رفض الدليل وأعطال الشبكة', () async {
+      final refused = HttpTrialContactService(
+        config,
+        client: MockClient((_) async => http.Response('false', 200)),
+      );
+      expect(
+        await refused.send(device: 'a' * 64, name: 'x', phone: '0'),
+        isFalse,
+      );
+      final offline = HttpTrialContactService(
+        config,
+        client: MockClient((_) async => throw const SocketException('x')),
+      );
+      await expectLater(
+        offline.send(device: 'a' * 64, name: 'كريم', phone: '0550123456'),
+        throwsA(
+          isA<DirectoryException>().having(
+            (e) => e.failure,
+            'failure',
+            DirectoryFailure.offline,
+          ),
+        ),
+      );
+    });
+  });
+
   group('HttpTrialClaimService', () {
     const config = DirectoryConfig(
       url: 'https://directorydirectorydi.supabase.co',

@@ -235,7 +235,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     if (overview == null) return _passwordForm();
     final recoveries = overview.recoveries;
     return DefaultTabController(
-      length: 2,
+      length: 3,
       initialIndex: recoveries.isEmpty ? 0 : 1,
       child: Scaffold(
         appBar: AppBar(
@@ -261,6 +261,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
             tabs: [
               Tab(text: 'المدارس (${overview.schools.length})'),
               Tab(text: 'كلمات السر (${recoveries.length})'),
+              Tab(text: 'التجارب (${overview.trials.length})'),
             ],
           ),
         ),
@@ -284,6 +285,20 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
                   (console, password) =>
                       console.resolveRecovery(password, r.id, done: false),
                   done: 'أُخفي الطلب.',
+                ),
+              ),
+            ),
+            RefreshIndicator(
+              onRefresh: _refresh,
+              child: _TrialsList(
+                overview: overview,
+                open: ref.read(developerUrlOpenerProvider),
+                onFollow: (lead) => _run(
+                  (console, password) => console.followTrial(
+                    password,
+                    lead.device,
+                    followed: !lead.followed,
+                  ),
                 ),
               ),
             ),
@@ -667,6 +682,134 @@ class _RecoveriesList extends StatelessWidget {
           const SizedBox(height: ClaySpacing.md),
         ],
       ],
+    );
+  }
+}
+
+/// من جرّب البرنامج وترك اسمه ورقمه: الأحدث أولاً، مع واتساب واتصال وتعليم المتابعة (10.69).
+class _TrialsList extends StatelessWidget {
+  const _TrialsList({
+    required this.overview,
+    required this.open,
+    required this.onFollow,
+  });
+
+  final DeveloperOverview overview;
+  final UrlOpener open;
+  final Future<void> Function(TrialLead) onFollow;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final now = overview.now;
+    final trials = overview.trials;
+    final active = trials.where((t) => t.activeAt(now)).length;
+    final waiting = trials.where((t) => !t.followed).length;
+    return ListView(
+      padding: const EdgeInsets.all(ClaySpacing.lg),
+      children: [
+        ClayCard(
+          child: Wrap(
+            spacing: ClaySpacing.xl,
+            runSpacing: ClaySpacing.sm,
+            children: [
+              Text('بأسمائهم: ${trials.length}'),
+              Text('جارية: $active'),
+              Text('لم تُتابَع: $waiting'),
+              Text('بلا اسم: ${overview.anonymousTrials}'),
+            ],
+          ),
+        ),
+        if (overview.anonymousTrials > 0) ...[
+          const SizedBox(height: ClaySpacing.sm),
+          Text(
+            '«بلا اسم»: جرّبوا بإصدار سابق ولم يفتحوا التطبيق المحدَّث بعد، فلا '
+            'يُعرف عنهم شيء. يظهرون هنا حين يفتحونه ويكتبون اسمهم ورقمهم.',
+            style: text.bodySmall,
+          ),
+        ],
+        const SizedBox(height: ClaySpacing.md),
+        if (trials.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(ClaySpacing.xl),
+            child: Text(
+              'لم يترك أحد اسمه ورقمه بعد.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        for (final lead in trials) ...[
+          _TrialCard(lead: lead, now: now, open: open, onFollow: onFollow),
+          const SizedBox(height: ClaySpacing.md),
+        ],
+      ],
+    );
+  }
+}
+
+class _TrialCard extends StatelessWidget {
+  const _TrialCard({
+    required this.lead,
+    required this.now,
+    required this.open,
+    required this.onFollow,
+  });
+
+  final TrialLead lead;
+  final DateTime now;
+  final UrlOpener open;
+  final Future<void> Function(TrialLead) onFollow;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final whatsapp = lead.whatsapp;
+    final (label, tone) = lead.activeAt(now)
+        ? ('جارية حتى ${_day(lead.endsAt)}', ClayTone.success)
+        : ('انتهت ${_day(lead.endsAt)}', ClayTone.warning);
+    return ClayCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(lead.name, style: text.titleMedium)),
+              ClayBadge(label: label, tone: tone),
+            ],
+          ),
+          Text(
+            lead.phone,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.end,
+          ),
+          Text('بدأ التجربة ${_moment(lead.startedAt)}'),
+          const SizedBox(height: ClaySpacing.sm),
+          Wrap(
+            spacing: ClaySpacing.sm,
+            runSpacing: ClaySpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (whatsapp != null)
+                ClayButton(
+                  label: 'واتساب',
+                  icon: Icons.chat_rounded,
+                  onPressed: () => unawaited(open(whatsapp)),
+                ),
+              ClayButton(
+                label: 'اتصال',
+                icon: Icons.call_rounded,
+                kind: ClayButtonKind.secondary,
+                onPressed: () =>
+                    unawaited(open(Uri(scheme: 'tel', path: lead.phone))),
+              ),
+              FilterChip(
+                label: const Text('تمّت المتابعة'),
+                selected: lead.followed,
+                onSelected: (_) => onFollow(lead),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

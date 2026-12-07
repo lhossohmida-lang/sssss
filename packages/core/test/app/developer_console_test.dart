@@ -57,6 +57,69 @@ Map<String, Object?> _recovery() => {
 };
 
 void main() {
+  group('TrialLead', () {
+    test('يقرأ من جرّب ويبني رابط واتساب ويعرف انتهاء التجربة', () async {
+      late Map<String, Object?> sent;
+      final console = DeveloperConsole(
+        _config,
+        client: MockClient((request) async {
+          sent = jsonDecode(request.body) as Map<String, Object?>;
+          if (request.url.path.endsWith('dev_follow_trial')) {
+            return _json({'ok': true});
+          }
+          return _json({
+            'now': '2026-12-07T10:00:00Z',
+            'schools': <Object?>[],
+            'recoveries': <Object?>[],
+            'trials': [
+              {
+                'device': 'c' * 64,
+                'name': 'كريم',
+                'phone': '0550123456',
+                'started_at': '2026-12-06T08:00:00Z',
+                'contact_at': null,
+                'followed': false,
+              },
+              {'device': 'broken'},
+            ],
+            'anonymous_trials': 3,
+          });
+        }),
+      );
+      final overview = await console.overview('secret');
+      expect(overview.anonymousTrials, 3);
+      final lead = overview.trials.single;
+      expect(lead.name, 'كريم');
+      expect(lead.activeAt(overview.now), isTrue);
+      expect(lead.activeAt(DateTime.utc(2026, 12, 9, 9)), isFalse);
+      expect(lead.whatsapp!.path, '/213550123456');
+      expect(lead.whatsapp!.queryParameters['text'], contains('كريم'));
+
+      await console.followTrial('secret', lead.device, followed: true);
+      expect(sent, {
+        'p_key': 'secret',
+        'p_device': 'c' * 64,
+        'p_followed': true,
+      });
+    });
+
+    test('دليل قديم بلا تجارب: قائمة فارغة', () async {
+      final console = DeveloperConsole(
+        _config,
+        client: MockClient(
+          (_) async => _json({
+            'now': '2026-12-07T10:00:00Z',
+            'schools': <Object?>[],
+            'recoveries': <Object?>[],
+          }),
+        ),
+      );
+      final overview = await console.overview('secret');
+      expect(overview.trials, isEmpty);
+      expect(overview.anonymousTrials, 0);
+    });
+  });
+
   group('DeveloperConsole', () {
     test('يقرأ المدارس ومدفوعاتها وطلبات الاستعادة', () async {
       late Map<String, Object?> sent;

@@ -58,6 +58,7 @@ class _Harness {
     this._reuse,
     this.licenses,
     this.claims,
+    this.contacts,
     TestClock? clock,
     MemoryJsonBox? trialBox,
     Map<String, MemoryJsonBox>? boxes,
@@ -82,6 +83,9 @@ class _Harness {
 
   /// تسجيل التجارب الوهمي عند الدليل؛ `null` = دليل بلا هذه الدالة.
   final FakeTrialClaims? claims;
+
+  /// إرسال الاسم والرقم الوهمي؛ `null` = لا يُسألان.
+  final FakeTrialContacts? contacts;
   final TestClock clock;
   final MemoryJsonBox trialBox;
   final Map<String, MemoryJsonBox> boxes;
@@ -115,6 +119,7 @@ class _Harness {
         trial: TrialStore(trialBox, clock: clock.call),
         licenseService: licenses,
         trialClaims: claims,
+        trialContacts: contacts,
         deviceHash: claims == null ? null : () async => 'a' * 64,
         jsonBoxFor: (name) async => boxes.putIfAbsent(name, MemoryJsonBox.new),
         urlOpener: (uri) async {
@@ -817,6 +822,157 @@ void main() {
       await tester.pumpAndSettle();
       expect(claims.claimed, isNotEmpty);
       expect(find.text('انتهت أيام التجربة'), findsOneWidget);
+    });
+
+    Future<void> fillContact(WidgetTester tester, String button) async {
+      await tester.enterText(
+        find.descendant(
+          of: find.widgetWithText(ClayTextField, 'اسمك'),
+          matching: find.byType(TextField),
+        ),
+        'كريم',
+      );
+      await tester.enterText(
+        find.descendant(
+          of: find.widgetWithText(ClayTextField, 'رقم هاتفك'),
+          matching: find.byType(TextField),
+        ),
+        '0550 12 34 56',
+      );
+      final send = find.widgetWithText(ClayButton, button);
+      await tester.ensureVisible(send);
+      await tester.tap(send);
+      await settle(tester);
+    }
+
+    appTest('بدء التجربة يسأل الاسم والرقم مرة ويرسلهما ببصمة الجهاز', (
+      tester,
+    ) async {
+      final contacts = FakeTrialContacts();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        claims: FakeTrialClaims(),
+        contacts: contacts,
+      );
+      await h.mount();
+      final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(trial);
+      await tester.tap(trial);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
+      await settle(tester);
+      expect(find.text('قبل أن تجرّب'), findsOneWidget);
+      expect(h.started, isEmpty, reason: 'لا تجربة قبل الاسم والرقم');
+
+      // رقم خاطئ يُرفض.
+      final send = find.widgetWithText(ClayButton, 'متابعة التجربة');
+      await tester.enterText(
+        find.descendant(
+          of: find.widgetWithText(ClayTextField, 'رقم هاتفك'),
+          matching: find.byType(TextField),
+        ),
+        '123',
+      );
+      await tester.ensureVisible(send);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(find.text('أدخل اسمك'), findsOneWidget);
+      expect(h.started, isEmpty);
+
+      await fillContact(tester, 'متابعة التجربة');
+      expect(h.started.single, isNull);
+      expect(find.text('قبل أن تجرّب'), findsNothing);
+      expect(contacts.sent.single, (
+        device: 'a' * 64,
+        name: 'كريم',
+        phone: '0550123456',
+      ));
+      expect(h.boxes['trial_contact_admin']!.value?['sent'], isTrue);
+    });
+
+    appTest('تجربة جارية من إصدار سابق: يُسأل الاسم والرقم عند الإقلاع', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      final contacts = FakeTrialContacts()..offline = true;
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+        contacts: contacts,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(find.text('قبل أن تجرّب'), findsOneWidget);
+      expect(h.started, isEmpty);
+
+      // دون إنترنت: تُتابَع التجربة ويُحفظان على الجهاز ليُرسلا لاحقاً.
+      await fillContact(tester, 'متابعة التجربة');
+      expect(h.started.single, isNull);
+      expect(contacts.sent, isEmpty);
+      final saved = h.boxes['trial_contact_admin']!.value!;
+      expect(saved['sent'], isFalse);
+      // جهاز بلا بصمة: معرّف محلي ثابت.
+      final localId = saved['id'];
+      expect(localId, matches(RegExp(r'^[0-9a-f]{64}$')));
+
+      contacts.offline = false;
+      await tester.pumpWidget(const SizedBox());
+      final again = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+        contacts: contacts,
+        boxes: h.boxes,
+        reuse: h.runtime,
+      );
+      await again.mount();
+      await settle(tester);
+      expect(find.text('قبل أن تجرّب'), findsNothing, reason: 'مرة واحدة');
+      expect(again.started.single, isNull);
+      expect(contacts.sent.single.name, 'كريم');
+      expect(contacts.sent.single.device, localId);
+      expect(h.boxes['trial_contact_admin']!.value?['sent'], isTrue);
+    });
+
+    appTest('تجربة انتهت قبل التحديث: شاشة الانتهاء تسأل الاسم والرقم', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      clock.now = clock.now.add(const Duration(days: 20));
+      final contacts = FakeTrialContacts();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+        claims: FakeTrialClaims(),
+        contacts: contacts,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(find.text('انتهت أيام التجربة'), findsOneWidget);
+      await fillContact(tester, 'أرسل اسمي ورقمي');
+      expect(
+        find.byKey(const ValueKey('trial-contact-thanks')),
+        findsOneWidget,
+      );
+      expect(contacts.sent.single.phone, '0550123456');
+      expect(h.started, isEmpty, reason: 'تبقى متوقفة');
+      expect(find.text('اطلب مدرستك الحقيقية (واتساب)'), findsOneWidget);
     });
 
     appTest('جهاز انتهت تجربته: شاشة الانتهاء عند الإقلاع بلا تشغيل', (

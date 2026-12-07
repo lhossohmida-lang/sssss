@@ -18,6 +18,7 @@ class _Directory {
   String state = 'deposit';
   String? until = '2026-11-30T10:00:00Z';
   bool recoveryPending = true;
+  bool followed = false;
   final devices = <String>[];
 
   Map<String, Object?> school() => {
@@ -65,7 +66,31 @@ class _Directory {
                 'school_key': 'sb_publishable_school',
               },
           ],
+          'trials': [
+            {
+              'device': 'c' * 64,
+              'name': 'كريم بن علي',
+              'phone': '0550123456',
+              'started_at': '2026-12-06T08:00:00Z',
+              'contact_at': '2026-12-06T08:01:00Z',
+              'followed': followed,
+            },
+            {
+              'device': 'd' * 64,
+              'name': 'سعاد',
+              'phone': '0661234567',
+              'started_at': '2026-11-20T08:00:00Z',
+              'contact_at': '2026-12-07T09:00:00Z',
+              'followed': false,
+            },
+          ],
+          'anonymous_trials': 4,
         });
+      case 'dev_follow_trial':
+        if (body['p_device'] == 'c' * 64) {
+          followed = body['p_followed']! as bool;
+        }
+        return _json({'ok': true});
       case 'dev_record_payment':
         final kind = body['p_kind']! as String;
         payments.add({
@@ -249,6 +274,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.value, isNull);
     expect(find.text('كلمة سر المطوّر'), findsOneWidget);
+  });
+
+  testWidgets('التجارب: الاسم والرقم وحالها، وواتساب، وتعليم المتابعة', (
+    tester,
+  ) async {
+    final (directory, _, opened) = await _open(
+      tester,
+      saved: 'developer-secret',
+    );
+    await tester.tap(find.text('التجارب (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('بلا اسم: 4'), findsOneWidget);
+    expect(find.text('جارية: 1'), findsOneWidget);
+    expect(find.text('كريم بن علي'), findsOneWidget);
+    expect(find.text('جارية حتى 2026/12/9'), findsOneWidget);
+    // تجربة من إصدار سابق: يُعرض وقت بدئها الحقيقي فتظهر منتهية.
+    expect(find.text('سعاد'), findsOneWidget);
+    expect(find.text('انتهت 2026/11/23'), findsOneWidget);
+
+    await tester.tap(find.text('واتساب').first);
+    await tester.pumpAndSettle();
+    expect(opened.single.path, '/213550123456');
+    expect(opened.single.queryParameters['text'], contains('كريم بن علي'));
+
+    await tester.tap(find.text('تمّت المتابعة').first);
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_follow_trial'], {
+      'p_key': 'developer-secret',
+      'p_device': 'c' * 64,
+      'p_followed': true,
+    });
+    expect(directory.followed, isTrue);
+    expect(find.text('لم تُتابَع: 1'), findsOneWidget);
   });
 
   testWidgets('كلمة سر محفوظة لم تعد صحيحة تُنسى', (tester) async {

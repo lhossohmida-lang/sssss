@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../domain/phone.dart';
 import 'local_state.dart';
 import 'school_directory.dart';
 
@@ -186,6 +188,153 @@ abstract interface class TrialClaimService {
   ///
   /// يرمي [DirectoryException] عند تعذّر الاتصال.
   Future<DateTime?> claim(String deviceHash);
+}
+
+/// اسم صاحب التجربة ورقمه، يتركهما مرة واحدة فيراهما المطوّر في واجهته ويتصل به (10.69).
+class TrialContact {
+  const TrialContact({
+    required this.name,
+    required this.phone,
+    required this.sent,
+  });
+
+  final String name;
+
+  /// بالصيغة المحلية (0XXXXXXXXX).
+  final String phone;
+
+  /// هل وصل الدليل؟ وإلا يُعاد إرساله كلما فُتح التطبيق.
+  final bool sent;
+
+  /// سبب رفض الاسم، أو `null` إن صلح.
+  static String? nameProblem(String raw) {
+    final name = raw.trim();
+    return name.length < 2 || name.length > 80 ? 'أدخل اسمك' : null;
+  }
+
+  /// سبب رفض الرقم، أو `null` إن صلح.
+  static String? phoneProblem(String raw) => PhoneNumbers.isValid(raw)
+      ? null
+      : 'أدخل رقم هاتف صحيحاً (مثل 0550123456)';
+}
+
+/// يحفظ اسم صاحب التجربة ورقمه على الجهاز (خارج قاعدة التجربة) وهل وصلا الدليل، ومعرّفاً عشوائياً لجهاز بلا معرّف ثابت.
+class TrialContactStore {
+  TrialContactStore(this._box);
+
+  final JsonBox _box;
+
+  Future<TrialContact?> read() async {
+    final map = await _box.read();
+    final name = map?['name'];
+    final phone = map?['phone'];
+    if (name is! String || phone is! String) return null;
+    return TrialContact(name: name, phone: phone, sent: map?['sent'] == true);
+  }
+
+  Future<void> save({required String name, required String phone}) async {
+    final map = await _box.read();
+    await _box.write({
+      'v': 1,
+      'name': name.trim(),
+      'phone': PhoneNumbers.normalize(phone),
+      'sent': false,
+      if (map?['id'] is String) 'id': map!['id'],
+    });
+  }
+
+  Future<void> markSent() async {
+    final map = await _box.read();
+    if (map == null) return;
+    await _box.write({...map, 'sent': true});
+  }
+
+  /// معرّف ثابت لهذا الجهاز عند الدليل حين لا بصمة له (المتصفح): 64 خانة سداسية عشوائية تُحفظ مرة.
+  Future<String> localId() async {
+    final map = await _box.read() ?? {};
+    final saved = map['id'];
+    if (saved is String && RegExp(r'^[0-9a-f]{64}$').hasMatch(saved)) {
+      return saved;
+    }
+    final random = Random.secure();
+    final id = [
+      for (var i = 0; i < 32; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    await _box.write({...map, 'id': id});
+    return id;
+  }
+}
+
+/// يرسل اسم صاحب التجربة ورقمه إلى الدليل.
+abstract interface class TrialContactService {
+  /// `true` إن حفظهما الدليل.
+  ///
+  /// يرمي [DirectoryException] عند تعذّر الاتصال.
+  Future<bool> send({
+    required String device,
+    required String name,
+    required String phone,
+  });
+}
+
+/// الدالة `trial_contact` عبر REST بالمفتاح العام للدليل.
+class HttpTrialContactService implements TrialContactService {
+  HttpTrialContactService(
+    this.config, {
+    http.Client? client,
+    this.timeout = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client();
+
+  final DirectoryConfig config;
+  final Duration timeout;
+  final http.Client _client;
+
+  @override
+  Future<bool> send({
+    required String device,
+    required String name,
+    required String phone,
+  }) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse(
+              '${config.url.replaceAll(RegExp(r'/+$'), '')}'
+              '/rest/v1/rpc/trial_contact',
+            ),
+            headers: {
+              'apikey': config.key,
+              if (config.key.startsWith('eyJ'))
+                'Authorization': 'Bearer ${config.key}',
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({
+              'p_device': device,
+              'p_name': name,
+              'p_phone': phone,
+            }),
+          )
+          .timeout(timeout);
+    } on TimeoutException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    } on SocketException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    } on http.ClientException {
+      throw const DirectoryException(DirectoryFailure.offline);
+    }
+    if (response.statusCode == 429 || response.body.contains('rate_limited')) {
+      throw const DirectoryException(DirectoryFailure.rateLimited);
+    }
+    if (response.statusCode != 200) {
+      throw const DirectoryException(DirectoryFailure.unavailable);
+    }
+    return response.body.trim() == 'true';
+  }
+
+  void close() => _client.close();
 }
 
 /// نوع ترخيص المدرسة عند الدليل.

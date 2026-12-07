@@ -37,3 +37,20 @@ class FakeTrialClaims implements TrialClaimService {
     return firstStart ?? DateTime.now();
   }
 }
+
+/// إرسال أسماء من يجرّب إلى الدليل الوهمي.
+class FakeTrialContacts implements TrialContactService {
+  bool offline = false;
+  final List<({String device, String name, String phone})> sent = [];
+
+  @override
+  Future<bool> send({
+    required String device,
+    required String name,
+    required String phone,
+  }) async {
+    if (offline) throw const DirectoryException(DirectoryFailure.offline);
+    sent.add((device: device, name: name, phone: phone));
+    return true;
+  }
+}

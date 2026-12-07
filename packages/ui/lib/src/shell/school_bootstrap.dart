@@ -90,6 +90,7 @@ class SchoolBootstrap extends StatefulWidget {
     this.trial,
     this.licenseService,
     this.trialClaims,
+    this.trialContacts,
     this.deviceHash,
     this.importTrial,
     this.jsonBoxFor,
@@ -136,6 +137,9 @@ class SchoolBootstrap extends StatefulWidget {
 
   /// تسجيل بدء التجربة على الجهاز عند الدليل (مرة واحدة لكل جهاز)؛ الافتراضي دليل البناء، ودونه تُحسب على الجهاز وحده.
   final TrialClaimService? trialClaims;
+
+  /// إرسال اسم صاحب التجربة ورقمه إلى الدليل؛ الافتراضي دليل البناء، ودونه لا يُسألان.
+  final TrialContactService? trialContacts;
 
   /// بصمة هذا الجهاز لتسجيل التجربة ([trialDeviceHash])، أو `null` حيث لا معرّف ثابت للجهاز (المتصفح).
   final Future<String?> Function()? deviceHash;
@@ -191,6 +195,7 @@ enum _Phase {
   pairing,
   directorySignIn,
   schoolPicker,
+  trialContact,
   trialEnded,
   running,
   failed,
@@ -206,8 +211,13 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   SchoolDirectory? _directory;
   LicenseService? _licenses;
   TrialClaimService? _claims;
+  TrialContactService? _contacts;
+  TrialContactStore? _contactStore;
   TrialStore? _trialStore;
   TrialOffer? _trialOffer;
+
+  /// انتهت التجربة ولم يترك صاحبها اسمه ورقمه: تسألهما شاشة الانتهاء.
+  bool _endedNeedsContact = false;
 
   /// متابع التجربة أو ترخيص المدرسة الجارية، و«هل هي موقوفة الآن؟».
   LicenseController? _license;
@@ -246,7 +256,77 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _directory = widget.directory ?? _environmentDirectory();
     _licenses = widget.licenseService ?? _environmentLicenses();
     _claims = widget.trialClaims ?? _environmentClaims();
+    _contacts = widget.app == AppIdentity.admin
+        ? widget.trialContacts ?? _environmentContacts()
+        : null;
     unawaited(_boot());
+  }
+
+  /// إرسال أسماء من يجرّب إلى الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير (لا يُسألون).
+  static TrialContactService? _environmentContacts() {
+    final config = DirectoryConfig.fromEnvironment();
+    return config.isConfigured ? HttpTrialContactService(config) : null;
+  }
+
+  Future<TrialContactStore> _contactStoreOf() async => _contactStore ??=
+      TrialContactStore(await _boxFor('trial_contact_${widget.app.name}'));
+
+  /// هل يُسأل صاحب التجربة عن اسمه ورقمه؟ مرة واحدة، وحيث يوجد دليل يصلانه.
+  Future<bool> _needsContact() async =>
+      _contacts != null && await (await _contactStoreOf()).read() == null;
+
+  Future<void>? _sending;
+
+  /// يرسل الاسم والرقم المحفوظين إلى الدليل إن لم يصلاه (يُعاد كلما فُتح التطبيق حتى يصلا). طلب واحد في كل مرة.
+  Future<void> _sendContact() =>
+      _sending ??= _deliverContact().whenComplete(() => _sending = null);
+
+  Future<void> _deliverContact() async {
+    final service = _contacts;
+    if (service == null) return;
+    try {
+      final store = await _contactStoreOf();
+      final contact = await store.read();
+      if (contact == null || contact.sent) return;
+      final hash = widget.deviceHash;
+      final device =
+          (hash == null ? null : await hash()) ?? await store.localId();
+      if (await service.send(
+        device: device,
+        name: contact.name,
+        phone: contact.phone,
+      )) {
+        await store.markSent();
+      }
+    } on Object {
+      // يُعاد في التشغيل التالي.
+    }
+  }
+
+  /// يحفظ الاسم والرقم على الجهاز ويرسلهما.
+  Future<void> _saveContact(String name, String phone) async {
+    await (await _contactStoreOf()).save(name: name, phone: phone);
+    await _sendContact();
+  }
+
+  /// من شاشة «قبل أن تجرّب»: يحفظهما ثم تبدأ التجربة أو تُتابَع (الإرسال لا يُنتظر).
+  Future<void> _submitTrialContact(String name, String phone) async {
+    final epoch = ++_epoch;
+    await (await _contactStoreOf()).save(name: name, phone: phone);
+    unawaited(_sendContact());
+    _pairing = null;
+    await _start(null, epoch);
+  }
+
+  /// شاشة انتهاء التجربة، وتسأل الاسم والرقم إن لم يُتركا.
+  Future<void> _showTrialEnded(int epoch) async {
+    final needs = await _needsContact();
+    unawaited(_sendContact());
+    if (!mounted || epoch != _epoch) return;
+    setState(() {
+      _endedNeedsContact = needs;
+      _phase = _Phase.trialEnded;
+    });
   }
 
   /// قراءة الترخيص من الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير (لا قيد).
@@ -403,13 +483,18 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       if (widget.app == AppIdentity.admin) {
         final trial = await (await _trialStoreOf()).status();
         if (trial.phase == TrialPhase.active) {
+          // تجربة جارية من إصدار لم يسأل الاسم والرقم: يُسألان مرة قبل المتابعة.
+          if (await _needsContact()) {
+            if (mounted && epoch == _epoch) {
+              setState(() => _phase = _Phase.trialContact);
+            }
+            return;
+          }
           await _start(null, epoch);
           return;
         }
         if (trial.phase == TrialPhase.ended) {
-          if (mounted && epoch == _epoch) {
-            setState(() => _phase = _Phase.trialEnded);
-          }
+          await _showTrialEnded(epoch);
           return;
         }
       }
@@ -478,8 +563,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _license = license?..addListener(_onLicense);
     _blocked = license?.snapshot.blocked ?? false;
     if (config == null) {
-      // تجربة جارية: يعرف الدليل جهازها فلا تتجدد بإعادة التثبيت.
+      // تجربة جارية: يعرف الدليل جهازها فلا تتجدد بإعادة التثبيت، ويصله اسم صاحبها ورقمه إن لم يصلاه.
       unawaited(_reclaimTrial(epoch));
+      unawaited(_sendContact());
     } else {
       _watchTrialTransfer(config, runtime);
     }
@@ -539,7 +625,13 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     final status = await (await _trialStoreOf()).start(firstStart: firstStart);
     if (!mounted || epoch != _epoch) return;
     if (status.phase == TrialPhase.ended) {
-      setState(() => _phase = _Phase.trialEnded);
+      await _showTrialEnded(epoch);
+      return;
+    }
+    if (await _needsContact()) {
+      if (mounted && epoch == _epoch) {
+        setState(() => _phase = _Phase.trialContact);
+      }
       return;
     }
     _pairing = null;
@@ -694,10 +786,16 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
           directory: _directory!,
           onPick: (school) => _pair(school.toPairing()),
         ),
+        _Phase.trialContact => TrialContactScreen(
+          app: widget.app,
+          onSubmit: _submitTrialContact,
+          onBack: () => _showEntry(++_epoch),
+        ),
         _Phase.trialEnded => TrialEndedScreen(
           app: widget.app,
           opener: widget.urlOpener,
           onSignIn: () => _showEntry(++_epoch),
+          onContact: _endedNeedsContact ? _saveContact : null,
         ),
         _Phase.failed => _StartFailureScreen(
           app: widget.app,

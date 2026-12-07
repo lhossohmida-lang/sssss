@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../auth/credentials.dart';
+import '../domain/phone.dart';
 import 'school_directory.dart';
+import 'school_license.dart';
 
 /// سبب رفض طلب من واجهة المطوّر.
 enum DeveloperFailure {
@@ -209,18 +211,91 @@ class RecoveryRequest {
   }
 }
 
+/// من جرّب البرنامج وترك اسمه ورقمه (10.69).
+class TrialLead {
+  const TrialLead({
+    required this.device,
+    required this.name,
+    required this.phone,
+    required this.startedAt,
+    required this.followed,
+    this.contactAt,
+  });
+
+  /// بصمة الجهاز عند الدليل (لتعليم المتابعة).
+  final String device;
+  final String name;
+  final String phone;
+
+  /// أول بدء للتجربة على جهازه.
+  final DateTime startedAt;
+  final DateTime? contactAt;
+
+  /// علّمه المطوّر «تمّت المتابعة».
+  final bool followed;
+
+  /// موعد انتهاء تجربته.
+  DateTime get endsAt =>
+      startedAt.add(const Duration(days: LicenseTerms.trialDays));
+
+  bool activeAt(DateTime now) => endsAt.isAfter(now);
+
+  /// رسالة واتساب جاهزة له.
+  String get message =>
+      'السلام عليكم $name،\n'
+      'معك صاحب برنامج إدارة المدرسة. رأيت أنك جرّبت البرنامج، كيف وجدته؟ '
+      'هل تحتاج مساعدة أو لديك سؤال؟';
+
+  /// رابط واتساب إلى رقمه (بصيغة 213)، أو `null` لرقم غير صالح.
+  Uri? get whatsapp {
+    if (!PhoneNumbers.isValid(phone)) return null;
+    final local = PhoneNumbers.normalize(phone);
+    return Uri.https('wa.me', '/213${local.substring(1)}', {'text': message});
+  }
+
+  static TrialLead? tryParse(Object? row) {
+    if (row is! Map) return null;
+    final device = row['device'];
+    final name = row['name'];
+    final phone = row['phone'];
+    final started = _time(row['started_at']);
+    if (device is! String ||
+        name is! String ||
+        phone is! String ||
+        started == null) {
+      return null;
+    }
+    return TrialLead(
+      device: device,
+      name: name,
+      phone: phone,
+      startedAt: started,
+      contactAt: _time(row['contact_at']),
+      followed: row['followed'] == true,
+    );
+  }
+}
+
 /// كل ما تعرضه واجهة المطوّر.
 class DeveloperOverview {
   const DeveloperOverview({
     required this.now,
     required this.schools,
     required this.recoveries,
+    this.trials = const [],
+    this.anonymousTrials = 0,
   });
 
   /// وقت الدليل (لا ساعة الجهاز).
   final DateTime now;
   final List<DeveloperSchool> schools;
   final List<RecoveryRequest> recoveries;
+
+  /// من جرّبوا وتركوا أسماءهم وأرقامهم، الأحدث أولاً.
+  final List<TrialLead> trials;
+
+  /// تجارب بلا اسم ولا رقم (من إصدار سابق ولم يفتحوا التطبيق بعده، أو لم يكملوا).
+  final int anonymousTrials;
 
   int get totalPaid => schools.fold(0, (sum, s) => sum + s.paid);
 }
@@ -283,8 +358,24 @@ class DeveloperConsole {
           for (final row in json['recoveries'] as List)
             ?RecoveryRequest.tryParse(row),
       ],
+      trials: [
+        if (json['trials'] is List)
+          for (final row in json['trials'] as List) ?TrialLead.tryParse(row),
+      ],
+      anonymousTrials: (json['anonymous_trials'] as num?)?.toInt() ?? 0,
     );
   }
+
+  /// يعلّم من جرّب «تمّت المتابعة» (أو يلغيه).
+  Future<void> followTrial(
+    String password,
+    String device, {
+    required bool followed,
+  }) => _call('dev_follow_trial', {
+    'p_key': password,
+    'p_device': device,
+    'p_followed': followed,
+  });
 
   /// يسجّل دفعة: العربون يعطي شهراً، والباقي يجعل البرنامج نهائياً.
   Future<DeveloperSchool> recordPayment(

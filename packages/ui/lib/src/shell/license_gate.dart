@@ -413,12 +413,131 @@ class TrialEntry extends StatelessWidget {
   }
 }
 
+/// حقلا الاسم ورقم الهاتف لمن يجرّب، وزر الإرسال (10.69).
+class TrialContactForm extends StatefulWidget {
+  const TrialContactForm({
+    required this.onSubmit,
+    required this.submitLabel,
+    super.key,
+  });
+
+  final Future<void> Function(String name, String phone) onSubmit;
+  final String submitLabel;
+
+  @override
+  State<TrialContactForm> createState() => _TrialContactFormState();
+}
+
+class _TrialContactFormState extends State<TrialContactForm> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  String? _nameError;
+  String? _phoneError;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final nameProblem = TrialContact.nameProblem(_name.text);
+    final phoneProblem = TrialContact.phoneProblem(_phone.text);
+    setState(() {
+      _nameError = nameProblem;
+      _phoneError = phoneProblem;
+    });
+    if (nameProblem != null || phoneProblem != null) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onSubmit(
+        _name.text.trim(),
+        PhoneNumbers.normalize(_phone.text),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClayTextField(
+          controller: _name,
+          label: 'اسمك',
+          error: _nameError,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        ClayTextField(
+          controller: _phone,
+          label: 'رقم هاتفك',
+          error: _phoneError,
+          keyboardType: TextInputType.phone,
+          textDirection: TextDirection.ltr,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: ClaySpacing.lg),
+        ClayButton(
+          label: widget.submitLabel,
+          expand: true,
+          loading: _busy,
+          onPressed: _submit,
+        ),
+      ],
+    );
+  }
+}
+
+/// قبل التجربة (أو عند أول فتح للتطبيق المحدَّث في تجربة جارية): الاسم ورقم الهاتف مرة واحدة.
+class TrialContactScreen extends StatelessWidget {
+  const TrialContactScreen({
+    required this.app,
+    required this.onSubmit,
+    required this.onBack,
+    super.key,
+  });
+
+  final AppIdentity app;
+  final Future<void> Function(String name, String phone) onSubmit;
+  final Future<void> Function() onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthScaffold(
+      app: app,
+      title: 'قبل أن تجرّب',
+      subtitle:
+          'اكتب اسمك ورقم هاتفك مرة واحدة، ليتصل بك صاحب البرنامج إن احتجت '
+          'مساعدة أو شرحاً. لا يظهران لأحد غيره.',
+      children: [
+        TrialContactForm(onSubmit: onSubmit, submitLabel: 'متابعة التجربة'),
+        const SizedBox(height: ClaySpacing.sm),
+        ClayButton(
+          label: 'رجوع',
+          kind: ClayButtonKind.secondary,
+          expand: true,
+          onPressed: onBack,
+        ),
+      ],
+    );
+  }
+}
+
 /// شاشة انتهاء التجربة: بيانات التجربة تبقى على الجهاز لكن التطبيق متوقف، والزبون يطلب مدرسته الحقيقية أو يدخل بحسابه.
-class TrialEndedScreen extends StatelessWidget {
+class TrialEndedScreen extends StatefulWidget {
   const TrialEndedScreen({
     required this.app,
     required this.opener,
     required this.onSignIn,
+    this.onContact,
     super.key,
   });
 
@@ -428,10 +547,22 @@ class TrialEndedScreen extends StatelessWidget {
   /// «لدي مدرسة»: يعرض شاشة الدخول.
   final Future<void> Function() onSignIn;
 
+  /// حفظ الاسم والرقم لمن انتهت تجربته دون أن يتركهما (إصدار سابق)، أو `null` إن تركهما.
+  final Future<void> Function(String name, String phone)? onContact;
+
+  @override
+  State<TrialEndedScreen> createState() => _TrialEndedScreenState();
+}
+
+class _TrialEndedScreenState extends State<TrialEndedScreen> {
+  bool _contactSaved = false;
+
   @override
   Widget build(BuildContext context) {
+    final onContact = widget.onContact;
+    final opener = widget.opener;
     return AuthScaffold(
-      app: app,
+      app: widget.app,
       title: 'انتهت أيام التجربة',
       subtitle:
           'توقّف التطبيق. لمتابعة العمل أنشئ مدرستك الحقيقية بدفع العربون '
@@ -441,6 +572,35 @@ class TrialEndedScreen extends StatelessWidget {
           'فيصير البرنامج لك للأبد. بيانات التجربة بقيت على هذا الجهاز، وتنتقل '
           'تلقائياً إلى مدرستك الحقيقية حين تدخل إليها من هذا الجهاز بعد الدفع.',
       children: [
+        if (onContact != null) ...[
+          ClayCard(
+            flat: true,
+            padding: const EdgeInsets.all(ClaySpacing.md),
+            child: _contactSaved
+                ? const Text(
+                    'شكراً، وصل اسمك ورقمك. سيتصل بك صاحب البرنامج قريباً.',
+                    key: ValueKey('trial-contact-thanks'),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'اترك اسمك ورقم هاتفك ليتصل بك صاحب البرنامج ويجيب عن '
+                        'أسئلتك.',
+                      ),
+                      const SizedBox(height: ClaySpacing.md),
+                      TrialContactForm(
+                        submitLabel: 'أرسل اسمي ورقمي',
+                        onSubmit: (name, phone) async {
+                          await onContact(name, phone);
+                          if (mounted) setState(() => _contactSaved = true);
+                        },
+                      ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: ClaySpacing.md),
+        ],
         ClayButton(
           label: 'اطلب مدرستك الحقيقية (واتساب)',
           expand: true,
@@ -451,7 +611,7 @@ class TrialEndedScreen extends StatelessWidget {
           label: 'لدي مدرسة: تسجيل الدخول',
           kind: ClayButtonKind.secondary,
           expand: true,
-          onPressed: onSignIn,
+          onPressed: widget.onSignIn,
         ),
       ],
     );
