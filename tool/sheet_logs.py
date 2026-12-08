@@ -35,8 +35,8 @@ def query(ref: str, token: str, sql: str) -> list[dict]:
     start = end - dt.timedelta(hours=23)
     params = urllib.parse.urlencode({
         "sql": sql,
-        "iso_timestamp_start": start.isoformat(),
-        "iso_timestamp_end": end.isoformat(),
+        "iso_timestamp_start": start.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "iso_timestamp_end": end.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
     })
     request = urllib.request.Request(
         f"{API}/projects/{ref}/analytics/endpoints/logs?{params}",
