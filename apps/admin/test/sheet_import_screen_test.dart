@@ -61,12 +61,18 @@ void main() {
             phone: '0550123456',
             marks: [SheetMark.present, SheetMark.absent],
             registrationPaid: true,
+            // أزرق وبرتقالي في الصف نفسه: يُنبَّه المراجع.
+            paidSessions: 1,
+            freeSessions: 1,
           ),
           SheetStudent(
             firstName: 'سارة',
             lastName: '',
             phone: '0661234567',
             marks: [SheetMark.none, SheetMark.present],
+            freeSessions: 2,
+            paymentDate: '05/11',
+            free: true,
           ),
         ],
       ),
@@ -147,6 +153,15 @@ void main() {
 
     expect(reader.calls, 1);
     expect(find.textContaining('قُرئ 2 تلميذاً'), findsOneWidget);
+    expect(find.textContaining('حصص مجانية: 2'), findsOneWidget);
+    expect(find.textContaining('تاريخ الدفع: 05/11'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sheet-mixed-shading')), findsOneWidget);
+    expect(find.text('مجاني'), findsNWidgets(2));
+    expect(
+      find.text('حصص مدفوعة (المظللة بالأزرق)'),
+      findsOneWidget,
+      reason: 'المجانية لا حصص مدفوعة لها',
+    );
 
     // لقب سارة ناقص: لا إدخال قبل تصحيحه.
     await tester.tap(find.widgetWithText(ClayButton, 'إدخال 2 تلميذ'));
@@ -169,5 +184,12 @@ void main() {
     );
     final marks = await runDb(tester, () => db.select(db.attendance).get());
     expect(marks, hasLength(3), reason: 'سارة لم تكن منتسبة في الأولى');
+    final links = await runDb(tester, () => db.select(db.groupStudents).get());
+    final sara = students.singleWhere((s) => s.lastName == 'مراد');
+    expect(
+      links.singleWhere((l) => l.studentId == sara.id).discountType,
+      DiscountType.exempt.code,
+      reason: 'المجانية تُضاف معفاة',
+    );
   });
 }

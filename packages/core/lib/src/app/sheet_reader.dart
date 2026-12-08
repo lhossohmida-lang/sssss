@@ -43,6 +43,9 @@ class SheetStudent {
     this.transport = false,
     this.transportPrice = 0,
     this.paidSessions = 0,
+    this.freeSessions = 0,
+    this.paymentDate = '',
+    this.free = false,
   });
 
   /// من «الاسم واللقب» كما كُتب: الكلمة الأولى اسم والباقي لقب (تُصحَّح في المراجعة).
@@ -56,6 +59,12 @@ class SheetStudent {
     final marks = raw is List ? raw : const <Object?>[];
     final amount = json['transport_amount'];
     final paid = json['paid_sessions'];
+    final freeCount = json['free_sessions'];
+    final paidSessions = paid is num && paid > 0 ? paid.round() : 0;
+    final freeSessions = freeCount is num && freeCount > 0
+        ? freeCount.round()
+        : 0;
+    final date = '${json['payment_date'] ?? ''}'.trim();
     return SheetStudent(
       firstName: words.isEmpty ? '' : words.first,
       lastName: words.length < 2 ? '' : words.skip(1).join(' '),
@@ -63,7 +72,10 @@ class SheetStudent {
       registrationPaid: json['registration_paid'] == true,
       transport: json['transport'] == true,
       transportPrice: amount is num && amount > 0 ? amount.round() : 0,
-      paidSessions: paid is num && paid > 0 ? paid.round() : 0,
+      paidSessions: paidSessions,
+      freeSessions: freeSessions,
+      paymentDate: RegExp(r'^\d{2}/\d{2}$').hasMatch(date) ? date : '',
+      free: freeSessions > 0 && paidSessions == 0,
       marks: [
         for (var i = 0; i < dateCount; i++)
           SheetMark.parse(i < marks.length ? marks[i] : null),
@@ -90,6 +102,19 @@ class SheetStudent {
   /// عدد الخانات المظللة بالأزرق (حصص مدفوعة).
   final int paidSessions;
 
+  /// عدد الخانات المظللة بالبرتقالي (حصص مجانية لا تُطلب منه).
+  final int freeSessions;
+
+  /// «تاريخ الدفع» كما كُتب بصيغة `dd/mm`، أو فارغ.
+  final String paymentDate;
+
+  /// تلميذ مجاني: يُضاف معفىً (على المدرسة) دون حصص مدفوعة. يُفعَّل تلقائياً إن كانت له حصص مجانية
+  /// ولا حصص مدفوعة، ويغيّره المراجع.
+  final bool free;
+
+  /// صفّ فيه أزرق وبرتقالي معاً: يُنبَّه المراجع ليتحقق أيهما الصحيح.
+  bool get mixedShading => paidSessions > 0 && freeSessions > 0;
+
   String get name => '$firstName $lastName'.trim();
 
   /// رقم أول عمود له فيه حضور أو غياب (قبله لم يكن منتسباً)، أو `null` إن لم يكن.
@@ -107,6 +132,9 @@ class SheetStudent {
     bool? transport,
     int? transportPrice,
     int? paidSessions,
+    int? freeSessions,
+    String? paymentDate,
+    bool? free,
   }) => SheetStudent(
     firstName: firstName ?? this.firstName,
     lastName: lastName ?? this.lastName,
@@ -116,6 +144,9 @@ class SheetStudent {
     transport: transport ?? this.transport,
     transportPrice: transportPrice ?? this.transportPrice,
     paidSessions: paidSessions ?? this.paidSessions,
+    freeSessions: freeSessions ?? this.freeSessions,
+    paymentDate: paymentDate ?? this.paymentDate,
+    free: free ?? this.free,
   );
 }
 
@@ -188,6 +219,9 @@ enum SheetReadFailure {
   offline('لا اتصال بالإنترنت. أعد المحاولة بعد الاتصال.'),
   denied('هذا الحساب لا يملك قراءة الأوراق (للمدير والعمال فقط).'),
   busy('خدمة القراءة مزدحمة الآن. أعد المحاولة بعد دقيقة.'),
+  dailyLimit(
+    'بلغت قراءة الأوراق حدّها لهذا اليوم. أعد المحاولة غداً أو أدخل التلاميذ يدوياً.',
+  ),
   tooLarge('الصورة كبيرة جداً. صوّر الورقة وحدها من مسافة أقرب.'),
   unreadable(
     'لم تُقرأ الورقة. صوّرها مستقيمة في ضوء جيد بحيث تظهر كل الأعمدة.',
@@ -287,6 +321,9 @@ class DirectorySheetReader implements SheetReader {
       }
       if (code == 'model_rate_limited') {
         throw const SheetReadException(SheetReadFailure.busy);
+      }
+      if (code == 'model_daily_quota') {
+        throw const SheetReadException(SheetReadFailure.dailyLimit);
       }
       throw SheetReadException(failure);
     }

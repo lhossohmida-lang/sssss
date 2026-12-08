@@ -1,26 +1,22 @@
-// قراءة صورة ورقة حضور فوج ورقية (اسم التلميذ، هاتفه، حقوق التسجيل والنقل، الحصص المدفوعة، والحضور في كل
-// تاريخ) لإدخالها في فوج فارغ من تطبيق الإدارة. تُنشر في مشروع دليل المدارس وحده (مسار directory-deploy) فتخدم كل
-// المدارس بمفتاح واحد للمطوّر.
+// قراءة صورة ورقة حضور فوج ورقية (اسم التلميذ، هاتفه، حقوق التسجيل والنقل، تاريخ الدفع، الحصص المدفوعة والمجانية،
+// والحضور في كل تاريخ) لإدخالها في فوج فارغ من تطبيق الإدارة. تُنشر في مشروع دليل المدارس وحده (مسار directory-deploy)
+// فتخدم كل المدارس بمفتاح واحد للمطوّر.
 //
-// النموذج: Gemini من Google AI Studio (GEMINI_API_KEY، مفتاح لقراءة الأوراق وحدها، والنموذج GEMINI_MODEL وافتراضه
-// gemini-2.5-flash) بإخراج JSON مقيّد بمخطط الورقة (10.70). دون هذا المفتاح تبقى القراءة القديمة عبر OpenRouter
-// (LLM_API_KEY). المساعد الذكي لا يمسّه شيء من هذا.
+// النموذج (10.70): إن وُجد GEMINI_API_KEY (مفتاح Google AI Studio لقراءة الأوراق وحدها) فعبر واجهة Google المتوافقة مع
+// OpenAI، والنماذج من GEMINI_MODEL (قائمة بفواصل، الافتراضي gemini-2.5-flash) يُجرَّب التالي عند نفاد حصة الأول. وإلا
+// فعبر OpenRouter بمفتاح المساعد (LLM_API_KEY وLLM_BASE_URL وLLM_VISION_MODEL). المساعد الذكي لا يمسّه شيء من هذا.
 //
 // يستدعيها تطبيق الإدارة برمز جلسة مستخدم المدرسة (لا رمز الدليل، فهي منشورة دون فحص JWT في البوابة):
 // تتحقق الدالة بنفسها أن عنوان المدرسة مسجَّل في الدليل، ثم من الجلسة لدى خادم المدرسة نفسه (مالك أو عامل).
-// لا تُحفظ الصورة ولا تُسجَّل الأسماء ولا الأرقام ولا ردّ النموذج.
+// لا تُحفظ الصورة ولا تُسجَّل الأسماء ولا الأرقام ولا ردّ النموذج: السجل فيه سبب الفشل واسم النموذج فقط.
 import { getCaller, isRecord, json, rejection, adminHeaders, corsHeaders, secretKey } from "../_shared/accounts.ts";
 import { canTryNext, modelChain, ProviderError } from "../assistant/index.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
-export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-/** تفكير قصير: يكفي لمطابقة الصفوف والأعمدة في خط اليد دون أن يطيل الانتظار. */
-export const GEMINI_THINKING_BUDGET = 1024;
-const GEMINI_RETRY_MS = 1500;
-/** مهلة كل محاولة: محاولتان مع الانتظار بينهما أقل من مهلة التطبيق (150 ثانية). */
-const GEMINI_TIMEOUT_MS = 60_000;
-const MODEL_TIMEOUT_MS = 90_000;
+/** مهلة النموذج الواحد: مهلة التطبيق 150 ثانية، ولزمن الدالة حدّ في Supabase. */
+const MODEL_TIMEOUT_MS = 45_000;
 /** أكبر طلب مقبول: صورة JPEG مضغوطة (أطول ضلع 2000 بكسل) بترميز base64 مع هامش. */
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
 export const MAX_STUDENTS = 80;
@@ -36,7 +32,9 @@ export type SheetStudent = {
   registration_paid: boolean;
   transport: boolean;
   transport_amount: number | null;
+  payment_date: string;
   paid_sessions: number;
+  free_sessions: number;
   attendance: Mark[];
 };
 
@@ -46,28 +44,69 @@ export type Sheet = {
   students: SheetStudent[];
 };
 
-export const PROMPT = `أنت تقرأ صورة ورقة حضور فوج مكتوبة باليد في مدرسة دعم جزائرية.
-أعلى الورقة: الأستاذ، المادة، السعر، التوقيت، الفوج.
-الجدول: صف لكل تلميذ، وأعمدته من اليمين: الاسم واللقب، رقم الهاتف، ح الشهر، ح التسجيل، ح النقل، تاريخ الدفع، ثم عمود لكل حصة عنوانه تاريخها (يوم/شهر/سنة).
-- خانة حصة فيها ✓ = حضر (present). فيها غ أو أي رمز آخر = غاب (absent). فارغة أو مشطوبة بخط أحمر (لم يكن منتسباً بعد) = none.
-- الخانات المظللة بالأزرق حصص مدفوعة: عُدّها في paid_sessions لكل تلميذ.
-- خانة «ح التسجيل» ملونة بالأخضر = دفع حقوق التسجيل (registration_paid=true).
-- «ح النقل»: إن كان فيها شيء فالتلميذ يستعمل النقل (transport=true)، وإن كان فيها مبلغ ضعه في transport_amount.
-- رقم الهاتف أرقام فقط كما كُتب (10 أرقام تبدأ بـ05 أو 06 أو 07 عادة)، وفارغ إن لم يُكتب.
-- اكتب الأسماء بالعربية كما في الورقة حرفاً بحرف، وبترتيب الصفوف من الأعلى إلى الأسفل.
-- تتبّع كل صف أفقياً بعناية حتى لا تنتقل خانة من صف إلى صف آخر.
+/** أرقام هواتف المثال في البرومت: ظهور اثنين منها أو أكثر في الردّ يعني أن النموذج نسخ المثال. */
+export const EXAMPLE_PHONES = ["0600000001", "0600000002", "0600000003", "0600000004", "0600000005"];
+/** أسماء المثال: ثلاثة منها أو أكثر في الردّ نسخ للمثال (اسم واحد قد يحمله تلميذ حقيقي). */
+export const EXAMPLE_NAMES = ["يوسف بن عمر", "مريم حداد", "إلياس قاسمي", "سلمى بوزيد", "أنس مزيان"];
+
+export const USER_LINE = "اقرأ هذه الورقة";
+
+export const PROMPT = `أنت قارئ دقيق لصور أوراق حضور أفواج الدروس الخصوصية في الجزائر: جدول مطبوع تُملأ خاناته باليد وبأقلام التلوين. حوّل الورقة إلى كائن JSON واحد فقط، دون أي نص قبله أو بعده.
+
+شكل الورقة
+- الرأس: الأستاذ، المادة، السعر، التوقيت، الفوج. تجاهل «ملاحظات».
+- أعمدة الجدول من اليمين إلى اليسار عادةً: رقم السطر (مطبوع، تجاهله)، «الاسم واللقب»، «رقم الهاتف» (هاتف الوليّ)، «ح الشهر» (تجاهله)، «ح التسجيل»، «ح النقل»، «تاريخ الدفع»، ثم عمود لكل حصة عنوانه تاريخها. قد يتغير الترتيب أو يغيب عمود أو تكون العناوين بالفرنسية (Nom et prénom، Téléphone، Inscription، Transport، Date de paiement): تعرّف على كل عمود من عنوانه لا من موضعه.
+
+قراءة الخانات
+- خانة حصة فيها ✓ أو ✔ أو √ أو V أو P = حضر (present).
+- فيها غ أو A أو abs أو أي رمز آخر = غاب (absent).
+- فارغة، أو مشطوبة بخط أو بعلامة X بالأحمر (لم يكن التلميذ منتسباً بعد) = none.
+- الخانات المظللة بالأزرق حصص مدفوعة: عُدّها في paid_sessions.
+- الخانات المظللة بالبرتقالي حصص مجانية (لم يدفعها ولا تُطلب منه): عُدّها في free_sessions.
+- التظليل يُعدّ وحده بصرف النظر عن الرمز الذي فوقه (✓ أو غ).
+- خانة «ح التسجيل» ملوّنة بالأخضر أو فيها علامة = دفع حقوق التسجيل (registration_paid=true).
+- «ح النقل»: إن كان فيها شيء فالتلميذ يستعمل النقل (transport=true)، وإن كان فيها مبلغ فضعه رقماً في transport_amount.
+- «تاريخ الدفع»: اكتبه كما هو بصيغة "dd/mm"، أو "" إن كان فارغاً.
+
+قواعد
+- اقرأ كل صف أفقياً من الاسم حتى آخر عمود دون أن تنتقل إلى صف آخر، وبترتيب الصفوف من الأعلى إلى الأسفل.
+- اكتب الاسم واللقب كما كُتبا حرفاً بحرف، ولا تترجمهما ولا تصحّحهما.
+- الهاتف أرقام لاتينية فقط كما كُتب (10 أرقام تبدأ بـ05 أو 06 أو 07 عادة)، و"" إن لم يُكتب. حوّل الأرقام العربية (٠١٢...) إلى لاتينية.
+- التواريخ في dates بصيغة "dd/mm/yyyy"، أو "dd/mm" إن لم تُكتب السنة، بترتيب الأعمدة كما في الورقة.
+- attendance لكل تلميذ قائمة بطول dates وبترتيبها، كل عنصر "present" أو "absent" أو "none".
 - لا تخترع تلاميذ ولا تواريخ: اقرأ ما في الورقة فقط، وتجاهل الصفوف الفارغة.
-أجب بكائن JSON وحده دون أي نص آخر، بهذا الشكل تماماً:
-{"header":{"teacher":"","subject":"","price":null,"time":"","group":""},
- "dates":["dd/mm/yyyy"],
- "students":[{"name":"","phone":"","registration_paid":false,"transport":false,"transport_amount":null,"paid_sessions":0,"attendance":["present"]}]}
-attendance لكل تلميذ قائمة بطول dates وبترتيبها، كل عنصر present أو absent أو none.`;
+- المثال أدناه يبيّن الشكل فقط: لا تنسخ منه اسماً ولا رقماً.
+
+مثال على الشكل (لورقة أخرى بأسماء وأرقام وهمية)
+{"header":{"teacher":"الأستاذ","subject":"المادة","price":1500,"time":"السبت 14:00","group":"1"},
+ "dates":["06/12/2026","13/12/2026"],
+ "students":[
+  {"name":"يوسف بن عمر","phone":"0600000001","registration_paid":true,"transport":false,"transport_amount":null,"payment_date":"06/12","paid_sessions":2,"free_sessions":0,"attendance":["present","absent"]},
+  {"name":"مريم حداد","phone":"0600000002","registration_paid":false,"transport":true,"transport_amount":500,"payment_date":"","paid_sessions":0,"free_sessions":1,"attendance":["none","present"]}
+ ]}
+
+أجب بكائن JSON وحده بهذه المفاتيح تماماً: header{teacher,subject,price,time,group} وdates وstudents[{name,phone,registration_paid,transport,transport_amount,payment_date,paid_sessions,free_sessions,attendance}].`;
+
+/** الأرقام العربية (٠-٩) والفارسية (۰-۹) إلى لاتينية. */
+export function latinDigits(value: string): string {
+  return value.replace(/[٠-٩۰-۹]/g, (d) => {
+    const code = d.charCodeAt(0);
+    return String(code - (code >= 0x06f0 ? 0x06f0 : 0x0660));
+  });
+}
 
 const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
 
+const digits = (value: unknown): string =>
+  latinDigits(typeof value === "number" ? String(value) : typeof value === "string" ? value : "");
+
 const whole = (value: unknown): number | null => {
-  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(/[^\d]/g, "")) : NaN;
+  const n = typeof value === "number"
+    ? value
+    : typeof value === "string"
+    ? Number(digits(value).replace(/[^\d]/g, "") || NaN)
+    : NaN;
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 };
 
@@ -75,7 +114,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** تاريخ عمود الحصة بصيغة `YYYY-MM-DD`، من `dd/mm/yyyy` أو `dd/mm` (أقرب سنة لا تتجاوز [today]) أو ISO. */
 export function normalizeDate(raw: unknown, today: string): string | null {
-  const value = text(raw, 20).replace(/[.\-]/g, "/");
+  const value = latinDigits(text(raw, 20)).replace(/[.\-]/g, "/");
   const iso = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(value);
   let year: number, month: number, day: number;
   if (iso) {
@@ -99,9 +138,20 @@ export function normalizeDate(raw: unknown, today: string): string | null {
   return `${year}-${pad(month)}-${pad(day)}`;
 }
 
-function mark(value: unknown): Mark {
+/** «تاريخ الدفع» بصيغة `dd/mm`، أو "" إن لم يُقرأ. */
+export function paymentDate(raw: unknown): string {
+  const value = latinDigits(text(raw, 20)).replace(/[.\-]/g, "/");
+  const match = /^(\d{1,2})\/(\d{1,2})/.exec(value);
+  if (!match) return "";
+  const [day, month] = [Number(match[1]), Number(match[2])];
+  return day >= 1 && day <= 31 && month >= 1 && month <= 12 ? `${pad(day)}/${pad(month)}` : "";
+}
+
+const PRESENT = new Set(["present", "✓", "✔", "√", "v", "p"]);
+
+export function mark(value: unknown): Mark {
   const v = text(value, 12).toLowerCase();
-  if (v === "present" || v === "✓" || v === "p") return "present";
+  if (PRESENT.has(v)) return "present";
   if (v === "none" || v === "" || v === "-") return "none";
   return "absent";
 }
@@ -113,6 +163,16 @@ export function extractJson(reply: string): unknown {
   if (start < 0 || end <= start) throw new SyntaxError("no_json");
   return JSON.parse(reply.slice(start, end + 1));
 }
+
+/** هل نسخ النموذج المثال بدل قراءة الورقة؟ رقمان من أرقامه أو أكثر، أو ثلاثة من أسمائه أو أكثر. */
+export function copiesExample(reply: string): boolean {
+  const plain = latinDigits(reply);
+  const phones = EXAMPLE_PHONES.filter((p) => plain.includes(p)).length;
+  const names = EXAMPLE_NAMES.filter((n) => reply.includes(n)).length;
+  return phones >= 2 || names >= 3;
+}
+
+const count = (value: unknown): number => Math.min(whole(value) ?? 0, MAX_DATES);
 
 /**
  * ينظّف ما قرأه النموذج: تواريخ صالحة مرتبة بلا تكرار (تُحذف أعمدة التواريخ غير المقروءة مع خاناتها)، وأسماء غير
@@ -141,14 +201,15 @@ export function normalizeSheet(raw: unknown, today: string): Sheet {
     if (name.length < 2) continue;
     const marks = Array.isArray(row.attendance) ? row.attendance : [];
     const transportAmount = whole(row.transport_amount);
-    const paid = whole(row.paid_sessions) ?? 0;
     students.push({
       name,
-      phone: (typeof row.phone === "string" ? row.phone : String(row.phone ?? "")).replace(/\D/g, "").slice(0, 10),
+      phone: digits(row.phone ?? "").replace(/\D/g, "").slice(0, 10),
       registration_paid: row.registration_paid === true,
       transport: row.transport === true || transportAmount !== null,
       transport_amount: transportAmount,
-      paid_sessions: Math.min(paid, MAX_DATES),
+      payment_date: paymentDate(row.payment_date),
+      paid_sessions: count(row.paid_sessions),
+      free_sessions: count(row.free_sessions),
       attendance: columns.map((c) => mark(marks[c.index])),
     });
   }
@@ -165,62 +226,131 @@ export function normalizeSheet(raw: unknown, today: string): Sheet {
   };
 }
 
-export type VisionConfig = { baseUrl: string; apiKey: string; models: string[] };
+/** [gemini]: واجهة Google المتوافقة مع OpenAI (حقول JSON والتفكير القصير، ولا شيء خاص بـOpenRouter). */
+export type VisionConfig = { baseUrl: string; apiKey: string; models: string[]; gemini?: boolean };
 
-async function askOnce(config: VisionConfig, model: string, dataUrl: string): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetch(`${config.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-        "Content-Type": "application/json",
-        "X-Title": "School attendance sheet",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        max_tokens: 6000,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: PROMPT },
-              { type: "image_url", image_url: { url: dataUrl } },
-            ],
-          },
+/** جسم الطلب: البرومت في رسالة system، والصورة مع سطر واحد في رسالة user. */
+export function requestBody(
+  config: VisionConfig,
+  model: string,
+  dataUrl: string,
+  optional = true,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    model,
+    temperature: 0,
+    max_tokens: config.gemini ? 8000 : 6000,
+    messages: [
+      { role: "system", content: PROMPT },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: USER_LINE },
+          { type: "image_url", image_url: { url: dataUrl } },
         ],
-      }),
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") throw new ProviderError(504, "model_timeout");
-    throw new ProviderError(502, "model_unreachable");
+      },
+    ],
+  };
+  if (config.gemini && optional) {
+    body.response_format = { type: "json_object" };
+    body.reasoning_effort = "low";
   }
-  if (!response.ok) {
-    await response.body?.cancel();
-    if (response.status === 429) throw new ProviderError(429, "model_rate_limited", 429);
-    throw new ProviderError(502, "model_rejected", response.status);
-  }
-  const payload: unknown = await response.json().catch(() => null);
-  const choices = isRecord(payload) && Array.isArray(payload.choices) ? payload.choices : [];
-  const message = isRecord(choices[0]) && isRecord(choices[0].message) ? choices[0].message : null;
-  const content = message?.content;
-  if (typeof content !== "string" || content.trim().length === 0) throw new ProviderError(502, "model_bad_response");
-  return content;
+  return body;
 }
 
-/** يجرّب النماذج بالترتيب: التالي عند الزحام أو تعذّر الوصول أو ردّ لا يُقرأ. */
+/** حالة Google في نص الخطأ (INVALID_ARGUMENT وPERMISSION_DENIED ونحوهما)، أو "". */
+function googleStatus(detail: string): string {
+  try {
+    const parsed: unknown = JSON.parse(detail);
+    const first = Array.isArray(parsed) ? parsed[0] : parsed;
+    const error = isRecord(first) && isRecord(first.error) ? first.error : null;
+    return typeof error?.status === "string" ? error.status.slice(0, 40) : "";
+  } catch {
+    return /"status"\s*:\s*"([A-Z_]{3,40})"/.exec(detail)?.[1] ?? "";
+  }
+}
+
+async function askOnce(config: VisionConfig, model: string, dataUrl: string): Promise<string> {
+  let optional = true;
+  for (;;) {
+    let response: Response;
+    try {
+      response = await fetch(`${config.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+          "Content-Type": "application/json",
+          ...(config.gemini ? {} : { "X-Title": "School attendance sheet" }),
+        },
+        body: JSON.stringify(requestBody(config, model, dataUrl, optional)),
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "TimeoutError") {
+        console.error("Sheet model failed", model, "model_timeout");
+        throw new ProviderError(504, "model_timeout");
+      }
+      console.error("Sheet model failed", model, "model_unreachable");
+      throw new ProviderError(502, "model_unreachable");
+    }
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => "")).slice(0, 4000);
+      const status = googleStatus(detail);
+      // Google قد يرفض حقلاً اختيارياً: يُعاد الطلب مرة دونهما.
+      if (
+        config.gemini && optional && response.status === 400 && /response_format|reasoning_effort/.test(detail)
+      ) {
+        console.error("Sheet model failed", model, "optional_fields_rejected", status);
+        optional = false;
+        continue;
+      }
+      if (response.status === 429) {
+        const daily = /per\s*day|perday/i.test(detail);
+        const code = daily ? "model_daily_quota" : "model_rate_limited";
+        console.error("Sheet model failed", model, code, status);
+        throw new ProviderError(429, code, 429);
+      }
+      console.error("Sheet model failed", model, "model_rejected", response.status, status);
+      throw new ProviderError(502, "model_rejected", response.status);
+    }
+    const payload: unknown = await response.json().catch(() => null);
+    const choices = isRecord(payload) && Array.isArray(payload.choices) ? payload.choices : [];
+    const message = isRecord(choices[0]) && isRecord(choices[0].message) ? choices[0].message : null;
+    const content = message?.content;
+    if (typeof content !== "string" || content.trim().length === 0) {
+      console.error("Sheet model failed", model, "empty_content");
+      throw new ProviderError(502, "model_bad_response");
+    }
+    return content;
+  }
+}
+
+/** يجرّب النماذج بالترتيب: التالي عند الزحام أو نفاد الحصة أو تعذّر الوصول أو ردّ لا يُقرأ. */
 export async function readSheet(config: VisionConfig, dataUrl: string, today: string): Promise<Sheet> {
   let last: ProviderError | null = null;
   for (const model of config.models) {
     try {
-      return normalizeSheet(extractJson(await askOnce(config, model, dataUrl)), today);
-    } catch (error) {
-      if (error instanceof SyntaxError) {
+      const reply = await askOnce(config, model, dataUrl);
+      if (copiesExample(reply)) {
+        console.error("Sheet model failed", model, "copied_example");
         last = new ProviderError(502, "model_bad_response");
         continue;
       }
+      let sheet: Sheet;
+      try {
+        sheet = normalizeSheet(extractJson(reply), today);
+      } catch {
+        console.error("Sheet model failed", model, "bad_json");
+        last = new ProviderError(502, "model_bad_response");
+        continue;
+      }
+      if (sheet.students.length === 0) {
+        console.error("Sheet model failed", model, "no_students");
+        last = new ProviderError(502, "model_bad_response");
+        continue;
+      }
+      return sheet;
+    } catch (error) {
       if (!(error instanceof ProviderError)) throw error;
       last = error;
       if (!canTryNext(error)) break;
@@ -229,141 +359,10 @@ export async function readSheet(config: VisionConfig, dataUrl: string, today: st
   throw last ?? new ProviderError(502, "model_unreachable");
 }
 
-export type GeminiConfig = { apiKey: string; model: string };
-
-/** مخطط الإخراج الذي يقيّد به Gemini ردّه (صيغة OpenAPI التي يقبلها generateContent). */
-export const SHEET_SCHEMA = {
-  type: "OBJECT",
-  properties: {
-    header: {
-      type: "OBJECT",
-      properties: {
-        teacher: { type: "STRING" },
-        subject: { type: "STRING" },
-        price: { type: "INTEGER", nullable: true },
-        time: { type: "STRING" },
-        group: { type: "STRING" },
-      },
-      required: ["teacher", "subject", "price", "time", "group"],
-      propertyOrdering: ["teacher", "subject", "price", "time", "group"],
-    },
-    dates: { type: "ARRAY", items: { type: "STRING" } },
-    students: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        properties: {
-          name: { type: "STRING" },
-          phone: { type: "STRING" },
-          registration_paid: { type: "BOOLEAN" },
-          transport: { type: "BOOLEAN" },
-          transport_amount: { type: "INTEGER", nullable: true },
-          paid_sessions: { type: "INTEGER" },
-          attendance: { type: "ARRAY", items: { type: "STRING", enum: ["present", "absent", "none"] } },
-        },
-        required: [
-          "name",
-          "phone",
-          "registration_paid",
-          "transport",
-          "transport_amount",
-          "paid_sessions",
-          "attendance",
-        ],
-        propertyOrdering: [
-          "name",
-          "phone",
-          "registration_paid",
-          "transport",
-          "transport_amount",
-          "paid_sessions",
-          "attendance",
-        ],
-      },
-    },
-  },
-  required: ["header", "dates", "students"],
-  propertyOrdering: ["header", "dates", "students"],
-};
-
-/** النموذج المضبوط إن كان اسماً سليماً لنموذج Gemini، وإلا الافتراضي. */
-export function geminiModel(raw: string | undefined): string {
-  const value = (raw ?? "").trim();
-  return /^gemini-[a-z0-9.\-]{1,60}$/.test(value) ? value : DEFAULT_GEMINI_MODEL;
-}
-
-/** طلب generateContent: الصورة قبل التعليمات (كما توصي Google لصورة واحدة)، وإخراج JSON بالمخطط، ودرجة حرارة صفر. */
-export function geminiRequest(mime: string, image: string): Record<string, unknown> {
-  return {
-    contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data: image } }, { text: PROMPT }] }],
-    generationConfig: {
-      temperature: 0,
-      maxOutputTokens: 16384,
-      responseMimeType: "application/json",
-      responseSchema: SHEET_SCHEMA,
-      thinkingConfig: { thinkingBudget: GEMINI_THINKING_BUDGET },
-    },
-  };
-}
-
-async function askGemini(config: GeminiConfig, mime: string, image: string): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetch(`${GEMINI_BASE_URL}/models/${config.model}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify(geminiRequest(mime, image)),
-      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") throw new ProviderError(504, "model_timeout");
-    throw new ProviderError(502, "model_unreachable");
-  }
-  if (!response.ok) {
-    await response.body?.cancel();
-    if (response.status === 429) throw new ProviderError(429, "model_rate_limited", 429);
-    throw new ProviderError(502, "model_rejected", response.status);
-  }
-  const payload: unknown = await response.json().catch(() => null);
-  const candidates = isRecord(payload) && Array.isArray(payload.candidates) ? payload.candidates : [];
-  const content = isRecord(candidates[0]) && isRecord(candidates[0].content) ? candidates[0].content : null;
-  const parts = content && Array.isArray(content.parts) ? content.parts : [];
-  // أجزاء التفكير لا تُقرأ؛ الجواب في أجزاء النص الأخرى.
-  const reply = parts
-    .filter((part) => isRecord(part) && part.thought !== true && typeof part.text === "string")
-    .map((part) => (part as { text: string }).text)
-    .join("");
-  if (reply.trim().length === 0) throw new ProviderError(502, "model_bad_response");
-  return reply;
-}
-
-/** يقرأ الورقة بـGemini، ويعيد المحاولة مرة عند زحام عابر (429 أو 5xx) أو ردّ لا يُقرأ. */
-export async function readSheetGemini(
-  config: GeminiConfig,
-  mime: string,
-  image: string,
-  today: string,
-  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-): Promise<Sheet> {
-  let last: ProviderError | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt > 0) await wait(GEMINI_RETRY_MS);
-    try {
-      return normalizeSheet(extractJson(await askGemini(config, mime, image)), today);
-    } catch (error) {
-      if (error instanceof SyntaxError) {
-        last = new ProviderError(502, "model_bad_response");
-        continue;
-      }
-      if (!(error instanceof ProviderError)) throw error;
-      last = error;
-      const upstream = error.upstream ?? 0;
-      const transient = error.code === "model_rate_limited" || error.code === "model_unreachable" ||
-        upstream >= 500;
-      if (!transient) break;
-    }
-  }
-  throw last ?? new ProviderError(502, "model_unreachable");
+/** نماذج Gemini من GEMINI_MODEL (قائمة بفواصل)، والافتراضي gemini-2.5-flash (modelChain تعيد openrouter/free للفارغ). */
+export function geminiModels(configured: string | undefined): string[] {
+  const value = (configured ?? "").trim();
+  return modelChain(value || DEFAULT_GEMINI_MODEL, GEMINI_BASE_URL);
 }
 
 /** المفتاح العام للمدرسة إن كان عنوانها مسجَّلاً في الدليل، وإلا `null`. */
@@ -380,6 +379,27 @@ async function schoolKey(directoryUrl: string, key: string, schoolUrl: string): 
   return typeof row?.publishable_key === "string" ? row.publishable_key : null;
 }
 
+/** إعداد النموذج من الأسرار: Gemini إن وُجد مفتاحه، وإلا OpenRouter، أو `null` إن لم يُهيّأ شيء. */
+export function visionConfig(): VisionConfig | null {
+  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  if (geminiKey) {
+    return {
+      baseUrl: GEMINI_BASE_URL,
+      apiKey: geminiKey,
+      models: geminiModels(Deno.env.get("GEMINI_MODEL")),
+      gemini: true,
+    };
+  }
+  const llmKey = Deno.env.get("LLM_API_KEY");
+  const baseUrl = (Deno.env.get("LLM_BASE_URL") || DEFAULT_BASE_URL).replace(/\/$/, "");
+  if (!llmKey || !baseUrl.startsWith("https://")) return null;
+  return {
+    baseUrl,
+    apiKey: llmKey,
+    models: modelChain(Deno.env.get("LLM_VISION_MODEL") || Deno.env.get("LLM_MODEL"), baseUrl),
+  };
+}
+
 export async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -388,11 +408,8 @@ export async function handle(req: Request): Promise<Response> {
 
   const directoryUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
   const key = secretKey();
-  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
-  const llmKey = Deno.env.get("LLM_API_KEY");
-  const baseUrl = (Deno.env.get("LLM_BASE_URL") || DEFAULT_BASE_URL).replace(/\/$/, "");
-  const openRouterReady = !!llmKey && baseUrl.startsWith("https://");
-  if (!directoryUrl || !key || (!geminiKey && !openRouterReady)) {
+  const config = visionConfig();
+  if (!directoryUrl || !key || !config) {
     return json(503, { error: "reader_not_configured" });
   }
 
@@ -421,27 +438,11 @@ export async function handle(req: Request): Promise<Response> {
     const caller = await getCaller(authorization, schoolUrl, publishable);
     if (caller.role !== "owner" && caller.role !== "worker") return json(403, { error: "forbidden" });
 
-    const sheet = geminiKey
-      ? await readSheetGemini(
-        { apiKey: geminiKey, model: geminiModel(Deno.env.get("GEMINI_MODEL")) },
-        mime,
-        image,
-        today,
-      )
-      : await readSheet(
-        {
-          baseUrl,
-          apiKey: llmKey!,
-          models: modelChain(Deno.env.get("LLM_VISION_MODEL") || Deno.env.get("LLM_MODEL"), baseUrl),
-        },
-        `data:${mime};base64,${image}`,
-        today,
-      );
+    const sheet = await readSheet(config, `data:${mime};base64,${image}`, today);
     return json(200, sheet);
   } catch (error) {
     if (error instanceof Response) return rejection(error);
     if (error instanceof ProviderError) {
-      console.error("Sheet model call failed", error.code);
       return json(error.status, { error: error.code });
     }
     console.error("Sheet reading failed");

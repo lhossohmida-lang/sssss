@@ -147,6 +147,23 @@ class SchoolMode(unittest.TestCase):
         secrets["SUPABASE_DB_PASSWORD"] += "\n"
         self.assertEqual(len(preflight.evaluate("school", secrets, variables).errors), 1)
 
+    def test_gemini_key_is_optional_and_checked_for_its_prefix(self):
+        secrets, variables = good_school()
+        report = preflight.evaluate("school", secrets, variables)
+        self.assertEqual(report.errors, [])
+        self.assertFalse(any(w.startswith("GEMINI_API_KEY") for w in report.warnings))
+        secrets["GEMINI_API_KEY"] = "AIzaSentinelGeminiKey"
+        report = preflight.evaluate("school", secrets, variables)
+        self.assertEqual(report.errors, [])
+        self.assertFalse(any(w.startswith("GEMINI_API_KEY") for w in report.warnings))
+        secrets["GEMINI_API_KEY"] = "sk-or-sentinel-not-google"
+        report = preflight.evaluate("school", secrets, variables)
+        self.assertEqual(report.errors, [])
+        warnings = [w for w in report.warnings if w.startswith("GEMINI_API_KEY")]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("AIza", warnings[0])
+        self.assertNotIn("sentinel", " ".join(report.warnings + report.errors))
+
     def test_special_characters_in_db_password_only_warn(self):
         secrets, variables = good_school()
         secrets["SUPABASE_DB_PASSWORD"] = "Sentinel-DB@Pass-9876"

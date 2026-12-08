@@ -104,6 +104,9 @@ OpenAI** (OpenRouter افتراضياً). **مفتاح النموذج لا يُ�
 | `LLM_MODEL` | اسم النموذج؛ الافتراضي `openrouter/free` |
 | `LLM_BASE_URL` | رابط الواجهة؛ الافتراضي `https://openrouter.ai/api/v1` (https فقط) |
 
+قراءة صور أوراق الحضور منفصلة عن المساعد: مفتاح Google AI Studio في السرّ `GEMINI_API_KEY` (واختيارياً `GEMINI_MODEL`،
+الافتراضي `gemini-2.5-flash`) يضعه مسار `directory-deploy` في دليل المدارس؛ التفاصيل في OPERATIONS.md §18.
+
 للتجربة: نموذج مجاني على OpenRouter (اسمه ينتهي بـ`:free` ويدعم الأدوات) **ببيانات
 وهمية فقط**، فمزوّدو المجاني قد يسجّلون الطلبات. وللعميل الحقيقي نموذج مدفوع: يُبدَّل
 بتغيير `LLM_MODEL` ثم تشغيل مسار `supabase-deploy`، دون إعادة بناء أي تطبيق. حدود

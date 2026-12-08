@@ -410,7 +410,10 @@ class _Row {
       marks = [...s.marks],
       registrationPaid = s.registrationPaid,
       transport = s.transport,
-      paidSessions = s.paidSessions;
+      paidSessions = s.paidSessions,
+      freeSessions = s.freeSessions,
+      paymentDate = s.paymentDate,
+      free = s.free;
 
   final TextEditingController first;
   final TextEditingController last;
@@ -421,6 +424,13 @@ class _Row {
   bool transport;
   int paidSessions;
 
+  /// ما قُرئ من الورقة ويُعرض للمراجع: الخانات البرتقالية و«تاريخ الدفع».
+  final int freeSessions;
+  final String paymentDate;
+
+  /// مجاني: يُضاف معفىً على المدرسة دون حصص مدفوعة.
+  bool free;
+
   SheetStudent get value => SheetStudent(
     firstName: first.text.trim(),
     lastName: last.text.trim(),
@@ -430,6 +440,9 @@ class _Row {
     transport: transport,
     transportPrice: int.tryParse(transportPrice.text.trim()) ?? 0,
     paidSessions: paidSessions,
+    freeSessions: freeSessions,
+    paymentDate: paymentDate,
+    free: free,
   );
 
   void dispose() {
@@ -515,32 +528,63 @@ class _StudentCard extends StatelessWidget {
               label: 'سعر النقل الشهري (دج)',
               keyboardType: TextInputType.number,
             ),
-          Row(
-            children: [
-              const Expanded(child: Text('حصص مدفوعة (المظللة بالأزرق)')),
-              IconButton(
-                tooltip: 'أقل',
-                icon: const Icon(Icons.remove_rounded),
-                onPressed: row.paidSessions == 0
-                    ? null
-                    : () {
-                        row.paidSessions--;
-                        onChanged();
-                      },
+          if (row.freeSessions > 0 || row.paymentDate.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
+              child: Text(
+                [
+                  if (row.freeSessions > 0) 'حصص مجانية: ${row.freeSessions}',
+                  if (row.paymentDate.isNotEmpty)
+                    'تاريخ الدفع: ${row.paymentDate}',
+                ].join('   ·   '),
+                style: TextStyle(color: p.textMuted),
               ),
-              Text('${row.paidSessions}'),
-              IconButton(
-                tooltip: 'أكثر',
-                icon: const Icon(Icons.add_rounded),
-                onPressed: row.paidSessions >= dates.length
-                    ? null
-                    : () {
-                        row.paidSessions++;
-                        onChanged();
-                      },
+            ),
+          if (row.paidSessions > 0 && row.freeSessions > 0)
+            Padding(
+              key: const ValueKey('sheet-mixed-shading'),
+              padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
+              child: Text(
+                'في هذا الصف خانات زرقاء وبرتقالية معاً: تحقّق في الورقة من '
+                'الحصص المدفوعة والمجانية.',
+                style: TextStyle(color: p.status.warning),
               ),
-            ],
+            ),
+          _Switch(
+            label: 'مجاني',
+            value: row.free,
+            onChanged: (v) {
+              row.free = v;
+              onChanged();
+            },
           ),
+          if (!row.free)
+            Row(
+              children: [
+                const Expanded(child: Text('حصص مدفوعة (المظللة بالأزرق)')),
+                IconButton(
+                  tooltip: 'أقل',
+                  icon: const Icon(Icons.remove_rounded),
+                  onPressed: row.paidSessions == 0
+                      ? null
+                      : () {
+                          row.paidSessions--;
+                          onChanged();
+                        },
+                ),
+                Text('${row.paidSessions}'),
+                IconButton(
+                  tooltip: 'أكثر',
+                  icon: const Icon(Icons.add_rounded),
+                  onPressed: row.paidSessions >= dates.length
+                      ? null
+                      : () {
+                          row.paidSessions++;
+                          onChanged();
+                        },
+                ),
+              ],
+            ),
           if (dates.isNotEmpty)
             Wrap(
               spacing: ClaySpacing.xs,

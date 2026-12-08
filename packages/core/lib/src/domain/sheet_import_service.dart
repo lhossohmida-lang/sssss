@@ -6,6 +6,7 @@ import 'enums.dart';
 import 'group_setup_service.dart';
 import 'past_sessions_service.dart';
 import 'payment_service.dart';
+import 'pricing.dart';
 import 'school_settings.dart';
 
 /// ما تم عند إدخال ورقة حضور فوج من صورتها.
@@ -108,7 +109,8 @@ class SheetImportService {
     final marksOf = <String, List<SheetMark>>{};
     for (final s in reading.students) {
       final first = s.firstMarked;
-      final sessions = s.paidSessions.clamp(0, size);
+      // تلميذ مجاني: معفىً على المدرسة دون حصص مدفوعة.
+      final sessions = s.free ? 0 : s.paidSessions.clamp(0, size);
       try {
         final result = await groupSetup.addStudent(
           groupId,
@@ -121,6 +123,8 @@ class SheetImportService {
                 ? CyclePaymentChoice.sessions
                 : CyclePaymentChoice.unpaid,
             paidSessions: sessions,
+            discountType: s.free ? DiscountType.exempt : DiscountType.none,
+            bearer: DiscountBearer.school,
             firstSession: first == null || first == 0 ? null : first + 1,
             usesTransport: s.transport,
             transportPrice: s.transport ? s.transportPrice : 0,

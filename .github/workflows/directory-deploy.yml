@@ -104,4 +104,5 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_VISION_MODEL: ${{ vars.LLM_VISION_MODEL || secrets.LLM_VISION_MODEL }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL || secrets.LLM_BASE_URL }}
+          MASK_ENV: SUPABASE_ACCESS_TOKEN,DEVELOPER_PASSWORD,FIREBASE_SERVICE_ACCOUNT,GEMINI_API_KEY,LLM_API_KEY
         run: python3 tool/directory_developer.py configure

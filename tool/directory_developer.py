@@ -37,6 +37,8 @@ import supabase_bootstrap as sb  # noqa: E402
 TITLE = "directory-developer"
 FUNCTION = "notify-developer"
 MIN_PASSWORD = 10
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_SECRETS = ("GEMINI_API_KEY", "GEMINI_MODEL")
 
 
 def literal(value: str) -> str:
@@ -77,6 +79,12 @@ def set_secrets(api: "ds.Management", ref: str, values: dict[str, str]) -> None:
     )
     if status not in (200, 201, 204):
         raise sb.ApiError(f"تعذّر ضبط أسرار دوال الدليل ({status}) {sb.reason(payload)}", status)
+
+
+def delete_secrets(api: "ds.Management", ref: str, names: list[str]) -> bool:
+    """يحذف أسرار دوال الدليل بأسمائها (حذف اسم غير موجود لا يضر). يعيد False إن رفضه الخادم."""
+    status, _ = api.request("DELETE", f"/v1/projects/{ref}/secrets", names)
+    return status in (200, 204, 404)
 
 
 def configure(
@@ -124,12 +132,11 @@ def configure(
     # قراءة صورة ورقة الحضور (دالة read-attendance-sheet): مفتاح Gemini الخاص بها، وإلا مفتاح المساعد عبر OpenRouter.
     gemini_key = environ.get("GEMINI_API_KEY", "").strip()
     if gemini_key:
-        values = {"GEMINI_API_KEY": gemini_key}
-        model = environ.get("GEMINI_MODEL", "").strip()
-        if model:
-            values["GEMINI_MODEL"] = model
-        set_secrets(api, ref, values)
-        notes.append(("notice", f"ضُبط Gemini لقراءة أوراق الحضور في الدليل ({model or 'gemini-2.5-flash'})"))
+        model = environ.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
+        set_secrets(api, ref, {"GEMINI_API_KEY": gemini_key, "GEMINI_MODEL": model})
+        notes.append(("notice", f"ضُبطت قراءة الأوراق بـ Gemini ({model})"))
+    elif not delete_secrets(api, ref, list(GEMINI_SECRETS)):
+        notes.append(("warning", "تعذّر حذف مفتاح Gemini القديم من أسرار الدليل: احذفه يدوياً من Edge Functions → Secrets"))
     llm_key = environ.get("LLM_API_KEY", "")
     if not llm_key:
         if not gemini_key:
@@ -181,11 +188,20 @@ def main(argv: list[str], environ: Optional[dict[str, str]] = None, api: Optiona
             return 0
         notes = configure(environ, api=api)
     except sb.ApiError as error:
-        print(f"::error title={TITLE}::{sb.escape(str(error))}")
+        print(f"::error title={TITLE}::{sb.escape(masked(str(error), environ))}")
         return 1
     for level, text in notes:
-        print(f"::{level} title={TITLE}::{sb.escape(text)}")
+        print(f"::{level} title={TITLE}::{sb.escape(masked(text, environ))}")
     return 0
+
+
+def masked(text: str, environ: dict[str, str]) -> str:
+    """يستبدل *** بقيم الأسرار المسمّاة في MASK_ENV قبل نشر النص في تعليقات المسار العامة."""
+    for name in environ.get("MASK_ENV", "").split(","):
+        value = environ.get(name.strip(), "") if name.strip() else ""
+        if len(value) >= 4:
+            text = text.replace(value, "***")
+    return text
 
 
 if __name__ == "__main__":

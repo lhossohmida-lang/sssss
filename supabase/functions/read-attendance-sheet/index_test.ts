@@ -1,4 +1,18 @@
-import { DEFAULT_GEMINI_MODEL, extractJson, geminiModel, handle, normalizeDate, normalizeSheet } from "./index.ts";
+import {
+  copiesExample,
+  DEFAULT_GEMINI_MODEL,
+  extractJson,
+  GEMINI_BASE_URL,
+  geminiModels,
+  handle,
+  latinDigits,
+  mark,
+  normalizeDate,
+  normalizeSheet,
+  paymentDate,
+  PROMPT,
+  USER_LINE,
+} from "./index.ts";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
@@ -27,8 +41,8 @@ type World = {
   bodies: Record<string, unknown>[];
   /** متغيرات بيئة إضافية لهذا الاختبار (مثل GEMINI_API_KEY). */
   env?: Record<string, string>;
-  /** طلبات Gemini: النموذج من العنوان، والمفتاح من الترويسة، والجسم. */
-  gemini?: { model: string; key: string | null; body: Record<string, unknown> }[];
+  /** طلبات Gemini (واجهة OpenAI المتوافقة): ترويسة التفويض وX-Title والجسم. */
+  gemini?: { auth: string | null; title: string | null; body: Record<string, unknown> }[];
 };
 
 function withWorld(world: World, run: () => Promise<void>): () => Promise<void> {
@@ -66,17 +80,13 @@ function withWorld(world: World, run: () => Promise<void>): () => Promise<void> 
         const next = world.replies.shift();
         return next ? next(body.model) : new Response("none", { status: 500 });
       }
-      const gemini = /^\/v1beta\/models\/([^:]+):generateContent$/.exec(url.pathname);
-      if (url.origin === "https://generativelanguage.googleapis.com" && gemini) {
+      if (url.href === "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions") {
         const body = JSON.parse(String(init?.body));
-        (world.gemini ??= []).push({
-          model: gemini[1],
-          key: new Headers(init?.headers).get("x-goog-api-key"),
-          body,
-        });
-        world.models.push(gemini[1]);
+        const headers = new Headers(init?.headers);
+        (world.gemini ??= []).push({ auth: headers.get("authorization"), title: headers.get("x-title"), body });
+        world.models.push(body.model);
         const next = world.replies.shift();
-        return next ? next(gemini[1]) : new Response("none", { status: 500 });
+        return next ? next(body.model) : new Response("none", { status: 500 });
       }
       throw new Error(`unexpected fetch ${url.href}`);
     }) as typeof fetch;
@@ -173,9 +183,14 @@ Deno.test(
       const sheet = await response.json();
       equal(sheet.dates, ["2026-11-01", "2026-11-08"], "dates");
       equal(world.models, ["vision/a:free"], "النموذج المضبوط أولاً");
-      const content = (world.bodies[0].messages as { content: { type: string; image_url?: { url: string } }[] }[])[0]
-        .content;
+      const messages = world.bodies[0].messages as { role: string; content: unknown }[];
+      equal(messages.map((m) => m.role), ["system", "user"], "system ثم user");
+      equal(messages[0].content, PROMPT, "البرومت في system");
+      const content = messages[1].content as { type: string; text?: string; image_url?: { url: string } }[];
+      equal(content[0].text, USER_LINE, "سطر المستخدم");
       equal(content[1].image_url?.url, `data:image/jpeg;base64,${IMAGE}`, "image data url");
+      equal(world.bodies[0].max_tokens, 6000, "OpenRouter max_tokens");
+      assert(!("response_format" in world.bodies[0]), "لا حقول Gemini في OpenRouter");
     });
   })(),
 );
@@ -220,73 +235,183 @@ Deno.test(
   })(),
 );
 
-const geminiReply = (text: string) => () =>
-  Response.json({
-    candidates: [{ content: { role: "model", parts: [{ text: "أفكّر…", thought: true }, { text }] } }],
-  });
+const GEMINI_ENV = { GEMINI_API_KEY: "gemini-key" };
 
-Deno.test("geminiModel: الافتراضي gemini-2.5-flash، ويُقبل اسم Gemini سليم فقط", () => {
+Deno.test("geminiModels: الافتراضي gemini-2.5-flash، وقائمة بفواصل دون openrouter/free", () => {
   equal(DEFAULT_GEMINI_MODEL, "gemini-2.5-flash", "default");
-  equal(geminiModel(undefined), "gemini-2.5-flash", "unset");
-  equal(geminiModel(" gemini-2.5-pro "), "gemini-2.5-pro", "pro");
-  equal(geminiModel("openrouter/free"), "gemini-2.5-flash", "not gemini");
-  equal(geminiModel("gemini-x/../../evil"), "gemini-2.5-flash", "path");
+  equal(geminiModels(undefined), ["gemini-2.5-flash"], "unset");
+  equal(geminiModels("  "), ["gemini-2.5-flash"], "empty");
+  equal(geminiModels("gemini-2.5-flash, gemini-2.5-flash-lite"), ["gemini-2.5-flash", "gemini-2.5-flash-lite"], "list");
+  equal(GEMINI_BASE_URL, "https://generativelanguage.googleapis.com/v1beta/openai", "base url");
+});
+
+Deno.test("latinDigits وmark وpaymentDate: أرقام عربية وفارسية، و✔ وv حضور", () => {
+  equal(latinDigits("٠٥٥٠١٢٣٤٥٦"), "0550123456", "arabic");
+  equal(latinDigits("۰۶۶۱"), "0661", "persian");
+  for (const value of ["✓", "✔", "√", "v", "V", "P", "present"]) equal(mark(value), "present", value);
+  for (const value of ["غ", "A", "abs", "x"]) equal(mark(value), "absent", value);
+  equal(mark(""), "none", "empty");
+  equal(paymentDate("٠٦/١٢"), "06/12", "arabic pay date");
+  equal(paymentDate("6-12-2026"), "06/12", "with year");
+  equal(paymentDate("32/12"), "", "invalid");
+  equal(paymentDate(null), "", "missing");
+});
+
+Deno.test("normalizeSheet: أرقام عربية في الهاتف والتاريخ والمبلغ، وحصص مجانية وتاريخ دفع", () => {
+  const sheet = normalizeSheet(
+    {
+      header: { price: "١٥٠٠" },
+      dates: ["٠٨/١١/٢٠٢٦"],
+      students: [{
+        name: "تلميذ",
+        phone: "٠٦٦١ ٢٣ ٤٥ ٦٧",
+        transport_amount: "٥٠٠",
+        payment_date: "08/11",
+        paid_sessions: "٢",
+        free_sessions: 3,
+        attendance: ["✔"],
+      }, { name: "آخر", free_sessions: 999, attendance: [] }],
+    },
+    "2026-12-07",
+  );
+  equal(sheet.dates, ["2026-11-08"], "date");
+  equal(sheet.header.price, 1500, "price");
+  const [first, second] = sheet.students;
+  equal(first.phone, "0661234567", "phone");
+  equal(first.transport_amount, 500, "transport");
+  equal(first.paid_sessions, 2, "paid");
+  equal(first.free_sessions, 3, "free");
+  equal(first.payment_date, "08/11", "pay date");
+  equal(first.attendance, ["present"], "✔");
+  equal(second.free_sessions, 40, "حدّ أعلى");
+  equal(second.payment_date, "", "no pay date");
+});
+
+Deno.test("copiesExample: رقمان من أرقام المثال أو ثلاثة أسماء", () => {
+  assert(copiesExample('{"phone":"0600000001"},{"phone":"0600000002"}'), "two phones");
+  assert(!copiesExample('{"phone":"0600000001"}'), "one phone");
+  assert(copiesExample("يوسف بن عمر، مريم حداد، أنس مزيان"), "three names");
+  assert(!copiesExample("يوسف بن عمر، مريم حداد"), "two names");
 });
 
 Deno.test(
-  "handle: بمفتاح Gemini تُقرأ الورقة بـgemini-2.5-flash وحده بإخراج JSON مقيّد ولا يُستدعى OpenRouter",
+  "handle: بمفتاح Gemini تُقرأ الورقة عبر واجهة Google المتوافقة مع OpenAI ولا يُستدعى OpenRouter",
   (() => {
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "owner",
-      replies: [geminiReply(JSON.stringify(SHEET))],
+      replies: [reply(JSON.stringify(SHEET))],
       models: [],
       bodies: [],
-      env: { GEMINI_API_KEY: "gemini-key" },
+      env: GEMINI_ENV,
     };
     return withWorld(world, async () => {
       const response = await handle(request(valid));
       equal(response.status, 200, "status");
       const sheet = await response.json();
       equal(sheet.dates, ["2026-11-01", "2026-11-08"], "dates");
-      equal(sheet.students[0].attendance, ["present", "absent"], "جزء التفكير لا يُقرأ");
       equal(world.bodies.length, 0, "لا OpenRouter");
       const call = world.gemini![0];
-      equal(call.model, "gemini-2.5-flash", "model");
-      equal(call.key, "gemini-key", "key header");
-      const parts = (call.body.contents as { parts: Record<string, unknown>[] }[])[0].parts;
-      equal(parts[0], { inline_data: { mime_type: "image/jpeg", data: IMAGE } }, "الصورة أولاً");
-      assert(typeof parts[1].text === "string", "ثم التعليمات");
-      const config = call.body.generationConfig as Record<string, unknown>;
-      equal(config.responseMimeType, "application/json", "json");
-      equal(config.temperature, 0, "temperature");
-      assert(typeof config.responseSchema === "object", "schema");
+      equal(call.auth, "Bearer gemini-key", "key");
+      equal(call.title, null, "لا X-Title");
+      equal(call.body.model, "gemini-2.5-flash", "model");
+      equal(call.body.temperature, 0, "temperature");
+      equal(call.body.max_tokens, 8000, "max_tokens");
+      equal(call.body.response_format, { type: "json_object" }, "json");
+      equal(call.body.reasoning_effort, "low", "reasoning");
+      assert(!("reasoning" in call.body), "لا حقل reasoning الخاص بـOpenRouter");
+      const messages = call.body.messages as { role: string }[];
+      equal(messages.map((m) => m.role), ["system", "user"], "system ثم user");
     });
   })(),
 );
 
 Deno.test(
-  "handle: زحام Gemini العابر يُعاد مرة، والرفض لا يُعاد",
+  "handle: رفض Google لـresponse_format يُعاد مرة دون الحقلين الاختياريين",
   (() => {
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "worker",
       replies: [
-        () => new Response("overloaded", { status: 503 }),
-        geminiReply(JSON.stringify(SHEET)),
-        () => new Response("bad key", { status: 400 }),
+        () =>
+          Response.json(
+            [{ error: { code: 400, message: "Unknown name \"response_format\"", status: "INVALID_ARGUMENT" } }],
+            { status: 400 },
+          ),
+        reply(JSON.stringify(SHEET)),
       ],
       models: [],
       bodies: [],
-      env: { GEMINI_API_KEY: "gemini-key", GEMINI_MODEL: "gemini-2.5-flash" },
+      env: GEMINI_ENV,
     };
     return withWorld(world, async () => {
-      equal((await handle(request(valid))).status, 200, "retry after 503");
-      equal(world.models, ["gemini-2.5-flash", "gemini-2.5-flash"], "مرتان");
-      const rejected = await handle(request(valid));
-      equal(rejected.status, 502, "rejected");
-      equal((await rejected.json()).error, "model_rejected", "code");
-      equal(world.models.length, 3, "لا إعادة بعد الرفض");
+      equal((await handle(request(valid))).status, 200, "status");
+      const [first, second] = world.gemini!;
+      assert("response_format" in first.body, "الأول بالحقلين");
+      assert(!("response_format" in second.body) && !("reasoning_effort" in second.body), "الثاني دونهما");
+      equal(world.models, ["gemini-2.5-flash", "gemini-2.5-flash"], "النموذج نفسه");
+    });
+  })(),
+);
+
+Deno.test(
+  "handle: نفاد حصة اليوم يجرّب النموذج التالي، ثم model_daily_quota",
+  (() => {
+    const daily = () =>
+      Response.json(
+        [{
+          error: {
+            code: 429,
+            message: "Quota exceeded for metric: GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+            status: "RESOURCE_EXHAUSTED",
+          },
+        }],
+        { status: 429 },
+      );
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "owner",
+      replies: [daily, reply(JSON.stringify(SHEET)), daily],
+      models: [],
+      bodies: [],
+      env: { GEMINI_API_KEY: "gemini-key", GEMINI_MODEL: "gemini-2.5-flash,gemini-2.5-flash-lite" },
+    };
+    return withWorld(world, async () => {
+      equal((await handle(request(valid))).status, 200, "التالي نجح");
+      equal(world.models, ["gemini-2.5-flash", "gemini-2.5-flash-lite"], "chain");
+      world.replies.push(daily);
+      const response = await handle(request(valid));
+      equal(response.status, 429, "status");
+      equal((await response.json()).error, "model_daily_quota", "code");
+    });
+  })(),
+);
+
+Deno.test(
+  "handle: زحام الدقيقة model_rate_limited، والردّ المنسوخ من المثال لا يُقبل",
+  (() => {
+    const copied = {
+      ...SHEET,
+      students: [
+        { name: "يوسف بن عمر", phone: "0600000001", attendance: [] },
+        { name: "مريم حداد", phone: "0600000002", attendance: [] },
+      ],
+    };
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "owner",
+      replies: [() => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }), reply(JSON.stringify(copied))],
+      models: [],
+      bodies: [],
+      env: GEMINI_ENV,
+    };
+    return withWorld(world, async () => {
+      const busy = await handle(request(valid));
+      equal(busy.status, 429, "busy");
+      equal((await busy.json()).error, "model_rate_limited", "rate code");
+      const bad = await handle(request(valid));
+      equal(bad.status, 502, "copied");
+      equal((await bad.json()).error, "model_bad_response", "copied code");
     });
   })(),
 );

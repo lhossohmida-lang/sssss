@@ -27,6 +27,7 @@ class FakeApi:
         self.projects = projects if projects is not None else [{"name": "directory", "ref": REF}]
         self.queries = []
         self.secrets = []
+        self.deleted = []
         self.secrets_status = secrets_status
 
     def find(self, name):
@@ -37,6 +38,9 @@ class FakeApi:
         self.queries.append((ref, sql))
 
     def request(self, method, path, body=None, timeout=60):
+        if method == "DELETE":
+            self.deleted.append((path, body))
+            return 200, {}
         self.secrets.append((method, path, body))
         return self.secrets_status, {}
 
@@ -137,19 +141,37 @@ class ConfigureTest(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertEqual(len(api.secrets), 1, "مفتاح المساعد لا يُنسخ إلى الدليل مع Gemini")
         values = {item["name"]: item["value"] for item in api.secrets[0][2]}
-        self.assertEqual(values, {"GEMINI_API_KEY": "AIza-SENTINEL"})
-        self.assertIn("gemini-2.5-flash", output)
+        self.assertEqual(values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-2.5-flash"})
+        self.assertIn("ضُبطت قراءة الأوراق بـ Gemini (gemini-2.5-flash)", output)
+        self.assertEqual(api.deleted, [])
         self.assertNotIn("SENTINEL", output)
 
         api = FakeApi()
         code, output = run(
             ["x", "configure"],
-            env(GEMINI_API_KEY="AIza-SENTINEL", GEMINI_MODEL="gemini-2.5-pro"),
+            env(GEMINI_API_KEY="AIza-SENTINEL", GEMINI_MODEL="gemini-2.5-flash,gemini-2.5-flash-lite"),
             api,
         )
         self.assertEqual(code, 0, output)
         values = {item["name"]: item["value"] for item in api.secrets[0][2]}
-        self.assertEqual(values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-2.5-pro"})
+        self.assertEqual(
+            values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-2.5-flash,gemini-2.5-flash-lite"}
+        )
+
+    def test_gemini_secret_is_deleted_without_key(self):
+        api = FakeApi()
+        code, output = run(["x", "configure"], env(GEMINI_MODEL="gemini-2.5-pro"), api)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(api.deleted, [(f"/v1/projects/{REF}/secrets", ["GEMINI_API_KEY", "GEMINI_MODEL"])])
+        self.assertEqual(api.secrets, [])
+
+        class Refusing(FakeApi):
+            def request(self, method, path, body=None, timeout=60):
+                return (403, {}) if method == "DELETE" else super().request(method, path, body, timeout)
+
+        code, output = run(["x", "configure"], env(), Refusing())
+        self.assertEqual(code, 0, output)
+        self.assertIn("Gemini", output)
 
     def test_failures_are_errors(self):
         code, output = run(["x", "configure"], env(DEVELOPER_PASSWORD=PASSWORD), FakeApi(projects=[]))

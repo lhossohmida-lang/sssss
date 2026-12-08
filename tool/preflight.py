@@ -171,6 +171,12 @@ def check_llm_key(value: str, ctx: Values) -> Problem:
     return None
 
 
+def check_gemini_key(value: str, ctx: Values) -> Problem:
+    if not value.startswith("AIza"):
+        return ("warn", "ليس بصيغة مفتاح Google AI Studio (AIza…)")
+    return None
+
+
 def check_nonempty(value: str, ctx: Values) -> Problem:
     if value != value.strip():
         return ("error", "تبدأ أو تنتهي بمسافة أو سطر فارغ (تحقق من اللصق)")
@@ -265,6 +271,8 @@ SCHOOL_ITEMS: list[Item] = [
     Item("LLM_API_KEY", False, True, check_llm_key, repo_default_ok=True),
     Item("LLM_MODEL", False, False, None, repo_default_ok=True),
     Item("LLM_BASE_URL", False, False, check_https_url, repo_default_ok=True),
+    # مفتاح Gemini لقراءة صور أوراق الحضور وحدها (يُنشر في دليل المدارس، 10.70).
+    Item("GEMINI_API_KEY", False, True, check_gemini_key, repo_default_ok=True),
     Item("GOOGLE_DRIVE_OWNER_EMAIL", False, False, check_email),
     # كلمة سر حسابات الدخول التجريبية لأساتذة العرض وأوليائه (مدرسة demo فقط، اختيارية).
     Item("DEMO_ACCOUNTS_PASSWORD", False, True, check_owner_password),

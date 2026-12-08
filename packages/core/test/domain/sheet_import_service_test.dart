@@ -164,6 +164,25 @@ void main() {
     expect(result.sessions, 3);
   });
 
+  test('تلميذ مجاني: يُضاف معفىً على المدرسة دون دفعة حصص', () async {
+    final free = sara.copyWith(
+      transport: false,
+      paidSessions: 3,
+      freeSessions: 2,
+      free: true,
+    );
+    final result = await service.apply(
+      'g1',
+      sheet([free]),
+      settings: settings,
+      now: now,
+    );
+    expect(result.failed, isEmpty);
+    expect(result.payments, isEmpty, reason: 'لا حصص مدفوعة للمجاني');
+    final link = await env.db.select(env.db.groupStudents).getSingle();
+    expect(link.discountType, DiscountType.exempt.code);
+  });
+
   test('المراجعة: اسم ولقب، وهاتف صالح، وسعر نقل مضاعف 10', () {
     final errors = SheetImportService.check(
       sheet([
@@ -207,8 +226,42 @@ void main() {
           (true, 1500, 2),
         );
         expect(reading.price, 2000);
+        expect((s.freeSessions, s.paymentDate, s.free), (0, '', false));
       },
     );
+
+    test('حصص مجانية وتاريخ الدفع، و«مجاني» تلقائياً دون حصص مدفوعة', () {
+      final reading = SheetReading.fromJson({
+        'dates': ['2026-11-10'],
+        'students': [
+          {
+            'name': 'مجاني تماماً',
+            'free_sessions': 2,
+            'paid_sessions': 0,
+            'payment_date': '10/11',
+            'attendance': ['present'],
+          },
+          {
+            'name': 'مختلط الألوان',
+            'free_sessions': 1,
+            'paid_sessions': 2,
+            'payment_date': 'أمس',
+            'attendance': ['present'],
+          },
+        ],
+      });
+      final [free, mixed] = reading.students;
+      expect(
+        (free.freeSessions, free.paymentDate, free.free),
+        (2, '10/11', true),
+      );
+      expect(free.mixedShading, isFalse);
+      expect(
+        (mixed.free, mixed.paymentDate, mixed.mixedShading),
+        (false, '', true),
+      );
+      expect(free.copyWith(free: false).free, isFalse);
+    });
 
     test(
       'DirectorySheetReader يرسل الصورة برمز المدرسة ويترجم الأخطاء',
@@ -264,6 +317,12 @@ void main() {
         status = 429;
         body = {'error': 'model_rate_limited'};
         expect(await failure(), SheetReadFailure.busy);
+        body = {'error': 'model_daily_quota'};
+        expect(await failure(), SheetReadFailure.dailyLimit);
+        expect(
+          SheetReadFailure.dailyLimit.message,
+          'بلغت قراءة الأوراق حدّها لهذا اليوم. أعد المحاولة غداً أو أدخل التلاميذ يدوياً.',
+        );
         status = 502;
         body = {'error': 'model_bad_response'};
         expect(await failure(), SheetReadFailure.unreadable);
