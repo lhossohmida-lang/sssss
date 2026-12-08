@@ -408,6 +408,38 @@ void main() {
       expect(queued!.any((o) => o.targetTable == 'notifications'), isTrue);
     });
 
+    shellTest('حذف إشعار واحد ثم حذف الكل بعد التأكيد', (tester) async {
+      final runtime = await boot(tester, signedIn: true);
+      await notify(tester, runtime, 'n1', 'الأول');
+      await notify(tester, runtime, 'n2', 'الثاني');
+      await notify(tester, runtime, 'n3', 'الثالث');
+      await passSplash(tester);
+      await tester.tap(find.byTooltip('الإشعارات (3 غير مقروءة)'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('حذف').first);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('حذف'), findsNWidgets(2));
+
+      await tester.tap(find.byTooltip('حذف الكل'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'حذف الكل'));
+      await tester.pumpAndSettle();
+      expect(find.text('لا توجد إشعارات'), findsOneWidget);
+      final rows = await tester.runAsync(
+        () => runtime.db.select(runtime.db.notifications).get(),
+      );
+      expect(rows!.every((r) => r.deletedAt != null), isTrue);
+      final queued = await tester.runAsync(
+        () => runtime.db.select(runtime.db.outbox).get(),
+      );
+      expect(
+        queued!.where((o) => o.targetTable == 'notifications').length,
+        greaterThanOrEqualTo(3),
+        reason: 'الحذف يُزامَن',
+      );
+    });
+
     shellTest('لا إشعارات: حالة فارغة، والرجوع إلى الرئيسية', (tester) async {
       await boot(tester, signedIn: true);
       await passSplash(tester);

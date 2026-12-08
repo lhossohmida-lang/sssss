@@ -6,11 +6,12 @@ import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
+import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'providers.dart';
 
-/// شاشة الإشعارات: الأحدث أولاً، والضغط على إشعار يعلّمه مقروءاً.
+/// شاشة الإشعارات: الأحدث أولاً، والضغط على إشعار يعلّمه مقروءاً. لكل إشعار زر حذف، وفي الأعلى «حذف الكل».
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
@@ -34,11 +35,48 @@ class NotificationsScreen extends ConsumerWidget {
     );
   }
 
+  /// حذف ناعم يُزامَن: يختفي من هذا الجهاز وبقية أجهزة الحساب.
+  Future<void> _delete(WidgetRef ref, NotificationRow row) async {
+    final writer = ref.read(runtimeProvider).writer;
+    await writer.softDelete(writer.db.notifications, key: {'id': row.id});
+  }
+
+  Future<void> _deleteAll(
+    BuildContext context,
+    WidgetRef ref,
+    List<NotificationRow> rows,
+  ) async {
+    final ok = await showClayConfirm(
+      context,
+      title: 'حذف كل الإشعارات',
+      message: 'سيُحذف ${rows.length} إشعاراً من هذا الحساب على كل أجهزته.',
+      confirmLabel: 'حذف الكل',
+      danger: true,
+    );
+    if (!ok) return;
+    for (final row in rows) {
+      await _delete(ref, row);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifications = ref.watch(notificationsProvider);
+    final rows = notifications.value ?? const <NotificationRow>[];
     return Scaffold(
-      appBar: const ClayAppBar(title: 'الإشعارات', showBack: true),
+      appBar: ClayAppBar(
+        title: 'الإشعارات',
+        showBack: true,
+        actions: [
+          if (rows.isNotEmpty)
+            IconButton(
+              key: const ValueKey('notifications-delete-all'),
+              tooltip: 'حذف الكل',
+              icon: const Icon(Icons.delete_sweep_rounded),
+              onPressed: () => _deleteAll(context, ref, rows),
+            ),
+        ],
+      ),
       body: notifications.when(
         loading: () => const ClayLoadingView(),
         error: (error, _) => ClayErrorView(
@@ -63,6 +101,7 @@ class NotificationsScreen extends ConsumerWidget {
             itemBuilder: (context, i) => _NotificationTile(
               row: rows[i],
               onTap: () => _markRead(ref, rows[i]),
+              onDelete: () => _delete(ref, rows[i]),
             ),
           );
         },
@@ -72,10 +111,15 @@ class NotificationsScreen extends ConsumerWidget {
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.row, required this.onTap});
+  const _NotificationTile({
+    required this.row,
+    required this.onTap,
+    required this.onDelete,
+  });
 
   final NotificationRow row;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -131,6 +175,11 @@ class _NotificationTile extends StatelessWidget {
                     NotificationsScreen.formatTime(row.createdAt),
                     style: text.labelSmall,
                   ),
+                ),
+                IconButton(
+                  tooltip: 'حذف',
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  onPressed: onDelete,
                 ),
               ],
             ),
