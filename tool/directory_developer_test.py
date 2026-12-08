@@ -141,8 +141,11 @@ class ConfigureTest(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertEqual(len(api.secrets), 1, "مفتاح المساعد لا يُنسخ إلى الدليل مع Gemini")
         values = {item["name"]: item["value"] for item in api.secrets[0][2]}
-        self.assertEqual(values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-2.5-flash"})
-        self.assertIn("ضُبطت قراءة الأوراق بـ Gemini (gemini-2.5-flash)", output)
+        self.assertEqual(
+            values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-3.5-flash,gemini-3.5-flash-lite"}
+        )
+        self.assertIn("ضُبطت قراءة الأوراق بـ Gemini (gemini-3.5-flash,gemini-3.5-flash-lite)", output)
+        self.assertNotIn("gemini-2.x", output)
         self.assertEqual(api.deleted, [])
         self.assertNotIn("SENTINEL", output)
 
@@ -157,6 +160,7 @@ class ConfigureTest(unittest.TestCase):
         self.assertEqual(
             values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-2.5-flash,gemini-2.5-flash-lite"}
         )
+        self.assertIn("أوقفته Google", output)
 
     def test_gemini_secret_is_deleted_without_key(self):
         api = FakeApi()

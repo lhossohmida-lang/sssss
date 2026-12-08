@@ -13,7 +13,8 @@ configure:
   الطلبات الجديدة. دونه تصل الطلبات إلى الواجهة دون إشعار.
 - GEMINI_API_KEY (مفتاح Google AI Studio لقراءة أوراق الحضور وحدها، يبدأ بـAQ. أو AIza، سرّ مستودع لا Environment: الدالة
   مشتركة بين المدارس، وتشغيل هذا المسار لمدرسة لا ترى المفتاح يحذفه منها) ومعه اختيارياً GEMINI_MODEL (الافتراضي
-  gemini-2.5-flash): توضع في أسرار دالة read-attendance-sheet فتقرأ به الأوراق (10.70).
+  gemini-3.5-flash,gemini-3.5-flash-lite، والدالة تُلحقهما دائماً بعد ما يُضبط): توضع في أسرار دالة read-attendance-sheet
+  فتقرأ به الأوراق (10.70).
 - LLM_API_KEY (سرّ المساعد نفسه) ومعه اختيارياً LLM_VISION_MODEL وLLM_BASE_URL: قراءة الأوراق القديمة عبر OpenRouter، لا
   تُستعمل إلا إن لم يوجد GEMINI_API_KEY. دون المفتاحين يردّ الزر بأن القراءة غير مهيّأة.
 
@@ -38,7 +39,7 @@ import supabase_bootstrap as sb  # noqa: E402
 TITLE = "directory-developer"
 FUNCTION = "notify-developer"
 MIN_PASSWORD = 10
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash,gemini-3.5-flash-lite"
 GEMINI_SECRETS = ("GEMINI_API_KEY", "GEMINI_MODEL")
 
 
@@ -136,6 +137,12 @@ def configure(
         model = environ.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
         set_secrets(api, ref, {"GEMINI_API_KEY": gemini_key, "GEMINI_MODEL": model})
         notes.append(("notice", f"ضُبطت قراءة الأوراق بـ Gemini ({model})"))
+        if re.search(r"(^|,)\s*gemini-2", model):
+            notes.append((
+                "warning",
+                "GEMINI_MODEL فيه gemini-2.x وقد أوقفته Google للمفاتيح الجديدة (404): الدالة تنتقل بعده إلى "
+                "gemini-3.5-flash ثم gemini-3.5-flash-lite، فاحذف المتغير أو ضع فيه gemini-3.5-flash",
+            ))
     elif not delete_secrets(api, ref, list(GEMINI_SECRETS)):
         notes.append(("warning", "تعذّر حذف مفتاح Gemini القديم من أسرار الدليل: احذفه يدوياً من Edge Functions → Secrets"))
     llm_key = environ.get("LLM_API_KEY", "")
@@ -158,7 +165,7 @@ def configure(
         model = values.get("LLM_VISION_MODEL", "openrouter/free")
         notes.append((
             "warning",
-            f"أوراق الحضور تُقرأ عبر OpenRouter ({model}): أضف سرّ GEMINI_API_KEY لقراءة أسرع وأدق بـgemini-2.5-flash",
+            f"أوراق الحضور تُقرأ عبر OpenRouter ({model}): أضف سرّ GEMINI_API_KEY لقراءة أسرع وأدق بـgemini-3.5-flash",
         ))
     return notes
 

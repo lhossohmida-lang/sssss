@@ -3,6 +3,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   extractJson,
   GEMINI_BASE_URL,
+  geminiBody,
   geminiModels,
   handle,
   latinDigits,
@@ -251,12 +252,32 @@ Deno.test(
 
 const GEMINI_ENV = { GEMINI_API_KEY: "gemini-key" };
 
-Deno.test("geminiModels: الافتراضي gemini-2.5-flash، وقائمة بفواصل دون openrouter/free", () => {
-  equal(DEFAULT_GEMINI_MODEL, "gemini-2.5-flash", "default");
-  equal(geminiModels(undefined), ["gemini-2.5-flash"], "unset");
-  equal(geminiModels("  "), ["gemini-2.5-flash"], "empty");
-  equal(geminiModels("gemini-2.5-flash, gemini-2.5-flash-lite"), ["gemini-2.5-flash", "gemini-2.5-flash-lite"], "list");
+const FLASH = "gemini-3.5-flash";
+const LITE = "gemini-3.5-flash-lite";
+
+Deno.test("geminiModels: المضبوط أولاً ثم gemini-3.5-flash وgemini-3.5-flash-lite دائماً، وأربعة على الأكثر", () => {
+  equal(DEFAULT_GEMINI_MODEL, `${FLASH},${LITE}`, "default");
+  equal(geminiModels(undefined), [FLASH, LITE], "unset");
+  equal(geminiModels("  "), [FLASH, LITE], "empty");
+  equal(
+    geminiModels("gemini-2.5-flash, gemini-2.5-flash-lite"),
+    ["gemini-2.5-flash", "gemini-2.5-flash-lite", FLASH, LITE],
+    "متغير قديم: البديلان بعده",
+  );
+  equal(geminiModels(`${LITE}`), [LITE, FLASH], "دون تكرار");
+  equal(geminiModels("a,b,c,d"), ["a", "b", FLASH, LITE], "الافتراضيان لا يُحذفان");
   equal(GEMINI_BASE_URL, "https://generativelanguage.googleapis.com/v1beta", "base url");
+});
+
+Deno.test("geminiBody: thinkingLevel low لـGemini 3 وما بعده، وميزانية 1024 لـgemini-2.x", () => {
+  const thinking = (model: string) =>
+    (geminiBody("data:image/jpeg;base64,AAAA", true, model).generationConfig as Record<string, unknown>)
+      .thinkingConfig;
+  equal(thinking(FLASH), { thinkingLevel: "low" }, "3.5");
+  equal(thinking("gemini-flash-latest"), { thinkingLevel: "low" }, "latest");
+  equal(thinking("gemini-2.5-flash"), { thinkingBudget: 1024 }, "2.5");
+  const plain = geminiBody("data:image/jpeg;base64,AAAA", false, FLASH).generationConfig as Record<string, unknown>;
+  assert(!("thinkingConfig" in plain), "دون اختياري");
 });
 
 Deno.test("latinDigits وmark وpaymentDate: أرقام عربية وفارسية، و✔ وv حضور", () => {
@@ -340,7 +361,7 @@ Deno.test(
       const call = world.gemini![0];
       equal(
         call.url,
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
         "url بلا مفتاح",
       );
       equal(call.key, AQ_KEY, "x-goog-api-key");
@@ -357,7 +378,7 @@ Deno.test(
           temperature: 0,
           maxOutputTokens: 8000,
           responseMimeType: "application/json",
-          thinkingConfig: { thinkingBudget: 1024 },
+          thinkingConfig: { thinkingLevel: "low" },
         },
         "generationConfig",
       );
@@ -396,7 +417,7 @@ Deno.test(
       const config = (call: { body: Record<string, unknown> }) => call.body.generationConfig as Record<string, unknown>;
       assert("responseMimeType" in config(first) && "thinkingConfig" in config(first), "الأول بالحقلين");
       equal(config(second), { temperature: 0, maxOutputTokens: 8000 }, "الثاني دونهما");
-      equal(world.models, ["gemini-2.5-flash", "gemini-2.5-flash"], "النموذج نفسه");
+      equal(world.models, [FLASH, FLASH], "النموذج نفسه");
     });
   })(),
 );
@@ -404,13 +425,14 @@ Deno.test(
 Deno.test(
   "handle: رفض آخر بـ400 لا يُعاد بالنموذج نفسه",
   (() => {
+    const invalid = () =>
+      Response.json({ error: { code: 400, message: "API key not valid", status: "INVALID_ARGUMENT" } }, {
+        status: 400,
+      });
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "worker",
-      replies: [() =>
-        Response.json({ error: { code: 400, message: "API key not valid", status: "INVALID_ARGUMENT" } }, {
-          status: 400,
-        })],
+      replies: [invalid, invalid],
       models: [],
       bodies: [],
       env: GEMINI_ENV,
@@ -419,7 +441,7 @@ Deno.test(
       const response = await handle(request(valid));
       equal(response.status, 502, "status");
       equal((await response.json()).error, "model_rejected", "code");
-      equal(world.models, ["gemini-2.5-flash"], "مرة واحدة");
+      equal(world.models, [FLASH, LITE], "مرة لكل نموذج");
     });
   })(),
 );
@@ -444,11 +466,11 @@ Deno.test(
       replies: [daily, geminiReply(JSON.stringify(SHEET)), daily],
       models: [],
       bodies: [],
-      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: "gemini-2.5-flash,gemini-2.5-flash-lite" },
+      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: FLASH },
     };
     return withWorld(world, async () => {
       equal((await handle(request(valid))).status, 200, "التالي نجح");
-      equal(world.models, ["gemini-2.5-flash", "gemini-2.5-flash-lite"], "chain");
+      equal(world.models, [FLASH, LITE], "chain");
       world.replies.push(daily);
       const response = await handle(request(valid));
       equal(response.status, 429, "status");
@@ -472,6 +494,8 @@ Deno.test(
       role: "owner",
       replies: [
         () => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }),
+        () => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }),
+        geminiReply(JSON.stringify(copied)),
         geminiReply(JSON.stringify(copied)),
       ],
       models: [],
@@ -503,14 +527,42 @@ Deno.test(
       ],
       models: [],
       bodies: [],
-      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: "m-1,m-2,m-3" },
+      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: "m-1" },
     };
     return withWorld(world, async () => {
       const failed = await handle(request(valid));
       equal(failed.status, 502, "كلها فشلت");
       equal((await failed.json()).error, "model_bad_response", "code");
-      equal(world.models, ["m-1", "m-2", "m-3"], "التالي بعد كل فشل");
+      equal(world.models, ["m-1", FLASH, LITE], "التالي بعد كل فشل");
       equal((await handle(request(valid))).status, 200, "ثم ردّ سليم");
+    });
+  })(),
+);
+
+Deno.test(
+  "handle: نموذج أوقفته Google (404) أو مزدحم (503) يُتجاوز إلى التالي",
+  (() => {
+    const retired = () =>
+      Response.json({
+        error: {
+          code: 404,
+          message: "This model models/gemini-2.5-flash is no longer available to new users.",
+          status: "NOT_FOUND",
+        },
+      }, { status: 404 });
+    const busy = () =>
+      Response.json({ error: { code: 503, message: "high demand", status: "UNAVAILABLE" } }, { status: 503 });
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "owner",
+      replies: [retired, busy, geminiReply(JSON.stringify(SHEET))],
+      models: [],
+      bodies: [],
+      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: "gemini-2.5-flash" },
+    };
+    return withWorld(world, async () => {
+      equal((await handle(request(valid))).status, 200, "status");
+      equal(world.models, ["gemini-2.5-flash", FLASH, LITE], "chain");
     });
   })(),
 );

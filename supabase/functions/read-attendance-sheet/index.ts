@@ -4,7 +4,8 @@
 //
 // النموذج (10.70): إن وُجد GEMINI_API_KEY (مفتاح Google AI Studio لقراءة الأوراق وحدها، يبدأ بـAQ. أو AIza) فعبر واجهة
 // Gemini الأصلية (generateContent بالترويسة x-goog-api-key: مفاتيح AQ. تُرفض أحياناً بـBearer على الواجهة المتوافقة مع
-// OpenAI)، والنماذج من GEMINI_MODEL (قائمة بفواصل، الافتراضي gemini-2.5-flash) يُجرَّب التالي عند نفاد حصة الأول. وإلا
+// OpenAI)، والنماذج من GEMINI_MODEL (قائمة بفواصل) تليها دائماً gemini-3.5-flash ثم gemini-3.5-flash-lite، ويُجرَّب
+// التالي عند نفاد حصة السابق أو زحامه أو إيقافه (Google أوقفت gemini-2.5-* للمفاتيح الجديدة: 404 NOT_FOUND). وإلا
 // فعبر OpenRouter بمفتاح المساعد (LLM_API_KEY وLLM_BASE_URL وLLM_VISION_MODEL). المساعد الذكي لا يمسّه شيء من هذا.
 //
 // يستدعيها تطبيق الإدارة برمز جلسة مستخدم المدرسة (لا رمز الدليل، فهي منشورة دون فحص JWT في البوابة):
@@ -15,9 +16,14 @@ import { canTryNext, modelChain, ProviderError } from "../assistant/index.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-/** مهلة النموذج الواحد: مهلة التطبيق 150 ثانية، ولزمن الدالة حدّ في Supabase. */
+/** النماذج الافتراضية بالترتيب؛ تُلحق دائماً بعد GEMINI_MODEL كي لا يوقف نموذجٌ أوقفته Google القراءةَ. */
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash,gemini-3.5-flash-lite";
+/** أقصى عدد نماذج Gemini في السلسلة. */
+const MAX_GEMINI_MODELS = 4;
+/** مهلة النموذج الأخير: مهلة التطبيق 150 ثانية، ولزمن الدالة حدّ في Supabase. */
 const MODEL_TIMEOUT_MS = 45_000;
+/** مهلة نموذج يليه غيره: قصيرة كي يصل الدور إلى البديل والتطبيق ينتظر (gemini-3.5-flash يعلق أحياناً عند الزحام). */
+const EARLY_MODEL_TIMEOUT_MS = 30_000;
 /** أكبر طلب مقبول: صورة JPEG مضغوطة (أطول ضلع 2000 بكسل) بترميز base64 مع هامش. */
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
 export const MAX_STUDENTS = 80;
@@ -251,14 +257,17 @@ export function requestBody(model: string, dataUrl: string): Record<string, unkn
 
 /**
  * جسم طلب Gemini الأصلي: البرومت في systemInstruction، والسطر ثم الصورة (inlineData) في رسالة user. [optional]:
- * إخراج JSON وميزانية تفكير 1024؛ يُعاد الطلب دونهما إن رفضهما النموذج.
+ * إخراج JSON وتفكير قليل (thinkingLevel "low" لـGemini 3 وما بعده، وميزانية 1024 لـgemini-2.x)؛ يُعاد الطلب دونهما
+ * إن رفضهما النموذج.
  */
-export function geminiBody(dataUrl: string, optional = true): Record<string, unknown> {
+export function geminiBody(dataUrl: string, optional = true, model = ""): Record<string, unknown> {
   const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl);
   const generationConfig: Record<string, unknown> = { temperature: 0, maxOutputTokens: 8000 };
   if (optional) {
     generationConfig.responseMimeType = "application/json";
-    generationConfig.thinkingConfig = { thinkingBudget: 1024 };
+    generationConfig.thinkingConfig = /^gemini-2(\.|-)/.test(model)
+      ? { thinkingBudget: 1024 }
+      : { thinkingLevel: "low" };
   }
   return {
     systemInstruction: { parts: [{ text: PROMPT }] },
@@ -322,9 +331,10 @@ function geminiText(payload: unknown, model: string): string {
 }
 
 /** الحقلان الاختياريان في رسالة رفض Google (بأي من الصيغتين). */
-const OPTIONAL_FIELDS = /responseMimeType|response_mime_type|thinkingConfig|thinking_config|thinkingBudget|thinking_budget/;
+const OPTIONAL_FIELDS =
+  /responseMimeType|response_mime_type|thinkingConfig|thinking_config|thinkingBudget|thinking_budget|thinkingLevel|thinking_level/;
 
-async function askOnce(config: VisionConfig, model: string, dataUrl: string): Promise<string> {
+async function askOnce(config: VisionConfig, model: string, dataUrl: string, timeoutMs = MODEL_TIMEOUT_MS): Promise<string> {
   let optional = true;
   for (;;) {
     // مفتاح Gemini في الترويسة لا في الرابط، فلا يظهر في أي سجل.
@@ -332,7 +342,7 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string): Pr
       ? {
         url: `${config.baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
         headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
-        body: geminiBody(dataUrl, optional),
+        body: geminiBody(dataUrl, optional, model),
       }
       : {
         url: `${config.baseUrl}/chat/completions`,
@@ -349,7 +359,7 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string): Pr
         method: "POST",
         headers: request.headers,
         body: JSON.stringify(request.body),
-        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "TimeoutError") {
@@ -385,9 +395,10 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string): Pr
 /** يجرّب النماذج بالترتيب: التالي عند الزحام أو نفاد الحصة أو تعذّر الوصول أو ردّ لا يُقرأ. */
 export async function readSheet(config: VisionConfig, dataUrl: string, today: string): Promise<Sheet> {
   let last: ProviderError | null = null;
-  for (const model of config.models) {
+  for (const [index, model] of config.models.entries()) {
+    const isLast = index === config.models.length - 1;
     try {
-      const reply = await askOnce(config, model, dataUrl);
+      const reply = await askOnce(config, model, dataUrl, isLast ? MODEL_TIMEOUT_MS : EARLY_MODEL_TIMEOUT_MS);
       if (copiesExample(reply)) {
         console.error("Sheet model failed", model, "copied_example");
         last = new ProviderError(502, "model_bad_response");
@@ -416,10 +427,17 @@ export async function readSheet(config: VisionConfig, dataUrl: string, today: st
   throw last ?? new ProviderError(502, "model_unreachable");
 }
 
-/** نماذج Gemini من GEMINI_MODEL (قائمة بفواصل)، والافتراضي gemini-2.5-flash (modelChain تعيد openrouter/free للفارغ). */
+/** نماذج Gemini: ما في GEMINI_MODEL (قائمة بفواصل) ثم الافتراضية، دون تكرار، وأربعة على الأكثر. */
 export function geminiModels(configured: string | undefined): string[] {
-  const value = (configured ?? "").trim();
-  return modelChain(value || DEFAULT_GEMINI_MODEL, GEMINI_BASE_URL);
+  const split = (value: string) =>
+    value.split(",").map((m) => m.trim()).filter((m) => m.length > 0 && m.length <= 120);
+  const defaults = split(DEFAULT_GEMINI_MODEL);
+  const chain = [...new Set([...split(configured ?? ""), ...defaults])];
+  // عند الزيادة يُحذف آخر نموذج مضبوط لا الافتراضيان، كي يبقى بديل يعمل.
+  while (chain.length > MAX_GEMINI_MODELS) {
+    chain.splice(chain.findLastIndex((m) => !defaults.includes(m)), 1);
+  }
+  return chain;
 }
 
 /** المفتاح العام للمدرسة إن كان عنوانها مسجَّلاً في الدليل، وإلا `null`. */

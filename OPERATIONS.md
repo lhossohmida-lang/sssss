@@ -594,7 +594,7 @@ Supabase يوقف أي مشروع **مجاني** بعد أسبوع بلا نشا
   شاشة الحضور. ما زاد على سعة الدورة لا يُسجَّل ويُذكر في النتيجة.
 - تلميذ تعذّرت إضافته (رقم مكرر لحساب آخر مثلاً) لا يوقف الباقين، ويظهر سببه في النتيجة.
 
-**ضبطها مرة واحدة (Gemini، 10.70):** تُقرأ الأوراق بنموذج **`gemini-2.5-flash`** من Google AI Studio بمفتاح خاص بها وحدها؛
+**ضبطها مرة واحدة (Gemini، 10.70):** تُقرأ الأوراق بنموذج **`gemini-3.5-flash`** (وبديله **`gemini-3.5-flash-lite`**) من Google AI Studio بمفتاح خاص بها وحدها؛
 المساعد الذكي يبقى على OpenRouter بمفتاحه `LLM_API_KEY` ولا يتغيّر.
 
 1. أنشئ المفتاح: افتح <https://aistudio.google.com> وسجّل الدخول بحساب Google ← **Get API key** (في القائمة الجانبية) ←
@@ -612,26 +612,32 @@ Supabase يوقف أي مشروع **مجاني** بعد أسبوع بلا نشا
    ثم **Add secret**. إن كنت وضعته قبلاً في Environment `demo` فاحذفه من هناك
    (<https://github.com/lhossohmida-lang/sssss/settings/environments> ← **demo** ← **Environment secrets**) كي لا يبقى نسختان.
 3. شغّل <https://github.com/lhossohmida-lang/sssss/actions/workflows/directory-deploy.yml> ← **Run workflow** (school = `demo`):
-   ينشر الدالة ويضع المفتاح في أسرارها. تعليق `directory-developer` يقول «ضُبطت قراءة الأوراق بـ Gemini (gemini-2.5-flash)».
+   ينشر الدالة ويضع المفتاح في أسرارها. تعليق `directory-developer` يقول «ضُبطت قراءة الأوراق بـ Gemini (gemini-3.5-flash,gemini-3.5-flash-lite)».
    المفتاح يُخفى من سجلات المسار كبقية الأسرار. فحص الإعداد (`preflight`، مستوى المستودع) يقبل `AQ.` و`AIza` ويحذّر مما سواهما.
 
 - **الاتصال:** عبر واجهة Gemini الأصلية: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
   والمفتاح في الترويسة `x-goog-api-key` (لا في الرابط، فلا يظهر في السجلات، ولا `Authorization: Bearer` لأن مفاتيح `AQ.`
   تُرفض بها أحياناً على الواجهة المتوافقة مع OpenAI). التعليمات في `systemInstruction`، والسطر «اقرأ هذه الورقة» ثم الصورة
-  (`inlineData`) في رسالة user، و`generationConfig`: درجة حرارة 0، وحدّ 8000 رمز، وإخراج JSON (`responseMimeType`)، وميزانية
-  تفكير 1024 (`thinkingConfig`). إن رفضت Google أحد الحقلين الأخيرين بـ400 يُعاد الطلب مرة دونهما. أجزاء التفكير لا تُقرأ.
+  (`inlineData`) في رسالة user، و`generationConfig`: درجة حرارة 0، وحدّ 8000 رمز، وإخراج JSON (`responseMimeType`)، وتفكير قليل
+  (`thinkingConfig`: `thinkingLevel: "low"` لـGemini 3 وما بعده، و`thinkingBudget: 1024` لـ`gemini-2.x`). إن رفضت Google أحد الحقلين الأخيرين بـ400 يُعاد الطلب مرة دونهما. أجزاء التفكير لا تُقرأ.
   ردّ محجوب (`promptFeedback.blockReason`) أو بلا مرشّح أو انتهى بغير `STOP` (مثل `MAX_TOKENS`) يُعدّ غير مقروء ويُجرَّب
-  النموذج التالي. مهلة كل نموذج 45 ثانية.
-- **أكثر من نموذج:** ضع متغيّر **`GEMINI_MODEL`** في Environment `demo` ← **Environment variables** بقائمة مفصولة بفواصل، مثل
-  `gemini-2.5-flash,gemini-2.5-flash-lite`، ثم أعد تشغيل `directory-deploy`. يُجرَّب التالي عند نفاد حصة السابق أو زحامه أو
-  ردّ لا يُقرأ (أو منسوخ من مثال التعليمات).
-- **الحصة المجانية:** في قراءات 2026 حوالي **20 قراءة في اليوم** لـ`gemini-2.5-flash`، مشتركة بين كل المدارس لأن المفتاح واحد؛
+  النموذج التالي. مهلة النموذج 30 ثانية إن بقي بعده بديل، و45 للأخير.
+- **النماذج:** دون ضبط تُجرَّب `gemini-3.5-flash` ثم `gemini-3.5-flash-lite`. المتغيّر الاختياري **`GEMINI_MODEL`** (متغيّر
+  مستودع: <https://github.com/lhossohmida-lang/sssss/settings/variables/actions>، أو في Environment `demo`) قائمة مفصولة
+  بفواصل تُجرَّب أولاً، ويُلحق بها الافتراضيان دائماً (أربعة نماذج على الأكثر)، ثم أعد تشغيل `directory-deploy`. يُجرَّب التالي
+  عند نفاد حصة السابق أو زحامه (`503 UNAVAILABLE` «high demand») أو إيقافه أو ردّ لا يُقرأ (أو منسوخ من مثال التعليمات).
+  **تنبيه (2026-12-08):** أوقفت Google `gemini-2.5-flash` و`gemini-2.5-flash-lite` للمفاتيح الجديدة («no longer available to
+  new users»، `404 NOT_FOUND`)، فلا تضعهما في `GEMINI_MODEL`؛ و`directory-deploy` يحذّر إن وجدهما.
+- **الحصة المجانية:** محدودة باليوم وبالدقيقة، ومشتركة بين كل المدارس لأن المفتاح واحد؛
   الرقم الدقيق لمشروعك في <https://aistudio.google.com> ← **Usage & Billing** (أو <https://ai.google.dev/gemini-api/docs/rate-limits>).
   عند بلوغها يقول التطبيق «بلغت قراءة الأوراق حدّها لهذا اليوم. أعد المحاولة غداً أو أدخل التلاميذ يدوياً.»
 - **الخصوصية:** في الطبقة المجانية تستعمل Google المدخلات (ومنها صور الأوراق) لتحسين منتجاتها. تفعيل الفوترة على **مشروع
   Google نفسه** (AI Studio ← **Usage & Billing** ← **Set up billing**) يرفع الحدّ ويوقف ذلك، دون تغيير المفتاح ولا إعادة
   النشر. الأسعار: <https://ai.google.dev/gemini-api/docs/pricing>.
-- **السجلات:** عند الفشل تكتب الدالة في سجلها (Supabase ← مشروع الدليل ← Edge Functions ← `read-attendance-sheet` ← Logs)
+- **السجلات:** شغّل <https://github.com/lhossohmida-lang/sssss/actions/workflows/sheet-logs.yml> ← **Run workflow**: تعليق
+  `sheet-logs` فيه أسطر فشل الدالة لآخر 23 ساعة، وقائمة نماذج Gemini المتاحة لمفتاحك، وتجربة نصية قصيرة لكل نموذج افتراضي
+  (الحالة والزمن)، دون أي سر أو محتوى ورقة. أو مباشرة: Supabase ← مشروع الدليل ← Edge Functions ← `read-attendance-sheet` ← Logs.
+  عند الفشل تكتب الدالة
   سطراً «Sheet model failed» فيه اسم النموذج والسبب (`empty_content` أو `bad_json` أو `no_students` أو `copied_example` أو
   رمز الخطأ مع حالة Google مثل `INVALID_ARGUMENT` أو `PERMISSION_DENIED`)، دون أي شيء من الورقة أو الصورة.
 - **دون `GEMINI_API_KEY`:** يحذف `directory-deploy` مفتاح Gemini من أسرار الدليل، وتعود القراءة إلى OpenRouter بمفتاح المساعد

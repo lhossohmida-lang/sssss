@@ -1,4 +1,6 @@
-"""Print recent read-attendance-sheet logs from the directory project (no secrets, no sheet content).
+"""Print recent read-attendance-sheet logs, the Gemini models the key can use, and a short probe of the defaults.
+
+No secrets and no sheet content are printed.
 
 The function logs only failure codes ("Sheet model failed <model> <code> <status>"), so the lines are safe
 to show. Needs SUPABASE_ACCESS_TOKEN and DIRECTORY_URL (https://<ref>.supabase.co).
@@ -52,9 +54,8 @@ def query(ref: str, token: str, sql: str) -> list[dict]:
 
 
 PROBE_MODELS = (
-    ("gemini-3.5-flash", None), ("gemini-3.5-flash", {"thinkingLevel": "low"}),
-    ("gemini-3.5-flash", {"thinkingBudget": 1024}), ("gemini-3.5-flash-lite", None),
-    ("gemini-3.5-flash-lite", {"thinkingLevel": "low"}), ("gemini-flash-latest", {"thinkingLevel": "low"}),
+    ("gemini-3.5-flash", {"thinkingLevel": "low"}),
+    ("gemini-3.5-flash-lite", {"thinkingLevel": "low"}),
 )
 
 
