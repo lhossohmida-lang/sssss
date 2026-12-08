@@ -67,6 +67,23 @@ def main() -> int:
             detail = error.read().decode("utf-8", "replace")[:500] if hasattr(error, "read") else str(error)
             print(f"query failed: {error} {detail}")
             status = 1
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if key:
+        print("== gemini models (generateContent)")
+        try:
+            request = urllib.request.Request(
+                "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+                headers={"x-goog-api-key": key, "User-Agent": "school-sheet-logs"},
+            )
+            with urllib.request.urlopen(request, timeout=30) as response:
+                models = json.loads(response.read().decode("utf-8")).get("models") or []
+            for model in models:
+                if "generateContent" in (model.get("supportedGenerationMethods") or []):
+                    print(model.get("name", ""))
+        except Exception as error:  # noqa: BLE001 - report and continue
+            detail = error.read().decode("utf-8", "replace")[:300] if hasattr(error, "read") else ""
+            print(f"list models failed: {error} {detail}")
+            status = 1
     return status
 
 

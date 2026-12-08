@@ -25,6 +25,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set +e
           python3 tool/sheet_logs.py > sheet.log 2>&1
