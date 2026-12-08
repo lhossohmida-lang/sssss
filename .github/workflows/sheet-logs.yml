@@ -1,0 +1,35 @@
+name: sheet-logs
+
+# سجلات دالة read-attendance-sheet في الدليل لآخر 23 ساعة (أسباب الفشل ورموز الحالة وزمن التنفيذ فقط، دون محتوى
+# الورقة أو أي سر). يعمل عند تغيّر supabase/SHEET_LOGS أو الأداة، أو يدوياً. النتيجة في تعليق sheet-logs العام.
+on:
+  push:
+    paths:
+      - supabase/SHEET_LOGS
+      - tool/sheet_logs.py
+      - .github/workflows/sheet-logs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: demo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read function logs
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+        run: |
+          set +e
+          python3 tool/sheet_logs.py > sheet.log 2>&1
+          status=$?
+          cat sheet.log
+          body=$(sed ':a;N;$!ba;s/\n/%0A/g' sheet.log)
+          echo "::notice title=sheet-logs::${body}"
+          exit "$status"
