@@ -54,8 +54,15 @@ def query(ref: str, token: str, sql: str) -> list[dict]:
 
 
 PROBE_MODELS = (
-    ("gemini-3.5-flash", {"thinkingLevel": "low"}),
     ("gemini-3.5-flash-lite", {"thinkingLevel": "low"}),
+    ("gemini-3.5-flash-lite", {"thinkingLevel": "minimal"}),
+    ("gemini-3.1-flash-lite", {"thinkingLevel": "minimal"}),
+    ("gemini-3.1-flash-lite", {"thinkingLevel": "low"}),
+    ("gemini-flash-lite-latest", {"thinkingLevel": "minimal"}),
+    ("gemini-3-flash-preview", {"thinkingLevel": "minimal"}),
+    ("gemini-3.5-flash", {"thinkingLevel": "minimal"}),
+    ("gemini-3.5-flash-lite", {"thinkingLevel": "minimal"}),
+    ("gemini-3.1-flash-lite", {"thinkingLevel": "minimal"}),
 )
 
 
@@ -73,7 +80,7 @@ def probe(key: str, model: str, thinking: dict | None) -> str:
         headers={"x-goog-api-key": key, "Content-Type": "application/json", "User-Agent": "school-sheet-logs"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=150) as response:
+        with urllib.request.urlopen(request, timeout=40) as response:
             payload = json.loads(response.read().decode("utf-8"))
         candidate = (payload.get("candidates") or [{}])[0]
         return f"200 finish={candidate.get('finishReason')} {time.monotonic() - started:.1f}s"
