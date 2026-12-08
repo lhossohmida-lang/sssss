@@ -18,15 +18,16 @@ API = "https://api.supabase.com/v1"
 DIRECTORY_REF = "smlygpzdndtousbngdod"
 
 FUNCTION_LOGS = (
-    "select datetime(timestamp) as t, event_message from function_logs "
-    "where regexp_contains(event_message, 'Sheet|shutdown|wall|WORKER|Memory|CPU|rror') "
+    "select timestamp, severity_text, event_message from logs "
+    "where source = 'function_logs' "
+    "and match(event_message, 'Sheet|shutdown|wall|WORKER|Memory|CPU|rror') "
     "order by timestamp desc limit 80"
 )
 EDGE_LOGS = (
-    "select datetime(f.timestamp) as t, r.status_code as status, m.execution_time_ms as ms "
-    "from function_edge_logs as f cross join unnest(f.metadata) as m "
-    "cross join unnest(m.response) as r cross join unnest(m.request) as req "
-    "where req.path like '%read-attendance-sheet%' order by f.timestamp desc limit 40"
+    "select timestamp, log_attributes['response.status_code'] as status, "
+    "log_attributes['execution_time_ms'] as ms, log_attributes['request.path'] as path from logs "
+    "where source = 'function_edge_logs' and position(log_attributes['request.path'], 'read-attendance-sheet') > 0 "
+    "order by timestamp desc limit 40"
 )
 
 
