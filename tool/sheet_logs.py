@@ -39,7 +39,7 @@ def query(ref: str, token: str, sql: str) -> list[dict]:
         "iso_timestamp_end": end.isoformat(),
     })
     request = urllib.request.Request(
-        f"{API}/projects/{ref}/analytics/endpoints/logs.all?{params}",
+        f"{API}/projects/{ref}/analytics/endpoints/logs?{params}",
         headers={"Authorization": f"Bearer {token}", "User-Agent": "school-sheet-logs"},
     )
     with urllib.request.urlopen(request, timeout=30) as response:
