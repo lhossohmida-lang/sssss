@@ -14,6 +14,8 @@ import urllib.parse
 import urllib.request
 
 API = "https://api.supabase.com/v1"
+# The shared directory project (DIRECTORY_URL overrides it).
+DIRECTORY_REF = "smlygpzdndtousbngdod"
 
 FUNCTION_LOGS = (
     "select datetime(timestamp) as t, event_message from function_logs "
@@ -50,7 +52,7 @@ def query(ref: str, token: str, sql: str) -> list[dict]:
 def main() -> int:
     token = os.environ.get("SUPABASE_ACCESS_TOKEN", "").strip()
     url = os.environ.get("DIRECTORY_URL", "").strip()
-    ref = urllib.parse.urlparse(url).hostname.split(".")[0] if url else ""
+    ref = urllib.parse.urlparse(url).hostname.split(".")[0] if url else DIRECTORY_REF
     if not token or not ref:
         print("missing SUPABASE_ACCESS_TOKEN or DIRECTORY_URL")
         return 1
