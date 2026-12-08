@@ -50,6 +50,38 @@ def query(ref: str, token: str, sql: str) -> list[dict]:
     return payload.get("result") or []
 
 
+PROBE_MODELS = (
+    "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite",
+    "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite",
+)
+
+
+def probe(key: str, model: str) -> str:
+    """Status of a tiny generateContent call, with Google's error status and message start."""
+    body = json.dumps({
+        "contents": [{"role": "user", "parts": [{"text": "Reply with the word ok."}]}],
+        "generationConfig": {"temperature": 0, "maxOutputTokens": 50, "responseMimeType": "application/json",
+                             "thinkingConfig": {"thinkingBudget": 1024}},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=body,
+        headers={"x-goog-api-key": key, "Content-Type": "application/json", "User-Agent": "school-sheet-logs"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        candidate = (payload.get("candidates") or [{}])[0]
+        return f"200 finish={candidate.get('finishReason')}"
+    except Exception as error:  # noqa: BLE001 - report the status only
+        detail = error.read().decode("utf-8", "replace") if hasattr(error, "read") else str(error)
+        try:
+            info = json.loads(detail).get("error", {})
+            return f"{getattr(error, 'code', '')} {info.get('status', '')} {str(info.get('message', ''))[:160]}"
+        except ValueError:
+            return f"{getattr(error, 'code', '')} {detail[:160]}"
+
+
 def main() -> int:
     token = os.environ.get("SUPABASE_ACCESS_TOKEN", "").strip()
     url = os.environ.get("DIRECTORY_URL", "").strip()
@@ -80,6 +112,9 @@ def main() -> int:
             for model in models:
                 if "generateContent" in (model.get("supportedGenerationMethods") or []):
                     print(model.get("name", ""))
+            print("== gemini probe (one-word text request per model)")
+            for name in PROBE_MODELS:
+                print(name, probe(key, name))
         except Exception as error:  # noqa: BLE001 - report and continue
             detail = error.read().decode("utf-8", "replace")[:300] if hasattr(error, "read") else ""
             print(f"list models failed: {error} {detail}")
