@@ -596,7 +596,7 @@ Supabase يوقف أي مشروع **مجاني** بعد أسبوع بلا نشا
   شاشة الحضور. ما زاد على سعة الدورة لا يُسجَّل ويُذكر في النتيجة.
 - تلميذ تعذّرت إضافته (رقم مكرر لحساب آخر مثلاً) لا يوقف الباقين، ويظهر سببه في النتيجة.
 
-**ضبطها مرة واحدة (Gemini، 10.70):** تُقرأ الأوراق بنموذج **`gemini-3.5-flash`** (وبديله **`gemini-3.5-flash-lite`**) من Google AI Studio بمفتاح خاص بها وحدها؛
+**ضبطها مرة واحدة (Gemini، 10.70):** تُقرأ الأوراق بنماذج Gemini السريعة (**`gemini-3.5-flash-lite`** ثم بديلاه؛ السرعة مقدَّمة على الدقة) من Google AI Studio بمفتاح خاص بها وحدها؛
 المساعد الذكي يبقى على OpenRouter بمفتاحه `LLM_API_KEY` ولا يتغيّر.
 
 1. أنشئ المفتاح: افتح <https://aistudio.google.com> وسجّل الدخول بحساب Google ← **Get API key** (في القائمة الجانبية) ←
@@ -614,19 +614,19 @@ Supabase يوقف أي مشروع **مجاني** بعد أسبوع بلا نشا
    ثم **Add secret**. إن كنت وضعته قبلاً في Environment `demo` فاحذفه من هناك
    (<https://github.com/lhossohmida-lang/sssss/settings/environments> ← **demo** ← **Environment secrets**) كي لا يبقى نسختان.
 3. شغّل <https://github.com/lhossohmida-lang/sssss/actions/workflows/directory-deploy.yml> ← **Run workflow** (school = `demo`):
-   ينشر الدالة ويضع المفتاح في أسرارها. تعليق `directory-developer` يقول «ضُبطت قراءة الأوراق بـ Gemini (gemini-3.5-flash,gemini-3.5-flash-lite)».
+   ينشر الدالة ويضع المفتاح في أسرارها. تعليق `directory-developer` يقول «ضُبطت قراءة الأوراق بـ Gemini (gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview)».
    المفتاح يُخفى من سجلات المسار كبقية الأسرار. فحص الإعداد (`preflight`، مستوى المستودع) يقبل `AQ.` و`AIza` ويحذّر مما سواهما.
 
 - **الاتصال:** عبر واجهة Gemini الأصلية: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
   والمفتاح في الترويسة `x-goog-api-key` (لا في الرابط، فلا يظهر في السجلات، ولا `Authorization: Bearer` لأن مفاتيح `AQ.`
   تُرفض بها أحياناً على الواجهة المتوافقة مع OpenAI). التعليمات في `systemInstruction`، والسطر «اقرأ هذه الورقة» ثم الصورة
   (`inlineData`) في رسالة user، و`generationConfig`: درجة حرارة 0، وحدّ 8000 رمز، وإخراج JSON (`responseMimeType`)، وتفكير قليل
-  (`thinkingConfig`: `thinkingLevel: "low"` لـGemini 3 وما بعده، و`thinkingBudget: 1024` لـ`gemini-2.x`). إن رفضت Google أحد الحقلين الأخيرين بـ400 يُعاد الطلب مرة دونهما. أجزاء التفكير لا تُقرأ.
+  (`thinkingConfig`: `thinkingLevel: "minimal"` لـGemini 3 وما بعده، للسرعة، و`thinkingBudget: 1024` لـ`gemini-2.x`). إن رفضت Google أحد الحقلين الأخيرين بـ400 يُعاد الطلب مرة دونهما. أجزاء التفكير لا تُقرأ.
   ردّ محجوب (`promptFeedback.blockReason`) أو بلا مرشّح أو انتهى بغير `STOP` (مثل `MAX_TOKENS`) يُعدّ غير مقروء ويُجرَّب
-  النموذج التالي. مهلة النموذج 30 ثانية إن بقي بعده بديل، و45 للأخير.
-- **النماذج:** دون ضبط تُجرَّب `gemini-3.5-flash` ثم `gemini-3.5-flash-lite`. المتغيّر الاختياري **`GEMINI_MODEL`** (متغيّر
+  النموذج التالي. مهلة النموذج 20 ثانية إن بقي بعده بديل، و40 للأخير.
+- **النماذج:** دون ضبط تُجرَّب `gemini-3.5-flash-lite` ثم `gemini-3.1-flash-lite` ثم `gemini-3-flash-preview` (في قياس 2026-12-08 ردّت في 1–5 ثوانٍ، و`gemini-3.5-flash` في 36–53 ثانية أو ردّ `503`، فلم يعد في السلسلة). المتغيّر الاختياري **`GEMINI_MODEL`** (متغيّر
   مستودع: <https://github.com/lhossohmida-lang/sssss/settings/variables/actions>، أو في Environment `demo`) قائمة مفصولة
-  بفواصل تُجرَّب أولاً، ويُلحق بها الافتراضيان دائماً (أربعة نماذج على الأكثر)، ثم أعد تشغيل `directory-deploy`. يُجرَّب التالي
+  بفواصل تُجرَّب أولاً، وتُلحق بها الافتراضية دائماً (خمسة نماذج على الأكثر)، ثم أعد تشغيل `directory-deploy`. يُجرَّب التالي
   عند نفاد حصة السابق أو زحامه (`503 UNAVAILABLE` «high demand») أو إيقافه أو ردّ لا يُقرأ (أو منسوخ من مثال التعليمات).
   **تنبيه (2026-12-08):** أوقفت Google `gemini-2.5-flash` و`gemini-2.5-flash-lite` للمفاتيح الجديدة («no longer available to
   new users»، `404 NOT_FOUND`)، فلا تضعهما في `GEMINI_MODEL`؛ و`directory-deploy` يحذّر إن وجدهما.

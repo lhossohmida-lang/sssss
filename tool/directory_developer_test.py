@@ -142,9 +142,9 @@ class ConfigureTest(unittest.TestCase):
         self.assertEqual(len(api.secrets), 1, "مفتاح المساعد لا يُنسخ إلى الدليل مع Gemini")
         values = {item["name"]: item["value"] for item in api.secrets[0][2]}
         self.assertEqual(
-            values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-3.5-flash,gemini-3.5-flash-lite"}
+            values, {"GEMINI_API_KEY": "AIza-SENTINEL", "GEMINI_MODEL": "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview"}
         )
-        self.assertIn("ضُبطت قراءة الأوراق بـ Gemini (gemini-3.5-flash,gemini-3.5-flash-lite)", output)
+        self.assertIn("ضُبطت قراءة الأوراق بـ Gemini (gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview)", output)
         self.assertNotIn("gemini-2.x", output)
         self.assertEqual(api.deleted, [])
         self.assertNotIn("SENTINEL", output)

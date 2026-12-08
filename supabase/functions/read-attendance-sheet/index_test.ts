@@ -253,29 +253,30 @@ Deno.test(
 
 const GEMINI_ENV = { GEMINI_API_KEY: "gemini-key" };
 
-const FLASH = "gemini-3.5-flash";
-const LITE = "gemini-3.5-flash-lite";
+const FLASH = "gemini-3.5-flash-lite";
+const LITE = "gemini-3.1-flash-lite";
+const THIRD = "gemini-3-flash-preview";
 
-Deno.test("geminiModels: المضبوط أولاً ثم gemini-3.5-flash وgemini-3.5-flash-lite دائماً، وأربعة على الأكثر", () => {
-  equal(DEFAULT_GEMINI_MODEL, `${FLASH},${LITE}`, "default");
-  equal(geminiModels(undefined), [FLASH, LITE], "unset");
-  equal(geminiModels("  "), [FLASH, LITE], "empty");
+Deno.test("geminiModels: المضبوط أولاً ثم النماذج السريعة الثلاثة دائماً، وخمسة على الأكثر", () => {
+  equal(DEFAULT_GEMINI_MODEL, `${FLASH},${LITE},${THIRD}`, "default");
+  equal(geminiModels(undefined), [FLASH, LITE, THIRD], "unset");
+  equal(geminiModels("  "), [FLASH, LITE, THIRD], "empty");
   equal(
     geminiModels("gemini-2.5-flash, gemini-2.5-flash-lite"),
-    ["gemini-2.5-flash", "gemini-2.5-flash-lite", FLASH, LITE],
-    "متغير قديم: البديلان بعده",
+    ["gemini-2.5-flash", "gemini-2.5-flash-lite", FLASH, LITE, THIRD],
+    "متغير قديم: البدائل بعده",
   );
-  equal(geminiModels(`${LITE}`), [LITE, FLASH], "دون تكرار");
-  equal(geminiModels("a,b,c,d"), ["a", "b", FLASH, LITE], "الافتراضيان لا يُحذفان");
+  equal(geminiModels(`${LITE}`), [LITE, FLASH, THIRD], "دون تكرار");
+  equal(geminiModels("a,b,c,d"), ["a", "b", FLASH, LITE, THIRD], "الافتراضية لا تُحذف");
   equal(GEMINI_BASE_URL, "https://generativelanguage.googleapis.com/v1beta", "base url");
 });
 
-Deno.test("geminiBody: thinkingLevel low لـGemini 3 وما بعده، وميزانية 1024 لـgemini-2.x", () => {
+Deno.test("geminiBody: thinkingLevel minimal لـGemini 3 وما بعده، وميزانية 1024 لـgemini-2.x", () => {
   const thinking = (model: string) =>
     (geminiBody("data:image/jpeg;base64,AAAA", true, model).generationConfig as Record<string, unknown>)
       .thinkingConfig;
-  equal(thinking(FLASH), { thinkingLevel: "low" }, "3.5");
-  equal(thinking("gemini-flash-latest"), { thinkingLevel: "low" }, "latest");
+  equal(thinking(FLASH), { thinkingLevel: "minimal" }, "3.5");
+  equal(thinking("gemini-flash-latest"), { thinkingLevel: "minimal" }, "latest");
   equal(thinking("gemini-2.5-flash"), { thinkingBudget: 1024 }, "2.5");
   const plain = geminiBody("data:image/jpeg;base64,AAAA", false, FLASH).generationConfig as Record<string, unknown>;
   assert(!("thinkingConfig" in plain), "دون اختياري");
@@ -362,7 +363,7 @@ Deno.test(
       const call = world.gemini![0];
       equal(
         call.url,
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
         "url بلا مفتاح",
       );
       equal(call.key, AQ_KEY, "x-goog-api-key");
@@ -379,7 +380,7 @@ Deno.test(
           temperature: 0,
           maxOutputTokens: 8000,
           responseMimeType: "application/json",
-          thinkingConfig: { thinkingLevel: "low" },
+          thinkingConfig: { thinkingLevel: "minimal" },
         },
         "generationConfig",
       );
@@ -433,7 +434,7 @@ Deno.test(
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "worker",
-      replies: [invalid, invalid],
+      replies: [invalid, invalid, invalid],
       models: [],
       bodies: [],
       env: GEMINI_ENV,
@@ -442,7 +443,7 @@ Deno.test(
       const response = await handle(request(valid));
       equal(response.status, 502, "status");
       equal((await response.json()).error, "model_rejected", "code");
-      equal(world.models, [FLASH, LITE], "مرة لكل نموذج");
+      equal(world.models, [FLASH, LITE, THIRD], "مرة لكل نموذج");
     });
   })(),
 );
@@ -464,7 +465,7 @@ Deno.test(
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "owner",
-      replies: [daily, geminiReply(JSON.stringify(SHEET)), daily],
+      replies: [daily, geminiReply(JSON.stringify(SHEET)), daily, daily],
       models: [],
       bodies: [],
       env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: FLASH },
@@ -496,6 +497,8 @@ Deno.test(
       replies: [
         () => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }),
         () => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }),
+        () => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }),
+        geminiReply(JSON.stringify(copied)),
         geminiReply(JSON.stringify(copied)),
         geminiReply(JSON.stringify(copied)),
       ],
@@ -528,13 +531,13 @@ Deno.test(
       ],
       models: [],
       bodies: [],
-      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: "m-1" },
+      env: GEMINI_ENV,
     };
     return withWorld(world, async () => {
       const failed = await handle(request(valid));
       equal(failed.status, 502, "كلها فشلت");
       equal((await failed.json()).error, "model_bad_response", "code");
-      equal(world.models, ["m-1", FLASH, LITE], "التالي بعد كل فشل");
+      equal(world.models, [FLASH, LITE, THIRD], "التالي بعد كل فشل");
       equal((await handle(request(valid))).status, 200, "ثم ردّ سليم");
     });
   })(),

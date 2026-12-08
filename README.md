@@ -105,7 +105,7 @@ OpenAI** (OpenRouter افتراضياً). **مفتاح النموذج لا يُ�
 | `LLM_BASE_URL` | رابط الواجهة؛ الافتراضي `https://openrouter.ai/api/v1` (https فقط) |
 
 قراءة صور أوراق الحضور منفصلة عن المساعد: مفتاح Google AI Studio (يبدأ بـ`AQ.`، أو `AIza` للقديم) في **سرّ المستودع**
-`GEMINI_API_KEY` لا في Environment (واختيارياً `GEMINI_MODEL`؛ الافتراضي `gemini-3.5-flash` ثم `gemini-3.5-flash-lite`)، يضعه مسار `directory-deploy`
+`GEMINI_API_KEY` لا في Environment (واختيارياً `GEMINI_MODEL`؛ الافتراضي `gemini-3.5-flash-lite` ثم `gemini-3.1-flash-lite` ثم `gemini-3-flash-preview`)، يضعه مسار `directory-deploy`
 في دليل المدارس المشترك؛ التفاصيل في OPERATIONS.md §18.
 
 للتجربة: نموذج مجاني على OpenRouter (اسمه ينتهي بـ`:free` ويدعم الأدوات) **ببيانات

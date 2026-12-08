@@ -4,7 +4,8 @@
 //
 // النموذج (10.70): إن وُجد GEMINI_API_KEY (مفتاح Google AI Studio لقراءة الأوراق وحدها، يبدأ بـAQ. أو AIza) فعبر واجهة
 // Gemini الأصلية (generateContent بالترويسة x-goog-api-key: مفاتيح AQ. تُرفض أحياناً بـBearer على الواجهة المتوافقة مع
-// OpenAI)، والنماذج من GEMINI_MODEL (قائمة بفواصل) تليها دائماً gemini-3.5-flash ثم gemini-3.5-flash-lite، ويُجرَّب
+// OpenAI)، والنماذج من GEMINI_MODEL (قائمة بفواصل) تليها دائماً gemini-3.5-flash-lite ثم gemini-3.1-flash-lite ثم
+// gemini-3-flash-preview (نماذج سريعة: السرعة مقدَّمة على الدقة بطلب صاحب المشروع)، ويُجرَّب
 // التالي عند نفاد حصة السابق أو زحامه أو إيقافه (Google أوقفت gemini-2.5-* للمفاتيح الجديدة: 404 NOT_FOUND). وإلا
 // فعبر OpenRouter بمفتاح المساعد (LLM_API_KEY وLLM_BASE_URL وLLM_VISION_MODEL). المساعد الذكي لا يمسّه شيء من هذا.
 //
@@ -17,13 +18,13 @@ import { canTryNext, modelChain, ProviderError } from "../assistant/index.ts";
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 /** النماذج الافتراضية بالترتيب؛ تُلحق دائماً بعد GEMINI_MODEL كي لا يوقف نموذجٌ أوقفته Google القراءةَ. */
-export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash,gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview";
 /** أقصى عدد نماذج Gemini في السلسلة. */
-const MAX_GEMINI_MODELS = 4;
+const MAX_GEMINI_MODELS = 5;
 /** مهلة النموذج الأخير: مهلة التطبيق 150 ثانية، ولزمن الدالة حدّ في Supabase. */
-const MODEL_TIMEOUT_MS = 45_000;
-/** مهلة نموذج يليه غيره: قصيرة كي يصل الدور إلى البديل والتطبيق ينتظر (gemini-3.5-flash يعلق أحياناً عند الزحام). */
-const EARLY_MODEL_TIMEOUT_MS = 30_000;
+const MODEL_TIMEOUT_MS = 40_000;
+/** مهلة نموذج يليه غيره: قصيرة كي يصل الدور إلى البديل سريعاً (نماذج Gemini تعلق أحياناً عند الزحام). */
+const EARLY_MODEL_TIMEOUT_MS = 20_000;
 /** أكبر طلب مقبول: صورة JPEG مضغوطة (أطول ضلع 2000 بكسل) بترميز base64 مع هامش. */
 export const MAX_BODY_BYTES = 6 * 1024 * 1024;
 export const MAX_STUDENTS = 80;
@@ -265,7 +266,7 @@ export function requestBody(model: string, dataUrl: string, line = USER_LINE): R
 
 /**
  * جسم طلب Gemini الأصلي: البرومت في systemInstruction، والسطر ثم الصورة (inlineData) في رسالة user. [optional]:
- * إخراج JSON وتفكير قليل (thinkingLevel "low" لـGemini 3 وما بعده، وميزانية 1024 لـgemini-2.x)؛ يُعاد الطلب دونهما
+ * إخراج JSON وأقل تفكير (thinkingLevel "minimal" لـGemini 3 وما بعده للسرعة، وميزانية 1024 لـgemini-2.x)؛ يُعاد الطلب دونهما
  * إن رفضهما النموذج.
  */
 export function geminiBody(dataUrl: string, optional = true, model = "", line = USER_LINE): Record<string, unknown> {
@@ -275,7 +276,7 @@ export function geminiBody(dataUrl: string, optional = true, model = "", line = 
     generationConfig.responseMimeType = "application/json";
     generationConfig.thinkingConfig = /^gemini-2(\.|-)/.test(model)
       ? { thinkingBudget: 1024 }
-      : { thinkingLevel: "low" };
+      : { thinkingLevel: "minimal" };
   }
   return {
     systemInstruction: { parts: [{ text: PROMPT }] },
