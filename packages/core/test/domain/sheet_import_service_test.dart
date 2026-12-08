@@ -304,6 +304,17 @@ void main() {
           'https://abcdefghijklmnopqrst.supabase.co',
         );
         expect(payload['image'], base64Encode(image));
+        expect(
+          payload.containsKey('sessions'),
+          isFalse,
+          reason: 'دون عدد حصص الدورة',
+        );
+        await reader.read(image, today: '2026-11-18', sessions: 8);
+        expect(
+          (jsonDecode(sent.body) as Map<String, Object?>)['sessions'],
+          8,
+          reason: 'عدد حصص الدورة يصل إلى القارئ',
+        );
 
         Future<SheetReadFailure> failure() async {
           try {

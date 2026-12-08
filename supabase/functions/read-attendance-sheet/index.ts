@@ -58,6 +58,13 @@ export const EXAMPLE_NAMES = ["يوسف بن عمر", "مريم حداد", "إل
 
 export const USER_LINE = "اقرأ هذه الورقة";
 
+/** سطر user: ومعه عدد حصص الدورة في الفوج إن عُرف (آخر أعمدة الحصص قد يكون بلا تاريخ لأنه لم يحن). */
+export function userLine(sessions = 0): string {
+  if (!Number.isInteger(sessions) || sessions < 1 || sessions > MAX_DATES) return USER_LINE;
+  return `${USER_LINE}. عدد حصص الدورة في هذا الفوج ${sessions}: في الورقة ${sessions} عموداً للحصص، وقد يكون آخرها ` +
+    "بلا تاريخ ولا علامة لأنه لم يحن بعد، فعُدّ تظليله الأزرق في paid_sessions.";
+}
+
 export const PROMPT = `أنت قارئ دقيق لصور أوراق حضور أفواج الدروس الخصوصية في الجزائر: جدول مطبوع تُملأ خاناته باليد وبأقلام التلوين. حوّل الورقة إلى كائن JSON واحد فقط، دون أي نص قبله أو بعده.
 
 شكل الورقة
@@ -68,7 +75,8 @@ export const PROMPT = `أنت قارئ دقيق لصور أوراق حضور أ�
 - خانة حصة فيها ✓ أو ✔ أو √ أو V أو P = حضر (present).
 - فيها غ أو A أو abs أو أي رمز آخر = غاب (absent).
 - فارغة، أو مشطوبة بخط أو بعلامة X بالأحمر (لم يكن التلميذ منتسباً بعد) = none.
-- الخانات المظللة بالأزرق حصص مدفوعة: عُدّها في paid_sessions.
+- الخانات المظللة بالأزرق حصص مدفوعة: paid_sessions = عدد كل الخانات المظللة بالأزرق في صف التلميذ، في كل أعمدة الحصص.
+- قد تكون آخر أعمدة الحصص بلا تاريخ في عنوانها ولا علامة في خاناتها لأنها لم تحن بعد، لكنها مظللة بالأزرق لأن التلميذ دفعها مسبقاً: عُدّ تظليلها في paid_sessions (فقد يزيد paid_sessions على عدد dates)، ولا تضع لها شيئاً في dates ولا في attendance.
 - الخانات المظللة بالبرتقالي حصص مجانية (لم يدفعها ولا تُطلب منه): عُدّها في free_sessions.
 - التظليل يُعدّ وحده بصرف النظر عن الرمز الذي فوقه (✓ أو غ).
 - خانة «ح التسجيل» ملوّنة بالأخضر أو فيها علامة = دفع حقوق التسجيل (registration_paid=true).
@@ -237,7 +245,7 @@ export function normalizeSheet(raw: unknown, today: string): Sheet {
 export type VisionConfig = { baseUrl: string; apiKey: string; models: string[]; gemini?: boolean };
 
 /** جسم طلب OpenRouter: البرومت في رسالة system، والصورة مع سطر واحد في رسالة user. */
-export function requestBody(model: string, dataUrl: string): Record<string, unknown> {
+export function requestBody(model: string, dataUrl: string, line = USER_LINE): Record<string, unknown> {
   return {
     model,
     temperature: 0,
@@ -247,7 +255,7 @@ export function requestBody(model: string, dataUrl: string): Record<string, unkn
       {
         role: "user",
         content: [
-          { type: "text", text: USER_LINE },
+          { type: "text", text: line },
           { type: "image_url", image_url: { url: dataUrl } },
         ],
       },
@@ -260,7 +268,7 @@ export function requestBody(model: string, dataUrl: string): Record<string, unkn
  * إخراج JSON وتفكير قليل (thinkingLevel "low" لـGemini 3 وما بعده، وميزانية 1024 لـgemini-2.x)؛ يُعاد الطلب دونهما
  * إن رفضهما النموذج.
  */
-export function geminiBody(dataUrl: string, optional = true, model = ""): Record<string, unknown> {
+export function geminiBody(dataUrl: string, optional = true, model = "", line = USER_LINE): Record<string, unknown> {
   const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl);
   const generationConfig: Record<string, unknown> = { temperature: 0, maxOutputTokens: 8000 };
   if (optional) {
@@ -274,7 +282,7 @@ export function geminiBody(dataUrl: string, optional = true, model = ""): Record
     contents: [{
       role: "user",
       parts: [
-        { text: USER_LINE },
+        { text: line },
         { inlineData: { mimeType: match?.[1] ?? "image/jpeg", data: match?.[2] ?? "" } },
       ],
     }],
@@ -334,7 +342,13 @@ function geminiText(payload: unknown, model: string): string {
 const OPTIONAL_FIELDS =
   /responseMimeType|response_mime_type|thinkingConfig|thinking_config|thinkingBudget|thinking_budget|thinkingLevel|thinking_level/;
 
-async function askOnce(config: VisionConfig, model: string, dataUrl: string, timeoutMs = MODEL_TIMEOUT_MS): Promise<string> {
+async function askOnce(
+  config: VisionConfig,
+  model: string,
+  dataUrl: string,
+  timeoutMs = MODEL_TIMEOUT_MS,
+  line = USER_LINE,
+): Promise<string> {
   let optional = true;
   for (;;) {
     // مفتاح Gemini في الترويسة لا في الرابط، فلا يظهر في أي سجل.
@@ -342,7 +356,7 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string, tim
       ? {
         url: `${config.baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
         headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
-        body: geminiBody(dataUrl, optional, model),
+        body: geminiBody(dataUrl, optional, model, line),
       }
       : {
         url: `${config.baseUrl}/chat/completions`,
@@ -351,7 +365,7 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string, tim
           "Content-Type": "application/json",
           "X-Title": "School attendance sheet",
         },
-        body: requestBody(model, dataUrl),
+        body: requestBody(model, dataUrl, line),
       };
     let response: Response;
     try {
@@ -393,12 +407,13 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string, tim
 }
 
 /** يجرّب النماذج بالترتيب: التالي عند الزحام أو نفاد الحصة أو تعذّر الوصول أو ردّ لا يُقرأ. */
-export async function readSheet(config: VisionConfig, dataUrl: string, today: string): Promise<Sheet> {
+export async function readSheet(config: VisionConfig, dataUrl: string, today: string, sessions = 0): Promise<Sheet> {
+  const line = userLine(sessions);
   let last: ProviderError | null = null;
   for (const [index, model] of config.models.entries()) {
     const isLast = index === config.models.length - 1;
     try {
-      const reply = await askOnce(config, model, dataUrl, isLast ? MODEL_TIMEOUT_MS : EARLY_MODEL_TIMEOUT_MS);
+      const reply = await askOnce(config, model, dataUrl, isLast ? MODEL_TIMEOUT_MS : EARLY_MODEL_TIMEOUT_MS, line);
       if (copiesExample(reply)) {
         console.error("Sheet model failed", model, "copied_example");
         last = new ProviderError(502, "model_bad_response");
@@ -513,7 +528,9 @@ export async function handle(req: Request): Promise<Response> {
     const caller = await getCaller(authorization, schoolUrl, publishable);
     if (caller.role !== "owner" && caller.role !== "worker") return json(403, { error: "forbidden" });
 
-    const sheet = await readSheet(config, `data:${mime};base64,${image}`, today);
+    // عدد حصص الدورة في الفوج (اختياري، من تطبيق الإدارة).
+    const sessions = typeof body.sessions === "number" ? body.sessions : 0;
+    const sheet = await readSheet(config, `data:${mime};base64,${image}`, today, sessions);
     return json(200, sheet);
   } catch (error) {
     if (error instanceof Response) return rejection(error);

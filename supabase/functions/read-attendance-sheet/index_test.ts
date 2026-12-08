@@ -13,6 +13,7 @@ import {
   paymentDate,
   PROMPT,
   USER_LINE,
+  userLine,
 } from "./index.ts";
 
 function assert(condition: boolean, message: string): void {
@@ -563,6 +564,41 @@ Deno.test(
     return withWorld(world, async () => {
       equal((await handle(request(valid))).status, 200, "status");
       equal(world.models, ["gemini-2.5-flash", FLASH, LITE], "chain");
+    });
+  })(),
+);
+
+Deno.test("userLine: عدد حصص الدورة يُضاف إلى السطر، والقيم الشاذة تُهمل", () => {
+  equal(userLine(), USER_LINE, "دونه");
+  for (const bad of [0, -1, 2.5, 41]) equal(userLine(bad), USER_LINE, `bad ${bad}`);
+  const line = userLine(8);
+  assert(line.startsWith(USER_LINE) && line.includes("8") && line.includes("paid_sessions"), line);
+  assert(PROMPT.includes("فقد يزيد paid_sessions على عدد dates"), "قاعدة الأعمدة بلا تاريخ");
+});
+
+Deno.test(
+  "handle: sessions من التطبيق يصل إلى سطر user، وpaid_sessions قد يزيد على dates",
+  (() => {
+    const eight = {
+      ...SHEET,
+      students: SHEET.students.map((s: Record<string, unknown>) => ({ ...s, paid_sessions: 8 })),
+    };
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "owner",
+      replies: [geminiReply(JSON.stringify(eight))],
+      models: [],
+      bodies: [],
+      env: { GEMINI_API_KEY: AQ_KEY },
+    };
+    return withWorld(world, async () => {
+      const response = await handle(request({ ...valid, sessions: 8 }));
+      equal(response.status, 200, "status");
+      const sheet = await response.json();
+      equal(sheet.dates.length, 2, "تاريخان فقط");
+      equal(sheet.students[0].paid_sessions, 8, "ثمان حصص مدفوعة");
+      const parts = (world.gemini![0].body.contents as { parts: { text?: string }[] }[])[0].parts;
+      equal(parts[0].text, userLine(8), "السطر بعدد الحصص");
     });
   })(),
 );

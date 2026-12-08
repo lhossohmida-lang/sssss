@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -132,6 +133,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       final reading = await reader.read(
         jpeg,
         today: DateKey.of(DateTime.now()),
+        sessions: _cycle,
       );
       if (!mounted) return;
       for (final row in _rows) {
@@ -161,6 +163,10 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       }
     }
   }
+
+  /// عدد حصص الدورة في هذا الفوج (0 إن لم يُعرف).
+  int get _cycle =>
+      ref.read(groupItemProvider(widget.groupId))?.group.sessionsPerCycle ?? 0;
 
   SheetReading _edited() =>
       _reading!.copyWith(students: [for (final r in _rows) r.value]);
@@ -305,6 +311,8 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
                   key: ObjectKey(_rows[i]),
                   row: _rows[i],
                   dates: reading.dates,
+                  // الحصص المدفوعة حتى عدد حصص الدورة: آخر عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد.
+                  maxPaid: math.max(reading.dates.length, _cycle),
                   error: _rowErrors[i],
                   onChanged: () => setState(() {}),
                   onRemove: () => setState(() {
@@ -457,6 +465,7 @@ class _StudentCard extends StatelessWidget {
   const _StudentCard({
     required this.row,
     required this.dates,
+    required this.maxPaid,
     required this.onChanged,
     required this.onRemove,
     this.error,
@@ -465,6 +474,9 @@ class _StudentCard extends StatelessWidget {
 
   final _Row row;
   final List<String> dates;
+
+  /// أقصى الحصص المدفوعة: أكبر من عدد التواريخ وعدد حصص الدورة.
+  final int maxPaid;
   final String? error;
   final VoidCallback onChanged;
   final VoidCallback onRemove;
@@ -574,9 +586,10 @@ class _StudentCard extends StatelessWidget {
                 ),
                 Text('${row.paidSessions}'),
                 IconButton(
+                  key: const ValueKey('sheet-paid-more'),
                   tooltip: 'أكثر',
                   icon: const Icon(Icons.add_rounded),
-                  onPressed: row.paidSessions >= dates.length
+                  onPressed: row.paidSessions >= maxPaid
                       ? null
                       : () {
                           row.paidSessions++;

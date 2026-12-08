@@ -244,8 +244,14 @@ class SheetReadException implements Exception {
 
 /// يرسل صورة ورقة الحضور إلى دالة `read-attendance-sheet` في دليل المدارس برمز جلسة المدرسة.
 abstract interface class SheetReader {
-  /// [jpeg] صورة مضغوطة؛ [today] تاريخ اليوم `YYYY-MM-DD` (لسنة التواريخ المكتوبة دونها).
-  Future<SheetReading> read(Uint8List jpeg, {required String today});
+  /// [jpeg] صورة مضغوطة؛ [today] تاريخ اليوم `YYYY-MM-DD` (لسنة التواريخ المكتوبة دونها)؛ [sessions] عدد حصص
+  /// الدورة في الفوج (0 إن لم يُعرف): يخبر القارئ أن الورقة فيها هذا العدد من أعمدة الحصص، آخرها قد يكون بلا تاريخ
+  /// لأنه لم يحن بعد، وتظليله الأزرق يُعدّ في الحصص المدفوعة.
+  Future<SheetReading> read(
+    Uint8List jpeg, {
+    required String today,
+    int sessions = 0,
+  });
 }
 
 class DirectorySheetReader implements SheetReader {
@@ -266,7 +272,11 @@ class DirectorySheetReader implements SheetReader {
   static const Duration timeout = Duration(seconds: 150);
 
   @override
-  Future<SheetReading> read(Uint8List jpeg, {required String today}) async {
+  Future<SheetReading> read(
+    Uint8List jpeg, {
+    required String today,
+    int sessions = 0,
+  }) async {
     final token = accessToken();
     if (!directory.isConfigured || token == null || token.isEmpty) {
       throw const SheetReadException(SheetReadFailure.notConfigured);
@@ -289,6 +299,7 @@ class DirectorySheetReader implements SheetReader {
               'mime': 'image/jpeg',
               'image': base64Encode(jpeg),
               'today': today,
+              if (sessions > 0) 'sessions': sessions,
             }),
           )
           .timeout(timeout);

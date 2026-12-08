@@ -30,10 +30,16 @@ class _FakeReader implements SheetReader {
 
   final SheetReading reading;
   int calls = 0;
+  int sessions = -1;
 
   @override
-  Future<SheetReading> read(Uint8List jpeg, {required String today}) async {
+  Future<SheetReading> read(
+    Uint8List jpeg, {
+    required String today,
+    int sessions = 0,
+  }) async {
     calls++;
+    this.sessions = sessions;
     return reading;
   }
 }
@@ -152,6 +158,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(reader.calls, 1);
+    final cycle = await runDb(tester, () => db.select(db.groups).getSingle());
+    expect(
+      reader.sessions,
+      cycle.sessionsPerCycle,
+      reason: 'عدد حصص الدورة يُرسل مع الصورة',
+    );
+    // الحصص المدفوعة تزيد إلى عدد حصص الدورة ولو كانت التواريخ المقروءة أقل
+    // (آخر عمود مظلل دون تاريخ لأنه لم يحن).
+    final more = find.byKey(const ValueKey('sheet-paid-more'));
+    for (var i = 1; i < cycle.sessionsPerCycle; i++) {
+      await tester.tap(more);
+      await tester.pump();
+    }
+    expect(find.text('${cycle.sessionsPerCycle}'), findsWidgets);
+    expect(tester.widget<IconButton>(more).onPressed, isNull);
     expect(find.textContaining('قُرئ 2 تلميذاً'), findsOneWidget);
     expect(find.textContaining('حصص مجانية: 2'), findsOneWidget);
     expect(find.textContaining('تاريخ الدفع: 05/11'), findsOneWidget);
