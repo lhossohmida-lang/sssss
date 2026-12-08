@@ -41,7 +41,7 @@
 - directory_developer_test.py واختبارات preflight: ضبط GEMINI_API_KEY وحذفه.
 - اختبارات Dart: dailyLimit والتلميذ المجاني (sheet_import_service_test وsheet_import_screen_test).
 - لا تُضف صورة ورقة حقيقية إلى المستودع: المستودع عام، والورقة فيها أسماء تلاميذ قاصرين وأرقام أوليائهم.
-- OPERATIONS.md: إنشاء المفتاح (aistudio.google.com ثم Get API key)، ووضعه سرّاً باسم GEMINI_API_KEY في Environment demo، ثم تشغيل directory-deploy. واذكر أن الحصة المجانية محدودة (نحو 20 قراءة يومياً لـ gemini-2.5-flash لكل المدارس معاً حسب قراءات 2026، والرقم الدقيق في AI Studio)، وأن Google تستعمل بيانات الحصة المجانية لتحسين منتجاتها، وأن تفعيل الفوترة على مشروع Google نفسه يرفع الحد ويمنع ذلك دون تغيير المفتاح. وسجّل القرار في DECISIONS.md.
+- OPERATIONS.md: إنشاء المفتاح (aistudio.google.com ثم Get API key)، ووضعه سرَّ مستودع (Repository secret) باسم GEMINI_API_KEY، وGEMINI_MODEL متغيرَ مستودع، ثم تشغيل directory-deploy. لا يوضعان في Environment مدرسة: دالة القراءة واحدة لكل المدارس في مشروع الدليل، وdirectory-deploy يعمل ببيئة المدرسة المختارة، فلو كان المفتاح في demo وحدها لحذفه تشغيلٌ لمدرسة أخرى. واذكر أن الحصة المجانية محدودة (نحو 20 قراءة يومياً لـ gemini-2.5-flash لكل المدارس معاً حسب قراءات 2026، والرقم الدقيق في AI Studio)، وأن Google تستعمل بيانات الحصة المجانية لتحسين منتجاتها، وأن تفعيل الفوترة على مشروع Google نفسه يرفع الحد ويمنع ذلك دون تغيير المفتاح. وسجّل القرار في DECISIONS.md.
 - بعد الدمج: شغّل directory-deploy لنشر الدالة، وأصدر نسخة جديدة للتطبيق لأن كود Dart تغيّر.
 
 6) القبول
