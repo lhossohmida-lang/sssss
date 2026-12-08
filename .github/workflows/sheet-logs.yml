@@ -16,7 +16,7 @@ permissions:
 jobs:
   logs:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     environment: demo
     steps:
       - uses: actions/checkout@v4
@@ -28,9 +28,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set +e
-          python3 tool/sheet_logs.py > sheet.log 2>&1
-          status=$?
-          cat sheet.log
+          python3 -u tool/sheet_logs.py 2>&1 | tee sheet.log
+          status=${PIPESTATUS[0]}
           body=$(sed ':a;N;$!ba;s/\n/%0A/g' sheet.log)
           echo "::notice title=sheet-logs::${body}"
           exit "$status"
