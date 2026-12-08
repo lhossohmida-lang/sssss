@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -51,28 +52,30 @@ def query(ref: str, token: str, sql: str) -> list[dict]:
 
 
 PROBE_MODELS = (
-    "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite",
-    "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite",
+    ("gemini-3.5-flash", None), ("gemini-3.5-flash", {"thinkingLevel": "low"}),
+    ("gemini-3.5-flash", {"thinkingBudget": 1024}), ("gemini-3.5-flash-lite", None),
+    ("gemini-3.5-flash-lite", {"thinkingLevel": "low"}), ("gemini-flash-latest", {"thinkingLevel": "low"}),
 )
 
 
-def probe(key: str, model: str) -> str:
+def probe(key: str, model: str, thinking: dict | None) -> str:
     """Status of a tiny generateContent call, with Google's error status and message start."""
     body = json.dumps({
         "contents": [{"role": "user", "parts": [{"text": "Reply with the word ok."}]}],
-        "generationConfig": {"temperature": 0, "maxOutputTokens": 50, "responseMimeType": "application/json",
-                             "thinkingConfig": {"thinkingBudget": 1024}},
+        "generationConfig": {"temperature": 0, "maxOutputTokens": 2000, "responseMimeType": "application/json",
+                             **({"thinkingConfig": thinking} if thinking else {})},
     }).encode("utf-8")
+    started = time.monotonic()
     request = urllib.request.Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         data=body,
         headers={"x-goog-api-key": key, "Content-Type": "application/json", "User-Agent": "school-sheet-logs"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=150) as response:
             payload = json.loads(response.read().decode("utf-8"))
         candidate = (payload.get("candidates") or [{}])[0]
-        return f"200 finish={candidate.get('finishReason')}"
+        return f"200 finish={candidate.get('finishReason')} {time.monotonic() - started:.1f}s"
     except Exception as error:  # noqa: BLE001 - report the status only
         detail = error.read().decode("utf-8", "replace") if hasattr(error, "read") else str(error)
         try:
@@ -113,8 +116,8 @@ def main() -> int:
                 if "generateContent" in (model.get("supportedGenerationMethods") or []):
                     print(model.get("name", ""))
             print("== gemini probe (one-word text request per model)")
-            for name in PROBE_MODELS:
-                print(name, probe(key, name))
+            for name, thinking in PROBE_MODELS:
+                print(name, thinking, probe(key, name, thinking))
         except Exception as error:  # noqa: BLE001 - report and continue
             detail = error.read().decode("utf-8", "replace")[:300] if hasattr(error, "read") else ""
             print(f"list models failed: {error} {detail}")
