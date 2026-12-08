@@ -11,8 +11,9 @@ configure:
 - FIREBASE_SERVICE_ACCOUNT (سرّ المستودع نفسه الذي تستعمله الإشعارات): يوضع مع سرّ مشترك جديد NOTIFY_SECRET في أسرار
   دالة notify-developer في مشروع الدليل، ويُكتب عنوانها والسرّ نفسه في قاعدة الدليل (app.set_notify_config) فيستدعيها مشغِّل
   الطلبات الجديدة. دونه تصل الطلبات إلى الواجهة دون إشعار.
-- GEMINI_API_KEY (مفتاح Google AI Studio لقراءة أوراق الحضور وحدها، سرّ في Environment المدرسة) ومعه اختيارياً
-  GEMINI_MODEL (الافتراضي gemini-2.5-flash): توضع في أسرار دالة read-attendance-sheet فتقرأ به الأوراق (10.70).
+- GEMINI_API_KEY (مفتاح Google AI Studio لقراءة أوراق الحضور وحدها، يبدأ بـAQ. أو AIza، سرّ مستودع لا Environment: الدالة
+  مشتركة بين المدارس، وتشغيل هذا المسار لمدرسة لا ترى المفتاح يحذفه منها) ومعه اختيارياً GEMINI_MODEL (الافتراضي
+  gemini-2.5-flash): توضع في أسرار دالة read-attendance-sheet فتقرأ به الأوراق (10.70).
 - LLM_API_KEY (سرّ المساعد نفسه) ومعه اختيارياً LLM_VISION_MODEL وLLM_BASE_URL: قراءة الأوراق القديمة عبر OpenRouter، لا
   تُستعمل إلا إن لم يوجد GEMINI_API_KEY. دون المفتاحين يردّ الزر بأن القراءة غير مهيّأة.
 
@@ -142,7 +143,7 @@ def configure(
         if not gemini_key:
             notes.append((
                 "warning",
-                "لا GEMINI_API_KEY ولا LLM_API_KEY في Environment المدرسة: زر «إدخال من صورة ورقة الحضور» يردّ بأن "
+                "لا GEMINI_API_KEY ولا LLM_API_KEY في أسرار المستودع أو Environment المدرسة: زر «إدخال من صورة ورقة الحضور» يردّ بأن "
                 "القراءة غير مهيّأة",
             ))
     elif gemini_key:

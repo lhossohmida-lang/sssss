@@ -129,8 +129,6 @@ jobs:
           VAR_LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           VAR_LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          VAR_GEMINI_API_KEY: ${{ vars.GEMINI_API_KEY }}
           GOOGLE_DRIVE_OWNER_EMAIL: ${{ secrets.GOOGLE_DRIVE_OWNER_EMAIL }}
           VAR_GOOGLE_DRIVE_OWNER_EMAIL: ${{ vars.GOOGLE_DRIVE_OWNER_EMAIL }}
           DEMO_ACCOUNTS_PASSWORD: ${{ secrets.DEMO_ACCOUNTS_PASSWORD }}

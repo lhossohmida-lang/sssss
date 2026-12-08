@@ -172,8 +172,9 @@ def check_llm_key(value: str, ctx: Values) -> Problem:
 
 
 def check_gemini_key(value: str, ctx: Values) -> Problem:
-    if not value.startswith("AIza"):
-        return ("warn", "ليس بصيغة مفتاح Google AI Studio (AIza…)")
+    # مفاتيح AI Studio الجديدة (2026) تبدأ بـAQ.، والقديمة بـAIza.
+    if not value.startswith(("AQ.", "AIza")):
+        return ("warn", "ليس بصيغة مفتاح Google AI Studio (AQ.… أو AIza…)")
     return None
 
 
@@ -271,8 +272,6 @@ SCHOOL_ITEMS: list[Item] = [
     Item("LLM_API_KEY", False, True, check_llm_key, repo_default_ok=True),
     Item("LLM_MODEL", False, False, None, repo_default_ok=True),
     Item("LLM_BASE_URL", False, False, check_https_url, repo_default_ok=True),
-    # مفتاح Gemini لقراءة صور أوراق الحضور وحدها (يُنشر في دليل المدارس، 10.70).
-    Item("GEMINI_API_KEY", False, True, check_gemini_key, repo_default_ok=True),
     Item("GOOGLE_DRIVE_OWNER_EMAIL", False, False, check_email),
     # كلمة سر حسابات الدخول التجريبية لأساتذة العرض وأوليائه (مدرسة demo فقط، اختيارية).
     Item("DEMO_ACCOUNTS_PASSWORD", False, True, check_owner_password),
@@ -298,6 +297,9 @@ DEVELOPER_ITEMS: list[Item] = [
         google_services("dz.school.admin", "dz.school.teacher", "dz.school.student"),
     ),
     Item("FIREBASE_SERVICE_ACCOUNT", False, True, check_service_account),
+    # مفتاح Gemini لقراءة صور أوراق الحضور وحدها (10.70): سرّ مستودع لا Environment، لأن directory-deploy لأي مدرسة
+    # بلا المفتاح يحذفه من دالة الدليل المشتركة.
+    Item("GEMINI_API_KEY", False, True, check_gemini_key),
     # دليل المدارس (مشروع Supabase واحد للمطوّر): عنوانه ومفتاحه العام يضمّنهما بناء التطبيقات،
     # ومفتاحه السرّي يسجّل به مسار نشر كل مدرسة مدرستَه.
     Item("DIRECTORY_URL", False, False, check_url),

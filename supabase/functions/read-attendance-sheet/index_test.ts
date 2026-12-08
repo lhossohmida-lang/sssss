@@ -41,8 +41,14 @@ type World = {
   bodies: Record<string, unknown>[];
   /** متغيرات بيئة إضافية لهذا الاختبار (مثل GEMINI_API_KEY). */
   env?: Record<string, string>;
-  /** طلبات Gemini (واجهة OpenAI المتوافقة): ترويسة التفويض وX-Title والجسم. */
-  gemini?: { auth: string | null; title: string | null; body: Record<string, unknown> }[];
+  /** طلبات Gemini الأصلية: النموذج من المسار، والرابط كاملاً، والترويستان، والجسم. */
+  gemini?: {
+    model: string;
+    url: string;
+    key: string | null;
+    auth: string | null;
+    body: Record<string, unknown>;
+  }[];
 };
 
 function withWorld(world: World, run: () => Promise<void>): () => Promise<void> {
@@ -80,13 +86,21 @@ function withWorld(world: World, run: () => Promise<void>): () => Promise<void> 
         const next = world.replies.shift();
         return next ? next(body.model) : new Response("none", { status: 500 });
       }
-      if (url.href === "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions") {
+      const native = /^\/v1beta\/models\/([^:/]+):generateContent$/.exec(url.pathname);
+      if (url.origin === "https://generativelanguage.googleapis.com" && native) {
         const body = JSON.parse(String(init?.body));
         const headers = new Headers(init?.headers);
-        (world.gemini ??= []).push({ auth: headers.get("authorization"), title: headers.get("x-title"), body });
-        world.models.push(body.model);
+        const model = decodeURIComponent(native[1]);
+        (world.gemini ??= []).push({
+          model,
+          url: url.href,
+          key: headers.get("x-goog-api-key"),
+          auth: headers.get("authorization"),
+          body,
+        });
+        world.models.push(model);
         const next = world.replies.shift();
-        return next ? next(body.model) : new Response("none", { status: 500 });
+        return next ? next(model) : new Response("none", { status: 500 });
       }
       throw new Error(`unexpected fetch ${url.href}`);
     }) as typeof fetch;
@@ -242,7 +256,7 @@ Deno.test("geminiModels: الافتراضي gemini-2.5-flash، وقائمة بف
   equal(geminiModels(undefined), ["gemini-2.5-flash"], "unset");
   equal(geminiModels("  "), ["gemini-2.5-flash"], "empty");
   equal(geminiModels("gemini-2.5-flash, gemini-2.5-flash-lite"), ["gemini-2.5-flash", "gemini-2.5-flash-lite"], "list");
-  equal(GEMINI_BASE_URL, "https://generativelanguage.googleapis.com/v1beta/openai", "base url");
+  equal(GEMINI_BASE_URL, "https://generativelanguage.googleapis.com/v1beta", "base url");
 });
 
 Deno.test("latinDigits وmark وpaymentDate: أرقام عربية وفارسية، و✔ وv حضور", () => {
@@ -294,40 +308,66 @@ Deno.test("copiesExample: رقمان من أرقام المثال أو ثلاث�
   assert(!copiesExample("يوسف بن عمر، مريم حداد"), "two names");
 });
 
+/** ردّ generateContent: جزء تفكير يُتجاهل ثم النص، و[finishReason] للمرشّح. */
+const geminiReply = (text: string, finishReason = "STOP") => () =>
+  Response.json({
+    candidates: [{
+      content: { role: "model", parts: [{ text: '{"students":[]}', thought: true }, { text }] },
+      finishReason,
+    }],
+  });
+
+const AQ_KEY = "AQ.gemini-sentinel-key";
+
 Deno.test(
-  "handle: بمفتاح Gemini تُقرأ الورقة عبر واجهة Google المتوافقة مع OpenAI ولا يُستدعى OpenRouter",
+  "handle: بمفتاح Gemini تُقرأ الورقة بالواجهة الأصلية والترويسة x-goog-api-key ولا يُستدعى OpenRouter",
   (() => {
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "owner",
-      replies: [reply(JSON.stringify(SHEET))],
+      replies: [geminiReply(JSON.stringify(SHEET))],
       models: [],
       bodies: [],
-      env: GEMINI_ENV,
+      env: { GEMINI_API_KEY: AQ_KEY },
     };
     return withWorld(world, async () => {
       const response = await handle(request(valid));
       equal(response.status, 200, "status");
       const sheet = await response.json();
       equal(sheet.dates, ["2026-11-01", "2026-11-08"], "dates");
+      equal(sheet.students[0].attendance, ["present", "absent"], "جزء التفكير لا يُقرأ");
       equal(world.bodies.length, 0, "لا OpenRouter");
       const call = world.gemini![0];
-      equal(call.auth, "Bearer gemini-key", "key");
-      equal(call.title, null, "لا X-Title");
-      equal(call.body.model, "gemini-2.5-flash", "model");
-      equal(call.body.temperature, 0, "temperature");
-      equal(call.body.max_tokens, 8000, "max_tokens");
-      equal(call.body.response_format, { type: "json_object" }, "json");
-      equal(call.body.reasoning_effort, "low", "reasoning");
-      assert(!("reasoning" in call.body), "لا حقل reasoning الخاص بـOpenRouter");
-      const messages = call.body.messages as { role: string }[];
-      equal(messages.map((m) => m.role), ["system", "user"], "system ثم user");
+      equal(
+        call.url,
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "url بلا مفتاح",
+      );
+      equal(call.key, AQ_KEY, "x-goog-api-key");
+      equal(call.auth, null, "لا Authorization");
+      equal(call.body.systemInstruction, { parts: [{ text: PROMPT }] }, "البرومت في systemInstruction");
+      equal(
+        call.body.contents,
+        [{ role: "user", parts: [{ text: USER_LINE }, { inlineData: { mimeType: "image/jpeg", data: IMAGE } }] }],
+        "السطر ثم الصورة inlineData",
+      );
+      equal(
+        call.body.generationConfig,
+        {
+          temperature: 0,
+          maxOutputTokens: 8000,
+          responseMimeType: "application/json",
+          thinkingConfig: { thinkingBudget: 1024 },
+        },
+        "generationConfig",
+      );
+      assert(!("model" in call.body) && !("messages" in call.body), "لا حقول OpenAI");
     });
   })(),
 );
 
 Deno.test(
-  "handle: رفض Google لـresponse_format يُعاد مرة دون الحقلين الاختياريين",
+  "handle: رفض Google لـresponseMimeType يُعاد مرة دون الحقلين الاختياريين",
   (() => {
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
@@ -335,10 +375,16 @@ Deno.test(
       replies: [
         () =>
           Response.json(
-            [{ error: { code: 400, message: "Unknown name \"response_format\"", status: "INVALID_ARGUMENT" } }],
+            {
+              error: {
+                code: 400,
+                message: "Invalid JSON payload received. Unknown name \"thinkingConfig\"",
+                status: "INVALID_ARGUMENT",
+              },
+            },
             { status: 400 },
           ),
-        reply(JSON.stringify(SHEET)),
+        geminiReply(JSON.stringify(SHEET)),
       ],
       models: [],
       bodies: [],
@@ -347,9 +393,33 @@ Deno.test(
     return withWorld(world, async () => {
       equal((await handle(request(valid))).status, 200, "status");
       const [first, second] = world.gemini!;
-      assert("response_format" in first.body, "الأول بالحقلين");
-      assert(!("response_format" in second.body) && !("reasoning_effort" in second.body), "الثاني دونهما");
+      const config = (call: { body: Record<string, unknown> }) => call.body.generationConfig as Record<string, unknown>;
+      assert("responseMimeType" in config(first) && "thinkingConfig" in config(first), "الأول بالحقلين");
+      equal(config(second), { temperature: 0, maxOutputTokens: 8000 }, "الثاني دونهما");
       equal(world.models, ["gemini-2.5-flash", "gemini-2.5-flash"], "النموذج نفسه");
+    });
+  })(),
+);
+
+Deno.test(
+  "handle: رفض آخر بـ400 لا يُعاد بالنموذج نفسه",
+  (() => {
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "worker",
+      replies: [() =>
+        Response.json({ error: { code: 400, message: "API key not valid", status: "INVALID_ARGUMENT" } }, {
+          status: 400,
+        })],
+      models: [],
+      bodies: [],
+      env: GEMINI_ENV,
+    };
+    return withWorld(world, async () => {
+      const response = await handle(request(valid));
+      equal(response.status, 502, "status");
+      equal((await response.json()).error, "model_rejected", "code");
+      equal(world.models, ["gemini-2.5-flash"], "مرة واحدة");
     });
   })(),
 );
@@ -359,22 +429,22 @@ Deno.test(
   (() => {
     const daily = () =>
       Response.json(
-        [{
+        {
           error: {
             code: 429,
             message: "Quota exceeded for metric: GenerateRequestsPerDayPerProjectPerModel-FreeTier",
             status: "RESOURCE_EXHAUSTED",
           },
-        }],
+        },
         { status: 429 },
       );
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "owner",
-      replies: [daily, reply(JSON.stringify(SHEET)), daily],
+      replies: [daily, geminiReply(JSON.stringify(SHEET)), daily],
       models: [],
       bodies: [],
-      env: { GEMINI_API_KEY: "gemini-key", GEMINI_MODEL: "gemini-2.5-flash,gemini-2.5-flash-lite" },
+      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: "gemini-2.5-flash,gemini-2.5-flash-lite" },
     };
     return withWorld(world, async () => {
       equal((await handle(request(valid))).status, 200, "التالي نجح");
@@ -400,7 +470,10 @@ Deno.test(
     const world: World = {
       schools: { [SCHOOL]: "sb_publishable_school" },
       role: "owner",
-      replies: [() => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }), reply(JSON.stringify(copied))],
+      replies: [
+        () => new Response("RESOURCE_EXHAUSTED per minute", { status: 429 }),
+        geminiReply(JSON.stringify(copied)),
+      ],
       models: [],
       bodies: [],
       env: GEMINI_ENV,
@@ -412,6 +485,32 @@ Deno.test(
       const bad = await handle(request(valid));
       equal(bad.status, 502, "copied");
       equal((await bad.json()).error, "model_bad_response", "copied code");
+    });
+  })(),
+);
+
+Deno.test(
+  "handle: انتهاء غير STOP أو حجب أو غياب المرشّح ردّ لا يُقرأ، ويُجرَّب النموذج التالي",
+  (() => {
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "owner",
+      replies: [
+        geminiReply(JSON.stringify(SHEET).slice(0, 80), "MAX_TOKENS"),
+        () => Response.json({ promptFeedback: { blockReason: "SAFETY" } }),
+        () => Response.json({ candidates: [] }),
+        geminiReply(JSON.stringify(SHEET)),
+      ],
+      models: [],
+      bodies: [],
+      env: { GEMINI_API_KEY: AQ_KEY, GEMINI_MODEL: "m-1,m-2,m-3" },
+    };
+    return withWorld(world, async () => {
+      const failed = await handle(request(valid));
+      equal(failed.status, 502, "كلها فشلت");
+      equal((await failed.json()).error, "model_bad_response", "code");
+      equal(world.models, ["m-1", "m-2", "m-3"], "التالي بعد كل فشل");
+      equal((await handle(request(valid))).status, 200, "ثم ردّ سليم");
     });
   })(),
 );

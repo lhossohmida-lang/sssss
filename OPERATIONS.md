@@ -598,24 +598,30 @@ Supabase يوقف أي مشروع **مجاني** بعد أسبوع بلا نشا
 المساعد الذكي يبقى على OpenRouter بمفتاحه `LLM_API_KEY` ولا يتغيّر.
 
 1. أنشئ المفتاح: افتح <https://aistudio.google.com> وسجّل الدخول بحساب Google ← **Get API key** (في القائمة الجانبية) ←
-   **Create API key** ← اختر مشروعاً (أو **Create API key in new project**) ← انسخ المفتاح (يبدأ بـ`AIza`). لا تلصقه في أي
-   محادثة ولا ملف.
-2. ضعه في GitHub: <https://github.com/lhossohmida-lang/sssss/settings/environments> ← **demo** ← **Environment secrets** ←
-   **Add environment secret**:
+   **Create API key** ← اختر مشروعاً (أو **Create API key in new project**) ← انسخ المفتاح. مفاتيح AI Studio الجديدة تبدأ
+   بـ**`AQ.`** (والقديمة بـ`AIza`، ويقبلهما التطبيق). لا تلصقه في أي محادثة ولا ملف.
+2. ضعه في GitHub **سرَّ مستودع (Repository secret) لا سرَّ Environment**: الدالة واحدة لكل المدارس، وتشغيل `directory-deploy`
+   لمدرسة لا ترى المفتاح يحذفه منها. افتح <https://github.com/lhossohmida-lang/sssss/settings/secrets/actions> ←
+   تبويب **Secrets** ← **New repository secret**:
 
    | الحقل | القيمة |
    |---|---|
    | **Name** | `GEMINI_API_KEY` |
-   | **Value** | المفتاح الذي نسخته |
+   | **Secret** | المفتاح الذي نسخته (`AQ.…`) |
 
+   ثم **Add secret**. إن كنت وضعته قبلاً في Environment `demo` فاحذفه من هناك
+   (<https://github.com/lhossohmida-lang/sssss/settings/environments> ← **demo** ← **Environment secrets**) كي لا يبقى نسختان.
 3. شغّل <https://github.com/lhossohmida-lang/sssss/actions/workflows/directory-deploy.yml> ← **Run workflow** (school = `demo`):
    ينشر الدالة ويضع المفتاح في أسرارها. تعليق `directory-developer` يقول «ضُبطت قراءة الأوراق بـ Gemini (gemini-2.5-flash)».
-   المفتاح يُخفى من سجلات المسار كبقية الأسرار.
+   المفتاح يُخفى من سجلات المسار كبقية الأسرار. فحص الإعداد (`preflight`، مستوى المستودع) يقبل `AQ.` و`AIza` ويحذّر مما سواهما.
 
-- **الاتصال:** عبر واجهة Google المتوافقة مع OpenAI (`https://generativelanguage.googleapis.com/v1beta/openai`): التعليمات في
-  رسالة system والصورة مع سطر «اقرأ هذه الورقة» في رسالة user، ودرجة حرارة 0، وحدّ 8000 رمز، وإخراج JSON
-  (`response_format`)، وتفكير قصير (`reasoning_effort: low`). إن رفضت Google أحد الحقلين الأخيرين يُعاد الطلب مرة دونهما.
-  مهلة كل نموذج 45 ثانية.
+- **الاتصال:** عبر واجهة Gemini الأصلية: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
+  والمفتاح في الترويسة `x-goog-api-key` (لا في الرابط، فلا يظهر في السجلات، ولا `Authorization: Bearer` لأن مفاتيح `AQ.`
+  تُرفض بها أحياناً على الواجهة المتوافقة مع OpenAI). التعليمات في `systemInstruction`، والسطر «اقرأ هذه الورقة» ثم الصورة
+  (`inlineData`) في رسالة user، و`generationConfig`: درجة حرارة 0، وحدّ 8000 رمز، وإخراج JSON (`responseMimeType`)، وميزانية
+  تفكير 1024 (`thinkingConfig`). إن رفضت Google أحد الحقلين الأخيرين بـ400 يُعاد الطلب مرة دونهما. أجزاء التفكير لا تُقرأ.
+  ردّ محجوب (`promptFeedback.blockReason`) أو بلا مرشّح أو انتهى بغير `STOP` (مثل `MAX_TOKENS`) يُعدّ غير مقروء ويُجرَّب
+  النموذج التالي. مهلة كل نموذج 45 ثانية.
 - **أكثر من نموذج:** ضع متغيّر **`GEMINI_MODEL`** في Environment `demo` ← **Environment variables** بقائمة مفصولة بفواصل، مثل
   `gemini-2.5-flash,gemini-2.5-flash-lite`، ثم أعد تشغيل `directory-deploy`. يُجرَّب التالي عند نفاد حصة السابق أو زحامه أو
   ردّ لا يُقرأ (أو منسوخ من مثال التعليمات).

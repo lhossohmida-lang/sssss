@@ -2,8 +2,9 @@
 // والحضور في كل تاريخ) لإدخالها في فوج فارغ من تطبيق الإدارة. تُنشر في مشروع دليل المدارس وحده (مسار directory-deploy)
 // فتخدم كل المدارس بمفتاح واحد للمطوّر.
 //
-// النموذج (10.70): إن وُجد GEMINI_API_KEY (مفتاح Google AI Studio لقراءة الأوراق وحدها) فعبر واجهة Google المتوافقة مع
-// OpenAI، والنماذج من GEMINI_MODEL (قائمة بفواصل، الافتراضي gemini-2.5-flash) يُجرَّب التالي عند نفاد حصة الأول. وإلا
+// النموذج (10.70): إن وُجد GEMINI_API_KEY (مفتاح Google AI Studio لقراءة الأوراق وحدها، يبدأ بـAQ. أو AIza) فعبر واجهة
+// Gemini الأصلية (generateContent بالترويسة x-goog-api-key: مفاتيح AQ. تُرفض أحياناً بـBearer على الواجهة المتوافقة مع
+// OpenAI)، والنماذج من GEMINI_MODEL (قائمة بفواصل، الافتراضي gemini-2.5-flash) يُجرَّب التالي عند نفاد حصة الأول. وإلا
 // فعبر OpenRouter بمفتاح المساعد (LLM_API_KEY وLLM_BASE_URL وLLM_VISION_MODEL). المساعد الذكي لا يمسّه شيء من هذا.
 //
 // يستدعيها تطبيق الإدارة برمز جلسة مستخدم المدرسة (لا رمز الدليل، فهي منشورة دون فحص JWT في البوابة):
@@ -13,7 +14,7 @@ import { getCaller, isRecord, json, rejection, adminHeaders, corsHeaders, secret
 import { canTryNext, modelChain, ProviderError } from "../assistant/index.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
-export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 /** مهلة النموذج الواحد: مهلة التطبيق 150 ثانية، ولزمن الدالة حدّ في Supabase. */
 const MODEL_TIMEOUT_MS = 45_000;
@@ -226,20 +227,15 @@ export function normalizeSheet(raw: unknown, today: string): Sheet {
   };
 }
 
-/** [gemini]: واجهة Google المتوافقة مع OpenAI (حقول JSON والتفكير القصير، ولا شيء خاص بـOpenRouter). */
+/** [gemini]: واجهة Gemini الأصلية (generateContent بالترويسة x-goog-api-key)؛ وإلا واجهة OpenAI (OpenRouter). */
 export type VisionConfig = { baseUrl: string; apiKey: string; models: string[]; gemini?: boolean };
 
-/** جسم الطلب: البرومت في رسالة system، والصورة مع سطر واحد في رسالة user. */
-export function requestBody(
-  config: VisionConfig,
-  model: string,
-  dataUrl: string,
-  optional = true,
-): Record<string, unknown> {
-  const body: Record<string, unknown> = {
+/** جسم طلب OpenRouter: البرومت في رسالة system، والصورة مع سطر واحد في رسالة user. */
+export function requestBody(model: string, dataUrl: string): Record<string, unknown> {
+  return {
     model,
     temperature: 0,
-    max_tokens: config.gemini ? 8000 : 6000,
+    max_tokens: 6000,
     messages: [
       { role: "system", content: PROMPT },
       {
@@ -251,11 +247,30 @@ export function requestBody(
       },
     ],
   };
-  if (config.gemini && optional) {
-    body.response_format = { type: "json_object" };
-    body.reasoning_effort = "low";
+}
+
+/**
+ * جسم طلب Gemini الأصلي: البرومت في systemInstruction، والسطر ثم الصورة (inlineData) في رسالة user. [optional]:
+ * إخراج JSON وميزانية تفكير 1024؛ يُعاد الطلب دونهما إن رفضهما النموذج.
+ */
+export function geminiBody(dataUrl: string, optional = true): Record<string, unknown> {
+  const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl);
+  const generationConfig: Record<string, unknown> = { temperature: 0, maxOutputTokens: 8000 };
+  if (optional) {
+    generationConfig.responseMimeType = "application/json";
+    generationConfig.thinkingConfig = { thinkingBudget: 1024 };
   }
-  return body;
+  return {
+    systemInstruction: { parts: [{ text: PROMPT }] },
+    contents: [{
+      role: "user",
+      parts: [
+        { text: USER_LINE },
+        { inlineData: { mimeType: match?.[1] ?? "image/jpeg", data: match?.[2] ?? "" } },
+      ],
+    }],
+    generationConfig,
+  };
 }
 
 /** حالة Google في نص الخطأ (INVALID_ARGUMENT وPERMISSION_DENIED ونحوهما)، أو "". */
@@ -270,19 +285,70 @@ function googleStatus(detail: string): string {
   }
 }
 
+const badResponse = (model: string, reason: string): ProviderError => {
+  console.error("Sheet model failed", model, reason);
+  return new ProviderError(502, "model_bad_response");
+};
+
+/** نص ردّ OpenRouter (choices[0].message.content). */
+function openAiText(payload: unknown, model: string): string {
+  const choices = isRecord(payload) && Array.isArray(payload.choices) ? payload.choices : [];
+  const message = isRecord(choices[0]) && isRecord(choices[0].message) ? choices[0].message : null;
+  const content = message?.content;
+  if (typeof content !== "string" || content.trim().length === 0) throw badResponse(model, "empty_content");
+  return content;
+}
+
+/** نص ردّ Gemini: أجزاء المرشّح الأول دون أجزاء التفكير؛ الحجب أو غياب المرشّح أو انتهاء غير STOP ردّ لا يُقرأ. */
+function geminiText(payload: unknown, model: string): string {
+  const feedback = isRecord(payload) && isRecord(payload.promptFeedback) ? payload.promptFeedback : null;
+  if (typeof feedback?.blockReason === "string") {
+    throw badResponse(model, `blocked_${feedback.blockReason.slice(0, 40)}`);
+  }
+  const candidates = isRecord(payload) && Array.isArray(payload.candidates) ? payload.candidates : [];
+  const candidate = isRecord(candidates[0]) ? candidates[0] : null;
+  if (!candidate) throw badResponse(model, "no_candidate");
+  if (candidate.finishReason !== "STOP") {
+    throw badResponse(model, `finish_${String(candidate.finishReason ?? "missing").slice(0, 40)}`);
+  }
+  const content = isRecord(candidate.content) ? candidate.content : null;
+  const parts = Array.isArray(content?.parts) ? content.parts : [];
+  const text = parts
+    .filter((p) => isRecord(p) && p.thought !== true && typeof p.text === "string")
+    .map((p) => (p as { text: string }).text)
+    .join("");
+  if (text.trim().length === 0) throw badResponse(model, "empty_content");
+  return text;
+}
+
+/** الحقلان الاختياريان في رسالة رفض Google (بأي من الصيغتين). */
+const OPTIONAL_FIELDS = /responseMimeType|response_mime_type|thinkingConfig|thinking_config|thinkingBudget|thinking_budget/;
+
 async function askOnce(config: VisionConfig, model: string, dataUrl: string): Promise<string> {
   let optional = true;
   for (;;) {
-    let response: Response;
-    try {
-      response = await fetch(`${config.baseUrl}/chat/completions`, {
-        method: "POST",
+    // مفتاح Gemini في الترويسة لا في الرابط، فلا يظهر في أي سجل.
+    const request: { url: string; headers: Record<string, string>; body: Record<string, unknown> } = config.gemini
+      ? {
+        url: `${config.baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
+        headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
+        body: geminiBody(dataUrl, optional),
+      }
+      : {
+        url: `${config.baseUrl}/chat/completions`,
         headers: {
           Authorization: `Bearer ${config.apiKey}`,
           "Content-Type": "application/json",
-          ...(config.gemini ? {} : { "X-Title": "School attendance sheet" }),
+          "X-Title": "School attendance sheet",
         },
-        body: JSON.stringify(requestBody(config, model, dataUrl, optional)),
+        body: requestBody(model, dataUrl),
+      };
+    let response: Response;
+    try {
+      response = await fetch(request.url, {
+        method: "POST",
+        headers: request.headers,
+        body: JSON.stringify(request.body),
         signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       });
     } catch (error) {
@@ -296,10 +362,8 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string): Pr
     if (!response.ok) {
       const detail = (await response.text().catch(() => "")).slice(0, 4000);
       const status = googleStatus(detail);
-      // Google قد يرفض حقلاً اختيارياً: يُعاد الطلب مرة دونهما.
-      if (
-        config.gemini && optional && response.status === 400 && /response_format|reasoning_effort/.test(detail)
-      ) {
+      // Google قد يرفض حقلاً اختيارياً (إخراج JSON أو التفكير لنموذج لا يدعمه): يُعاد الطلب مرة دونهما.
+      if (config.gemini && optional && response.status === 400 && OPTIONAL_FIELDS.test(detail)) {
         console.error("Sheet model failed", model, "optional_fields_rejected", status);
         optional = false;
         continue;
@@ -314,14 +378,7 @@ async function askOnce(config: VisionConfig, model: string, dataUrl: string): Pr
       throw new ProviderError(502, "model_rejected", response.status);
     }
     const payload: unknown = await response.json().catch(() => null);
-    const choices = isRecord(payload) && Array.isArray(payload.choices) ? payload.choices : [];
-    const message = isRecord(choices[0]) && isRecord(choices[0].message) ? choices[0].message : null;
-    const content = message?.content;
-    if (typeof content !== "string" || content.trim().length === 0) {
-      console.error("Sheet model failed", model, "empty_content");
-      throw new ProviderError(502, "model_bad_response");
-    }
-    return content;
+    return config.gemini ? geminiText(payload, model) : openAiText(payload, model);
   }
 }
 

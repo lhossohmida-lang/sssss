@@ -147,23 +147,6 @@ class SchoolMode(unittest.TestCase):
         secrets["SUPABASE_DB_PASSWORD"] += "\n"
         self.assertEqual(len(preflight.evaluate("school", secrets, variables).errors), 1)
 
-    def test_gemini_key_is_optional_and_checked_for_its_prefix(self):
-        secrets, variables = good_school()
-        report = preflight.evaluate("school", secrets, variables)
-        self.assertEqual(report.errors, [])
-        self.assertFalse(any(w.startswith("GEMINI_API_KEY") for w in report.warnings))
-        secrets["GEMINI_API_KEY"] = "AIzaSentinelGeminiKey"
-        report = preflight.evaluate("school", secrets, variables)
-        self.assertEqual(report.errors, [])
-        self.assertFalse(any(w.startswith("GEMINI_API_KEY") for w in report.warnings))
-        secrets["GEMINI_API_KEY"] = "sk-or-sentinel-not-google"
-        report = preflight.evaluate("school", secrets, variables)
-        self.assertEqual(report.errors, [])
-        warnings = [w for w in report.warnings if w.startswith("GEMINI_API_KEY")]
-        self.assertEqual(len(warnings), 1)
-        self.assertIn("AIza", warnings[0])
-        self.assertNotIn("sentinel", " ".join(report.warnings + report.errors))
-
     def test_special_characters_in_db_password_only_warn(self):
         secrets, variables = good_school()
         secrets["SUPABASE_DB_PASSWORD"] = "Sentinel-DB@Pass-9876"
@@ -226,6 +209,23 @@ class RepoMode(unittest.TestCase):
         self.assertEqual([e.split(":")[0] for e in report.errors], ["SUPABASE_DB_PASSWORD"])
         self.assertEqual(sorted(w.split(":")[0] for w in report.warnings), ["LLM_API_KEY", "LLM_MODEL"])
 
+    def test_gemini_key_is_a_repository_secret_with_an_aq_or_aiza_prefix(self):
+        report = preflight.evaluate("repo", {}, {})
+        self.assertIn(("GEMINI_API_KEY", "not-set"), report.rows)
+        for key in ("AQ.Sentinel-gemini-key", "AIzaSentinelGeminiKey"):
+            report = preflight.evaluate("repo", {"GEMINI_API_KEY": key}, {})
+            self.assertEqual(report.errors, [], key)
+            self.assertEqual(report.warnings, [], key)
+            self.assertIn(("GEMINI_API_KEY", "ok"), report.rows)
+        report = preflight.evaluate("repo", {"GEMINI_API_KEY": "sk-or-sentinel-not-google"}, {})
+        self.assertEqual(report.errors, [])
+        self.assertEqual(len(report.warnings), 1)
+        self.assertIn("AQ.", report.warnings[0])
+        self.assertNotIn("sentinel", " ".join(report.warnings))
+        report = preflight.evaluate("repo", {}, {"GEMINI_API_KEY": "AQ.Sentinel-gemini-key"})
+        self.assertIn("Secrets", " ".join(report.errors), "متغيّر عام لا سرّ")
+        self.assertNotIn("GEMINI_API_KEY", preflight.names_for("school"))
+
     def test_good_developer_values(self):
         keystore = base64.b64encode(b"\x30\x82" + b"x" * 600).decode()
         secrets = {
@@ -240,6 +240,7 @@ class RepoMode(unittest.TestCase):
             "GOOGLE_SERVICES_JSON": services_all(),
             "FIREBASE_SERVICE_ACCOUNT": service_account(),
             "DIRECTORY_SERVICE_KEY": "sb_secret_sentinel-directory-key",
+            "GEMINI_API_KEY": "AQ.sentinel-gemini-key",
         }
         variables = {
             "GOOGLE_DRIVE_WINDOWS_CLIENT_ID": "123-abc.apps.googleusercontent.com",
