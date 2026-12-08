@@ -88,6 +88,9 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
   SheetReading? _reading;
   final List<_Row> _rows = [];
   Map<int, String> _rowErrors = const {};
+
+  /// سبب عدم الإدخال، قرب زر الإدخال.
+  String? _saveError;
   SheetImportResult? _result;
 
   @override
@@ -145,6 +148,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       setState(() {
         _reading = reading;
         _rowErrors = const {};
+        _saveError = null;
         _stage = _Stage.review;
       });
     } on FormatException catch (e) {
@@ -175,11 +179,34 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
     final reading = _edited();
     final errors = SheetImportService.check(reading);
     if (errors.isNotEmpty) {
-      setState(() => _rowErrors = errors);
+      final first = errors.keys.first;
+      final name = reading.students[first].name.trim();
+      setState(() {
+        _rowErrors = errors;
+        // ظاهرة قرب الزر: الأخطاء على البطاقات وحدها قد تكون خارج الشاشة فيبدو أن الزر لا يعمل.
+        _saveError =
+            'لم يُدخل أحد بعد: صحّح ${errors.length} من التلاميذ المعلَّمين بالأحمر '
+            'أو احذفهم. أولهم ${name.isEmpty ? 'السطر ${first + 1}' : name}: '
+            '${errors[first]}';
+      });
+      // انتقال إلى أول بطاقة فيها خطأ.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _rows[first].key.currentContext;
+        if (target != null && target.mounted) {
+          unawaited(
+            Scrollable.ensureVisible(
+              target,
+              duration: const Duration(milliseconds: 300),
+              alignment: 0.1,
+            ),
+          );
+        }
+      });
       return;
     }
     setState(() {
       _rowErrors = const {};
+      _saveError = null;
       _stage = _Stage.saving;
     });
     try {
@@ -206,7 +233,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       if (mounted) {
         setState(() {
           _stage = _Stage.review;
-          _error = e.toString();
+          _saveError = e.toString();
         });
       }
     } on Object catch (e) {
@@ -214,7 +241,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       if (mounted) {
         setState(() {
           _stage = _Stage.review;
-          _error = 'تعذّر الإدخال: $e';
+          _saveError = 'تعذّر الإدخال: $e';
         });
       }
     }
@@ -290,40 +317,58 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
     return Column(
       children: [
         Expanded(
-          child: ListView(
+          // عمود في تمرير واحد (لا ListView كسول) كي تُبنى كل البطاقات فيمكن الانتقال إلى أول خطأ.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(ClaySpacing.lg),
-            children: [
-              if (header.isNotEmpty) Text(header, style: text.titleMedium),
-              const SizedBox(height: ClaySpacing.sm),
-              Text(
-                'قُرئ ${_rows.length} تلميذاً و${reading.dates.length} حصة. انقر خانة '
-                'الحصة لتغييرها (✓ حضر ← غ غاب ← — لم يكن منتسباً). الحصص قبل اليوم '
-                'تُسجَّل منعقدة بحضورها، والعمود الفارغ يُترك.',
-                style: text.bodyMedium,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: ClaySpacing.md),
-                FormErrorText(_error!),
-              ],
-              for (var i = 0; i < _rows.length; i++) ...[
-                const SizedBox(height: ClaySpacing.md),
-                _StudentCard(
-                  key: ObjectKey(_rows[i]),
-                  row: _rows[i],
-                  dates: reading.dates,
-                  // الحصص المدفوعة حتى عدد حصص الدورة: آخر عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد.
-                  maxPaid: math.max(reading.dates.length, _cycle),
-                  error: _rowErrors[i],
-                  onChanged: () => setState(() {}),
-                  onRemove: () => setState(() {
-                    _rows.removeAt(i).dispose();
-                    _rowErrors = const {};
-                  }),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (header.isNotEmpty) Text(header, style: text.titleMedium),
+                const SizedBox(height: ClaySpacing.sm),
+                Text(
+                  'قُرئ ${_rows.length} تلميذاً و${reading.dates.length} حصة. انقر خانة '
+                  'الحصة لتغييرها (✓ حضر ← غ غاب ← — لم يكن منتسباً). الحصص قبل اليوم '
+                  'تُسجَّل منعقدة بحضورها، والعمود الفارغ يُترك.',
+                  style: text.bodyMedium,
                 ),
+                if (_error != null) ...[
+                  const SizedBox(height: ClaySpacing.md),
+                  FormErrorText(_error!),
+                ],
+                for (var i = 0; i < _rows.length; i++) ...[
+                  const SizedBox(height: ClaySpacing.md),
+                  _StudentCard(
+                    key: _rows[i].key,
+                    row: _rows[i],
+                    dates: reading.dates,
+                    // الحصص المدفوعة حتى عدد حصص الدورة: آخر عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد.
+                    maxPaid: math.max(reading.dates.length, _cycle),
+                    error: _rowErrors[i],
+                    onChanged: () => setState(() {}),
+                    onRemove: () => setState(() {
+                      _rows.removeAt(i).dispose();
+                      _rowErrors = const {};
+                      _saveError = null;
+                    }),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
+        if (_saveError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ClaySpacing.lg,
+              ClaySpacing.md,
+              ClaySpacing.lg,
+              0,
+            ),
+            child: FormErrorText(
+              _saveError!,
+              key: const ValueKey('sheet-save-error'),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.all(ClaySpacing.lg),
           child: Row(
@@ -423,6 +468,8 @@ class _Row {
       paymentDate = s.paymentDate,
       free = s.free;
 
+  /// مفتاح بطاقة التلميذ: للانتقال إليها عند خطئها.
+  final GlobalKey key = GlobalKey();
   final TextEditingController first;
   final TextEditingController last;
   final TextEditingController phone;
@@ -598,7 +645,7 @@ class _StudentCard extends StatelessWidget {
                 ),
               ],
             ),
-          if (dates.isNotEmpty)
+          if (dates.isNotEmpty || maxPaid > 0)
             Wrap(
               spacing: ClaySpacing.xs,
               runSpacing: ClaySpacing.xs,
@@ -615,6 +662,9 @@ class _StudentCard extends StatelessWidget {
                       onChanged();
                     },
                   ),
+                // حصص الدورة التي لم تحن بعد (عمود بلا تاريخ): تُعدّ في المدفوعة ولا حضور لها.
+                for (var i = dates.length; i < maxPaid; i++)
+                  ClayChip(label: 'الحصة ${i + 1} · لم تحن'),
               ],
             ),
           if (error != null) ...[

@@ -173,6 +173,11 @@ void main() {
     }
     expect(find.text('${cycle.sessionsPerCycle}'), findsWidgets);
     expect(tester.widget<IconButton>(more).onPressed, isNull);
+    // حصص الدورة بعد آخر تاريخ مقروء تظهر «لم تحن» لكل تلميذ.
+    expect(
+      find.text('الحصة ${cycle.sessionsPerCycle} · لم تحن'),
+      findsNWidgets(2),
+    );
     expect(find.textContaining('قُرئ 2 تلميذاً'), findsOneWidget);
     expect(find.textContaining('حصص مجانية: 2'), findsOneWidget);
     expect(find.textContaining('تاريخ الدفع: 05/11'), findsOneWidget);
@@ -188,6 +193,14 @@ void main() {
     await tester.tap(find.widgetWithText(ClayButton, 'إدخال 2 تلميذ'));
     await tester.pumpAndSettle();
     expect(find.text('أدخل الاسم واللقب'), findsOneWidget);
+    // سبب عدم الإدخال ظاهر قرب الزر لا على البطاقة وحدها.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('sheet-save-error')),
+        matching: find.textContaining('صحّح 1 من التلاميذ'),
+      ),
+      findsOneWidget,
+    );
     final saraLast = find.descendant(
       of: find.widgetWithText(ClayTextField, 'اللقب').at(1),
       matching: find.byType(TextField),
