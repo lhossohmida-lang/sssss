@@ -101,7 +101,13 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
     );
     if (!sure) return;
     await service.deletePayment(payment.id);
-    if (mounted) ref.invalidate(studentGroupMoneyProvider(_key));
+    if (mounted) {
+      ref
+        ..invalidate(studentGroupMoneyProvider(_key))
+        ..invalidate(payStartsProvider(_key))
+        // الشبكة تتلوّن فور الحذف.
+        ..invalidate(groupGridProvider);
+    }
   }
 
   Future<void> _pay(CycleDue due, {bool all = false}) async {
@@ -150,7 +156,9 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
           ),
         ];
       }
-      ref.invalidate(studentGroupMoneyProvider(_key));
+      ref
+        ..invalidate(studentGroupMoneyProvider(_key))
+        ..invalidate(groupGridProvider);
       _amount.clear();
       _sessions = null;
       _start = null;

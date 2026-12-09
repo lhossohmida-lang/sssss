@@ -94,6 +94,52 @@ void main() {
     expect(find.textContaining('دُفعت حصة'), findsOneWidget);
   });
 
+  appTest('خانة الدفع تتلوّن فور الدفع ثم تعود فور إلغائه', (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    final runtime = await openDetails(tester);
+    await tester.pumpAndSettle();
+    final db = runtime.db;
+    final first = await runDb(
+      tester,
+      () =>
+          (db.select(db.sessions)
+                ..orderBy([(s) => OrderingTerm(expression: s.date)])
+                ..limit(1))
+              .getSingle(),
+    );
+    // حق الأستاذ وحق المدرسة ظاهران في صفحة الفوج، وعن كل تلميذ.
+    expect(find.text('حق الأستاذ'), findsOneWidget);
+    expect(find.text('حق المدرسة'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('group-money-details')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('group-money-per-student')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('للمدرسة'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('group-money-details')));
+    await tester.pumpAndSettle();
+    final cell = find.byKey(ValueKey('grid-cell-${first.id}-s1'));
+    bool paidNow() => tester
+        .widgetList<Semantics>(
+          find.descendant(of: cell, matching: find.byType(Semantics)),
+        )
+        .any((s) => (s.properties.label ?? '').contains('مدفوعة'));
+    expect(paidNow(), isFalse);
+    await tester.tap(cell);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'دفع هذه الحصة'));
+    await tester.pumpAndSettle();
+    expect(paidNow(), isTrue);
+    await tester.tap(cell);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'إلغاء دفع هذه الحصة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف نهائي'));
+    await tester.pumpAndSettle();
+    expect(paidNow(), isFalse);
+  });
+
   appTest('ورقة الحصة: حذف حضورها كله بعد التأكيد', (tester) async {
     tester.view.physicalSize = const Size(900, 1400);
     final runtime = await openDetails(tester);

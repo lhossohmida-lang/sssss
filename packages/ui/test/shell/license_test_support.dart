@@ -27,14 +27,17 @@ class FakeLicenseService implements LicenseService {
 class FakeTrialClaims implements TrialClaimService {
   /// ما يعيده الدليل؛ `null` = يعيد وقت الطلب (أول مرة).
   DateTime? firstStart;
+
+  /// مدة التجربة التي يعيدها الدليل؛ `null` = لا يعيد مدة (الافتراضية).
+  int? days;
   bool offline = false;
   final List<String> claimed = [];
 
   @override
-  Future<DateTime?> claim(String deviceHash) async {
+  Future<TrialClaim?> claim(String deviceHash) async {
     claimed.add(deviceHash);
     if (offline) throw const DirectoryException(DirectoryFailure.offline);
-    return firstStart ?? DateTime.now();
+    return TrialClaim(firstStart ?? DateTime.now(), days: days);
   }
 }
 

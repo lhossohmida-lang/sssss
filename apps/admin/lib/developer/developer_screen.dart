@@ -300,6 +300,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
                     followed: !lead.followed,
                   ),
                 ),
+                onDays: _trialDays,
               ),
             ),
           ],
@@ -395,6 +396,19 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     await _run(
       (console, password) => console.deletePayment(password, payment.id),
       done: 'حُذفت الدفعة.',
+    );
+  }
+
+  /// يغيّر مدة تجربة هذا الشخص بالأيام (يمدّدها أو يقصّرها)؛ يطبّقها تطبيقه حين يفتحه متصلاً بالإنترنت.
+  Future<void> _trialDays(TrialLead lead) async {
+    final days = await showDialog<int>(
+      context: context,
+      builder: (_) => _TrialDaysDialog(lead: lead),
+    );
+    if (days == null || days == lead.trialDays) return;
+    await _run(
+      (console, password) => console.setTrialDays(password, lead.device, days),
+      done: 'صارت تجربة ${lead.name} $days يوماً.',
     );
   }
 
@@ -692,11 +706,13 @@ class _TrialsList extends StatelessWidget {
     required this.overview,
     required this.open,
     required this.onFollow,
+    required this.onDays,
   });
 
   final DeveloperOverview overview;
   final UrlOpener open;
   final Future<void> Function(TrialLead) onFollow;
+  final Future<void> Function(TrialLead) onDays;
 
   @override
   Widget build(BuildContext context) {
@@ -738,7 +754,13 @@ class _TrialsList extends StatelessWidget {
             ),
           ),
         for (final lead in trials) ...[
-          _TrialCard(lead: lead, now: now, open: open, onFollow: onFollow),
+          _TrialCard(
+            lead: lead,
+            now: now,
+            open: open,
+            onFollow: onFollow,
+            onDays: onDays,
+          ),
           const SizedBox(height: ClaySpacing.md),
         ],
       ],
@@ -752,12 +774,14 @@ class _TrialCard extends StatelessWidget {
     required this.now,
     required this.open,
     required this.onFollow,
+    required this.onDays,
   });
 
   final TrialLead lead;
   final DateTime now;
   final UrlOpener open;
   final Future<void> Function(TrialLead) onFollow;
+  final Future<void> Function(TrialLead) onDays;
 
   @override
   Widget build(BuildContext context) {
@@ -782,6 +806,7 @@ class _TrialCard extends StatelessWidget {
             textAlign: TextAlign.end,
           ),
           Text('بدأ التجربة ${_moment(lead.startedAt)}'),
+          Text('مدة التجربة: ${lead.trialDays} يوماً'),
           const SizedBox(height: ClaySpacing.sm),
           Wrap(
             spacing: ClaySpacing.sm,
@@ -801,6 +826,13 @@ class _TrialCard extends StatelessWidget {
                 onPressed: () =>
                     unawaited(open(Uri(scheme: 'tel', path: lead.phone))),
               ),
+              ClayButton(
+                key: ValueKey('trial-days-${lead.device}'),
+                label: 'مدة التجربة',
+                icon: Icons.timer_outlined,
+                kind: ClayButtonKind.secondary,
+                onPressed: () => unawaited(onDays(lead)),
+              ),
               FilterChip(
                 label: const Text('تمّت المتابعة'),
                 selected: lead.followed,
@@ -810,6 +842,86 @@ class _TrialCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// مدة تجربة شخص بالأيام: أرقام جاهزة أو رقم يكتبه المطوّر (1–365).
+class _TrialDaysDialog extends StatefulWidget {
+  const _TrialDaysDialog({required this.lead});
+
+  final TrialLead lead;
+
+  @override
+  State<_TrialDaysDialog> createState() => _TrialDaysDialogState();
+}
+
+class _TrialDaysDialogState extends State<_TrialDaysDialog> {
+  late final _days = TextEditingController(text: '${widget.lead.trialDays}');
+  String? _error;
+
+  @override
+  void dispose() {
+    _days.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final days = int.tryParse(_days.text.trim());
+    if (days == null || days < 1 || days > 365) {
+      setState(() => _error = 'اكتب عدد الأيام من 1 إلى 365');
+      return;
+    }
+    Navigator.of(context).pop(days);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lead = widget.lead;
+    return ClayDialog(
+      title: 'مدة تجربة ${lead.name}',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'تُحسب من بدء تجربته (${_moment(lead.startedAt)})، وتصل جهازه حين '
+            'يفتح التطبيق متصلاً بالإنترنت، ولو كانت تجربته انتهت. الافتراضية '
+            '${LicenseTerms.trialDays} أيام.',
+          ),
+          const SizedBox(height: ClaySpacing.md),
+          Wrap(
+            spacing: ClaySpacing.sm,
+            children: [
+              for (final d in const [3, 7, 14, 30])
+                ActionChip(
+                  label: Text('$d'),
+                  onPressed: () => setState(() {
+                    _days.text = '$d';
+                    _error = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+          ClayTextField(
+            controller: _days,
+            label: 'عدد الأيام',
+            error: _error,
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          ),
+        ],
+      ),
+      actions: [
+        ClayButton(label: 'حفظ', onPressed: _save),
+        ClayButton(
+          label: 'إلغاء',
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

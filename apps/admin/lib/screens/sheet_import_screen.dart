@@ -86,6 +86,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
   _Stage _stage = _Stage.pick;
   String? _error;
   SheetReading? _reading;
+  int _sessionCount = 0;
   final List<_Row> _rows = [];
   Map<int, String> _rowErrors = const {};
 
@@ -136,7 +137,6 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       final reading = await reader.read(
         jpeg,
         today: DateKey.of(DateTime.now()),
-        sessions: _cycle,
       );
       if (!mounted) return;
       for (final row in _rows) {
@@ -147,6 +147,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
         ..addAll(reading.students.map(_Row.new));
       setState(() {
         _reading = reading;
+        _sessionCount = _sheetSessions(reading);
         _rowErrors = const {};
         _saveError = null;
         _stage = _Stage.review;
@@ -168,9 +169,15 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
     }
   }
 
-  /// عدد حصص الدورة في هذا الفوج (0 إن لم يُعرف).
-  int get _cycle =>
-      ref.read(groupItemProvider(widget.groupId))?.group.sessionsPerCycle ?? 0;
+  /// عدد حصص الورقة: أكبر عدد من الخانات الزرقاء في سطر واحد (وتواريخ الأعمدة إن زادت عليه). آخر
+  /// عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد. لا يُؤخذ من عدد حصص الفوج المبرمجة.
+  static int _sheetSessions(SheetReading reading) {
+    var most = reading.dates.length;
+    for (final student in reading.students) {
+      if (student.paidSessions > most) most = student.paidSessions;
+    }
+    return most;
+  }
 
   SheetReading _edited() =>
       _reading!.copyWith(students: [for (final r in _rows) r.value]);
@@ -326,7 +333,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
                 if (header.isNotEmpty) Text(header, style: text.titleMedium),
                 const SizedBox(height: ClaySpacing.sm),
                 Text(
-                  'قُرئ ${_rows.length} تلميذاً و${reading.dates.length} حصة. انقر خانة '
+                  'قُرئ ${_rows.length} تلميذاً و$_sessionCount حصة. انقر خانة '
                   'الحصة لتغييرها (✓ حضر ← غ غاب ← — لم يكن منتسباً). الحصص قبل اليوم '
                   'تُسجَّل منعقدة بحضورها، والعمود الفارغ يُترك.',
                   style: text.bodyMedium,
@@ -341,8 +348,14 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
                     key: _rows[i].key,
                     row: _rows[i],
                     dates: reading.dates,
-                    // الحصص المدفوعة حتى عدد حصص الدورة: آخر عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد.
-                    maxPaid: math.max(reading.dates.length, _cycle),
+                    // آخر عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد: العدد أكبر الخانات الزرقاء في سطر.
+                    maxPaid: math.max(
+                      _sessionCount,
+                      _rows.fold<int>(
+                        0,
+                        (most, r) => math.max(most, r.value.paidSessions),
+                      ),
+                    ),
                     error: _rowErrors[i],
                     onChanged: () => setState(() {}),
                     onRemove: () => setState(() {

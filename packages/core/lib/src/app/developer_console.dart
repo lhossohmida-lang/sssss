@@ -29,7 +29,7 @@ enum DeveloperFailure {
     'denied' => denied,
     'rate_limited' => rateLimited,
     'not_configured' => notConfigured,
-    'invalid' || 'weak' => invalid,
+    'invalid' || 'weak' || 'invalid_days' => invalid,
     'not_found' => notFound,
     _ => unavailable,
   };
@@ -220,6 +220,7 @@ class TrialLead {
     required this.startedAt,
     required this.followed,
     this.contactAt,
+    this.trialDays = LicenseTerms.trialDays,
   });
 
   /// بصمة الجهاز عند الدليل (لتعليم المتابعة).
@@ -234,9 +235,11 @@ class TrialLead {
   /// علّمه المطوّر «تمّت المتابعة».
   final bool followed;
 
+  /// مدة تجربته بالأيام (الافتراضية ثلاثة، ويغيّرها المطوّر لهذا الشخص).
+  final int trialDays;
+
   /// موعد انتهاء تجربته.
-  DateTime get endsAt =>
-      startedAt.add(const Duration(days: LicenseTerms.trialDays));
+  DateTime get endsAt => startedAt.add(Duration(days: trialDays));
 
   bool activeAt(DateTime now) => endsAt.isAfter(now);
 
@@ -272,6 +275,9 @@ class TrialLead {
       startedAt: started,
       contactAt: _time(row['contact_at']),
       followed: row['followed'] == true,
+      trialDays:
+          TrialStore.validDays((row['trial_days'] as num?)?.toInt()) ??
+          LicenseTerms.trialDays,
     );
   }
 }
@@ -376,6 +382,12 @@ class DeveloperConsole {
     'p_device': device,
     'p_followed': followed,
   });
+
+  /// يضبط مدة تجربة شخص بالأيام (1–365). يطبّقها تطبيقه حين يفتحه وهو متصل بالإنترنت، ولو كانت تجربته انتهت.
+  Future<void> setTrialDays(String password, String device, int days) => _call(
+    'dev_set_trial_days',
+    {'p_key': password, 'p_device': device, 'p_days': days},
+  );
 
   /// يسجّل دفعة: العربون يعطي شهراً، والباقي يجعل البرنامج نهائياً.
   Future<DeveloperSchool> recordPayment(

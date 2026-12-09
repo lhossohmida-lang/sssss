@@ -357,9 +357,10 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     if (transfer != null) unawaited(transfer.dispose());
   }
 
-  /// وقت أول بدء سجّله الدليل لهذا الجهاز (الآن إن كانت أول مرة)، أو `null` إن لم يُعرف (لا إنترنت، لا معرّف جهاز، دليل
-  /// بلا دالة التجارب): فالعجز عن السؤال لا يمنع التجربة، ويُعاد السؤال كلما شُغّلت.
-  Future<DateTime?> _claimDevice() async {
+  /// تجربة هذا الجهاز عند الدليل: وقت أول بدء سجّله (الآن إن كانت أول مرة) ومدتها بالأيام (يغيّرها المطوّر لصاحبها)، أو
+  /// `null` إن لم تُعرف (لا إنترنت، لا معرّف جهاز، دليل بلا دالة التجارب): فالعجز عن السؤال لا يمنع التجربة، ويُعاد السؤال
+  /// كلما شُغّلت.
+  Future<TrialClaim?> _claimDevice() async {
     final claims = _claims;
     final hash = widget.deviceHash;
     if (claims == null || hash == null) return null;
@@ -375,9 +376,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   /// تجربة جارية بدأت دون أن يعرف الدليل جهازها (دون إنترنت وقتها، أو أعيد تثبيت التطبيق): يُسجَّل الآن، وإن كان أقدم بدءاً
   /// فتُقبل به فتنتهي في موعدها الحقيقي.
   Future<void> _reclaimTrial(int epoch) async {
-    final first = await _claimDevice();
-    if (first == null || !mounted || epoch != _epoch) return;
-    await (await _trialStoreOf()).adopt(first);
+    final claim = await _claimDevice();
+    if (claim == null || !mounted || epoch != _epoch) return;
+    await (await _trialStoreOf()).adopt(claim.startedAt, days: claim.days);
   }
 
   /// يهيّئ ناقل بيانات التجربة لمدرسة حقيقية جديدة على هذا الجهاز (تطبيق الإدارة في بناء غير مضمَّن).
@@ -481,7 +482,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         return;
       }
       if (widget.app == AppIdentity.admin) {
-        final trial = await (await _trialStoreOf()).status();
+        var trial = await (await _trialStoreOf()).status();
         if (trial.phase == TrialPhase.active) {
           // تجربة جارية من إصدار لم يسأل الاسم والرقم: يُسألان مرة قبل المتابعة.
           if (await _needsContact()) {
@@ -494,6 +495,22 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
           return;
         }
         if (trial.phase == TrialPhase.ended) {
+          // قد يكون المطوّر مدّد تجربة صاحبها: يُسأل الدليل قبل الحكم بانتهائها.
+          final claim = await _claimDevice();
+          if (claim != null) {
+            final store = await _trialStoreOf();
+            trial = await store.adopt(claim.startedAt, days: claim.days);
+          }
+          if (trial.phase == TrialPhase.active) {
+            if (await _needsContact()) {
+              if (mounted && epoch == _epoch) {
+                setState(() => _phase = _Phase.trialContact);
+              }
+              return;
+            }
+            await _start(null, epoch);
+            return;
+          }
           await _showTrialEnded(epoch);
           return;
         }
@@ -621,8 +638,16 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   Future<void> _startTrial() async {
     final epoch = ++_epoch;
     // الدليل يعرف إن جُرِّب البرنامج على هذا الجهاز من قبل (ولو أعيد تثبيته) فيرجع بوقت أول بدء.
-    final firstStart = await _claimDevice();
-    final status = await (await _trialStoreOf()).start(firstStart: firstStart);
+    final claim = await _claimDevice();
+    final store = await _trialStoreOf();
+    var status = await store.start(
+      firstStart: claim?.startedAt,
+      days: claim?.days,
+    );
+    // تجربة جارية أو منتهية قد غيّر المطوّر مدتها: يطبّقها الجهاز الآن.
+    if (claim != null) {
+      status = await store.adopt(claim.startedAt, days: claim.days);
+    }
     if (!mounted || epoch != _epoch) return;
     if (status.phase == TrialPhase.ended) {
       await _showTrialEnded(epoch);

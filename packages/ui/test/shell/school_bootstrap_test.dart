@@ -824,6 +824,57 @@ void main() {
       expect(find.text('انتهت أيام التجربة'), findsOneWidget);
     });
 
+    appTest('تجربة انتهت فمدّدها المطوّر: تعود جارية عند فتح التطبيق', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      clock.now = clock.now.add(const Duration(days: 5));
+      final claims = FakeTrialClaims()
+        ..firstStart = clock.now.subtract(const Duration(days: 5))
+        ..days = 14;
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+        claims: claims,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(claims.claimed, isNotEmpty);
+      expect(find.text('انتهت أيام التجربة'), findsNothing);
+      expect(h.started, hasLength(1), reason: 'التجربة تعمل من جديد');
+    });
+
+    appTest('تجربة انتهت ولم يمدّدها المطوّر: تبقى منتهية', (tester) async {
+      final clock = TestClock();
+      final box = MemoryJsonBox({
+        'v': 1,
+        'start': clock.now.millisecondsSinceEpoch,
+        'seen': clock.now.millisecondsSinceEpoch,
+      });
+      clock.now = clock.now.add(const Duration(days: 5));
+      final claims = FakeTrialClaims()
+        ..firstStart = clock.now.subtract(const Duration(days: 5))
+        ..days = 3;
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        trialBox: box,
+        clock: clock,
+        claims: claims,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(find.text('انتهت أيام التجربة'), findsOneWidget);
+      expect(h.started, isEmpty);
+    });
+
     Future<void> fillContact(WidgetTester tester, String button) async {
       await tester.enterText(
         find.descendant(

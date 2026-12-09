@@ -160,6 +160,44 @@ void main() {
       expect(status.phase, TrialPhase.ended);
     });
 
+    test(
+      'مدة التجربة يغيّرها الدليل لصاحبها: تمديد تجربة منتهية وتقصير',
+      () async {
+        await store.start(days: 7);
+        expect((await store.status()).remaining, const Duration(days: 7));
+        clock.now = clock.now.add(const Duration(days: 2));
+        expect((await store.status()).remaining, const Duration(days: 5));
+        // المدة تبقى بعد حفظ «آخر وقت رُئي» وإعادة فتح التطبيق.
+        final reopened = TrialStore(box, clock: clock.call);
+        expect((await reopened.status()).remaining, const Duration(days: 5));
+        // تنتهي بعد سبعة أيام لا ثلاثة.
+        clock.now = clock.now.add(const Duration(days: 5));
+        expect((await store.status()).phase, TrialPhase.ended);
+        // يمدّدها المطوّر إلى عشرة أيام: تعود جارية من أول بدء نفسه.
+        final first = clock.now.subtract(const Duration(days: 7));
+        final extended = await store.adopt(first, days: 10);
+        expect(extended.phase, TrialPhase.active);
+        expect(extended.remaining, const Duration(days: 3));
+        // ويقصّرها إلى يومين: تنتهي.
+        expect((await store.adopt(first, days: 2)).phase, TrialPhase.ended);
+        // دليل لا يعيد المدة لا يمحو المحفوظة.
+        expect((await store.adopt(first)).phase, TrialPhase.ended);
+      },
+    );
+
+    test('مدة غير صالحة تُهمَل والافتراضية ثلاثة أيام', () async {
+      await store.start(days: 0);
+      expect((await store.status()).remaining, const Duration(days: 3));
+      await store.adopt(clock.now, days: 999);
+      expect((await store.status()).remaining, const Duration(days: 3));
+    });
+
+    test('تجربة استُهلكت لا تمدّها المدة', () async {
+      await store.start();
+      await store.consume();
+      expect((await store.adopt(clock.now, days: 30)).phase, TrialPhase.ended);
+    });
+
     test('consume ينهي التجربة نهائياً ولو بقيت أيامها', () async {
       await store.start();
       await store.consume();
@@ -522,10 +560,33 @@ void main() {
         );
       });
       final first = await service.claim(hash);
-      expect(first, DateTime.utc(2026, 12, 1, 10));
+      expect(first?.startedAt, DateTime.utc(2026, 12, 1, 10));
+      expect(first?.days, isNull, reason: 'دليل لا يعيد المدة');
       expect(seen.url.path, '/rest/v1/rpc/claim_trial');
       expect(seen.headers['apikey'], config.key);
       expect(jsonDecode(seen.body), {'p_device': hash});
+    });
+
+    test('يقرأ مدة التجربة التي يقرّرها المطوّر', () async {
+      final service = serviceFor(
+        (_) async => http.Response(
+          jsonEncode({
+            'started_at': '2026-12-01T10:00:00+00:00',
+            'now': '2026-12-06T10:00:00+00:00',
+            'days': 14,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+      expect((await service.claim(hash))?.days, 14);
+      final bad = serviceFor(
+        (_) async => http.Response(
+          jsonEncode({'started_at': '2026-12-01T10:00:00+00:00', 'days': 0}),
+          200,
+        ),
+      );
+      expect((await bad.claim(hash))?.days, isNull);
     });
 
     test('404 وnull: لا قيد', () async {

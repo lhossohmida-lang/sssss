@@ -112,6 +112,10 @@ class TrialStore {
 
   static const Duration length = Duration(days: LicenseTerms.trialDays);
 
+  /// مدة تجربة قد يغيّرها المطوّر لصاحبها: من 1 إلى 365 يوماً، وإلا فالافتراضية.
+  static int? validDays(Object? days) =>
+      days is int && days >= 1 && days <= 365 ? days : null;
+
   /// أقل فارق بين وقتين يُعاد حفظ «آخر وقت رُئي» عنده، لئلا تُكتب القيمة في كل فحص.
   static const int _saveEveryMs = 60 * 1000;
 
@@ -123,11 +127,13 @@ class TrialStore {
     if (start is! int) return const TrialStatus(TrialPhase.none);
     final seenRaw = record?['seen'];
     final seen = seenRaw is int ? seenRaw : start;
+    final days = validDays(record?['days']);
     final now = _advance(_clock().millisecondsSinceEpoch, seen);
     if (now - seen >= _saveEveryMs) {
-      await _box.write({'v': 1, 'start': start, 'seen': now});
+      await _box.write({'v': 1, 'start': start, 'seen': now, 'days': ?days});
     }
-    final remaining = length - Duration(milliseconds: now - start);
+    final total = days == null ? length : Duration(days: days);
+    final remaining = total - Duration(milliseconds: now - start);
     return remaining <= Duration.zero
         ? const TrialStatus(TrialPhase.ended)
         : TrialStatus(TrialPhase.active, remaining);
@@ -135,30 +141,42 @@ class TrialStore {
 
   /// يبدأ التجربة إن لم تكن بدأت (مرة واحدة على الجهاز)، ويعيد حالها. [firstStart] وقت أول بدء سجّله الدليل لهذا
   /// الجهاز إن كان أقدم من الآن (تثبيت جديد على جهاز جرّب من قبل).
-  Future<TrialStatus> start({DateTime? firstStart}) async {
+  Future<TrialStatus> start({DateTime? firstStart, int? days}) async {
     final current = await status();
     if (current.phase != TrialPhase.none) return current;
     final now = _clock().millisecondsSinceEpoch;
     final begin = firstStart != null && firstStart.millisecondsSinceEpoch < now
         ? firstStart.millisecondsSinceEpoch
         : now;
-    await _box.write({'v': 1, 'start': begin, 'seen': now});
+    await _box.write({
+      'v': 1,
+      'start': begin,
+      'seen': now,
+      'days': ?validDays(days),
+    });
     return status();
   }
 
-  /// يقبل وقت أول بدء سجّله الدليل إن كان أقدم من المحفوظ (أو لم يُحفظ شيء)، ويعيد الحال الجديدة.
-  Future<TrialStatus> adopt(DateTime firstStart) async {
+  /// يقبل وقت أول بدء سجّله الدليل إن كان أقدم من المحفوظ (أو لم يُحفظ شيء)، ومدة التجربة التي يقرّرها الدليل
+  /// لصاحبها ([days]: قد يمدّدها المطوّر أو يقصّرها)، ويعيد الحال الجديدة. لا أثر لتجربة استُهلكت.
+  Future<TrialStatus> adopt(DateTime firstStart, {int? days}) async {
     final record = await _box.read();
-    final saved = record?['start'];
-    final first = firstStart.millisecondsSinceEpoch;
-    if (record?['ended'] != true && (saved is! int || first < saved)) {
-      final now = _clock().millisecondsSinceEpoch;
-      final seen = record?['seen'];
-      await _box.write({
-        'v': 1,
-        'start': first,
-        'seen': seen is int && seen > now ? seen : now,
-      });
+    if (record?['ended'] != true) {
+      final saved = record?['start'];
+      final first = firstStart.millisecondsSinceEpoch;
+      final start = saved is int && saved <= first ? saved : first;
+      final savedDays = validDays(record?['days']);
+      final newDays = validDays(days) ?? savedDays;
+      if (saved is! int || start != saved || newDays != savedDays) {
+        final now = _clock().millisecondsSinceEpoch;
+        final seen = record?['seen'];
+        await _box.write({
+          'v': 1,
+          'start': start,
+          'seen': seen is int && seen > now ? seen : now,
+          'days': ?newDays,
+        });
+      }
     }
     return status();
   }
@@ -182,12 +200,22 @@ class TrialStore {
 String trialDeviceHash({required String platform, required String deviceId}) =>
     sha256.convert(utf8.encode('school-trial|$platform|$deviceId')).toString();
 
-/// يسجّل بدء التجربة على جهاز عند الدليل، ويعيد وقت أول بدء له.
+/// ما يعرفه الدليل عن تجربة جهاز: وقت أول بدء، ومدتها بالأيام (الافتراضية ثلاثة، ويغيّرها المطوّر لصاحبها).
+class TrialClaim {
+  const TrialClaim(this.startedAt, {this.days});
+
+  final DateTime startedAt;
+
+  /// مدة التجربة بالأيام عند الدليل، أو `null` لدليل لا يعيدها (فالمحفوظ أو الافتراضية).
+  final int? days;
+}
+
+/// يسجّل بدء التجربة على جهاز عند الدليل، ويعيد وقت أول بدء له ومدة تجربته.
 abstract interface class TrialClaimService {
-  /// وقت أول بدء لهذه البصمة (الآن إن كانت أول مرة)، أو `null` إن لم يدعم الدليل ذلك (فلا قيد).
+  /// تجربة هذه البصمة (وقتها الآن إن كانت أول مرة)، أو `null` إن لم يدعم الدليل ذلك (فلا قيد).
   ///
   /// يرمي [DirectoryException] عند تعذّر الاتصال.
-  Future<DateTime?> claim(String deviceHash);
+  Future<TrialClaim?> claim(String deviceHash);
 }
 
 /// اسم صاحب التجربة ورقمه، يتركهما مرة واحدة فيراهما المطوّر في واجهته ويتصل به (10.69).
@@ -452,7 +480,7 @@ class HttpTrialClaimService implements TrialClaimService {
   final http.Client _client;
 
   @override
-  Future<DateTime?> claim(String deviceHash) async {
+  Future<TrialClaim?> claim(String deviceHash) async {
     final http.Response response;
     try {
       response = await _client
@@ -488,7 +516,13 @@ class HttpTrialClaimService implements TrialClaimService {
     try {
       final json = jsonDecode(utf8.decode(response.bodyBytes));
       if (json is! Map) return null;
-      return DateTime.tryParse('${json['started_at']}');
+      final started = DateTime.tryParse('${json['started_at']}');
+      if (started == null) return null;
+      final days = json['days'];
+      return TrialClaim(
+        started,
+        days: TrialStore.validDays(days is num ? days.toInt() : null),
+      );
     } on FormatException {
       throw const DirectoryException(DirectoryFailure.unavailable);
     }

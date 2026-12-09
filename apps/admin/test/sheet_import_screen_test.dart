@@ -68,7 +68,7 @@ void main() {
             marks: [SheetMark.present, SheetMark.absent],
             registrationPaid: true,
             // أزرق وبرتقالي في الصف نفسه: يُنبَّه المراجع.
-            paidSessions: 1,
+            paidSessions: 3,
             freeSessions: 1,
           ),
           SheetStudent(
@@ -158,26 +158,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(reader.calls, 1);
-    final cycle = await runDb(tester, () => db.select(db.groups).getSingle());
-    expect(
-      reader.sessions,
-      cycle.sessionsPerCycle,
-      reason: 'عدد حصص الدورة يُرسل مع الصورة',
-    );
-    // الحصص المدفوعة تزيد إلى عدد حصص الدورة ولو كانت التواريخ المقروءة أقل
-    // (آخر عمود مظلل دون تاريخ لأنه لم يحن).
+    // عدد حصص الورقة أكبر الخانات الزرقاء في سطر واحد (3 عند أحمد) لا عدد حصص الفوج المبرمجة، ولو
+    // كانت التواريخ المقروءة أقل (آخر عمود مظلل دون تاريخ لأنه لم يحن).
+    expect(reader.sessions, 0, reason: 'لا يُرسل عدد حصص الفوج');
     final more = find.byKey(const ValueKey('sheet-paid-more'));
-    for (var i = 1; i < cycle.sessionsPerCycle; i++) {
-      await tester.tap(more);
-      await tester.pump();
-    }
-    expect(find.text('${cycle.sessionsPerCycle}'), findsWidgets);
     expect(tester.widget<IconButton>(more).onPressed, isNull);
-    // حصص الدورة بعد آخر تاريخ مقروء تظهر «لم تحن» لكل تلميذ.
-    expect(
-      find.text('الحصة ${cycle.sessionsPerCycle} · لم تحن'),
-      findsNWidgets(2),
-    );
+    expect(find.text('الحصة 3 · لم تحن'), findsNWidgets(2));
+    expect(find.text('الحصة 4 · لم تحن'), findsNothing);
+    expect(find.textContaining('و3 حصة'), findsOneWidget);
     expect(find.textContaining('قُرئ 2 تلميذاً'), findsOneWidget);
     expect(find.textContaining('حصص مجانية: 2'), findsOneWidget);
     expect(find.textContaining('تاريخ الدفع: 05/11'), findsOneWidget);

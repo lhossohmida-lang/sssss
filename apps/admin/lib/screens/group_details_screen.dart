@@ -104,6 +104,10 @@ class GroupDetailsScreen extends ConsumerWidget {
     );
   }
 
+  /// يعيد قراءة الشبكة فور كل تغيير: تلوّن الخانة (أزرق/عادي) لحظياً دون انتظار إشعار القاعدة، ولا
+  /// يبقى لونها القديم حتى الخروج والدخول.
+  static void _refreshGrid(WidgetRef ref) => ref.invalidate(groupGridProvider);
+
   /// يغيّر حضور تلميذ في حصة مضت أو حصة اليوم من شبكة الدورة، ولو أُغلقت الحصة (المدير ومن يملك
   /// تعديل الحضور). لا رسالة غياب: يُلغى ما ينتظر منها إن صار حاضراً أو برخصة.
   Future<void> _editCell(
@@ -205,6 +209,7 @@ class GroupDetailsScreen extends ConsumerWidget {
       await ref
           .read(attendanceServiceProvider)
           .clearStudent(session.id, student.studentId);
+      _refreshGrid(ref);
       messenger.showSnackBar(
         SnackBar(content: Text('${student.name}: حُذف حضوره في هذه الحصة')),
       );
@@ -218,6 +223,7 @@ class GroupDetailsScreen extends ConsumerWidget {
             studentId: student.studentId,
             sessionId: session.id,
           );
+          _refreshGrid(ref);
           messenger.showSnackBar(
             SnackBar(content: Text('${student.name}: أُلغي دفع هذه الحصة')),
           );
@@ -227,6 +233,7 @@ class GroupDetailsScreen extends ConsumerWidget {
           studentId: student.studentId,
           sessionId: session.id,
         );
+        _refreshGrid(ref);
         if (context.mounted) {
           announcePayments(
             context,
@@ -256,6 +263,7 @@ class GroupDetailsScreen extends ConsumerWidget {
             status: status,
             canExcuse: true,
           );
+      _refreshGrid(ref);
       messenger.showSnackBar(
         SnackBar(content: Text('${student.name}: ${status.label}')),
       );
@@ -614,8 +622,8 @@ class GroupDetailsScreen extends ConsumerWidget {
   }
 }
 
-/// مال الفوج في الدورة المعروضة: ما دفعه التلاميذ، وحق الأستاذ، وحق المدير (الأول ناقص الثاني).
-/// يتحدث مع كل دفعة أو حضور (الشبكة تُعاد بنائها فيُعاد الحساب).
+/// مال الفوج في الدورة المعروضة: ما دفعه التلاميذ، وحق الأستاذ، وحق المدرسة (الأول ناقص الثاني)،
+/// ثم حق كل منهما عن كل تلميذ. يتحدث مع كل دفعة أو حضور (الشبكة تُعاد بنائها فيُعاد الحساب).
 class GroupMoneyCard extends ConsumerStatefulWidget {
   const GroupMoneyCard({required this.grid, super.key});
 
@@ -626,11 +634,15 @@ class GroupMoneyCard extends ConsumerStatefulWidget {
 }
 
 class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
-  late Future<GroupMoney> _money = _load();
+  late Future<(GroupMoney, GroupSheetData)> _money = _load();
 
-  Future<GroupMoney> _load() => ref
-      .read(payoutServiceProvider)
-      .groupMoney(widget.grid.group.id, widget.grid.cycleNumber);
+  Future<(GroupMoney, GroupSheetData)> _load() async {
+    final money = await ref
+        .read(payoutServiceProvider)
+        .groupMoney(widget.grid.group.id, widget.grid.cycleNumber);
+    final sheet = await collectGroupSheet(ref, widget.grid);
+    return (money, sheet);
+  }
 
   @override
   void didUpdateWidget(GroupMoneyCard oldWidget) {
@@ -642,11 +654,12 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
-    return FutureBuilder<GroupMoney>(
+    return FutureBuilder<(GroupMoney, GroupSheetData)>(
       future: _money,
       builder: (context, snapshot) {
-        final money = snapshot.data;
-        if (money == null) return const SizedBox.shrink();
+        final loaded = snapshot.data;
+        if (loaded == null) return const SizedBox.shrink();
+        final (money, sheet) = loaded;
         Widget cell(String label, int amount, Color color) => Expanded(
           child: Column(
             children: [
@@ -676,7 +689,7 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                     cell('دفع التلاميذ', money.paid, p.text),
                     cell('حق الأستاذ', money.teacher, p.status.info),
                     cell(
-                      'حق المدير',
+                      'حق المدرسة',
                       money.admin,
                       money.admin < 0 ? p.status.danger : p.status.success,
                     ),
@@ -690,6 +703,39 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 ],
+                if (sheet.rows.isNotEmpty)
+                  // مطويّة كي لا تدفع الشبكة إلى أسفل الشاشة في فوج كثير التلاميذ.
+                  Theme(
+                    data: Theme.of(context)
+                        .copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      key: const ValueKey('group-money-details'),
+                      tilePadding: EdgeInsets.zero,
+                      childrenPadding: EdgeInsets.zero,
+                      title: Text(
+                        'حق الأستاذ وحق المدرسة عن كل تلميذ',
+                        style: text.titleSmall,
+                      ),
+                      children: [
+                        Column(
+                          key: const ValueKey('group-money-per-student'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final row in sheet.rows)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: Text(
+                                  '${row.name}: للأستاذ ${Money.format(row.teacherAmount)}'
+                                  ' · للمدرسة ${Money.format(row.adminAmount)}'
+                                  ' (دفع ${Money.format(row.paid)})',
+                                  style: text.bodySmall,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

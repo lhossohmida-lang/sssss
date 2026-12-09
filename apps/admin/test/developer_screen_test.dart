@@ -19,6 +19,7 @@ class _Directory {
   String? until = '2026-11-30T10:00:00Z';
   bool recoveryPending = true;
   bool followed = false;
+  int trialDays = 3;
   final devices = <String>[];
 
   Map<String, Object?> school() => {
@@ -74,6 +75,7 @@ class _Directory {
               'started_at': '2026-12-06T08:00:00Z',
               'contact_at': '2026-12-06T08:01:00Z',
               'followed': followed,
+              'trial_days': trialDays,
             },
             {
               'device': 'd' * 64,
@@ -86,6 +88,9 @@ class _Directory {
           ],
           'anonymous_trials': 4,
         });
+      case 'dev_set_trial_days':
+        if (body['p_device'] == 'c' * 64) trialDays = body['p_days']! as int;
+        return _json({'ok': true});
       case 'dev_follow_trial':
         if (body['p_device'] == 'c' * 64) {
           followed = body['p_followed']! as bool;
@@ -307,6 +312,28 @@ void main() {
     });
     expect(directory.followed, isTrue);
     expect(find.text('لم تُتابَع: 1'), findsOneWidget);
+  });
+
+  testWidgets('التجارب: مدة تجربة كل شخص تُغيَّر على حدة', (tester) async {
+    final (directory, _, _) = await _open(tester, saved: 'developer-secret');
+    await tester.tap(find.text('التجارب (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('مدة التجربة: 3 يوماً'), findsNWidgets(2));
+    await tester.tap(find.byKey(ValueKey('trial-days-${'c' * 64}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, '14'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_set_trial_days'], {
+      'p_key': 'developer-secret',
+      'p_device': 'c' * 64,
+      'p_days': 14,
+    });
+    // الشخص نفسه صارت مدته 14 ويظهر انتهاؤها الجديد، والآخر لم يتغيّر.
+    expect(find.text('مدة التجربة: 14 يوماً'), findsOneWidget);
+    expect(find.text('مدة التجربة: 3 يوماً'), findsOneWidget);
+    expect(find.text('جارية حتى 2026/12/20'), findsOneWidget);
   });
 
   testWidgets('كلمة سر محفوظة لم تعد صحيحة تُنسى', (tester) async {
