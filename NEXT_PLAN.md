@@ -753,5 +753,16 @@
 
 - الحالة: بدأ التنفيذ بعد اعتماد الافتراضات (2026-12-10). كل مرحلة تُسجَّل هنا عند اكتمالها بـ commit.
 
+### ما اكتمل (مدفوع على الفرع `ccr-c8bf7c2f-275xsh`)
+- **البند 3** (إزالة الماسح من الرئيسية): `343a4ec`.
+- **البند 1** (تأكيد دفع الأستاذ من بطاقة مال الفوج + وصل) و**البند 2** (PDF أوراق الحضور إلى Drive: `DriveSheetsUploader`، `collectGroupSheetData` في core، PDF حتمي البايتات): `95a6c87`.
+- **المرحلة 4أ**: `2a83c0c` — مفاتيح الإعدادات، `FeatureFlags`/`featureFlagsProvider`، `PermissionModule.classes`، `AppTab/AppPage.feature/onlyWhenOff`، تبويب «الأقسام» (شاشة مؤقتة فارغة)، بطاقة «أنواع الدراسة» في الإعدادات، `SchoolKindGate` (سؤال أول مرة)، إعادة تسمية «أفواج الدعم» في الإدارة. اختبارات admin كاملة (498) وcore وui خضراء.
+  - ملاحظة تنفيذ: اختبارات تبني `SchoolApp` مباشرة بلا `bootApp` يجب أن تُمرِّر `schoolKindPromptEnabledProvider.overrideWithValue(false)` (وإلا ظهر الحوار)، وفي `shell_test` وضع محلي مرّرنا `featureFlagsProvider.overrideWithValue(FeatureFlags.all)` (وإلا علق `pumpAndSettle`).
+
+### ما لم يبدأ / غير مربوط
+- ملف `packages/core/lib/src/data/local/tables/class_tables.dart` (الجداول العشرة) **مكتوب لكنه غير مربوط** بـ`app_database.dart` (لا `tables:` ولا `schemaVersion 14` ولا `build_runner` ولا `sync_profile`). غير مُصدَّر ولا مستعمل.
+- `supabase/drafts/0021_rls_part.sql`: مسوّدة قسم الصلاحيات/الزنادات لـ`0021` (دوال `teaches_class`…، قواعد الجداول، حارس حصص الأقسام، حد 25 ملاحظة/يوم، إشعار الوليّ). لم تُدمج بعد في `supabase/migrations/0021_*.sql`؛ يُولَّد قسم `create table` من `0001_schema.sql` بعد `UPDATE_SCHEMA=1`.
+- **المراحل 4ب → 4ك** كلها (انظر §4.17). لم يصدر `preview-36` ولم يُشغَّل `supabase-deploy`.
+
 
 _(اكتب هنا كل ما خالفتَ فيه الخطة ولماذا.)_
