@@ -87,6 +87,7 @@ Future<AppRuntime> bootWithSms(
       overrides: [
         runtimeProvider.overrideWithValue(runtime),
         sessionCloserEnabledProvider.overrideWithValue(false),
+        schoolKindPromptEnabledProvider.overrideWithValue(false),
         smsPlatformProvider.overrideWithValue(platform),
         // 10:00 في وقت ثابت: خارج ساعات الهدوء (21:00–07:00) أياً كان وقت تشغيل الاختبار.
         smsClockProvider.overrideWithValue(() => DateTime(2026, 11, 17, 10)),

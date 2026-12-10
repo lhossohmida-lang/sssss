@@ -212,6 +212,17 @@ final StreamProvider<SchoolSettings> schoolSettingsProvider =
       (ref) => ref.watch(settingsServiceProvider).watch(),
     );
 
+/// أي ميزات المدرسة مفعّلة (أفواج الدعم، أقسام المدرسة الخاصة). أثناء التحميل: الكل، كي لا تومض التبويبات.
+final Provider<FeatureFlags> featureFlagsProvider = Provider<FeatureFlags>(
+  (ref) =>
+      ref.watch(schoolSettingsProvider).value?.features ?? FeatureFlags.all,
+);
+
+/// هل يُسأل المدير عن نوع مدرسته عند أول دخول؟ تعطّله الاختبارات الافتراضية حتى لا يعترض شاشاتها.
+final Provider<bool> schoolKindPromptEnabledProvider = Provider<bool>(
+  (ref) => true,
+);
+
 /// المستويات الدراسية الحية مرتبة.
 final StreamProvider<List<LevelRow>> levelsProvider =
     StreamProvider<List<LevelRow>>(

@@ -133,20 +133,25 @@ void main() {
   group('تبويبات الإدارة وقائمة المزيد', () {
     test('تبويب بشرط يختفي عن عامل بلا صلاحيات ويظهر بها', () {
       for (final tab in adminTabs) {
+        // «الأقسام» لا تظهر في الشريط إلا حين تُعطَّل الأفواج.
+        final flags = tab.onlyWhenOff == null
+            ? FeatureFlags.all
+            : const FeatureFlags(supportGroups: false, privateClasses: true);
         final module = tab.requires;
         if (module == null) {
-          expect(tab.visibleTo(nobody), isTrue, reason: tab.path);
+          expect(tab.visibleTo(nobody, flags: flags), isTrue, reason: tab.path);
           continue;
         }
-        expect(tab.visibleTo(nobody), isFalse, reason: tab.path);
+        expect(tab.visibleTo(nobody, flags: flags), isFalse, reason: tab.path);
         expect(
           tab.visibleTo(
             worker(WorkerPermissions.none.withModule(module, allowed: true)),
+            flags: flags,
           ),
           isTrue,
           reason: tab.path,
         );
-        expect(tab.visibleTo(owner), isTrue, reason: tab.path);
+        expect(tab.visibleTo(owner, flags: flags), isTrue, reason: tab.path);
       }
     });
 
@@ -269,7 +274,7 @@ void main() {
       );
       await loginWith(tester, empty.email, empty.password);
       expect(find.text('التلاميذ'), findsNothing);
-      expect(find.text('الأفواج'), findsNothing);
+      expect(find.text('أفواج الدعم'), findsNothing);
       expect(find.text('المدفوعات'), findsNothing);
       await tester.tap(find.text('المزيد').last);
       await tester.pumpAndSettle();
@@ -298,9 +303,13 @@ void main() {
       // بترتيب ظهورها: مجموعة بعد مجموعة، لأن التمرير إلى الأسفل فقط.
       final inPageOrder = [
         for (final section in MoreSection.values)
-          ...moreEntries.where((entry) => entry.section == section),
+          ...moreEntries.where(
+            // «الأقسام» لا تظهر والميزة معطَّلة (الافتراضي في مدرسة قائمة).
+            (entry) =>
+                entry.section == section &&
+                entry.feature != SchoolFeature.privateClasses,
+          ),
       ];
-      expect(inPageOrder, hasLength(moreEntries.length));
       for (final entry in inPageOrder) {
         final finder = find.text(entry.label);
         if (finder.evaluate().isEmpty) {

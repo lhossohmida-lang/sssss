@@ -14,6 +14,7 @@ class AppPage {
     this.requiredPermissions = const {},
     this.anyPermissions,
     this.ownerOnly = false,
+    this.feature,
   });
 
   /// مسار الصفحة، ويقبل معاملات مثل `/students/:id`.
@@ -50,7 +51,14 @@ class AppPage {
     return true;
   }
 
-  bool visibleTo(AccessPolicy policy) {
+  /// الميزة التي تتبعها الصفحة؛ تُمنع، حتى برابط مباشر، إن عُطِّلت من الإعدادات.
+  final SchoolFeature? feature;
+
+  bool visibleTo(
+    AccessPolicy policy, {
+    FeatureFlags flags = FeatureFlags.all,
+  }) {
+    if (!flags.has(feature)) return false;
     if (ownerOnly && policy.role != UserRole.owner) return false;
     if (!requiredPermissions.entries.every(
       (entry) => policy.can(entry.key, entry.value),

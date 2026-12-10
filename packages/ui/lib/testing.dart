@@ -52,6 +52,7 @@ Future<AppRuntime> bootApp(
   List<Override> overrides = const [],
   bool sessionCloser = false,
   bool tutorialWelcome = false,
+  bool schoolKindPrompt = false,
   SchoolResetGateway? schoolReset,
 }) async {
   final runtime = (await tester.runAsync(
@@ -74,6 +75,7 @@ Future<AppRuntime> bootApp(
         runtimeProvider.overrideWithValue(runtime),
         sessionCloserEnabledProvider.overrideWithValue(sessionCloser),
         tutorialWelcomeEnabledProvider.overrideWithValue(tutorialWelcome),
+        schoolKindPromptEnabledProvider.overrideWithValue(schoolKindPrompt),
         if (photoSource != null)
           photoSourceProvider.overrideWithValue(photoSource),
         if (pdfPresenter != null)

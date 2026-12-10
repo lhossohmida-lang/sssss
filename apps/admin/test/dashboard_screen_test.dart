@@ -162,7 +162,7 @@ void main() {
     expect(find.text('مدرسة النجاح', findRichText: true), findsNothing);
     expect(find.textContaining('مدرسة النجاح'), findsOneWidget);
     expect(find.text('2'), findsWidgets);
-    expect(find.text('1 فوج نشط'), findsOneWidget);
+    expect(find.text('1 فوج دعم نشط'), findsOneWidget);
     // 500 دج استُلمت اليوم، وما بقي 3500 على تلميذين.
     expect(find.text(Money.format(500)), findsWidgets);
     expect(find.text(Money.format(3500)), findsOneWidget);

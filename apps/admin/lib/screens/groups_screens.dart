@@ -202,7 +202,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           crumb(
-            'الأفواج',
+            'أفواج الدعم',
             () => setState(() {
               _subject = null;
               _level = null;

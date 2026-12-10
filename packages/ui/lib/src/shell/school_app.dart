@@ -26,6 +26,9 @@ import 'pwa_install.dart';
 
 /// ينبّه الموجِّه عند تغيّر الجلسة ليعيد حساب إعادة التوجيه.
 class _AuthRefresh extends ChangeNotifier {
+  /// يوقظ الموجِّه بعد تغيّر الميزات المفعّلة (يُعيد تقييم التوجيه الحالي).
+  void ping() => notifyListeners();
+
   _AuthRefresh(AuthService auth) {
     _subscription = auth.changes.listen((_) => notifyListeners());
   }
@@ -61,10 +64,12 @@ GoRouter buildAppRouter({
   required List<AppTab> tabs,
   required Listenable refresh,
   List<AppPage> pages = const [],
+  FeatureFlags Function()? flags,
 }) {
+  FeatureFlags currentFlags() => flags?.call() ?? FeatureFlags.all;
   final auth = runtime.auth;
   assert(tabs.isNotEmpty, 'تطبيق بلا تبويبات');
-  assert(tabs.length <= 5, 'الشريط السفلي يتسع لخمسة تبويبات');
+  assert(tabs.length <= 6, 'الشريط السفلي يتسع لخمسة تبويبات ظاهرة معاً');
 
   AppTab? tabAt(String location) {
     for (final tab in tabs) {
@@ -77,7 +82,7 @@ GoRouter buildAppRouter({
 
   String firstTabFor(AuthSession session) {
     final tab = tabs.firstWhere(
-      (t) => t.visibleTo(session.policy),
+      (t) => t.visibleTo(session.policy, flags: currentFlags()),
       orElse: () => tabs.first,
     );
     return tab.path;
@@ -101,11 +106,13 @@ GoRouter buildAppRouter({
       return firstTabFor(session);
     }
     final tab = tabAt(location);
-    if (tab != null && !tab.visibleTo(session.policy)) {
+    if (tab != null &&
+        !tab.visibleTo(session.policy, flags: currentFlags())) {
       return firstTabFor(session);
     }
     for (final page in pages) {
-      if (page.matches(location) && !page.visibleTo(session.policy)) {
+      if (page.matches(location) &&
+          !page.visibleTo(session.policy, flags: currentFlags())) {
         return firstTabFor(session);
       }
     }
@@ -185,10 +192,11 @@ class ShellPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     if (session == null) return const SizedBox.shrink();
+    final flags = ref.watch(featureFlagsProvider);
 
     final visible = [
       for (var i = 0; i < tabs.length; i++)
-        if (tabs[i].visibleTo(session.policy)) i,
+        if (tabs[i].visibleTo(session.policy, flags: flags)) i,
     ];
     final current = visible.indexOf(shell.currentIndex);
     final tab = tabs[shell.currentIndex];
@@ -332,6 +340,7 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
     tabs: widget.tabs,
     refresh: _refresh,
     pages: widget.pages,
+    flags: () => ref.read(featureFlagsProvider),
   );
 
   @override
@@ -344,6 +353,7 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
   @override
   Widget build(BuildContext context) {
     // مهام الخلفية (التغييب التلقائي) تعيش ما دام التطبيق مفتوحاً.
+    ref.listen<FeatureFlags>(featureFlagsProvider, (_, _) => _refresh.ping());
     ref.watch(sessionCloserProvider);
     ref.watch(attendanceWorkbookSyncProvider);
     ref.read(pushNavigationHandlerProvider).value = _router.go;

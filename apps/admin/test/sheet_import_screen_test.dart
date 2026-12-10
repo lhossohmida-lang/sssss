@@ -146,7 +146,7 @@ void main() {
         startDate: first,
       );
     });
-    await tester.tap(find.text('الأفواج').last);
+    await tester.tap(find.text('أفواج الدعم').last);
     await tester.pumpAndSettle();
     await tapGroup(tester);
 

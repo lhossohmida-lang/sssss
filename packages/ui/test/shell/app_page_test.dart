@@ -149,4 +149,46 @@ void main() {
       expect(tab(requires: PermissionModule.students).visibleTo(owner), isTrue);
     });
   });
+
+  group('ميزات المدرسة', () {
+    const owner = AccessPolicy(role: UserRole.owner);
+    const noGroups = FeatureFlags(supportGroups: false, privateClasses: true);
+    const noClasses = FeatureFlags(supportGroups: true, privateClasses: false);
+    const both = FeatureFlags.all;
+
+    AppTab tab({SchoolFeature? feature, SchoolFeature? onlyWhenOff}) => AppTab(
+      path: '/t',
+      destination: const ClayDestination(label: 'ت', icon: ClayIcons.home),
+      builder: (_) => const SizedBox(),
+      feature: feature,
+      onlyWhenOff: onlyWhenOff,
+    );
+
+    test('تبويب يتبع ميزة: يختفي إن عُطِّلت', () {
+      final t = tab(feature: SchoolFeature.supportGroups);
+      expect(t.visibleTo(owner, flags: both), isTrue);
+      expect(t.visibleTo(owner, flags: noGroups), isFalse);
+      expect(t.visibleTo(owner), isTrue, reason: 'الافتراضي كل الميزات');
+    });
+
+    test('«الأقسام» تحل محل الأفواج فقط حين تُعطَّل الأفواج', () {
+      final classes = tab(
+        feature: SchoolFeature.privateClasses,
+        onlyWhenOff: SchoolFeature.supportGroups,
+      );
+      expect(classes.visibleTo(owner, flags: noGroups), isTrue);
+      expect(classes.visibleTo(owner, flags: both), isFalse);
+      expect(classes.visibleTo(owner, flags: noClasses), isFalse);
+    });
+
+    test('صفحة تتبع ميزة تُمنع إن عُطِّلت', () {
+      final p = AppPage(
+        path: '/groups',
+        feature: SchoolFeature.supportGroups,
+        builder: (_, _) => const SizedBox(),
+      );
+      expect(p.visibleTo(owner, flags: noClasses), isTrue);
+      expect(p.visibleTo(owner, flags: noGroups), isFalse);
+    });
+  });
 }

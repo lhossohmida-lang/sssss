@@ -138,6 +138,7 @@ void main() {
         'attendance': ['add', 'edit', 'view'],
         'audit': ['view'],
         'chat': ['delete', 'edit', 'view'],
+        'classes': ['add', 'delete', 'edit', 'view'],
         'groups': ['add', 'edit', 'view'],
         'payments': ['add', 'delete', 'edit', 'view'],
         'receive_money': ['use'],

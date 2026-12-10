@@ -11,6 +11,8 @@ class AppTab {
     required this.builder,
     this.requires,
     this.roles,
+    this.feature,
+    this.onlyWhenOff,
   });
 
   /// مسار التبويب، مثل `/students`.
@@ -25,10 +27,23 @@ class AppTab {
   /// الأدوار المسموح لها؛ `null` لكل الأدوار التي تدخل التطبيق.
   final Set<UserRole>? roles;
 
-  /// هل يظهر التبويب لهذا المستخدم؟
-  bool visibleTo(AccessPolicy policy) {
+  /// الميزة التي يتبعها التبويب؛ يختفي إن عُطِّلت من الإعدادات.
+  final SchoolFeature? feature;
+
+  /// يظهر التبويب **فقط** حين تكون هذه الميزة معطَّلة (حدّ الشريط السفلي خمس وجهات: تبويب «الأقسام» يحل محل
+  /// «أفواج الدعم» إذا لم تكن الأفواج مفعّلة، وإلا دخل المستخدم الأقسام من «المزيد»).
+  final SchoolFeature? onlyWhenOff;
+
+  /// هل يظهر التبويب لهذا المستخدم؟ [flags] الميزات المفعّلة (الافتراضي كلها).
+  bool visibleTo(
+    AccessPolicy policy, {
+    FeatureFlags flags = FeatureFlags.all,
+  }) {
     final allowed = roles;
     if (allowed != null && !allowed.contains(policy.role)) return false;
+    if (!flags.has(feature)) return false;
+    final off = onlyWhenOff;
+    if (off != null && flags.has(off)) return false;
     final module = requires;
     return module == null || policy.canAnyOf(module);
   }

@@ -37,10 +37,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _threshold = TextEditingController();
   final _workerHalf = TextEditingController();
   final _workerFull = TextEditingController();
+  final _classGrace = TextEditingController();
 
   SchoolSettings? _loaded;
   File? _logo;
   FeePeriod _period = FeePeriod.year;
+  bool _supportGroups = true;
+  bool _privateClasses = false;
   List<Semester> _semesters = const [];
   Map<String, String> _errors = const {};
   bool _saving = false;
@@ -63,6 +66,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _threshold.text = '${settings.duesSessionThreshold}';
         _workerHalf.text = '${settings.workerHalfDayMinutes}';
         _workerFull.text = '${settings.workerFullDayMinutes}';
+        _classGrace.text = '${settings.classFeeGraceDays}';
+        _supportGroups = settings.supportGroupsEnabled;
+        _privateClasses = settings.privateClassesEnabled;
         _period = settings.registrationFeePeriod;
         _semesters = settings.semesters;
       });
@@ -102,6 +108,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _threshold,
       _workerHalf,
       _workerFull,
+      _classGrace,
     ]) {
       c.dispose();
     }
@@ -136,11 +143,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final threshold = number(_threshold, SettingKeys.duesSessionThreshold);
     final workerHalf = number(_workerHalf, SettingKeys.workerHalfDayMinutes);
     final workerFull = number(_workerFull, SettingKeys.workerFullDayMinutes);
+    final classGrace = number(_classGrace, SettingKeys.classFeeGraceDays);
     if (errors.isNotEmpty) {
       setState(() => _errors = errors);
       return null;
     }
-    return SchoolSettings(
+    // ما لا تعرضه هذه الشاشة (مثل «سُئل عن نوع المدرسة») يبقى كما هو.
+    return (_loaded ?? const SchoolSettings()).copyWith(
       schoolName: _name.text,
       schoolAddress: _address.text,
       schoolPhone: _phone.text,
@@ -152,6 +161,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       duesSessionThreshold: threshold!,
       workerHalfDayMinutes: workerHalf!,
       workerFullDayMinutes: workerFull!,
+      supportGroupsEnabled: _supportGroups,
+      privateClassesEnabled: _privateClasses,
+      classFeeGraceDays: classGrace!,
     );
   }
 
@@ -172,6 +184,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// يبدّل ميزة؛ الإطفاء يطلب تأكيداً لأن تبويباتها تختفي (والبيانات تبقى).
+  Future<void> _toggleFeature({
+    required bool value,
+    required String name,
+    required void Function(bool) apply,
+  }) async {
+    if (!value) {
+      final ok = await showClayConfirm(
+        context,
+        title: 'إطفاء $name',
+        message:
+            'ستختفي «$name» من التطبيق ولا تُحذف بياناتها، ويمكن إعادة '
+            'تفعيلها من هنا في أي وقت. (يسري الإطفاء بعد زر «حفظ».)',
+        confirmLabel: 'إطفاء',
+        danger: true,
+      );
+      if (!ok) return;
+    }
+    if (mounted) setState(() => apply(value));
   }
 
   Future<void> _editSemester(int? index) async {
@@ -400,6 +433,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         kind: ClayButtonKind.secondary,
                         onPressed: canEdit ? () => _editSemester(null) : null,
                       ),
+                    ]),
+                    section('أنواع الدراسة في المدرسة', [
+                      Text(
+                        'فعّل ما تعمل به مدرستك. الإطفاء لا يحذف أي بيانات.',
+                        style: text.bodySmall!.copyWith(color: p.textMuted),
+                      ),
+                      SwitchListTile(
+                        key: const ValueKey('feature-support-groups'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('أفواج الدعم'),
+                        subtitle: const Text('دروس دعم شهرية بأفواج وحصص'),
+                        value: _supportGroups,
+                        onChanged: canEdit
+                            ? (v) => _toggleFeature(
+                                value: v,
+                                name: 'أفواج الدعم',
+                                apply: (on) => _supportGroups = on,
+                              )
+                            : null,
+                      ),
+                      SwitchListTile(
+                        key: const ValueKey('feature-private-classes'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('أقسام المدرسة الخاصة'),
+                        subtitle: const Text(
+                          'سنوات وأقسام ببرنامج يومي (الجمعة والسبت عطلة)',
+                        ),
+                        value: _privateClasses,
+                        onChanged: canEdit
+                            ? (v) => _toggleFeature(
+                                value: v,
+                                name: 'أقسام المدرسة الخاصة',
+                                apply: (on) => _privateClasses = on,
+                              )
+                            : null,
+                      ),
+                      if (_errors[SettingKeys.featureSupportGroups] != null)
+                        Text(
+                          _errors[SettingKeys.featureSupportGroups]!,
+                          style: text.bodySmall!.copyWith(
+                            color: p.status.danger,
+                          ),
+                        ),
+                      if (_privateClasses) ...[
+                        gap(),
+                        ClayTextField(
+                          controller: _classGrace,
+                          label: 'مهلة التأخر عن رسوم الأقسام (أيام)',
+                          enabled: canEdit,
+                          keyboardType: TextInputType.number,
+                          textDirection: TextDirection.ltr,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          helper: 'يُعدّ التلميذ متأخراً إن بقي عليه شيء بعد هذه الأيام من بداية الفترة',
+                          error: _errors[SettingKeys.classFeeGraceDays],
+                        ),
+                      ],
                     ]),
                     section('المستويات الدراسية', [
                       Text(

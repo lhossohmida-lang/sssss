@@ -471,7 +471,10 @@ void main() {
       expect(runtime.isLocalMode, isTrue);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [runtimeProvider.overrideWithValue(runtime)],
+          overrides: [
+            runtimeProvider.overrideWithValue(runtime),
+            featureFlagsProvider.overrideWithValue(FeatureFlags.all),
+          ],
           child: SchoolApp(tabs: tabs),
         ),
       );

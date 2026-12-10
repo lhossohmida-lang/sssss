@@ -8,6 +8,7 @@ import 'screens/attendance_screens.dart';
 import 'screens/audit_log_screen.dart';
 import 'screens/bulk_people_screen.dart';
 import 'screens/catalog_screens.dart';
+import 'screens/classes/classes_screen.dart';
 import 'screens/contacts_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/drive_screen.dart';
@@ -59,11 +60,24 @@ final List<AppTab> adminTabs = [
   AppTab(
     path: '/groups',
     destination: const ClayDestination(
-      label: 'الأفواج',
+      label: 'أفواج الدعم',
       icon: ClayIcons.groups,
     ),
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     builder: (_) => const GroupsScreen(),
+  ),
+  // يحل محل «أفواج الدعم» في الشريط السفلي حين تكون الأفواج معطّلة؛ وإلا يُدخل إليه من «المزيد» (حدّ 5 وجهات).
+  AppTab(
+    path: '/classes',
+    destination: const ClayDestination(
+      label: 'الأقسام',
+      icon: ClayIcons.students,
+    ),
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+    onlyWhenOff: SchoolFeature.supportGroups,
+    builder: (_) => const ClassesScreen(),
   ),
   AppTab(
     path: '/payments',
@@ -103,6 +117,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/activities',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.groups,
     builder: (context, state) => const ActivitiesScreen(),
   ),
@@ -299,19 +314,28 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/waiting',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.waiting,
     builder: (context, state) => const WaitingListsScreen(),
   ),
   AppPage(
     path: '/waiting/:id',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.waiting,
     builder: (context, state) =>
         WaitingDetailsScreen(listId: state.pathParameters['id']!),
   ),
   AppPage(
     path: '/schedule',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.groups,
     builder: (context, state) => const ScheduleScreen(),
+  ),
+  AppPage(
+    path: '/classes',
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) => const ClassesScreen(),
   ),
   AppPage(
     path: '/attendance',
@@ -326,6 +350,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/groups/new',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.groups,
     action: PermissionAction.add,
     builder: (context, state) => GroupFormScreen(
@@ -354,6 +379,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/groups/:id/edit',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.groups,
     action: PermissionAction.edit,
     builder: (context, state) =>
@@ -361,12 +387,14 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/groups/review',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.groups,
     action: PermissionAction.add,
     builder: (context, state) => const ReviewSessionFormScreen(),
   ),
   AppPage(
     path: '/groups/:id/start',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.groups,
     action: PermissionAction.edit,
     builder: (context, state) =>
@@ -375,6 +403,7 @@ final List<AppPage> adminPages = [
   // بعد `/groups/new` حتى لا يُقرأ «new» معرّفاً لمجموعة.
   AppPage(
     path: '/groups/:id',
+    feature: SchoolFeature.supportGroups,
     requires: PermissionModule.groups,
     builder: (context, state) => GroupDetailsScreen(
       groupId: state.pathParameters['id']!,

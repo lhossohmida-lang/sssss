@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'school_kind_dialog.dart';
+
 
 /// بطاقة رقم في لوحة التحكم.
 class _Kpi {
@@ -40,8 +42,16 @@ class _Quick {
 /// لوحة التحكم: أرقام اليوم (حصص وحضور ومقبوضات ومستحقات وخلاص وانتظار)
 /// وإجراءات سريعة ورسم مقبوضات الأسبوع. لا يظهر لكل مستخدم إلا ما يملك
 /// صلاحية عرضه؛ والعامل بلا صلاحيات يرى رسالة بدل الأرقام.
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const SchoolKindGate(child: _DashboardBody());
+}
+
+class _DashboardBody extends ConsumerWidget {
+  const _DashboardBody();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,6 +93,7 @@ class DashboardScreen extends ConsumerWidget {
       ),
     );
 
+    final flags = ref.watch(featureFlagsProvider);
     final quick = <_Quick>[
       if (use(PermissionModule.students, PermissionAction.add))
         const _Quick(
@@ -96,7 +107,13 @@ class DashboardScreen extends ConsumerWidget {
           label: 'تسجيل دفعة',
           path: '/payments/new',
         ),
-      if (can(PermissionModule.attendance))
+      if (flags.privateClasses && can(PermissionModule.classes))
+        const _Quick(
+          icon: ClayIcons.students,
+          label: 'الأقسام',
+          path: '/classes',
+        ),
+      if (flags.supportGroups && can(PermissionModule.attendance))
         const _Quick(
           icon: ClayIcons.attendance,
           label: 'الحضور',
@@ -118,7 +135,7 @@ class DashboardScreen extends ConsumerWidget {
 
     Widget body(DashboardStats s) {
       final kpis = <_Kpi>[
-        if (can(PermissionModule.attendance))
+        if (flags.supportGroups && can(PermissionModule.attendance))
           _Kpi(
             icon: ClayIcons.attendance,
             label: 'حصص اليوم',
@@ -131,7 +148,7 @@ class DashboardScreen extends ConsumerWidget {
             icon: ClayIcons.students,
             label: 'التلاميذ',
             value: '${s.students}',
-            sub: '${s.activeGroups} فوج نشط',
+            sub: flags.supportGroups ? '${s.activeGroups} فوج دعم نشط' : null,
             path: '/students',
             isTab: true,
           ),
@@ -180,7 +197,7 @@ class DashboardScreen extends ConsumerWidget {
             path: '/payouts',
             tone: s.payoutsUnpaid > 0 ? ClayTone.warning : ClayTone.neutral,
           ),
-        if (can(PermissionModule.waiting))
+        if (flags.supportGroups && can(PermissionModule.waiting))
           _Kpi(
             icon: ClayIcons.waiting,
             label: 'انتظار بلغ حدّه',
@@ -189,7 +206,9 @@ class DashboardScreen extends ConsumerWidget {
             path: '/waiting',
             tone: s.waitingReady > 0 ? ClayTone.info : ClayTone.neutral,
           ),
-        if (can(PermissionModule.groups) && s.waitingGroups > 0)
+        if (flags.supportGroups &&
+            can(PermissionModule.groups) &&
+            s.waitingGroups > 0)
           _Kpi(
             icon: ClayIcons.groups,
             label: 'أفواج منتظِرة',

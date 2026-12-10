@@ -28,6 +28,7 @@ class MoreEntry {
     this.requiredPermissions = const {},
     this.anyPermissions,
     this.ownerOnly = false,
+    this.feature,
   });
 
   final String label;
@@ -53,6 +54,9 @@ class MoreEntry {
 
   /// الأقسام السحابية الحساسة لصاحب المدرسة وحده.
   final bool ownerOnly;
+
+  /// الميزة التي يتبعها القسم؛ يختفي إن عُطِّلت.
+  final SchoolFeature? feature;
 }
 
 /// أقسام «المزيد» مجمّعة؛ كل مهمة لاحقة تضيف قسمها مع صفحته في `adminPages`.
@@ -65,11 +69,20 @@ const List<MoreEntry> moreEntries = [
     requires: PermissionModule.attendance,
   ),
   MoreEntry(
+    label: 'الأقسام',
+    icon: ClayIcons.students,
+    path: '/classes',
+    section: MoreSection.teaching,
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+  ),
+  MoreEntry(
     label: 'الجدول الأسبوعي',
     icon: ClayIcons.schedule,
     path: '/schedule',
     section: MoreSection.teaching,
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
   ),
   MoreEntry(
     label: 'قوائم الانتظار',
@@ -77,6 +90,7 @@ const List<MoreEntry> moreEntries = [
     path: '/waiting',
     section: MoreSection.teaching,
     requires: PermissionModule.waiting,
+    feature: SchoolFeature.supportGroups,
   ),
   MoreEntry(
     label: 'الماسح',
@@ -174,6 +188,7 @@ const List<MoreEntry> moreEntries = [
     path: '/activities',
     section: MoreSection.team,
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
   ),
   MoreEntry(
     label: 'طلبات الأساتذة',
@@ -355,6 +370,7 @@ class MorePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     final pendingRequests = ref.watch(pendingRequestsCountProvider).value ?? 0;
+    final flags = ref.watch(featureFlagsProvider);
     final rows = <_Row>[
       if (session != null) ...[
         _AccountRow(session.displayName, session.role.label),
@@ -366,6 +382,7 @@ class MorePage extends ConsumerWidget {
         for (final entry in moreEntries)
           if (entry.section == section &&
               session != null &&
+              flags.has(entry.feature) &&
               (!entry.ownerOnly || session.role == UserRole.owner) &&
               entry.requiredPermissions.entries.every(
                 (requirement) =>

@@ -221,7 +221,7 @@ class _StatisticsBody extends StatelessWidget {
                 ),
               if (snapshot.scope.groups)
                 _TotalCard(
-                  label: 'الأفواج النشطة',
+                  label: 'أفواج الدعم النشطة',
                   value: '${snapshot.activeGroups}',
                 ),
             ],
