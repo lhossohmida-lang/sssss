@@ -32,6 +32,17 @@ void main() {
     dateText: '2026-11-29 10:00',
   );
 
+  test('بايتات الورقة ثابتة لنفس البيانات (شرط عدم تكرار رفعها إلى Drive)', () async {
+    Future<Uint8List> build(GroupSheetData d, String day) =>
+        GroupSheetPdf.build(d, fontData: cairo(), stableDate: day);
+    final first = await build(data(5), '2026-11-29');
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    final second = await build(data(5), '2026-11-29');
+    expect(second, first);
+    final other = await build(data(5).withDateText('2026-11-30'), '2026-11-30');
+    expect(other, isNot(first));
+  });
+
   test('ورقة الفوج: PDF صالح بمقاس A4 أفقياً', () async {
     final bytes = await GroupSheetPdf.build(data(12), fontData: cairo());
     final text = latin1.decode(bytes, allowInvalid: true);

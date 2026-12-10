@@ -71,6 +71,7 @@ export 'src/domain/group_grid.dart';
 export 'src/domain/group_price.dart';
 export 'src/domain/group_service.dart';
 export 'src/domain/group_setup_service.dart';
+export 'src/domain/group_sheet_collector.dart';
 export 'src/domain/group_sheet_pdf.dart';
 export 'src/domain/guardian_service.dart';
 export 'src/domain/guest_service.dart';

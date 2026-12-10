@@ -13,6 +13,7 @@ import '../data/remote/upload_worker.dart';
 enum DriveUploadKind {
   file('drive_file', 'ملفات'),
   attendanceExcel('attendance_excel', 'Excel/الحضور'),
+  attendanceSheets('attendance_sheet', 'أوراق الحضور'),
   backup('backup', 'النسخ الاحتياطية');
 
   const DriveUploadKind(this.code, this.folder);
@@ -56,6 +57,66 @@ class DriveQueueService {
     final temporary = _temporaryFile();
     await source.copy(temporary.path);
     return _enqueueStaged(temporary, fileName: fileName, kind: kind);
+  }
+
+  /// يضيف [bytes] كملف (مثل PDF مولَّد في الذاكرة). يعيد `false` إن كانت البايتات نفسها بالمسار نفسه
+  /// موجودة في الطابور أو رُفعت من قبل (فلا يُعاد رفع ورقة لم تتغير).
+  Future<bool> enqueueBytes({
+    required Uint8List bytes,
+    required String fileName,
+    required DriveUploadKind kind,
+  }) async {
+    final temporary = _temporaryFile();
+    await temporary.writeAsBytes(bytes, flush: true);
+    final remotePath = '${kind.folder}/${_safeFileName(fileName)}';
+    final added = await _enqueueStaged(
+      temporary,
+      fileName: fileName,
+      kind: kind,
+    );
+    if (added) await _dropOlderVersions(remotePath);
+    return added;
+  }
+
+  /// نسخة جديدة لنفس المسار تحلّ محل ما قبلها: يُحذف ما لم يُرفع منها (فلا يُرفع قديم بعد جديد) وما
+  /// رُفع (فلا تمنع نسخة قديمة إعادة رفع حالة عادت مطابقة لها). الملف الذي يُرفع الآن لا يُمس.
+  Future<void> _dropOlderVersions(String remotePath) async {
+    final rows =
+        await (db.select(db.uploadQueue)
+              ..where(
+                (u) => u.bucket.equals(bucket) & u.remotePath.equals(remotePath),
+              )
+              ..orderBy([
+                (u) => OrderingTerm(
+                  expression: u.createdAt,
+                  mode: OrderingMode.desc,
+                ),
+                (u) => OrderingTerm(expression: u.id, mode: OrderingMode.desc),
+              ]))
+            .get();
+    // الأحدث أولاً: الأول هو الذي أُضيف الآن (أو مثله زمناً).
+    for (final row in rows.skip(1)) {
+      if (row.status == 'uploading') continue;
+      final file = File(row.localPath);
+      if (await file.exists()) await file.delete();
+      await (db.delete(db.uploadQueue)..where((u) => u.id.equals(row.id))).go();
+    }
+  }
+
+  /// يحذف الملفات المحلية لأوراق حضور رُفعت بنجاح، ويبقى صف الطابور لمنع إعادة رفع النسخة نفسها.
+  Future<void> cleanupUploadedSheetFiles() async {
+    final rows =
+        await (db.select(db.uploadQueue)..where(
+              (u) =>
+                  u.bucket.equals(bucket) &
+                  u.kind.equals(DriveUploadKind.attendanceSheets.code) &
+                  u.status.equals(UploadWorker.statusDone),
+            ))
+            .get();
+    for (final row in rows) {
+      final file = File(row.localPath);
+      if (await file.exists()) await file.delete();
+    }
   }
 
   /// يضيف تدفق منتقي الملفات مع كتابة تدريجية إلى القرص، دون تحميل الملف

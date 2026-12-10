@@ -58,6 +58,23 @@ class _FakeDriveController implements DriveController {
   @override
   Future<bool> createBackup() async => false;
 
+  bool sheets = true;
+
+  @override
+  Future<bool> sheetsEnabled() async => sheets;
+
+  @override
+  Future<void> setSheetsEnabled(bool value) async => sheets = value;
+
+  /// آخر طلب «رفع الآن» (`null` إن لم يُطلب).
+  bool? sheetsForced;
+
+  @override
+  Future<int> enqueueAttendanceSheets({bool force = false}) async {
+    sheetsForced = force;
+    return 2;
+  }
+
   @override
   Future<List<DriveFileInfo>> listBackups() async => const [];
 
@@ -83,6 +100,9 @@ Future<void> _pumpScreen(
 
 void main() {
   testWidgets('يتيح وضع الملفات في الطابور قبل تجهيز OAuth', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 2400);
+    addTearDown(tester.view.reset);
     final controller = _FakeDriveController();
     await _pumpScreen(tester, controller);
 
@@ -106,6 +126,24 @@ void main() {
     );
     expect(signIn.onPressed, isNull);
     expect(pickFiles.onPressed, isNotNull);
+  });
+
+  testWidgets('بطاقة أوراق الحضور: مفتاح التفعيل وزر الرفع الآن', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 2400);
+    addTearDown(tester.view.reset);
+    final controller = _FakeDriveController();
+    await _pumpScreen(tester, controller);
+    expect(find.text('أوراق الحضور (PDF)'), findsOneWidget);
+    final switchFinder = find.byKey(const ValueKey('drive-sheets-switch'));
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+    expect(controller.sheets, isFalse);
+    await tester.tap(find.byKey(const ValueKey('drive-sheets-now')));
+    await tester.pumpAndSettle();
+    expect(controller.sheetsForced, isTrue);
+    expect(find.textContaining('جُهّزت 2 ورقة حضور'), findsOneWidget);
   });
 
   group('بريد المالك', () {

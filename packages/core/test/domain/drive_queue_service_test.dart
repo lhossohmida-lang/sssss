@@ -78,6 +78,34 @@ void main() {
     expect(await queue.hasQueuedRemotePath('مسار غير موجود'), isFalse);
   });
 
+  test('أوراق الحضور: بايتات جديدة لنفس المسار تحلّ محل القديمة، ومطابقتها لا تتكرر', () async {
+    Uint8List pdf(int n) => Uint8List.fromList([37, 80, 68, 70, n]);
+    Future<bool> add(Uint8List b) => queue.enqueueBytes(
+      bytes: b,
+      fileName: 'فوج 3 - رياضيات.pdf',
+      kind: DriveUploadKind.attendanceSheets,
+    );
+
+    expect(await add(pdf(1)), isTrue);
+    expect(await add(pdf(1)), isFalse);
+    expect(await add(pdf(2)), isTrue);
+
+    final rows = await env.db.select(env.db.uploadQueue).get();
+    expect(rows, hasLength(1), reason: 'الأحدث وحده يبقى لهذا المسار');
+    expect(rows.single.kind, 'attendance_sheet');
+    expect(rows.single.remotePath, 'أوراق الحضور/فوج 3 - رياضيات.pdf');
+    expect(File(rows.single.localPath).readAsBytesSync(), pdf(2));
+
+    // رُفعت النسخة 2 ثم رجعت الورقة مطابقة للنسخة 1: تُرفع من جديد.
+    await (env.db.update(env.db.uploadQueue)).write(
+      const UploadQueueCompanion(status: Value('done')),
+    );
+    await queue.cleanupUploadedSheetFiles();
+    expect(File(rows.single.localPath).existsSync(), isFalse);
+    expect(await add(pdf(1)), isTrue);
+    expect(await env.db.select(env.db.uploadQueue).get(), hasLength(1));
+  });
+
   test('اسم الملف لا يستطيع الخروج من مجلد Drive المحدد', () async {
     final source = File('${directory.path}/source.bin')..writeAsStringSync('x');
 

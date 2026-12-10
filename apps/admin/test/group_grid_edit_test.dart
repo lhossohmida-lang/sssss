@@ -11,7 +11,7 @@ void main() {
   appTest('المدير يغيّر حضور تلميذ في حصة مضت من الشبكة، ولو كانت مغلقة', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2000);
     final runtime = await openDetails(tester);
     await tester.pumpAndSettle();
     final db = runtime.db;
@@ -55,7 +55,7 @@ void main() {
   });
 
   appTest('عنوان حصة مضت يفتح ورقة حضورها', (tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2000);
     final runtime = await openDetails(tester);
     await tester.pumpAndSettle();
     final first = await runDb(
@@ -72,7 +72,7 @@ void main() {
   });
 
   appTest('دفع حصة من خانة التلميذ في الشبكة', (tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2000);
     final runtime = await openDetails(tester);
     await tester.pumpAndSettle();
     final db = runtime.db;
@@ -95,7 +95,7 @@ void main() {
   });
 
   appTest('خانة الدفع تتلوّن فور الدفع ثم تعود فور إلغائه', (tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2000);
     final runtime = await openDetails(tester);
     await tester.pumpAndSettle();
     final db = runtime.db;
@@ -141,7 +141,7 @@ void main() {
   });
 
   appTest('ورقة الحصة: حذف حضورها كله بعد التأكيد', (tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2000);
     final runtime = await openDetails(tester);
     await tester.pumpAndSettle();
     final db = runtime.db;
@@ -172,7 +172,7 @@ void main() {
   });
 
   appTest('الضغط الثاني على دفع الحصة يلغي دفعها', (tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2000);
     final runtime = await openDetails(tester);
     await tester.pumpAndSettle();
     final db = runtime.db;
@@ -206,7 +206,7 @@ void main() {
   });
 
   appTest('حذف حضور الفوج كله من الشبكة', (tester) async {
-    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.physicalSize = const Size(900, 2000);
     final runtime = await openDetails(tester);
     await tester.pumpAndSettle();
     final db = runtime.db;
@@ -228,7 +228,7 @@ void main() {
   appTest('ورقة الفوج من «دفع الأستاذ» (R12): الحضور وما يأخذه الأستاذ', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.physicalSize = const Size(900, 2200);
     final presenter = FakePdfPresenter();
     await openDetails(tester, pdfPresenter: presenter);
     await tester.pumpAndSettle();
@@ -244,7 +244,7 @@ void main() {
   });
 
   appTest('R23: «طباعة الحضور» تعرض معاينة الشهر المعروض', (tester) async {
-    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.physicalSize = const Size(900, 2200);
     final presenter = FakePdfPresenter();
     await openDetails(tester, pdfPresenter: presenter);
     await tester.pumpAndSettle();

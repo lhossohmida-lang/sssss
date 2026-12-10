@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -92,6 +94,21 @@ class GroupSheetData {
     forTeacher: true,
   );
 
+  /// نسخة بنص تاريخ طباعة آخر (للأوراق التي تُرفع آلياً: التاريخ دون الوقت لتثبت بايتاتها خلال اليوم).
+  GroupSheetData withDateText(String value) => GroupSheetData(
+    schoolName: schoolName,
+    title: title,
+    subtitle: subtitle,
+    cycleNumber: cycleNumber,
+    sessionLabels: sessionLabels,
+    rows: rows,
+    paidTotal: paidTotal,
+    teacherTotal: teacherTotal,
+    teacherPending: teacherPending,
+    dateText: value,
+    forTeacher: forTeacher,
+  );
+
   int get adminTotal => paidTotal - teacherTotal;
 }
 
@@ -113,9 +130,13 @@ abstract final class GroupSheetPdf {
   static final PdfColor _head = PdfColor.fromHex('#EEF0F7');
 
   /// يبني الورقة. [fontData] خط Cairo للعربية.
+  ///
+  /// [stableDate] (`YYYY-MM-DD`) يثبّت تاريخ إنشاء الملف داخل الـPDF، فتتطابق بايتات الورقة نفسها مهما
+  /// تكرر بناؤها في اليوم (مكتبة PDF تكتب الوقت الحالي فيه)؛ به يُعرف أن ورقة Drive لم تتغير.
   static Future<Uint8List> build(
     GroupSheetData data, {
     required Uint8List fontData,
+    String? stableDate,
   }) async {
     final font = pw.Font.ttf(ByteData.sublistView(fontData));
     final doc = pw.Document(
@@ -148,7 +169,58 @@ abstract final class GroupSheetPdf {
         ],
       ),
     );
-    return doc.save();
+    final bytes = await doc.save();
+    return stableDate == null ? bytes : _pinCreationDate(bytes, stableDate);
+  }
+
+  /// يكتب تاريخ [day] (`YYYY-MM-DD`) في حقل `/CreationDate` بالطول نفسه، فلا تتحرك إزاحات الجدول.
+  static Uint8List _pinCreationDate(Uint8List bytes, String day) {
+    final digits = day.replaceAll('-', '');
+    if (digits.length != 8) return bytes;
+    const marker = '/CreationDate(D:';
+    final needle = marker.codeUnits;
+    outer:
+    for (var i = 0; i + needle.length + 14 <= bytes.length; i++) {
+      for (var j = 0; j < needle.length; j++) {
+        if (bytes[i + j] != needle[j]) continue outer;
+      }
+      final start = i + needle.length;
+      final fixed = '${digits}000000'.codeUnits;
+      for (var k = 0; k < 14; k++) {
+        bytes[start + k] = fixed[k];
+      }
+      break;
+    }
+    return _pinDocumentId(bytes);
+  }
+
+  /// مكتبة PDF تضع في ذيل الملف معرّفاً عشوائياً (`/ID[<hex><hex>]`): يُستبدل بمعرّف مشتق من محتوى الملف
+  /// نفسه (SHA-256 بعد تصفير المعرّف)، فيثبت لنفس الورقة ويختلف بتغيّرها. الطول لا يتغير.
+  static Uint8List _pinDocumentId(Uint8List bytes) {
+    final needle = '/ID[<'.codeUnits;
+    outer:
+    for (var i = bytes.length - needle.length - 140; i >= 0; i--) {
+      for (var j = 0; j < needle.length; j++) {
+        if (bytes[i + j] != needle[j]) continue outer;
+      }
+      final first = i + needle.length;
+      var end = first;
+      while (end < bytes.length && bytes[end] != 0x3E) {
+        end++; // '>'
+      }
+      final length = end - first;
+      // `><` ثم المعرّف الثاني بالطول نفسه.
+      final second = end + 2;
+      if (length < 8 || second + length > bytes.length) return bytes;
+      bytes.fillRange(first, end, 0x30);
+      bytes.fillRange(second, second + length, 0x30);
+      final hex = sha256.convert(bytes).toString();
+      final digits = hex.padRight(length, '0').substring(0, length).codeUnits;
+      bytes.setRange(first, end, digits);
+      bytes.setRange(second, second + length, digits);
+      return bytes;
+    }
+    return bytes;
   }
 
   static pw.Widget _header(GroupSheetData data) => pw.Padding(

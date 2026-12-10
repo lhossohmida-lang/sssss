@@ -634,32 +634,61 @@ class GroupMoneyCard extends ConsumerStatefulWidget {
 }
 
 class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
-  late Future<(GroupMoney, GroupSheetData)> _money = _load();
+  late Future<(GroupMoney, GroupSheetData, TeacherAccount)> _money = _load();
 
-  Future<(GroupMoney, GroupSheetData)> _load() async {
-    final money = await ref
-        .read(payoutServiceProvider)
-        .groupMoney(widget.grid.group.id, widget.grid.cycleNumber);
+  Future<(GroupMoney, GroupSheetData, TeacherAccount)> _load() async {
+    final service = ref.read(payoutServiceProvider);
+    final money = await service.groupMoney(
+      widget.grid.group.id,
+      widget.grid.cycleNumber,
+    );
     final sheet = await collectGroupSheet(ref, widget.grid);
-    return (money, sheet);
+    final account = await service.teacherAccount(widget.grid.group.id);
+    return (money, sheet, account);
+  }
+
+  /// «تأكيد دفع الأستاذ»: يفتح نافذة الدفع، وعند إغلاقها تُحدَّث الأرقام.
+  Future<void> _confirmTeacherPayment() async {
+    // الحساب المخبّأ قد يسبق حضوراً سُجّل بعده: يُحسب من جديد عند الفتح.
+    ref.invalidate(teacherAccountProvider(widget.grid.group.id));
+    await showDialog<void>(
+      context: context,
+      builder: (_) =>
+          TeacherPayDialog(pageContext: context, grid: widget.grid),
+    );
+    if (mounted) {
+      setState(() {
+        _money = _load();
+      });
+    }
   }
 
   @override
   void didUpdateWidget(GroupMoneyCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.grid, widget.grid)) _money = _load();
+    if (!identical(oldWidget.grid, widget.grid)) {
+      _money = _load();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
-    return FutureBuilder<(GroupMoney, GroupSheetData)>(
+    // دفعة جديدة للأستاذ (من أي نافذة) أو حذفها تُحدّث الأرقام هنا فوراً.
+    ref.listen(teacherAccountProvider(widget.grid.group.id), (_, next) {
+      if (next.hasValue) {
+        setState(() {
+          _money = _load();
+        });
+      }
+    });
+    return FutureBuilder<(GroupMoney, GroupSheetData, TeacherAccount)>(
       future: _money,
       builder: (context, snapshot) {
         final loaded = snapshot.data;
         if (loaded == null) return const SizedBox.shrink();
-        final (money, sheet) = loaded;
+        final (money, sheet, account) = loaded;
         Widget cell(String label, int amount, Color color) => Expanded(
           child: Column(
             children: [
@@ -694,6 +723,25 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                       money.admin < 0 ? p.status.danger : p.status.success,
                     ),
                   ],
+                ),
+                const SizedBox(height: ClaySpacing.sm),
+                Text(
+                  'دُفع للأستاذ: ${Money.format(account.paid)}',
+                  key: const ValueKey('group-money-teacher-paid'),
+                  style: text.bodyMedium,
+                ),
+                Text(
+                  'الباقي للأستاذ: ${Money.format(account.remaining)}',
+                  key: const ValueKey('group-money-teacher-remaining'),
+                  style: text.bodyMedium,
+                ),
+                const SizedBox(height: ClaySpacing.sm),
+                ClayButton(
+                  key: const ValueKey('group-money-pay-teacher'),
+                  label: 'تأكيد دفع الأستاذ',
+                  icon: ClayIcons.payments,
+                  expand: true,
+                  onPressed: () => unawaited(_confirmTeacherPayment()),
                 ),
                 if (money.teacherPending > 0) ...[
                   const SizedBox(height: ClaySpacing.sm),

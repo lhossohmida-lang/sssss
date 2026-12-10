@@ -166,6 +166,11 @@ void main() {
       expect(unpaid, contains('حاضر · لم يدفع'));
       expect(unpaid, isNot(contains('مدفوعة')));
       // مفتاح الألوان تحت الشبكة.
+      await tester.scrollUntilVisible(
+        find.text('مربع أزرق: حصة مدفوعة'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('مربع أزرق: حصة مدفوعة'), findsOneWidget);
       expect(find.text('مربع أحمر: حضر ولم يدفع'), findsOneWidget);
       semantics.dispose();
@@ -239,6 +244,11 @@ void main() {
       // عنوان العمود «م» بتسمية «حصة مراجعة»، ولسمير وحده خلية فيه.
       expect(find.text('م'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^حصة مراجعة')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('م: حصة مراجعة من دورة من حضرها'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('م: حصة مراجعة من دورة من حضرها'), findsOneWidget);
       final first = tester.getSemantics(find.text('سمير بن علي')).label;
       expect(RegExp('حاضر').allMatches(first), hasLength(2));

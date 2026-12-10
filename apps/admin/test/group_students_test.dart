@@ -315,7 +315,13 @@ void main() {
       expect(inDialog(find.textContaining(Money.format(1900))), findsNothing);
       expect(find.text('ورقة الفوج (طباعة)'), findsOneWidget);
       await tester.enterText(fieldOf('المبلغ المدفوع الآن (دج)'), '60');
-      await tester.tap(find.widgetWithText(ClayButton, 'دفع وطباعة الوصل'));
+      await tester.tap(
+        find.widgetWithText(ClayButton, 'تأكيد الدفع للأستاذ وطباعة الوصل'),
+      );
+      await tester.pumpAndSettle();
+      // تأكيد قبل التنفيذ: لا دفع قبله.
+      expect(find.text('تأكيد الدفع للأستاذ'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ClayButton, 'تأكيد الدفع'));
       await tester.pumpAndSettle();
       final paid = await runDb(
         tester,
@@ -334,6 +340,18 @@ void main() {
         find.byKey(ValueKey('teacher-payment-${paid.id}')),
         findsOneWidget,
       );
+      // بطاقة مال الفوج تعرض ما دُفع للأستاذ وما بقي له، وفيها زر التأكيد.
+      await tester.tap(find.text('إغلاق'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('دُفع للأستاذ: ${Money.format(60)}'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('الباقي للأستاذ: ${Money.format(40)}'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('group-money-pay-teacher')), findsOneWidget);
     },
   );
 }

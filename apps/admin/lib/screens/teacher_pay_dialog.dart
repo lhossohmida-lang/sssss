@@ -7,6 +7,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'permanent_delete.dart';
+import 'teacher_balance_card.dart';
 
 /// حساب أستاذ الفوج: ما يستحقه وما دُفع له والباقي ودفعاته.
 final teacherAccountProvider = FutureProvider.autoDispose
@@ -32,10 +33,16 @@ class TeacherPayButton extends ConsumerWidget {
         label: 'دفع الأستاذ',
         icon: ClayIcons.payments,
         kind: ClayButtonKind.secondary,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => TeacherPayDialog(pageContext: context, grid: grid),
-        ),
+        onPressed: () {
+          ref.invalidate(teacherAccountProvider(grid.group.id));
+          unawaited(
+            showDialog<void>(
+              context: context,
+              builder: (_) =>
+                  TeacherPayDialog(pageContext: context, grid: grid),
+            ),
+          );
+        },
       ),
     );
   }
@@ -78,8 +85,23 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
     super.dispose();
   }
 
-  Future<void> _pay() async {
+  Future<void> _pay(TeacherAccount account) async {
     if (_busy) return;
+    final amount = Num.tryParse(_amount.text) ?? 0;
+    if (amount > 0 && amount <= account.remaining) {
+      // يغيّر رصيد الأستاذ: يُؤكَّد قبل التنفيذ لمنع الضغط الخاطئ.
+      final item = ref.read(groupItemProvider(_groupId));
+      final sure = await showClayConfirm(
+        context,
+        title: 'تأكيد الدفع للأستاذ',
+        message:
+            'سيُدفع للأستاذ${item == null ? '' : ' ${item.teacherName}'} '
+            '${Money.format(amount)}، ويصير الباقي له '
+            '${Money.format(account.remaining - amount)}. تأكيد؟',
+        confirmLabel: 'تأكيد الدفع',
+      );
+      if (!sure || !mounted) return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -98,6 +120,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
             note: _note.text,
           );
       ref.invalidate(teacherAccountProvider(_groupId));
+      ref.invalidate(teacherAccountsProvider(payment.teacherId));
       if (!mounted) return;
       Navigator.of(context).pop();
       final page = widget.pageContext;
@@ -124,6 +147,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
     );
     if (!sure) return;
     await service.deleteTeacherPayment(payment.id);
+    ref.invalidate(teacherAccountsProvider(payment.teacherId));
     if (mounted) ref.invalidate(teacherAccountProvider(_groupId));
   }
 
@@ -245,11 +269,20 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                     ClayTextField(controller: _note, label: 'ملاحظة (اختياري)'),
                     const SizedBox(height: ClaySpacing.md),
                     ClayButton(
-                      label: 'دفع وطباعة الوصل',
+                      label: 'تأكيد الدفع للأستاذ وطباعة الوصل',
                       icon: ClayIcons.payments,
                       expand: true,
                       loading: _busy,
-                      onPressed: _pay,
+                      onPressed: () => unawaited(_pay(a)),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: ClaySpacing.sm),
+                    Text(
+                      !canPay
+                          ? 'لا تملك صلاحية دفع الأساتذة (خلاص الأساتذة: إضافة وتعديل).'
+                          : 'دُفع للأستاذ كل ما يستحقه حتى الآن.',
+                      key: const ValueKey('teacher-pay-unavailable'),
+                      style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                   ],
                   const SizedBox(height: ClaySpacing.sm),
@@ -402,82 +435,14 @@ Future<void> printGroupSheet(
 }
 
 /// يجمع بيانات ورقة الفوج من الشبكة والمستحقات والخلاص.
-Future<GroupSheetData> collectGroupSheet(WidgetRef ref, GroupGrid grid) async {
-  final group = grid.group;
-  final cycle = grid.cycleNumber;
-  final item = ref.read(groupItemProvider(group.id));
-  final settings = await ref.read(settingsServiceProvider).load();
-  final payout = await ref.read(payoutServiceProvider).compute(group.id, cycle);
-  final money = await ref
-      .read(payoutServiceProvider)
-      .groupMoney(group.id, cycle);
-  final dues = {
-    for (final due
-        in await ref
-            .read(duesServiceProvider)
-            .cycleDues(groupId: group.id, cycleNumber: cycle))
-      due.studentId: due,
-  };
-  final earned = {for (final l in payout.lines) l.studentId: l.earned};
-  final sessions = [
-    for (final s in grid.sessions)
-      if (SessionStatus.fromCode(s.status).countsInCycle) s,
-  ];
-  // الحضور في فوج آخر يُكتب معه رقمه (R25).
-  String visit(GridStudent student, String sessionId) =>
-      student.otherGroups.containsKey(sessionId)
-      ? ' ف${student.otherGroups[sessionId] ?? '؟'}'
-      : '';
-  String mark(AttendanceStatus? status) => switch (status) {
-    AttendanceStatus.present => 'ح',
-    AttendanceStatus.absent => 'غ',
-    AttendanceStatus.excused => 'ر',
-    null => '',
-  };
-  final rows = <GroupSheetRow>[
-    for (final student in grid.students)
-      GroupSheetRow(
-        name: student.name,
-        marks: [
-          for (final s in sessions)
-            '${mark(student.cells[s.id])}${visit(student, s.id)}',
-        ],
-        paidSessions: {
-          for (var i = 0; i < sessions.length; i++)
-            if (student.paidFor(sessions[i].id, i) ?? false) i,
-        },
-        present: student.countIn(sessions, AttendanceStatus.present),
-        paid: dues[student.studentId]?.paid ?? 0,
-        teacherAmount: earned[student.studentId] ?? 0,
-        note: student.leftGroup
-            ? 'غادر'
-            : (dues[student.studentId]?.exempt ?? false)
-            ? 'مجاني'
-            : '',
-      ),
-  ];
-  final now = DateTime.now();
-  return GroupSheetData(
-    schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
-    title: item == null
-        ? 'الفوج ${group.number}'
-        : '${item.subjectName} · الفوج ${group.number}',
-    subtitle: item == null ? '' : '${item.teacherName} · ${item.scheduleText}',
-    cycleNumber: cycle,
-    sessionLabels: [
-      for (var i = 0; i < sessions.length; i++)
-        '${i + 1}\n${sessions[i].date.substring(8)}/${sessions[i].date.substring(5, 7)}',
-    ],
-    rows: rows,
-    paidTotal: money.paid,
-    teacherTotal: money.teacher,
-    teacherPending: money.teacherPending,
-    dateText:
-        '${DateKey.of(now)} '
-        '${now.hour.toString().padLeft(2, '0')}:'
-        '${now.minute.toString().padLeft(2, '0')}',
-  );
-}
+Future<GroupSheetData> collectGroupSheet(WidgetRef ref, GroupGrid grid) =>
+    collectGroupSheetData(
+      grid: grid,
+      item: ref.read(groupItemProvider(grid.group.id)),
+      settings: ref.read(settingsServiceProvider),
+      payouts: ref.read(payoutServiceProvider),
+      dues: ref.read(duesServiceProvider),
+    );
 
 /// «طباعة الحضور» للشهر المعروض مع ما أخذه المدير (R23): معاينة أولاً ومنها الطباعة.
 class PrintAttendanceButton extends ConsumerWidget {

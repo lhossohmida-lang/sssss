@@ -15,6 +15,8 @@ import 'package:school_core/school_core.dart';
 
 import 'package:school_ui/school_ui.dart';
 
+import 'drive_sheets.dart';
+
 const String _driveScope = 'https://www.googleapis.com/auth/drive.file';
 const List<String> _driveScopes = [_driveScope];
 
@@ -58,6 +60,11 @@ abstract interface class DriveController {
   Future<int> uploadPending();
   Future<int> retryFailed();
   Future<bool> createBackup();
+
+  /// ورقة الحضور PDF لكل فوج نشط في طابور Drive (محدَّثة يومياً)؛ يعيد عدد الملفات المضافة.
+  Future<int> enqueueAttendanceSheets({bool force = false});
+  Future<bool> sheetsEnabled();
+  Future<void> setSheetsEnabled(bool value);
   Future<List<DriveFileInfo>> listBackups();
   Future<void> restoreBackup(DriveFileInfo backup);
   Future<void> dispose();
@@ -138,6 +145,18 @@ class GoogleDriveController implements DriveController {
     );
     _store = GoogleDriveFileStore(accessToken: _accessToken);
     _worker = UploadWorker(runtime.db, runtime.writer, _store);
+    _sheets = DriveSheetsUploader(
+      db: runtime.db,
+      writer: runtime.writer,
+      queue: _queue,
+      preferences: _preferences,
+      loadFont: () async {
+        final font = await rootBundle.load(
+          'packages/school_ui/assets/fonts/Cairo.ttf',
+        );
+        return font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes);
+      },
+    );
     final databaseFile = runtime.databaseFile;
     _backup = databaseFile == null
         ? null
@@ -168,6 +187,8 @@ class GoogleDriveController implements DriveController {
   late final DriveQueueService _queue;
   late final GoogleDriveFileStore _store;
   late final UploadWorker _worker;
+  late final DriveSheetsUploader _sheets;
+  bool _preparingSheets = false;
   final StreamController<String?> _backupStatusController =
       StreamController<String?>.broadcast();
   late final DatabaseBackupService? _backup;
@@ -253,9 +274,10 @@ class GoogleDriveController implements DriveController {
     if (_initialized) return;
     _ownerEmail = await _preferences.driveOwnerEmail() ?? _buildOwnerEmail;
     await _maybeCreateDailyBackup();
+    await _maybeEnqueueSheets();
     _dailyBackupTimer ??= Timer.periodic(
       const Duration(hours: 1),
-      (_) => unawaited(_maybeCreateDailyBackup()),
+      (_) => unawaited(_hourlyTick()),
     );
     _initialized = true;
     await _ensureGoogle();
@@ -462,6 +484,43 @@ class GoogleDriveController implements DriveController {
     }
   }
 
+  Future<void> _hourlyTick() async {
+    await _maybeCreateDailyBackup();
+    await _maybeEnqueueSheets();
+  }
+
+  @override
+  Future<bool> sheetsEnabled() => _sheets.isEnabled();
+
+  @override
+  Future<void> setSheetsEnabled(bool value) => _sheets.setEnabled(value);
+
+  @override
+  Future<int> enqueueAttendanceSheets({bool force = false}) async {
+    if (_preparingSheets || _closed) return 0;
+    _preparingSheets = true;
+    try {
+      final added = await _sheets.run(force: force);
+      if (added > 0 && _account?.isOwner == true) unawaited(uploadPending());
+      return added;
+    } finally {
+      _preparingSheets = false;
+    }
+  }
+
+  /// أوراق الحضور PDF لكل فوج: على المؤقّت الساعي، ولا تُجهَّز إلا لما تغيّر منذ آخر مرة.
+  Future<void> _maybeEnqueueSheets() async {
+    if (_closed || !await _sheets.isEnabled()) return;
+    try {
+      final added = await enqueueAttendanceSheets();
+      if (added > 0) {
+        _setBackupStatus('جُهّزت $added ورقة حضور (PDF) وتنتظر الرفع إلى Drive.');
+      }
+    } on Object catch (error) {
+      _setBackupStatus('تعذّر تجهيز أوراق الحضور: $error');
+    }
+  }
+
   Future<void> _maybeCreateDailyBackup() async {
     if (_backup == null || _closed) return;
     try {
@@ -481,6 +540,7 @@ class GoogleDriveController implements DriveController {
     if (_account?.isOwner == true) {
       try {
         await _queue.cleanupUploadedBackupFiles();
+        await _queue.cleanupUploadedSheetFiles();
         if (uploaded > 0) await _pruneBackups();
       } on Object catch (error) {
         _setBackupStatus('رُفعت الملفات، وتعذّر تطبيق الاحتفاظ: $error');
@@ -621,6 +681,11 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
     super.initState();
     _controller = ref.read(driveControllerProvider);
     unawaited(_initialize());
+    unawaited(
+      _controller.sheetsEnabled().then((on) {
+        if (mounted) setState(() => _sheetsOn = on);
+      }),
+    );
   }
 
   Future<void> _initialize() async {
@@ -672,6 +737,21 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
           _message = added == 0
               ? 'الملفات موجودة في الطابور من قبل'
               : 'أُضيف $added ملف إلى طابور الرفع';
+        });
+      }
+    });
+  }
+
+  bool _sheetsOn = true;
+
+  Future<void> _uploadSheetsNow() async {
+    await _run(() async {
+      final added = await _controller.enqueueAttendanceSheets(force: true);
+      if (mounted) {
+        setState(() {
+          _message = added == 0
+              ? 'لا أفواج لها حصص لتجهيز أوراقها.'
+              : 'جُهّزت $added ورقة حضور وأُضيفت إلى طابور الرفع.';
         });
       }
     });
@@ -901,6 +981,48 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                     Text(
                       'تُحفظ الملفات محلياً أولاً، ثم تُرفع عند اتصال حساب المالك بالإنترنت.',
                       style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              key: const ValueKey('drive-sheets-card'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'أوراق الحضور (PDF)',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'لكل فوج ملف PDF بورقة حضوره في مجلد «أوراق الحضور»، '
+                      'يُحدَّث كل يوم (وكلما تغيّر الحضور أو الدفع).',
+                    ),
+                    SwitchListTile(
+                      key: const ValueKey('drive-sheets-switch'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('رفع أوراق الحضور تلقائياً'),
+                      value: _sheetsOn,
+                      onChanged: _busy
+                          ? null
+                          : (value) async {
+                              await _controller.setSheetsEnabled(value);
+                              if (mounted) setState(() => _sheetsOn = value);
+                            },
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('drive-sheets-now'),
+                        onPressed: _busy ? null : _uploadSheetsNow,
+                        icon: const Icon(Icons.picture_as_pdf_rounded),
+                        label: const Text('رفع أوراق الحضور الآن'),
+                      ),
                     ),
                   ],
                 ),
