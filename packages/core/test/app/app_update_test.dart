@@ -762,11 +762,20 @@ class FakeDownloader extends UpdateDownloader {
 
 class FakeInstaller implements UpdateInstaller {
   final List<String> installed = [];
+  final List<bool> visibility = [];
   Object? failure;
 
   @override
-  Future<void> install(File file, UpdateRelease release) async {
+  File? logFor(UpdateRelease release) => null;
+
+  @override
+  Future<void> install(
+    File file,
+    UpdateRelease release, {
+    bool visible = false,
+  }) async {
     if (failure != null) throw failure!;
     installed.add(release.tag);
+    visibility.add(visible);
   }
 }

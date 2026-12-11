@@ -123,7 +123,14 @@ class _RecordingInstaller implements UpdateInstaller {
   String? installed;
 
   @override
-  Future<void> install(File file, UpdateRelease release) async {
+  File? logFor(UpdateRelease release) => null;
+
+  @override
+  Future<void> install(
+    File file,
+    UpdateRelease release, {
+    bool visible = false,
+  }) async {
     installed = file.path;
   }
 }

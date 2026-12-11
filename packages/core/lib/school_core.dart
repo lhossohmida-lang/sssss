@@ -8,6 +8,7 @@ export 'src/app/developer_console.dart';
 export 'src/app/device_data.dart';
 export 'src/app/local_state.dart';
 export 'src/app/platform_path.dart';
+export 'src/app/release_housekeeping.dart';
 export 'src/app/school_directory.dart';
 export 'src/app/school_license.dart';
 export 'src/app/school_pairing.dart';

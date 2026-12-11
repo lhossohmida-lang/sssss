@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import 'release_housekeeping.dart';
+
 /// رقم إصدار منشور: `preview-N` (التجريبية) أو `vX.Y.Z` (المستقرة، وهي أحدث من كل التجريبية).
 @immutable
 class ReleaseVersion implements Comparable<ReleaseVersion> {
@@ -317,7 +319,16 @@ class _DigestSink implements Sink<Digest> {
 /// يثبّت الملف المنزَّل (Android: نافذة التثبيت، Windows: مثبّت صامت ثم إعادة تشغيل).
 abstract interface class UpdateInstaller {
   /// يبدأ التثبيت. على Windows يُغلق التطبيق نفسه لتحلّ النسخة الجديدة محلّه.
-  Future<void> install(File file, UpdateRelease release);
+  ///
+  /// [visible]: بعد محاولة لم تُطبَّق يُعرض المثبّت ورسائله بدل التثبيت الصامت، فيرى المستخدم سبب الفشل.
+  Future<void> install(
+    File file,
+    UpdateRelease release, {
+    bool visible = false,
+  });
+
+  /// سجلّ المثبّت لهذا الإصدار إن كان يكتب سجلاً (Windows)، ليُذكر عند فشل التحديث.
+  File? logFor(UpdateRelease release);
 }
 
 @immutable
@@ -370,6 +381,16 @@ class UpdateInstalling extends UpdateState {
   final UpdateRelease release;
 }
 
+/// بدأ تثبيت [tag] في تشغيل سابق، لكن النسخة الأقدم ما زالت تعمل بعده: لم يُطبَّق التحديث.
+class UpdateNotApplied extends UpdateState {
+  const UpdateNotApplied(this.tag, {this.log});
+
+  final String tag;
+
+  /// سجلّ المثبّت (Windows) إن وُجد.
+  final File? log;
+}
+
 class UpdateFailed extends UpdateState {
   const UpdateFailed(this.message, {this.release});
 
@@ -388,6 +409,7 @@ class UpdateController {
     required this._downloader,
     required this._installer,
     Future<bool> Function()? canDownloadAutomatically,
+    this.housekeeping,
     this.canDownload = true,
     this.firstCheckDelay = const Duration(seconds: 3),
     this.checkEvery = const Duration(hours: 6),
@@ -397,6 +419,16 @@ class UpdateController {
   static Future<bool> _always() async => true;
 
   final String currentTag;
+
+  /// يمسح بيانات النسخة السابقة عند أول فتح بعد التحديث، ويكشف تحديثاً بدأ تثبيته ولم يُطبَّق.
+  final ReleaseHousekeeping? housekeeping;
+
+  /// ما وُجد عند الفتح ([start])، للاختبار والتشخيص.
+  ReleaseStartReport? get startReport => _startReport;
+  ReleaseStartReport? _startReport;
+
+  /// المحاولة السابقة لم تُطبَّق: يُعرض المثبّت هذه المرة.
+  bool _installVisibly = false;
 
   /// هل يُنزَّل الملف ويُثبَّت من التطبيق؟ لا على iPhone: يُعلن الإصدار الجديد فقط (`UpdateAvailable`) ويُثبَّت
   /// من حاسوب (Sideloadly)، فلا يُنزَّل ملف لا يمكن تثبيته.
@@ -418,13 +450,29 @@ class UpdateController {
   /// هل التحديث التلقائي مفعّل لهذا البناء؟
   bool get enabled => _current != null;
 
-  /// يبدأ الفحص بعد [firstCheckDelay] ثم كل [checkEvery].
+  /// يبدأ الفحص بعد [firstCheckDelay] ثم كل [checkEvery]، بعد تنظيف بيانات النسخة السابقة إن تغيّرت.
   void start() {
     if (!enabled || _timer != null || _disposed) return;
+    final keeper = housekeeping;
+    if (keeper != null) unawaited(_housekeep(keeper));
     _timer = Timer(firstCheckDelay, () {
       unawaited(checkNow());
       _timer = Timer.periodic(checkEvery, (_) => unawaited(checkNow()));
     });
+  }
+
+  Future<void> _housekeep(ReleaseHousekeeping keeper) async {
+    try {
+      final report = await keeper.onStart(currentTag);
+      _startReport = report;
+      final tag = report.notAppliedTag;
+      if (tag != null && !_disposed) {
+        _installVisibly = true;
+        _set(UpdateNotApplied(tag, log: report.installLog));
+      }
+    } on Object {
+      // التنظيف لا يمنع التحديث.
+    }
   }
 
   /// يفحص الآن. [manual] بطلب المستخدم: ينزّل ولو على شبكة بيانات، ويعرض «أحدث نسخة».
@@ -432,6 +480,8 @@ class UpdateController {
     final current = _current;
     if (current == null || _busy || _disposed) return;
     if (state.value case UpdateDownloading() || UpdateInstalling()) return;
+    // رسالة «لم يُطبَّق التحديث» تبقى حتى يضغط المستخدم: الفحص الدوري لا يخفيها.
+    if (!manual && state.value is UpdateNotApplied) return;
     _busy = true;
     final before = state.value;
     try {
@@ -517,7 +567,15 @@ class UpdateController {
     if (current is! UpdateReady || _disposed) return;
     _set(UpdateInstalling(current.release));
     try {
-      await _installer.install(current.file, current.release);
+      await housekeeping?.markInstalling(
+        current.release,
+        log: _installer.logFor(current.release),
+      );
+      await _installer.install(
+        current.file,
+        current.release,
+        visible: _installVisibly,
+      );
       // أندرويد: عادت نافذة النظام دون تثبيت (ألغاها المستخدم أو منح إذن المصدر): يبقى «تثبيت الآن» متاحاً.
       if (state.value is UpdateInstalling) _set(current);
     } on UpdateException catch (error) {
@@ -527,9 +585,19 @@ class UpdateController {
     }
   }
 
+  /// بعد تحديث لم يُطبَّق: يبحث من جديد ويثبّت الملف المنزَّل (أو ينزّله) مع إظهار المثبّت.
+  Future<void> retryInstall() async {
+    if (_disposed) return;
+    _installVisibly = true;
+    _set(const UpdateIdle());
+    await checkNow(manual: true);
+    if (state.value is UpdateReady) await install();
+  }
+
   /// يخفي رسالة فشل أو إصدار ينتظر موافقة حتى الفحص التالي.
   void dismiss() {
-    if (state.value case UpdateFailed() || UpdateAvailable()) {
+    if (state.value
+        case UpdateFailed() || UpdateAvailable() || UpdateNotApplied()) {
       _set(const UpdateIdle());
     }
   }

@@ -41,7 +41,14 @@ class AndroidApkInstaller implements UpdateInstaller {
   const AndroidApkInstaller();
 
   @override
-  Future<void> install(File file, UpdateRelease release) async {
+  File? logFor(UpdateRelease release) => null;
+
+  @override
+  Future<void> install(
+    File file,
+    UpdateRelease release, {
+    bool visible = false,
+  }) async {
     final result = await OpenFilex.open(
       file.path,
       type: 'application/vnd.android.package-archive',
@@ -62,22 +69,87 @@ class AndroidApkInstaller implements UpdateInstaller {
   }
 }
 
-/// Windows: يشغّل مثبّت النسخة الجديدة صامتاً ثم يغلق التطبيق ليحلّ محلّه ويُعاد تشغيله (`/relaunch=1`).
+/// وسائط مثبّت Inno Setup للتحديث من داخل التطبيق.
+///
+/// المثبّت يكتب فوق **مجلد النسخة التي تعمل الآن** ([installDir]) لا فوق المجلد الافتراضي: كانت النسخة الجديدة
+/// تُثبَّت أحياناً في مجلد آخر (نسخة محمولة من الملف المضغوط، أو تثبيت «لكل المستخدمين» في Program Files ثم تحديث
+/// صامت بنمط المستخدم الواحد) فيبقى المستخدم يفتح النسخة القديمة ولا يرى فرقاً. [allUsers] يطابق نمط ذلك المجلد
+/// (لا يُكتب فيه دون صلاحيات مدير ⇐ تثبيت لكل المستخدمين). [log] سجلّ المثبّت لتشخيص تحديث لم يُطبَّق.
+/// [visible]: بعد محاولة لم تُطبَّق يظهر المثبّت ورسائل أخطائه بدل الصمت التام.
+@visibleForTesting
+List<String> windowsSetupArguments({
+  required String installDir,
+  required bool allUsers,
+  String? log,
+  bool visible = false,
+}) => [
+  if (visible) '/SILENT' else '/VERYSILENT',
+  if (!visible) '/SUPPRESSMSGBOXES',
+  '/NORESTART',
+  '/CLOSEAPPLICATIONS',
+  '/SP-',
+  if (allUsers) '/ALLUSERS' else '/CURRENTUSER',
+  '/DIR=$installDir',
+  '/relaunch=1',
+  if (log != null) '/LOG=$log',
+];
+
+/// Windows: يشغّل مثبّت النسخة الجديدة فوق مجلد النسخة التي تعمل ثم يغلق التطبيق ليحلّ محلّه ويُعاد تشغيله
+/// (`/relaunch=1`). المثبّت يحذف ملفات البرنامج القديمة قبل نسخ الجديدة (`[InstallDelete]` في admin.iss).
 class WindowsSetupInstaller implements UpdateInstaller {
-  const WindowsSetupInstaller();
+  const WindowsSetupInstaller({required this.logDirectory, this.executable});
+
+  /// مجلد سجلّات المثبّت (مجلد التحديثات).
+  final Directory logDirectory;
+
+  /// مسار admin.exe الذي يعمل؛ الافتراضي [Platform.resolvedExecutable].
+  final String? executable;
 
   @override
-  Future<void> install(File file, UpdateRelease release) async {
-    await Process.start(file.path, const [
-      '/VERYSILENT',
-      '/SUPPRESSMSGBOXES',
-      '/NORESTART',
-      '/CLOSEAPPLICATIONS',
-      '/relaunch=1',
-    ], mode: ProcessStartMode.detached);
+  File? logFor(UpdateRelease release) => File(
+    '${logDirectory.path}${platformPathSeparator}install-${release.tag}.log',
+  );
+
+  @override
+  Future<void> install(
+    File file,
+    UpdateRelease release, {
+    bool visible = false,
+  }) async {
+    final installDir = File(executable ?? Platform.resolvedExecutable).parent;
+    final log = logFor(release)!;
+    try {
+      if (await log.exists()) await log.delete();
+    } on FileSystemException {
+      // سجلّ قديم مقفل: يكتب المثبّت فوقه.
+    }
+    await Process.start(
+      file.path,
+      windowsSetupArguments(
+        installDir: installDir.path,
+        allUsers: !_canWrite(installDir),
+        log: log.path,
+        visible: visible,
+      ),
+      mode: ProcessStartMode.detached,
+    );
     // يُمهَل المثبّت لحظة ليبدأ قبل أن يغلق التطبيق نفسه.
     await Future<void>.delayed(const Duration(milliseconds: 800));
     exit(0);
+  }
+
+  /// هل يكتب هذا المستخدم في المجلد دون صلاحيات مدير؟ (Program Files لا، ومجلد المستخدم نعم.)
+  static bool _canWrite(Directory directory) {
+    final probe = File(
+      '${directory.path}$platformPathSeparator.update-write-test-$pid',
+    );
+    try {
+      probe.writeAsStringSync('');
+      probe.deleteSync();
+      return true;
+    } on FileSystemException {
+      return false;
+    }
   }
 }
 
@@ -86,10 +158,16 @@ class ManualIosInstaller implements UpdateInstaller {
   const ManualIosInstaller();
 
   @override
-  Future<void> install(File file, UpdateRelease release) async =>
-      throw const UpdateException(
-        'ثبّت النسخة الجديدة من الحاسوب ببرنامج Sideloadly',
-      );
+  File? logFor(UpdateRelease release) => null;
+
+  @override
+  Future<void> install(
+    File file,
+    UpdateRelease release, {
+    bool visible = false,
+  }) async => throw const UpdateException(
+    'ثبّت النسخة الجديدة من الحاسوب ببرنامج Sideloadly',
+  );
 }
 
 /// صفحة خطوات تثبيت نسخة iPhone (وتحديثها) في المستودع.
@@ -108,16 +186,21 @@ updateControllerProvider = Provider<UpdateController?>((ref) {
       ReleaseVersion.tryParse(UpdateBuildConfig.release) == null) {
     return null;
   }
+  final support = runtime.photosDirectory.parent.path;
+  final updates = Directory('$support${platformPathSeparator}updates');
   final controller = UpdateController(
     currentTag: UpdateBuildConfig.release,
     source: GitHubUpdateSource(repo: UpdateBuildConfig.repo, assetName: asset),
-    downloader: UpdateDownloader(
-      directory: Directory(
-        '${runtime.photosDirectory.parent.path}${platformPathSeparator}updates',
+    downloader: UpdateDownloader(directory: updates),
+    // أول فتح بعد التحديث: يُمسح ما نُزِّل للنسخة السابقة، ويُكشف تحديث لم يُطبَّق (ما زالت النسخة القديمة تعمل).
+    housekeeping: ReleaseHousekeeping(
+      ledger: File(
+        '$support${platformPathSeparator}release_state_${runtime.app.name}.json',
       ),
+      versionBound: [updates],
     ),
     installer: switch (defaultTargetPlatform) {
-      TargetPlatform.windows => const WindowsSetupInstaller(),
+      TargetPlatform.windows => WindowsSetupInstaller(logDirectory: updates),
       TargetPlatform.iOS => const ManualIosInstaller(),
       _ => const AndroidApkInstaller(),
     },
@@ -218,6 +301,20 @@ class UpdateBanner extends ConsumerWidget {
           title: 'جارٍ بدء التثبيت…',
           progress: null,
           busy: true,
+        ),
+        UpdateNotApplied(:final tag, :final log) => _Card(
+          floating: floating,
+          icon: Icons.error_outline_rounded,
+          title: 'لم تُثبَّت النسخة $tag',
+          detail:
+              'ما زالت النسخة ${update.currentTag} تعمل بعد التثبيت. اضغط «تثبيت من جديد»: '
+              'سيظهر المثبّت هذه المرة لترى أي رسالة منه'
+              '${log == null ? '' : '. سجلّ المثبّت: ${log.path}'}',
+          error: true,
+          actionLabel: 'تثبيت من جديد',
+          onAction: () => unawaited(update.retryInstall()),
+          dismissLabel: 'إخفاء',
+          onDismiss: update.dismiss,
         ),
         UpdateFailed(:final message, release: != null) => _Card(
           floating: floating,
@@ -453,6 +550,8 @@ class UpdateSection extends ConsumerWidget {
     UpdateDownloading(:final release) => 'جارٍ تنزيل ${release.tag}…',
     UpdateReady(:final release) => 'نسخة جديدة جاهزة للتثبيت: ${release.tag}',
     UpdateInstalling() => 'جارٍ بدء التثبيت…',
+    UpdateNotApplied(:final tag) =>
+      'لم تُثبَّت النسخة $tag في المحاولة السابقة',
     UpdateFailed(:final message) => message,
     UpdateIdle() => 'تُفحص النسخ الجديدة تلقائياً وتُنزَّل في الخلفية',
   };

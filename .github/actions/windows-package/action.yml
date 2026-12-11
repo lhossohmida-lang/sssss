@@ -129,7 +129,11 @@ runs:
         # ويُعيد تشغيل التطبيق. نحاكيه بتثبيت الملف نفسه فوق التثبيت (والتطبيق ما زال يعمل).
         # لا نستعمل -Wait هنا: ينتظر العملية وأبناءها كلهم، والمثبّت يترك التطبيق المعاد تشغيله حياً (ابناً له)
         # فلا ينتهي الانتظار أبداً (علّق به البناء ساعةً). ننتظر المثبّت وحده بمهلة.
-        $update = Start-Process -FilePath $setup -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/relaunch=1', "/LOG=`"$log`""
+        # ملف من «النسخة السابقة» في مجلد الأصول: يجب أن يحذفه المثبّت ([InstallDelete]) فلا يبقى شيء قديم يُحمَّل.
+        $stale = Join-Path $dir 'data\stale-from-previous-version.txt'
+        Set-Content -Path $stale -Value 'old'
+        # الوسائط نفسها التي يمرّرها التطبيق (windowsSetupArguments): مجلد النسخة التي تعمل ونمط المستخدم الواحد.
+        $update = Start-Process -FilePath $setup -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/SP-', '/CURRENTUSER', "/DIR=`"$dir`"", '/relaunch=1', "/LOG=`"$log`""
         $null = $update.Handle # يُبقي مقبض العملية ليُقرأ ExitCode بعد الانتظار
         if (-not $update.WaitForExit(180000)) {
           Stop-Process -Id $update.Id -Force -ErrorAction SilentlyContinue
@@ -147,10 +151,18 @@ runs:
         }
         if (-not $relaunched) { Fail 'The silent update did not relaunch admin.exe (/relaunch=1)' }
         Write-Host "update relaunched the app (pid $($relaunched.Id))"
+        $relaunchedPath = $relaunched.Path
+        if ($relaunchedPath -and -not [string]::Equals((Resolve-Path $relaunchedPath).Path, (Resolve-Path (Join-Path $dir 'admin.exe')).Path, [StringComparison]::OrdinalIgnoreCase)) {
+          Fail "The update relaunched another copy: $relaunchedPath"
+        }
+        if (Test-Path $stale) { Fail 'A file of the previous version was left in data\ after the update ([InstallDelete])' }
+        foreach ($f in 'admin.exe', 'flutter_windows.dll', 'data\icudtl.dat', 'data\app.so') {
+          if (-not (Test-Path (Join-Path $dir $f))) { Fail "Missing after the update: $f" }
+        }
         Get-Process -Name admin -ErrorAction SilentlyContinue | Stop-Process -Force
         Start-Sleep -Seconds 2
         $uninstall = Start-Process -FilePath (Join-Path $dir 'unins000.exe') -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
         if ($uninstall.ExitCode -ne 0) { Fail "The uninstaller exited with code $($uninstall.ExitCode)" }
         for ($i = 0; $i -lt 40 -and (Test-Path (Join-Path $dir 'admin.exe')); $i++) { Start-Sleep -Seconds 1 }
         if (Test-Path (Join-Path $dir 'admin.exe')) { Fail 'admin.exe is still there after the uninstall' }
-        Write-Host '::notice title=windows-package::installer ok: installs, starts, updates in place and relaunches, uninstalls'
+        Write-Host '::notice title=windows-package::installer ok: installs, starts, updates in place (old files removed) and relaunches, uninstalls'
