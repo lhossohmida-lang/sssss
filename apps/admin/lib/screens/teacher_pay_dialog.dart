@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'group_sheet_collector.dart';
 import 'permanent_delete.dart';
 import 'teacher_balance_card.dart';
 
@@ -493,83 +494,13 @@ Future<void> printGroupSheet(
       );
 }
 
-/// يجمع بيانات ورقة الفوج من الشبكة والمستحقات والخلاص.
-Future<GroupSheetData> collectGroupSheet(WidgetRef ref, GroupGrid grid) async {
-  final group = grid.group;
-  final cycle = grid.cycleNumber;
-  final item = ref.read(groupItemProvider(group.id));
-  final settings = await ref.read(settingsServiceProvider).load();
-  final payout = await ref.read(payoutServiceProvider).compute(group.id, cycle);
-  final money = await ref
-      .read(payoutServiceProvider)
-      .groupMoney(group.id, cycle);
-  final dues = {
-    for (final due
-        in await ref
-            .read(duesServiceProvider)
-            .cycleDues(groupId: group.id, cycleNumber: cycle))
-      due.studentId: due,
-  };
-  final earned = {for (final l in payout.lines) l.studentId: l.earned};
-  final sessions = [
-    for (final s in grid.sessions)
-      if (SessionStatus.fromCode(s.status).countsInCycle) s,
-  ];
-  // الحضور في فوج آخر يُكتب معه رقمه (R25).
-  String visit(GridStudent student, String sessionId) =>
-      student.otherGroups.containsKey(sessionId)
-      ? ' ف${student.otherGroups[sessionId] ?? '؟'}'
-      : '';
-  String mark(AttendanceStatus? status) => switch (status) {
-    AttendanceStatus.present => 'ح',
-    AttendanceStatus.absent => 'غ',
-    AttendanceStatus.excused => 'ر',
-    null => '',
-  };
-  final rows = <GroupSheetRow>[
-    for (final student in grid.students)
-      GroupSheetRow(
-        name: student.name,
-        marks: [
-          for (final s in sessions)
-            '${mark(student.cells[s.id])}${visit(student, s.id)}',
-        ],
-        paidSessions: {
-          for (var i = 0; i < sessions.length; i++)
-            if (student.paidFor(sessions[i].id, i) ?? false) i,
-        },
-        present: student.countIn(sessions, AttendanceStatus.present),
-        paid: dues[student.studentId]?.paid ?? 0,
-        teacherAmount: earned[student.studentId] ?? 0,
-        note: student.leftGroup
-            ? 'غادر'
-            : (dues[student.studentId]?.exempt ?? false)
-            ? 'مجاني'
-            : '',
-      ),
-  ];
-  final now = DateTime.now();
-  return GroupSheetData(
-    schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
-    title: item == null
-        ? 'الفوج ${group.number}'
-        : '${item.subjectName} · الفوج ${group.number}',
-    subtitle: item == null ? '' : '${item.teacherName} · ${item.scheduleText}',
-    cycleNumber: cycle,
-    sessionLabels: [
-      for (var i = 0; i < sessions.length; i++)
-        '${i + 1}\n${sessions[i].date.substring(8)}/${sessions[i].date.substring(5, 7)}',
-    ],
-    rows: rows,
-    paidTotal: money.paid,
-    teacherTotal: money.teacher,
-    teacherPending: money.teacherPending,
-    dateText:
-        '${DateKey.of(now)} '
-        '${now.hour.toString().padLeft(2, '0')}:'
-        '${now.minute.toString().padLeft(2, '0')}',
-  );
-}
+/// بيانات ورقة الفوج للدورة المعروضة (جمعها في [GroupSheetCollector] كي يستعملها رفع Drive أيضاً).
+Future<GroupSheetData> collectGroupSheet(WidgetRef ref, GroupGrid grid) =>
+    GroupSheetCollector(
+      settings: ref.read(settingsServiceProvider),
+      payouts: ref.read(payoutServiceProvider),
+      dues: ref.read(duesServiceProvider),
+    ).collect(grid, item: ref.read(groupItemProvider(grid.group.id)));
 
 /// «طباعة الحضور» للشهر المعروض مع ما أخذه المدير (R23): معاينة أولاً ومنها الطباعة.
 class PrintAttendanceButton extends ConsumerWidget {

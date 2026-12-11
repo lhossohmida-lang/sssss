@@ -1,0 +1,96 @@
+import 'package:school_core/school_core.dart';
+
+/// يجمع بيانات ورقة الفوج من الشبكة والمستحقات والخلاص، بالخدمات مباشرة لا بالمزوّدات، فيستعمله
+/// زر الطباعة في صفحة الفوج ورفع أوراق الحضور إلى Drive في الخلفية (NEXT_PLAN §3).
+class GroupSheetCollector {
+  GroupSheetCollector({
+    required this.settings,
+    required this.payouts,
+    required this.dues,
+  });
+
+  final SettingsService settings;
+  final PayoutService payouts;
+  final DuesService dues;
+
+  /// [item] للعنوان (المادة والأستاذ والمواعيد)؛ و[printedAt] تاريخ الطباعة (الآن إن لم يُعطَ).
+  Future<GroupSheetData> collect(
+    GroupGrid grid, {
+    GroupItem? item,
+    DateTime? printedAt,
+  }) async {
+    final group = grid.group;
+    final cycle = grid.cycleNumber;
+    final school = await settings.load();
+    final payout = await payouts.compute(group.id, cycle);
+    final money = await payouts.groupMoney(group.id, cycle);
+    final cycleDues = {
+      for (final due in await dues.cycleDues(
+        groupId: group.id,
+        cycleNumber: cycle,
+      ))
+        due.studentId: due,
+    };
+    final earned = {for (final l in payout.lines) l.studentId: l.earned};
+    final sessions = [
+      for (final s in grid.sessions)
+        if (SessionStatus.fromCode(s.status).countsInCycle) s,
+    ];
+    // الحضور في فوج آخر يُكتب معه رقمه (R25).
+    String visit(GridStudent student, String sessionId) =>
+        student.otherGroups.containsKey(sessionId)
+        ? ' ف${student.otherGroups[sessionId] ?? '؟'}'
+        : '';
+    String mark(AttendanceStatus? status) => switch (status) {
+      AttendanceStatus.present => 'ح',
+      AttendanceStatus.absent => 'غ',
+      AttendanceStatus.excused => 'ر',
+      null => '',
+    };
+    final rows = <GroupSheetRow>[
+      for (final student in grid.students)
+        GroupSheetRow(
+          name: student.name,
+          marks: [
+            for (final s in sessions)
+              '${mark(student.cells[s.id])}${visit(student, s.id)}',
+          ],
+          paidSessions: {
+            for (var i = 0; i < sessions.length; i++)
+              if (student.paidFor(sessions[i].id, i) ?? false) i,
+          },
+          present: student.countIn(sessions, AttendanceStatus.present),
+          paid: cycleDues[student.studentId]?.paid ?? 0,
+          teacherAmount: earned[student.studentId] ?? 0,
+          note: student.leftGroup
+              ? 'غادر'
+              : (cycleDues[student.studentId]?.exempt ?? false)
+              ? 'مجاني'
+              : '',
+        ),
+    ];
+    final now = printedAt ?? DateTime.now();
+    return GroupSheetData(
+      schoolName: school.schoolName.isEmpty ? 'المدرسة' : school.schoolName,
+      title: item == null
+          ? 'الفوج ${group.number}'
+          : '${item.subjectName} · الفوج ${group.number}',
+      subtitle: item == null
+          ? ''
+          : '${item.teacherName} · ${item.scheduleText}',
+      cycleNumber: cycle,
+      sessionLabels: [
+        for (var i = 0; i < sessions.length; i++)
+          '${i + 1}\n${sessions[i].date.substring(8)}/${sessions[i].date.substring(5, 7)}',
+      ],
+      rows: rows,
+      paidTotal: money.paid,
+      teacherTotal: money.teacher,
+      teacherPending: money.teacherPending,
+      dateText:
+          '${DateKey.of(now)} '
+          '${now.hour.toString().padLeft(2, '0')}:'
+          '${now.minute.toString().padLeft(2, '0')}',
+    );
+  }
+}
