@@ -145,12 +145,16 @@ void main() {
       expect(find.text(label), findsWidgets, reason: label);
     }
     for (final label in [
-      'تسجيل تلميذ', 'تسجيل دفعة', 'الماسح', 'الحضور',
+      'تسجيل تلميذ', 'تسجيل دفعة', 'الحضور',
       // R18 وR19: اختصارا العمال والأساتذة ظاهران عند فتح التطبيق.
       'العمال',
       'الأساتذة',
     ]) {
       expect(find.widgetWithText(ClayButton, label), findsOneWidget);
+    }
+    // البند 3: الماسح لا يُعرض في الرئيسية ولو كانت للمالك صلاحيته؛ يُفتح من «المزيد».
+    for (final label in ['الماسح', 'ماسح الهاتف']) {
+      expect(find.widgetWithText(ClayButton, label), findsNothing);
     }
   });
 
