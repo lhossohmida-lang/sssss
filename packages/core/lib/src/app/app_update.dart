@@ -450,13 +450,28 @@ class UpdateController {
   /// هل التحديث التلقائي مفعّل لهذا البناء؟
   bool get enabled => _current != null;
 
+  final Completer<void> _firstCheck = Completer<void>();
+
+  /// يكتمل بعد التنظيف وأول فحص (للاختبارات: بدل انتظار زمن ثابت).
+  @visibleForTesting
+  Future<void> get firstCheckDone => _firstCheck.future;
+
   /// يبدأ الفحص بعد [firstCheckDelay] ثم كل [checkEvery]، بعد تنظيف بيانات النسخة السابقة إن تغيّرت.
+  ///
+  /// الفحص الأول ينتظر انتهاء التنظيف: لو سبقه وكان ما يزال ينتظر الخادم حين يُعلن التنظيف «لم يُطبَّق
+  /// التحديث»، لكتب «التحديث جاهز» فوق تلك الرسالة فأخفاها.
   void start() {
     if (!enabled || _timer != null || _disposed) return;
     final keeper = housekeeping;
-    if (keeper != null) unawaited(_housekeep(keeper));
+    final housekept = keeper == null
+        ? Future<void>.value()
+        : _housekeep(keeper);
     _timer = Timer(firstCheckDelay, () {
-      unawaited(checkNow());
+      unawaited(
+        housekept.then((_) => _disposed ? null : checkNow()).whenComplete(() {
+          if (!_firstCheck.isCompleted) _firstCheck.complete();
+        }),
+      );
       _timer = Timer.periodic(checkEvery, (_) => unawaited(checkNow()));
     });
   }

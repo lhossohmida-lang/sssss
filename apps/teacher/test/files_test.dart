@@ -36,13 +36,15 @@ Future<Opened> openFiles(WidgetTester tester, {PickedFile? picked}) async {
 }
 
 /// ينتظر عملية فعلية (كتابة ملف) بزمن حقيقي ويدفع إطارات بينها؛ مؤشر الحفظ
-/// يمنع pumpAndSettle من الاستقرار قبل انتهاء العملية.
+/// يمنع pumpAndSettle من الاستقرار قبل انتهاء العملية، فالانتظار يستمر حتى
+/// تتوقف الواجهة عن طلب إطارات أو 15 ثانية (كان 720ms ثابتة ففشل على خادم CI مشغول).
 Future<void> settleIo(WidgetTester tester) async {
-  for (var i = 0; i < 12; i++) {
+  for (var i = 0; i < 250; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 60)),
     );
     await tester.pump(const Duration(milliseconds: 60));
+    if (i >= 11 && !tester.binding.hasScheduledFrame) break;
   }
   await tester.pumpAndSettle();
 }
