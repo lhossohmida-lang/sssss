@@ -4,8 +4,9 @@ import 'package:school_core/school_core.dart';
 
 /// قاعدة في الذاكرة مع كاتب بوقت ومعرّفات محسومة، لتبسيط الاختبارات.
 class TestEnv {
-  /// [idPrefix] يميّز معرّفات كل جهاز عند محاكاة عدة أجهزة.
-  TestEnv({this.idPrefix = 'id'}) : db = AppDatabase(NativeDatabase.memory()) {
+  /// [idPrefix] يميّز معرّفات كل جهاز عند محاكاة عدة أجهزة. [executor] قاعدة أخرى (ملف مثلاً) بدل الذاكرة.
+  TestEnv({this.idPrefix = 'id', QueryExecutor? executor})
+    : db = AppDatabase(executor ?? NativeDatabase.memory()) {
     writer = SyncWriter(
       db,
       actor: () => const Actor(userId: 'u1', userName: 'المدير'),

@@ -9,8 +9,8 @@ begin
   select count(*) into n from information_schema.tables
    where table_schema = 'public' and table_type = 'BASE TABLE'
      and table_name <> 'push_installations';
-  if n <> 44 then
-    raise exception 'عدد الجداول % وليس 44', n;
+  if n <> 54 then
+    raise exception 'عدد الجداول % وليس 54', n;
   end if;
   if to_regclass('public.teacher_payments') is null then
     raise exception 'جدول دفعات الأساتذة teacher_payments غير موجود';

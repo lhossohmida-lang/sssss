@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'tables/class_tables.dart';
 import 'tables/finance_tables.dart';
 import 'tables/messaging_tables.dart';
 import 'tables/people_tables.dart';
@@ -63,13 +64,23 @@ part 'app_database.g.dart';
     DeviceInfo,
     UploadQueue,
     PendingAccounts,
+    SchoolClasses,
+    ClassPeriods,
+    ClassStudents,
+    ClassSessions,
+    ClassAttendance,
+    ClassFeePeriods,
+    ClassFeePayments,
+    TeacherPayRules,
+    ClassTeacherPayments,
+    StudentNotes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -182,6 +193,64 @@ class AppDatabase extends _$AppDatabase {
           idxJoinRequestsUpdated,
         ]) {
           await m.createIndex(index);
+        }
+      }
+      // 14: أقسام المدرسة الخاصة (الترحيل 0021 على الخادم). جداول جديدة فقط: لا يُمسّ أي جدول أو
+      // سجل قائم.
+      if (from < 14 && to >= 14) {
+        for (final table in <TableInfo<Table, Object?>>[
+          schoolClasses,
+          classPeriods,
+          classStudents,
+          classSessions,
+          classAttendance,
+          classFeePeriods,
+          classFeePayments,
+          teacherPayRules,
+          classTeacherPayments,
+          studentNotes,
+        ]) {
+          await m.createTable(table);
+        }
+        // `createTable` لا ينشئ فهارس الجدول؛ وما وُجد منها (ترقية أُعيدت) يبقى.
+        for (final index in [
+          idxSchoolClassesLevel,
+          idxSchoolClassesUpdated,
+          idxClassPeriodsClass,
+          idxClassPeriodsTeacher,
+          idxClassPeriodsRoom,
+          idxClassPeriodsUpdated,
+          idxClassStudentsPair,
+          idxClassStudentsStudent,
+          idxClassStudentsUpdated,
+          idxClassSessionsPeriod,
+          idxClassSessionsClass,
+          idxClassSessionsUpdated,
+          idxClassAttendancePair,
+          idxClassAttendanceStudent,
+          idxClassAttendanceUpdated,
+          idxClassFeePeriodsStudent,
+          idxClassFeePeriodsClass,
+          idxClassFeePeriodsUpdated,
+          idxClassFeePaymentsFee,
+          idxClassFeePaymentsStudent,
+          idxClassFeePaymentsReceipt,
+          idxClassFeePaymentsUpdated,
+          idxTeacherPayRulesTeacher,
+          idxTeacherPayRulesClass,
+          idxTeacherPayRulesUpdated,
+          idxClassTeacherPaymentsTeacher,
+          idxClassTeacherPaymentsReceipt,
+          idxClassTeacherPaymentsUpdated,
+          idxStudentNotesStudent,
+          idxStudentNotesTeacher,
+          idxStudentNotesUpdated,
+        ]) {
+          final exists = await customSelect(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+            variables: [Variable.withString(index.entityName)],
+          ).get();
+          if (exists.isEmpty) await m.createIndex(index);
         }
       }
     },
