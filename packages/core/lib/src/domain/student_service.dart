@@ -128,6 +128,7 @@ class StudentService {
             db.payments,
             db.studentCredits,
             db.registrationFees,
+            db.sessions,
           },
         )
         .watch()

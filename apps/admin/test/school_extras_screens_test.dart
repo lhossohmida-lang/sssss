@@ -50,13 +50,15 @@ Finder field(String label) => find.descendant(
   matching: find.byType(TextField),
 );
 
-/// ينتظر عملية تخلط ملفاً حقيقياً بقاعدة المنطقة الوهمية: مرات من تأخير حقيقي ثم إطار.
+/// ينتظر عملية تخلط ملفاً حقيقياً بقاعدة المنطقة الوهمية: تأخير حقيقي ثم إطار، حتى تتوقف الواجهة عن
+/// طلب إطارات (مؤشر العمل اختفى) أو 15 ثانية. كان عدد المرات ثابتاً (600ms) ففشل على خادم CI مشغول.
 Future<void> settleIo(WidgetTester tester) async {
-  for (var i = 0; i < 6; i++) {
+  for (var i = 0; i < 150; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pump(const Duration(milliseconds: 50));
+    if (i >= 5 && !tester.binding.hasScheduledFrame) break;
   }
   await tester.pumpAndSettle();
 }

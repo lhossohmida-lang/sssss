@@ -59,6 +59,7 @@ class ChildScheduleQueries {
             db.groupStudents,
             db.rooms,
             db.subjects,
+            db.levels,
             db.teachers,
           },
         )
@@ -105,6 +106,7 @@ class ChildScheduleQueries {
             db.groupStudents,
             db.rooms,
             db.subjects,
+            db.levels,
             db.teachers,
           },
         )

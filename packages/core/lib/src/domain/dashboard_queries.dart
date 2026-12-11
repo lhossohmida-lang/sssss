@@ -126,6 +126,8 @@ class DashboardQueries {
             db.teachers,
             db.workers,
             db.workerAttendance,
+            db.subjects,
+            db.levels,
           },
         )
         .watch()

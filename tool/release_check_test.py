@@ -96,9 +96,9 @@ class ReleaseCheck(unittest.TestCase):
         self.assertEqual(code, 0, out)
         for name in rc.EXPECTED:
             self.assertIn(name, out)
-        self.assertIn("::notice title=release-check::ok tag=preview-7 assets=8", out)
-        for name in ("school-admin.ipa", "school-teacher.ipa", "school-student.ipa"):
-            self.assertIn(name, rc.EXPECTED)
+        self.assertIn("::notice title=release-check::ok tag=preview-7 assets=5", out)
+        # لا نسخ iPhone منذ 2026-12-11 (DECISIONS.md): APK ومثبّت Windows فقط.
+        self.assertFalse([n for n in rc.EXPECTED if n.endswith(".ipa")])
         self.assertEqual(self.api.requests[0][0], f"/repos/{REPO}/releases/tags/{TAG}")
 
     def test_the_token_is_sent_but_never_printed(self):
@@ -117,14 +117,14 @@ class ReleaseCheck(unittest.TestCase):
         self.assertIn("school-admin-setup.exe: غير موجود", out)
 
     def test_a_file_that_was_not_built_is_tolerated_only_when_declared(self):
-        release = good_release(assets=[asset(n) for n in rc.EXPECTED if n != "school-student.ipa"])
+        release = good_release(assets=[asset(n) for n in rc.EXPECTED if n != "school-admin-windows.zip"])
         self.api.responses = [(200, release)]
-        code, out = self.run_main(attempts="1", RELEASE_CHECK_MISSING_OK="school-student.ipa")
+        code, out = self.run_main(attempts="1", RELEASE_CHECK_MISSING_OK="school-admin-windows.zip")
         self.assertEqual(code, 0, out)
-        self.assertIn("assets=7", out)
-        code, out = self.run_main(attempts="1", RELEASE_CHECK_MISSING_OK="school-admin.ipa")
+        self.assertIn("assets=4", out)
+        code, out = self.run_main(attempts="1", RELEASE_CHECK_MISSING_OK="school-admin-setup.exe")
         self.assertEqual(code, 1)
-        self.assertIn("school-student.ipa: غير موجود", out)
+        self.assertIn("school-admin-windows.zip: غير موجود", out)
 
     def test_missing_mode_lists_what_the_build_did_not_produce(self):
         with tempfile.TemporaryDirectory() as folder:

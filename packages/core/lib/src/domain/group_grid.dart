@@ -193,6 +193,8 @@ class GroupGridQueries {
             db.students,
             db.payments,
             db.studentCredits,
+            // خانة الضيف تُلوَّن من هنا: بدونه لا يتغير لونها عند تسجيل ضيف.
+            db.sessionGuests,
           },
         )
         .watch()

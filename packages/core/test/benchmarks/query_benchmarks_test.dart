@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
@@ -64,6 +64,48 @@ void main() {
       expect(summary.groups, 100);
       expect(summary.smsMessages, 50000);
       expect(summary.attendance, greaterThan(300000));
+    });
+
+    test('الحفظ وزر التراجع مع سجل تراجع طويل', () async {
+      // سجل التراجع محلي ولا يُقلَّم، وزر التراجع يعيد قراءته بعد كل حفظ. كان يقرأ كل
+      // الصفوف المعلقة بنصوصها كاملة، فيبطؤ كل حفظ كلما طال استعمال الجهاز.
+      await db.batch((batch) {
+        batch.insertAll(db.undoEntries, [
+          for (var i = 0; i < 20000; i++)
+            UndoEntriesCompanion.insert(
+              operationId: 'bench-op-${i ~/ 2}',
+              userId: 'perf-owner',
+              userName: 'المدير',
+              label: 'تعديل قديم',
+              entity: 'students',
+              entityId: 'perf-student-${i % 2000}',
+              keyJson: '{"id":"perf-student-${i % 2000}"}',
+              action: 'update',
+              beforeJson: Value('{"photo_url":"${'x' * 200}"}'),
+              afterJson: '{"photo_url":"${'y' * 200}"}',
+              createdAt: i,
+            ),
+        ]);
+      });
+      final undo = UndoService(db, writer);
+      final latest = await measure(
+        'آخر عملية تراجع (20 ألف صف)',
+        () => undo.watchLatest().first,
+      );
+      var n = 0;
+      final sub = undo.watchLatest().listen((_) {});
+      final save = await measure('حفظ مع زر التراجع ظاهراً', () async {
+        await writer.patch(
+          db.students,
+          key: {'id': 'perf-student-${n++}'},
+          values: {'photo_url': 'edit-$n'},
+        );
+        // يُنتظر إعادة حساب الزر كما في الشاشة.
+        return undo.watchLatest().first;
+      });
+      await sub.cancel();
+      expect(latest, lessThan(50 * budgetScale));
+      expect(save, lessThan(50 * budgetScale));
     });
 
     test('صفحة التلاميذ والبحث بالاسم', () async {

@@ -57,6 +57,52 @@ void main() {
     expect(await undo.watchLatest().first, isNull);
   });
 
+  test('آخر عملية وعدد تغييراتها لا يتأثران بطول سجل التراجع', () async {
+    // عمليات قديمة كثيرة، ثم عملية من ثلاث تغييرات، ثم عملية لمستخدم آخر.
+    for (var i = 0; i < 50; i++) {
+      time = 1000 + i;
+      await saveRoom('old-$i', 'قاعة $i');
+    }
+    time = 5000;
+    await writer.runUndoGroup('ثلاث قاعات', () async {
+      await saveRoom('n1', 'أ');
+      await saveRoom('n2', 'ب');
+      await saveRoom('n3', 'ج');
+    });
+    final other = SyncWriter(
+      db,
+      actor: () => const Actor(userId: 'worker', userName: 'عامل'),
+      clock: () => 9000,
+      idGenerator: () => 'w-${++ids}',
+    );
+    await other.save(db.rooms, room('w1', 'قاعة العامل'), key: {'id': 'w1'});
+
+    final latest = await undo.watchLatest().first;
+    expect(latest?.label, 'ثلاث قاعات');
+    expect(latest?.changeCount, 3);
+    expect(latest?.createdAt, greaterThanOrEqualTo(5000));
+
+    expect((await undo.undoLatest()).status, UndoWriteStatus.undone);
+    final previous = await undo.watchLatest().first;
+    expect(previous?.label, 'إضافة rooms');
+    expect(previous?.changeCount, 1);
+  });
+
+  test('يتحدث زر التراجع مع كل حفظ جديد', () async {
+    final seen = <String?>[];
+    final sub = undo.watchLatest().listen((op) => seen.add(op?.label));
+    await pumpEventQueue();
+    await writer.runUndoGroup('الأولى', () => saveRoom('a', 'أ'));
+    await pumpEventQueue();
+    time = 3000;
+    await writer.runUndoGroup('الثانية', () => saveRoom('b', 'ب'));
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(seen.first, isNull);
+    expect(seen.last, 'الثانية');
+    expect(seen, contains('الأولى'));
+  });
+
   test(
     'يعيد التعديل إلى قيمته السابقة ويكتب العكس في طابور المزامنة',
     () async {

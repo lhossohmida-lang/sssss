@@ -40,7 +40,20 @@ class RecentScanFeed {
     return db
         .customSelect(
           'SELECT 1',
-          readsFrom: {db.attendance, db.teacherAttendance, db.workerAttendance},
+          readsFrom: {
+            db.attendance,
+            db.teacherAttendance,
+            db.workerAttendance,
+            // الأسماء والتسميات المعروضة في كل سطر.
+            db.students,
+            db.teachers,
+            db.workers,
+            db.sessions,
+            db.groups,
+            db.subjects,
+            db.levels,
+            db.rooms,
+          },
         )
         .watch()
         .asyncMap((_) => load(since: since));

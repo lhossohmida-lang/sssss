@@ -34,31 +34,38 @@ class UndoService {
   final AppDatabase db;
   final SyncWriter writer;
 
+  /// آخر عملية قابلة للتراجع وعدد تغييراتها.
+  ///
+  /// يُعرض زر التراجع في شريط كل شاشة، فيُعاد هذا الاستعلام بعد كل كتابة.
+  /// كان يقرأ كل سجل التراجع (بنسختي كل سجل قبل وبعد) ليأخذ أوله، فيبطؤ كل
+  /// حفظ كلما طال استعمال الجهاز. صار يقرأ أحدث سطر من الفهرس ويعدّ أسطر
+  /// عمليته فقط، بالنتيجة نفسها.
   Stream<UndoOperation?> watchLatest() {
     final userId = writer.actor().userId;
-    return (db.select(db.undoEntries)
-          ..where(
-            (row) =>
-                row.userId.equals(userId) &
-                row.undoneAt.isNull() &
-                row.blockedAt.isNull(),
-          )
-          ..orderBy([
-            (row) => OrderingTerm.desc(row.createdAt),
-            (row) => OrderingTerm.desc(row.seq),
-          ]))
+    return db
+        .customSelect(
+          'SELECT latest.operation_id AS operation_id, latest.label AS label, '
+          'latest.created_at AS created_at, '
+          '(SELECT COUNT(*) FROM undo_entries same '
+          'WHERE same.operation_id = latest.operation_id '
+          'AND same.user_id = latest.user_id '
+          'AND same.undone_at IS NULL AND same.blocked_at IS NULL) AS changes '
+          'FROM (SELECT operation_id, label, created_at, user_id '
+          'FROM undo_entries WHERE user_id = ? AND undone_at IS NULL '
+          'AND blocked_at IS NULL ORDER BY created_at DESC, seq DESC LIMIT 1) '
+          'AS latest',
+          variables: [Variable<String>(userId)],
+          readsFrom: {db.undoEntries},
+        )
         .watch()
         .map((rows) {
           if (rows.isEmpty) return null;
-          final latest = rows.first;
-          final count = rows
-              .where((row) => row.operationId == latest.operationId)
-              .length;
+          final row = rows.single;
           return UndoOperation(
-            id: latest.operationId,
-            label: latest.label,
-            createdAt: latest.createdAt,
-            changeCount: count,
+            id: row.read<String>('operation_id'),
+            label: row.read<String>('label'),
+            createdAt: row.read<int>('created_at'),
+            changeCount: row.read<int>('changes'),
           );
         });
   }
