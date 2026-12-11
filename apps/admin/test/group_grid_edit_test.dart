@@ -84,7 +84,9 @@ void main() {
                 ..limit(1))
               .getSingle(),
     );
-    await tester.tap(find.byKey(ValueKey('grid-cell-${first.id}-s1')));
+    final cell = find.byKey(ValueKey('grid-cell-${first.id}-s1'));
+    await tester.ensureVisible(cell);
+    await tester.tap(cell);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'دفع هذه الحصة'));
     await tester.pumpAndSettle();
@@ -126,11 +128,13 @@ void main() {
         )
         .any((s) => (s.properties.label ?? '').contains('مدفوعة'));
     expect(paidNow(), isFalse);
+    await tester.ensureVisible(cell);
     await tester.tap(cell);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'دفع هذه الحصة'));
     await tester.pumpAndSettle();
     expect(paidNow(), isTrue);
+    await tester.ensureVisible(cell);
     await tester.tap(cell);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'إلغاء دفع هذه الحصة'));
@@ -185,10 +189,12 @@ void main() {
               .getSingle(),
     );
     final cell = find.byKey(ValueKey('grid-cell-${first.id}-s1'));
+    await tester.ensureVisible(cell);
     await tester.tap(cell);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'دفع هذه الحصة'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(cell);
     await tester.tap(cell);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'إلغاء دفع هذه الحصة'));

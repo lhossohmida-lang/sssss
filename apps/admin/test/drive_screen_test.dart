@@ -64,6 +64,22 @@ class _FakeDriveController implements DriveController {
   @override
   Future<void> restoreBackup(DriveFileInfo backup) async {}
 
+  bool sheetsEnabled = true;
+  final List<bool> sheetRuns = [];
+
+  @override
+  Future<bool> attendanceSheetsEnabled() async => sheetsEnabled;
+
+  @override
+  Future<void> setAttendanceSheetsEnabled(bool enabled) async =>
+      sheetsEnabled = enabled;
+
+  @override
+  Future<int> enqueueAttendanceSheets({bool force = false}) async {
+    sheetRuns.add(force);
+    return 3;
+  }
+
   @override
   Future<void> dispose() async {}
 }
@@ -176,4 +192,44 @@ void main() {
       expect(find.text('بريد المالك غير مضبوط'), findsOneWidget);
     });
   });
+
+  testWidgets(
+    'أوراق الحضور PDF: الرفع الآن يعيد بناءها كلها، والإيقاف يعطّل الزر',
+    (tester) async {
+      final controller = _FakeDriveController();
+      await _pumpScreen(tester, controller);
+      final card = find.byKey(const ValueKey('drive-attendance-sheets'));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('drive-sheets-upload-now')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(card, findsOneWidget);
+      expect(find.text('أوراق الحضور PDF'), findsOneWidget);
+      final upload = find.byKey(const ValueKey('drive-sheets-upload-now'));
+      await tester.ensureVisible(upload);
+      await tester.pumpAndSettle();
+      await tester.tap(upload);
+      await tester.pumpAndSettle();
+      expect(controller.sheetRuns, [true]);
+
+      final toggle = find.byKey(const ValueKey('drive-sheets-enabled'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(controller.sheetsEnabled, isFalse);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.ancestor(
+                of: find.text('رفع أوراق الحضور الآن'),
+                matching: find.byType(OutlinedButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+    },
+  );
 }

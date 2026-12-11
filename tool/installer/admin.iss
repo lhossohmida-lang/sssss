@@ -49,6 +49,14 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
+; ملفات النسخة السابقة تُحذف قبل نسخ الجديدة، فلا يبقى منها شيء يُحمَّل بدل الجديد (أصول Flutter في data\
+; ومكتباتها وملف البرنامج). المثبّت يحلّ محلها كاملة. بيانات المدرسة ليست هنا (مجلد AppData للمستخدم) فلا تُمسّ.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\data"
+Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\admin.exe"
+Type: files; Name: "{app}\.update-write-test-*"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -58,7 +66,8 @@ Name: "{autodesktop}\School Admin"; Filename: "{app}\admin.exe"; Tasks: desktopi
 
 [Run]
 Filename: "{app}\admin.exe"; Description: "{cm:LaunchProgram,School Admin}"; Flags: nowait postinstall skipifsilent
-; التحديث التلقائي: التطبيق يشغّل هذا المثبّت صامتاً مع /relaunch=1 ثم يغلق نفسه، فيُعاد فتح النسخة الجديدة.
+; التحديث التلقائي: التطبيق يشغّل هذا المثبّت صامتاً مع /relaunch=1 و/DIR=<مجلد النسخة التي تعمل> (ومع /CURRENTUSER
+; أو /ALLUSERS بحسب ذلك المجلد) ثم يغلق نفسه، فتُستبدل النسخة التي يفتحها المستخدم نفسها ويُعاد فتحها جديدة.
 Filename: "{app}\admin.exe"; Flags: nowait; Check: RelaunchRequested
 
 [Code]

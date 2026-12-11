@@ -152,4 +152,87 @@ void main() {
       expect(await env.db.select(env.db.uploadQueue).get(), isEmpty);
     },
   );
+
+  test(
+    'enqueueBytes: المحتوى نفسه لا يتكرر، والمحتوى الجديد بالمسار نفسه يُضاف',
+    () async {
+      Future<bool> add(List<int> bytes) => queue.enqueueBytes(
+        bytes: Uint8List.fromList(bytes),
+        fileName: 'فوج 1 - رياضيات.pdf',
+        kind: DriveUploadKind.attendanceSheets,
+      );
+      expect(await add([1, 2, 3]), isTrue);
+      expect(await add([1, 2, 3]), isFalse);
+      expect(await add([1, 2, 4]), isTrue);
+      final rows = await env.db.select(env.db.uploadQueue).get();
+      expect(rows, hasLength(2));
+      expect(rows.map((r) => r.remotePath).toSet(), {
+        'أوراق الحضور/فوج 1 - رياضيات.pdf',
+      });
+      expect(rows.map((r) => r.kind).toSet(), {'attendance_sheet'});
+      for (final row in rows) {
+        expect(File(row.localPath).readAsBytesSync(), isNotEmpty);
+      }
+      // لا تبقى ملفات مؤقتة.
+      expect(
+        Directory('${directory.path}/staged')
+            .listSync()
+            .where((f) => f.path.endsWith('.part')),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'cleanupUploadedSheetFiles: يُبقي أحدث صف لكل ورقة ويحذف ملفات ما رُفع',
+    () async {
+      var now = DateTime(2026, 12, 1).millisecondsSinceEpoch;
+      final sheets = DriveQueueService(
+        env.db,
+        env.writer,
+        stagingDirectory: Directory('${directory.path}/staged'),
+        clock: () => now,
+      );
+      Future<void> add(String name, List<int> bytes) async {
+        now += 1000;
+        await sheets.enqueueBytes(
+          bytes: Uint8List.fromList(bytes),
+          fileName: name,
+          kind: DriveUploadKind.attendanceSheets,
+        );
+      }
+
+      await add('فوج 1.pdf', [1]);
+      await add('فوج 1.pdf', [2]);
+      await add('فوج 2.pdf', [3]);
+      await add('فوج 1.pdf', [4]);
+      // الأخيرة لم تُرفع بعد.
+      final pendingPath = (await (env.db.select(
+        env.db.uploadQueue,
+      )..where((u) => u.createdAt.equals(now))).getSingle()).localPath;
+      await (env.db.update(
+        env.db.uploadQueue,
+      )..where((u) => u.createdAt.isSmallerThanValue(now))).write(
+        const UploadQueueCompanion(status: Value(UploadWorker.statusDone)),
+      );
+
+      await sheets.cleanupUploadedSheetFiles();
+
+      final rows = await (env.db.select(
+        env.db.uploadQueue,
+      )..orderBy([(u) => OrderingTerm(expression: u.createdAt)])).get();
+      // فوج 1: المنتظر وحده (يستبدل ما رُفع قبله)؛ فوج 2: صفه المرفوع بلا ملف.
+      expect(rows, hasLength(2));
+      expect(
+        [for (final r in rows) (r.remotePath, r.status)],
+        [
+          ('أوراق الحضور/فوج 2.pdf', UploadWorker.statusDone),
+          ('أوراق الحضور/فوج 1.pdf', UploadWorker.statusPending),
+        ],
+      );
+      expect(File(rows.first.localPath).existsSync(), isFalse);
+      expect(Directory('${directory.path}/staged').listSync(), hasLength(1));
+      expect(File(pendingPath).existsSync(), isTrue);
+    },
+  );
 }

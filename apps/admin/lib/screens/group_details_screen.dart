@@ -634,14 +634,21 @@ class GroupMoneyCard extends ConsumerStatefulWidget {
 }
 
 class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
-  late Future<(GroupMoney, GroupSheetData)> _money = _load();
+  late Future<(GroupMoney, GroupSheetData, TeacherAccount?)> _money = _load();
 
-  Future<(GroupMoney, GroupSheetData)> _load() async {
-    final money = await ref
-        .read(payoutServiceProvider)
-        .groupMoney(widget.grid.group.id, widget.grid.cycleNumber);
+  /// يُحسب مع كل شبكة جديدة (حضور، دفع تلميذ، دفع للأستاذ يبطل الشبكة)، لا من مزوّد مخزَّن كي لا
+  /// يبقى رصيد الأستاذ قديماً بعد تغيّر الحضور.
+  Future<(GroupMoney, GroupSheetData, TeacherAccount?)> _load() async {
+    final payouts = ref.read(payoutServiceProvider);
+    final money = await payouts.groupMoney(
+      widget.grid.group.id,
+      widget.grid.cycleNumber,
+    );
     final sheet = await collectGroupSheet(ref, widget.grid);
-    return (money, sheet);
+    final account = canPayTeachers(ref)
+        ? await payouts.teacherAccount(widget.grid.group.id)
+        : null;
+    return (money, sheet, account);
   }
 
   @override
@@ -650,16 +657,33 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
     if (!identical(oldWidget.grid, widget.grid)) _money = _load();
   }
 
+  /// نموذج التأكيد نفسه الذي في نافذة «دفع الأستاذ»، في ورقة سفلية؛ وبعد الدفع يُعاين الوصل.
+  Future<void> _confirmTeacherPay(TeacherAccount account) async {
+    final item = ref.read(groupItemProvider(widget.grid.group.id));
+    final payment = await showClayBottomSheet<TeacherPaymentRow>(
+      context,
+      title: 'تأكيد دفع الأستاذ',
+      builder: (sheet) => TeacherPayForm(
+        grid: widget.grid,
+        account: account,
+        teacherName: item?.teacherName,
+        onPaid: (payment) => Navigator.of(sheet).pop(payment),
+      ),
+    );
+    if (payment == null || !mounted) return;
+    await printTeacherReceipt(context, ref, widget.grid, payment);
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
-    return FutureBuilder<(GroupMoney, GroupSheetData)>(
+    return FutureBuilder<(GroupMoney, GroupSheetData, TeacherAccount?)>(
       future: _money,
       builder: (context, snapshot) {
         final loaded = snapshot.data;
         if (loaded == null) return const SizedBox.shrink();
-        final (money, sheet) = loaded;
+        final (money, sheet, account) = loaded;
         Widget cell(String label, int amount, Color color) => Expanded(
           child: Column(
             children: [
@@ -701,6 +725,43 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                     'وللأستاذ ${Money.format(money.teacherPending)} معلّقة حتى يدفع '
                     'التلاميذ حصصهم.',
                     style: text.bodySmall!.copyWith(color: p.textMuted),
+                  ),
+                ],
+                if (account != null) ...[
+                  const SizedBox(height: ClaySpacing.sm),
+                  // ما دُفع للأستاذ وما بقي له عن الفوج كله (البند 1 من NEXT_PLAN)، وتأكيد الدفع من هنا.
+                  // في صف واحد كي لا تنزل الشبكة تحت البطاقة.
+                  Row(
+                    key: const ValueKey('group-money-teacher-balance'),
+                    children: [
+                      cell('دُفع للأستاذ', account.paid, p.text),
+                      cell(
+                        'الباقي للأستاذ',
+                        account.remaining,
+                        account.remaining > 0 ? p.status.warning : p.textMuted,
+                      ),
+                      Expanded(
+                        child: account.remaining > 0
+                            ? ClayButton(
+                                key: const ValueKey('group-money-pay-teacher'),
+                                label: 'تأكيد دفع الأستاذ',
+                                icon: ClayIcons.payments,
+                                kind: ClayButtonKind.secondary,
+                                expand: true,
+                                onPressed: () => _confirmTeacherPay(account),
+                              )
+                            : Text(
+                                'دُفع للأستاذ كل ما يستحقه حتى الآن',
+                                key: const ValueKey(
+                                  'group-money-teacher-paid-all',
+                                ),
+                                style: text.bodySmall!.copyWith(
+                                  color: p.textMuted,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                      ),
+                    ],
                   ),
                 ],
                 if (sheet.rows.isNotEmpty)

@@ -13,7 +13,10 @@ import '../data/remote/upload_worker.dart';
 enum DriveUploadKind {
   file('drive_file', 'ملفات'),
   attendanceExcel('attendance_excel', 'Excel/الحضور'),
-  backup('backup', 'النسخ الاحتياطية');
+  backup('backup', 'النسخ الاحتياطية'),
+
+  /// ورقة حضور كل فوج PDF باسم ثابت، فيستبدل كل رفعٍ النسخةَ السابقة (NEXT_PLAN §3).
+  attendanceSheets('attendance_sheet', 'أوراق الحضور');
 
   const DriveUploadKind(this.code, this.folder);
 
@@ -79,6 +82,18 @@ class DriveQueueService {
     return _enqueueStaged(temporary, fileName: fileName, kind: kind);
   }
 
+  /// يضيف ملفاً مبنياً في الذاكرة (ورقة PDF مثلاً). يعيد `false` إن كان المحتوى نفسه بالمسار نفسه
+  /// في الطابور أو رُفع من قبل.
+  Future<bool> enqueueBytes({
+    required Uint8List bytes,
+    required String fileName,
+    required DriveUploadKind kind,
+  }) async {
+    final temporary = _temporaryFile();
+    await temporary.writeAsBytes(bytes, flush: true);
+    return _enqueueStaged(temporary, fileName: fileName, kind: kind);
+  }
+
   /// طابور Drive الأحدث أولاً (لواجهة الإدارة).
   Stream<List<UploadQueueRow>> watchQueue() =>
       (db.select(db.uploadQueue)
@@ -117,6 +132,38 @@ class DriveQueueService {
     for (final row in rows) {
       final file = File(row.localPath);
       if (await file.exists()) await file.delete();
+    }
+  }
+
+  /// أوراق الحضور: لكل مسار على Drive يبقى أحدث صف فقط، فالأقدم (مرفوعاً أو منتظراً) يُحذف مع ملفه
+  /// لأن الأحدث يستبدله على Drive؛ وملف الأحدث يُحذف إن رُفع (يبقى صفه لمنع تكرار النسخة نفسها). فلا
+  /// تتراكم الصفوف والملفات مع تغيّر الأوراق كل يوم، ولو على جهاز لا يرفع.
+  Future<void> cleanupUploadedSheetFiles() async {
+    final rows =
+        await (db.select(db.uploadQueue)
+              ..where(
+                (u) =>
+                    u.bucket.equals(bucket) &
+                    u.kind.equals(DriveUploadKind.attendanceSheets.code),
+              )
+              ..orderBy([
+                (u) => OrderingTerm(
+                  expression: u.createdAt,
+                  mode: OrderingMode.desc,
+                ),
+              ]))
+            .get();
+    final kept = <String>{};
+    for (final row in rows) {
+      final newest = kept.add(row.remotePath);
+      if (newest && row.status != UploadWorker.statusDone) continue;
+      final file = File(row.localPath);
+      if (await file.exists()) await file.delete();
+      if (!newest) {
+        await (db.delete(
+          db.uploadQueue,
+        )..where((u) => u.id.equals(row.id))).go();
+      }
     }
   }
 

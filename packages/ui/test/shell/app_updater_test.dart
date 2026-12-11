@@ -50,7 +50,14 @@ class _Installer implements UpdateInstaller {
   Completer<void>? gate;
 
   @override
-  Future<void> install(File file, UpdateRelease release) async {
+  File? logFor(UpdateRelease release) => null;
+
+  @override
+  Future<void> install(
+    File file,
+    UpdateRelease release, {
+    bool visible = false,
+  }) async {
     installed.add(release.tag);
     await gate?.future;
   }
@@ -110,6 +117,53 @@ void main() {
     });
   });
 
+  group('windowsSetupArguments', () {
+    test(
+      'a silent update writes over the folder of the copy that is running',
+      () {
+        final args = windowsSetupArguments(
+          installDir: r'C:\Users\me\Desktop\School Admin',
+          allUsers: false,
+          log: r'C:\Users\me\AppData\Roaming\dz.school\admin\updates\install-preview-36.log',
+        );
+        expect(
+          args,
+          containsAll(<String>[
+            '/VERYSILENT',
+            '/SUPPRESSMSGBOXES',
+            '/CURRENTUSER',
+            '/relaunch=1',
+            '/CLOSEAPPLICATIONS',
+          ]),
+        );
+        expect(args, contains(r'/DIR=C:\Users\me\Desktop\School Admin'));
+        expect(args.where((a) => a.startsWith('/LOG=')), hasLength(1));
+        expect(args, isNot(contains('/ALLUSERS')));
+      },
+    );
+
+    test('a copy in Program Files is updated for all users', () {
+      final args = windowsSetupArguments(
+        installDir: r'C:\Program Files\School Admin',
+        allUsers: true,
+      );
+      expect(args, contains('/ALLUSERS'));
+      expect(args, isNot(contains('/CURRENTUSER')));
+      expect(args.any((a) => a.startsWith('/LOG=')), isFalse);
+    });
+
+    test('after an update that did not apply the installer is shown with its messages', () {
+      final args = windowsSetupArguments(
+        installDir: r'C:\School Admin',
+        allUsers: false,
+        visible: true,
+      );
+      expect(args, contains('/SILENT'));
+      expect(args, isNot(contains('/VERYSILENT')));
+      expect(args, isNot(contains('/SUPPRESSMSGBOXES')));
+    });
+  });
+
   group('UpdateBanner and UpdateSection', () {
     late Directory dir;
     late _Source source;
@@ -151,6 +205,27 @@ void main() {
           ),
         ),
       ),
+    );
+
+    testWidgets(
+      'an update that did not apply explains itself and offers a visible reinstall',
+      (tester) async {
+        controller.state.value = UpdateNotApplied(
+          'preview-8',
+          log: File('${dir.path}/install-preview-8.log'),
+        );
+        await pump(tester, UpdateBanner(controller: controller));
+        expect(find.text('لم تُثبَّت النسخة preview-8'), findsOneWidget);
+        expect(
+          find.textContaining('ما زالت النسخة preview-7 تعمل'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('install-preview-8.log'), findsOneWidget);
+        expect(find.text('تثبيت من جديد'), findsOneWidget);
+        await tester.tap(find.text('إخفاء'));
+        await tester.pump();
+        expect(controller.state.value, isA<UpdateIdle>());
+      },
     );
 
     testWidgets(
