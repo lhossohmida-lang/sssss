@@ -1,0 +1,411 @@
+import 'package:drift/drift.dart';
+
+import '../data/local/app_database.dart';
+import '../data/local/sync_writer.dart';
+import 'catalog_service.dart';
+import 'date_key.dart';
+import 'payment_service.dart';
+
+/// حال رسوم تلميذ في قسم.
+enum ClassFeeState {
+  /// لا رسوم مسجلة له بعد.
+  none('بلا رسوم'),
+
+  /// دفع كل ما عليه.
+  paid('خالص'),
+
+  /// دفع جزءاً، ولم تنقضِ المهلة.
+  partial('دفع جزءاً'),
+
+  /// لم يدفع، ولم تنقضِ المهلة.
+  unpaid('لم يدفع'),
+
+  /// انقضت مهلة الدفع وبقي عليه مبلغ.
+  late('متأخر');
+
+  const ClassFeeState(this.label);
+
+  final String label;
+}
+
+/// فترة رسوم مع ما دُفع منها.
+class ClassFeeItem {
+  const ClassFeeItem({required this.fee, required this.paid});
+
+  final ClassFeePeriodRow fee;
+  final int paid;
+
+  int get due => fee.dueAmount;
+  int get remaining => due - paid > 0 ? due - paid : 0;
+
+  /// آخر يوم للدفع قبل اعتبار التلميذ متأخراً.
+  String deadline(int graceDays) {
+    var key = fee.fromDate;
+    for (var i = 0; i < graceDays; i++) {
+      key = DateKey.next(key);
+    }
+    return key;
+  }
+
+  ClassFeeState state(String today, int graceDays) {
+    if (remaining == 0) return ClassFeeState.paid;
+    if (today.compareTo(deadline(graceDays)) > 0) return ClassFeeState.late;
+    return paid > 0 ? ClassFeeState.partial : ClassFeeState.unpaid;
+  }
+}
+
+/// ملخص رسوم تلميذ في قسمه.
+class ClassFeeStatus {
+  const ClassFeeStatus({
+    required this.state,
+    required this.owed,
+    this.lateSince,
+  });
+
+  final ClassFeeState state;
+
+  /// كل ما بقي عليه في فترات بدأت حتى اليوم.
+  final int owed;
+
+  /// بداية أقدم فترة متأخرة.
+  final String? lateSince;
+}
+
+/// تلميذ متأخر في رسوم قسمه.
+class LateClassFee {
+  const LateClassFee({
+    required this.studentId,
+    required this.studentName,
+    required this.parentPhone,
+    required this.classId,
+    required this.className,
+    required this.owed,
+    required this.since,
+  });
+
+  final String studentId;
+  final String studentName;
+  final String parentPhone;
+  final String classId;
+
+  /// «1 متوسط - أ».
+  final String className;
+  final int owed;
+  final String since;
+}
+
+/// رسوم أقسام المدرسة الخاصة: فترات تُسجَّل لكل تلميذ (شهر أو فصل أو سنة)
+/// ودفعات بوصولات، ومتابعة المتأخرين بعد مهلة.
+class ClassFeeService {
+  ClassFeeService(
+    this.db,
+    this.writer, {
+    DeviceInfoStore? device,
+    DateTime Function()? clock,
+  }) : device = device ?? DeviceInfoStore(db),
+       _clock = clock ?? DateTime.now;
+
+  final AppDatabase db;
+  final SyncWriter writer;
+  final DeviceInfoStore device;
+  final DateTime Function() _clock;
+
+  String get today => DateKey.of(_clock());
+
+  /// يسجّل فترة رسوم على تلميذ في قسمه ويعيد معرّفها.
+  Future<String> addFeePeriod({
+    required String classId,
+    required String studentId,
+    required String fromDate,
+    required String toDate,
+    required int amount,
+    String note = '',
+  }) async {
+    if (amount <= 0) {
+      throw ValidationException.field('amount', 'اكتب مبلغ الرسوم');
+    }
+    if (toDate.compareTo(fromDate) < 0) {
+      throw ValidationException.field(
+        'toDate',
+        'نهاية الفترة يجب ألا تسبق بدايتها',
+      );
+    }
+    final overlap = await db
+        .customSelect(
+          'SELECT from_date, to_date FROM class_fee_periods '
+          'WHERE class_id = ? AND student_id = ? AND deleted_at IS NULL '
+          'AND from_date <= ? AND to_date >= ? LIMIT 1',
+          variables: [
+            Variable<String>(classId),
+            Variable<String>(studentId),
+            Variable<String>(toDate),
+            Variable<String>(fromDate),
+          ],
+          readsFrom: {db.classFeePeriods},
+        )
+        .getSingleOrNull();
+    if (overlap != null) {
+      throw ValidationException.field(
+        'fromDate',
+        'للتلميذ رسوم مسجلة من ${overlap.read<String>('from_date')} '
+            'إلى ${overlap.read<String>('to_date')} تتداخل مع هذه الفترة',
+      );
+    }
+    final id = writer.newId();
+    await writer.runUndoGroup('تسجيل رسوم القسم', () async {
+      await writer.save(
+        db.classFeePeriods,
+        ClassFeePeriodsCompanion.insert(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          classId: classId,
+          studentId: studentId,
+          fromDate: fromDate,
+          toDate: toDate,
+          amount: amount,
+          note: Value(note.trim()),
+          dueAmount: Value(amount),
+        ),
+        key: {'id': id},
+      );
+    });
+    return id;
+  }
+
+  /// يحذف فترة رسوم لم يُدفع منها شيء.
+  Future<void> deleteFeePeriod(String feeId) async {
+    final paid = await _paidOf(feeId);
+    if (paid > 0) {
+      throw ValidationException.field(
+        'fee',
+        'دُفع من هذه الرسوم. احذف الدفعات أولاً',
+      );
+    }
+    await writer.runUndoGroup('حذف رسوم القسم', () async {
+      await writer.softDelete(db.classFeePeriods, key: {'id': feeId});
+    });
+  }
+
+  /// فترات رسوم التلميذ في القسم، الأحدث أولاً.
+  Stream<List<ClassFeeItem>> watchAccount(String classId, String studentId) {
+    return db
+        .customSelect(
+          '${_feeSelect}WHERE f.class_id = ? AND f.student_id = ? '
+          'AND f.deleted_at IS NULL ORDER BY f.from_date DESC',
+          variables: [Variable<String>(classId), Variable<String>(studentId)],
+          readsFrom: {db.classFeePeriods, db.classFeePayments},
+        )
+        .watch()
+        .map((rows) => [for (final row in rows) _feeItem(row)]);
+  }
+
+  /// دفعات فترة رسوم.
+  Stream<List<ClassFeePaymentRow>> watchPayments(String feeId) =>
+      (db.select(db.classFeePayments)
+            ..where((p) => p.feeId.equals(feeId) & p.deletedAt.isNull())
+            ..orderBy([(p) => OrderingTerm.desc(p.paidAt)]))
+          .watch();
+
+  /// حال رسوم كل تلميذ في القسم، بمهلة [graceDays] يوماً بعد بداية الفترة.
+  Stream<Map<String, ClassFeeStatus>> watchStatuses(
+    String classId, {
+    required int graceDays,
+  }) {
+    return db
+        .customSelect(
+          '${_feeSelect}WHERE f.class_id = ? AND f.deleted_at IS NULL',
+          variables: [Variable<String>(classId)],
+          readsFrom: {db.classFeePeriods, db.classFeePayments},
+        )
+        .watch()
+        .map((rows) {
+          final byStudent = <String, List<ClassFeeItem>>{};
+          for (final row in rows) {
+            final item = _feeItem(row);
+            byStudent.putIfAbsent(item.fee.studentId, () => []).add(item);
+          }
+          return {
+            for (final entry in byStudent.entries)
+              entry.key: _status(entry.value, graceDays),
+          };
+        });
+  }
+
+  /// كل التلاميذ المتأخرين في رسوم أقسامهم الحالية، الأقدم تأخراً أولاً.
+  Stream<List<LateClassFee>> watchLate({required int graceDays}) {
+    return db
+        .customSelect(
+          'SELECT f.*, COALESCE((SELECT SUM(p.amount) FROM class_fee_payments p '
+          'WHERE p.fee_id = f.id AND p.deleted_at IS NULL), 0) AS paid, '
+          'st.first_name, st.last_name, st.parent_phone, '
+          'c.name AS class_name, l.name AS level_name '
+          'FROM class_fee_periods f '
+          'JOIN class_students cs ON cs.class_id = f.class_id '
+          'AND cs.student_id = f.student_id AND cs.deleted_at IS NULL '
+          'AND cs.left_at IS NULL '
+          'JOIN students st ON st.id = f.student_id AND st.deleted_at IS NULL '
+          'JOIN school_classes c ON c.id = f.class_id AND c.deleted_at IS NULL '
+          'JOIN levels l ON l.id = c.level_id '
+          'WHERE f.deleted_at IS NULL',
+          readsFrom: {
+            db.classFeePeriods,
+            db.classFeePayments,
+            db.classStudents,
+            db.students,
+            db.schoolClasses,
+            db.levels,
+          },
+        )
+        .watch()
+        .map((rows) {
+          final now = today;
+          final late = <String, LateClassFee>{};
+          for (final row in rows) {
+            final item = _feeItem(row);
+            if (item.state(now, graceDays) != ClassFeeState.late) continue;
+            final key = item.fee.studentId;
+            final previous = late[key];
+            late[key] = LateClassFee(
+              studentId: key,
+              studentName:
+                  '${row.read<String>('first_name')} '
+                  '${row.read<String>('last_name')}',
+              parentPhone: row.read<String>('parent_phone'),
+              classId: item.fee.classId,
+              className:
+                  '${row.read<String>('level_name')} - '
+                  '${row.read<String>('class_name')}',
+              owed: (previous?.owed ?? 0) + item.remaining,
+              since:
+                  previous == null ||
+                      item.fee.fromDate.compareTo(previous.since) < 0
+                  ? item.fee.fromDate
+                  : previous.since,
+            );
+          }
+          return late.values.toList()
+            ..sort((a, b) => a.since.compareTo(b.since));
+        });
+  }
+
+  /// يسجّل دفعة على فترة رسوم ويعيد رقم الوصل.
+  Future<String> pay(String feeId, int amount, {String note = ''}) async {
+    final fee =
+        await (db.select(db.classFeePeriods)
+              ..where((f) => f.id.equals(feeId) & f.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (fee == null) {
+      throw ValidationException.field('fee', 'الرسوم غير موجودة');
+    }
+    final remaining = fee.dueAmount - await _paidOf(feeId);
+    if (amount <= 0) {
+      throw ValidationException.field('amount', 'اكتب المبلغ المدفوع');
+    }
+    if (amount > remaining) {
+      throw ValidationException.field(
+        'amount',
+        'المبلغ أكبر من الباقي ($remaining)',
+      );
+    }
+    final receipt = await nextReceiptNumber();
+    final id = writer.newId();
+    await writer.runUndoGroup('دفع رسوم القسم $receipt', () async {
+      await writer.save(
+        db.classFeePayments,
+        ClassFeePaymentsCompanion.insert(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          feeId: feeId,
+          studentId: fee.studentId,
+          amount: amount,
+          receiptNumber: receipt,
+          paidAt: writer.now(),
+          paidBy: writer.actor().userId,
+          note: Value(note.trim()),
+        ),
+        key: {'id': id},
+      );
+    });
+    return receipt;
+  }
+
+  /// يلغي دفعة (يبقى رقم وصلها محجوزاً فلا يُعاد استعماله).
+  Future<void> deletePayment(String paymentId) async {
+    await writer.runUndoGroup('حذف دفعة رسوم القسم', () async {
+      await writer.softDelete(db.classFeePayments, key: {'id': paymentId});
+    });
+  }
+
+  /// رقم الوصل التالي لرسوم الأقسام على هذا الجهاز: «ABC-C000001».
+  /// الأرقام المحذوفة تبقى محسوبة فلا يتكرر رقم.
+  Future<String> nextReceiptNumber() async {
+    final prefix = '${await device.receiptPrefix()}-C';
+    final row = await db
+        .customSelect(
+          'SELECT MAX(CAST(substr(receipt_number, ?) AS INTEGER)) AS last '
+          'FROM class_fee_payments WHERE receipt_number LIKE ?',
+          variables: [
+            Variable<int>(prefix.length + 1),
+            Variable<String>('$prefix%'),
+          ],
+          readsFrom: {db.classFeePayments},
+        )
+        .getSingle();
+    final next = (row.read<int?>('last') ?? 0) + 1;
+    return '$prefix${next.toString().padLeft(6, '0')}';
+  }
+
+  // --------------------------------------------------------------------------
+
+  static const String _feeSelect =
+      'SELECT f.*, COALESCE((SELECT SUM(p.amount) FROM class_fee_payments p '
+      'WHERE p.fee_id = f.id AND p.deleted_at IS NULL), 0) AS paid '
+      'FROM class_fee_periods f ';
+
+  ClassFeeItem _feeItem(QueryRow row) => ClassFeeItem(
+    fee: db.classFeePeriods.map(row.data),
+    paid: row.read<int>('paid'),
+  );
+
+  ClassFeeStatus _status(List<ClassFeeItem> items, int graceDays) {
+    final now = today;
+    final started = [
+      for (final item in items)
+        if (item.fee.fromDate.compareTo(now) <= 0) item,
+    ];
+    final owed = started.fold<int>(0, (sum, item) => sum + item.remaining);
+    String? lateSince;
+    var anyPaid = false;
+    for (final item in started) {
+      if (item.paid > 0) anyPaid = true;
+      if (item.state(now, graceDays) == ClassFeeState.late &&
+          (lateSince == null || item.fee.fromDate.compareTo(lateSince) < 0)) {
+        lateSince = item.fee.fromDate;
+      }
+    }
+    final state = lateSince != null
+        ? ClassFeeState.late
+        : started.isEmpty
+        ? (items.isEmpty ? ClassFeeState.none : ClassFeeState.paid)
+        : owed == 0
+        ? ClassFeeState.paid
+        : anyPaid
+        ? ClassFeeState.partial
+        : ClassFeeState.unpaid;
+    return ClassFeeStatus(state: state, owed: owed, lateSince: lateSince);
+  }
+
+  Future<int> _paidOf(String feeId) async {
+    final row = await db
+        .customSelect(
+          'SELECT COALESCE(SUM(amount), 0) AS paid FROM class_fee_payments '
+          'WHERE fee_id = ? AND deleted_at IS NULL',
+          variables: [Variable<String>(feeId)],
+          readsFrom: {db.classFeePayments},
+        )
+        .getSingle();
+    return row.read<int>('paid');
+  }
+}

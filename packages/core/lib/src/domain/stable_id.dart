@@ -103,4 +103,16 @@ abstract final class StableId {
   /// خط نقل باسم طبيعي؛ يعيد الاسم نفسه معرّفاً على كل جهاز.
   static String transportLine(String normalizedName) =>
       _of('transport_line', [normalizedName]);
+
+  /// حصة قسم من برنامجه الأسبوعي في تاريخ.
+  static String classSession(String periodId, String date) =>
+      _of('class_session', [periodId, date]);
+
+  /// حضور تلميذ في حصة قسم.
+  static String classAttendance(String sessionId, String studentId) =>
+      _of('class_attendance', [sessionId, studentId]);
+
+  /// انتساب تلميذ إلى قسم (سطر واحد للزوج يُستأنف عند العودة).
+  static String classStudent(String classId, String studentId) =>
+      _of('class_student', [classId, studentId]);
 }

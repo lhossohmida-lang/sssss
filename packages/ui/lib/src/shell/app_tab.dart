@@ -11,6 +11,8 @@ class AppTab {
     required this.builder,
     this.requires,
     this.roles,
+    this.feature,
+    this.onlyWhenOff,
   });
 
   /// مسار التبويب، مثل `/students`.
@@ -25,11 +27,29 @@ class AppTab {
   /// الأدوار المسموح لها؛ `null` لكل الأدوار التي تدخل التطبيق.
   final Set<UserRole>? roles;
 
-  /// هل يظهر التبويب لهذا المستخدم؟
-  bool visibleTo(AccessPolicy policy) {
+  /// نوع الدراسة الذي يرتبط به التبويب؛ يختفي (ويُمنع مساره) إن عطّلته المدرسة.
+  final SchoolFeature? feature;
+
+  /// يظهر في الشريط فقط إن كانت هذه الميزة معطّلة (الشريط يتسع لخمسة)، ويبقى مساره مفتوحاً
+  /// من «المزيد» حين لا يظهر.
+  final SchoolFeature? onlyWhenOff;
+
+  /// هل يصل المستخدم إلى مسار التبويب (ظهر في الشريط أم لا)؟
+  bool reachableBy(
+    AccessPolicy policy, {
+    FeatureFlags flags = FeatureFlags.all,
+  }) {
     final allowed = roles;
     if (allowed != null && !allowed.contains(policy.role)) return false;
+    if (!flags.has(feature)) return false;
     final module = requires;
     return module == null || policy.canAnyOf(module);
+  }
+
+  /// هل يظهر التبويب في الشريط لهذا المستخدم؟
+  bool visibleTo(AccessPolicy policy, {FeatureFlags flags = FeatureFlags.all}) {
+    final off = onlyWhenOff;
+    if (off != null && flags.has(off)) return false;
+    return reachableBy(policy, flags: flags);
   }
 }

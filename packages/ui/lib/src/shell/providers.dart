@@ -212,6 +212,15 @@ final StreamProvider<SchoolSettings> schoolSettingsProvider =
       (ref) => ref.watch(settingsServiceProvider).watch(),
     );
 
+/// أنواع الدراسة المفعّلة (أفواج الدعم وأقسام المدرسة الخاصة). أثناء التحميل كل شيء ظاهر كي لا تومض
+/// التبويبات.
+final Provider<FeatureFlags> featureFlagsProvider = Provider<FeatureFlags>((
+  ref,
+) {
+  final settings = ref.watch(schoolSettingsProvider);
+  return settings.hasValue ? settings.requireValue.features : FeatureFlags.all;
+});
+
 /// المستويات الدراسية الحية مرتبة.
 final StreamProvider<List<LevelRow>> levelsProvider =
     StreamProvider<List<LevelRow>>(
