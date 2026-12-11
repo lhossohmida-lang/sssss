@@ -29,7 +29,8 @@ class StatisticsScope {
   Set<TableInfo<Table, Object?>> tables(AppDatabase db) => {
     if (payments) db.payments,
     if (expenses) db.expenses,
-    if (payouts) db.teacherPayouts,
+    // المصروف للأساتذة يُجمع من الخلاص ومن الدفعات المباشرة معاً.
+    if (payouts) ...{db.teacherPayouts, db.teacherPayments},
     if (attendance) ...{db.attendance, db.sessions},
     if (students) db.students,
     if (groups) db.groups,

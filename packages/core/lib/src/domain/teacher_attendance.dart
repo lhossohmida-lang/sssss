@@ -111,6 +111,7 @@ class TeacherAttendanceQueries {
     db.groups,
     db.teachers,
     db.subjects,
+    db.levels,
     db.teacherAttendance,
   };
 

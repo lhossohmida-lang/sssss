@@ -79,6 +79,9 @@ class DuesReports {
             db.studentCredits,
             db.groups,
             db.students,
+            db.sessions,
+            db.subjects,
+            db.levels,
           },
         )
         .watch()

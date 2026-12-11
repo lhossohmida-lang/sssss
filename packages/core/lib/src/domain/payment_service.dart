@@ -1284,7 +1284,13 @@ class PaymentService {
     return db
         .customSelect(
           'SELECT 1',
-          readsFrom: {db.payments, db.students, db.groups, db.subjects},
+          readsFrom: {
+            db.payments,
+            db.students,
+            db.groups,
+            db.subjects,
+            db.levels,
+          },
         )
         .watch()
         .asyncMap(
@@ -1332,7 +1338,13 @@ class PaymentService {
           'LEFT JOIN subjects sub ON sub.id = g.subject_id '
           'WHERE $where ORDER BY p.created_at DESC, p.id DESC LIMIT ?',
           variables: [...vars, Variable<int>(limit)],
-          readsFrom: {db.payments, db.students, db.groups, db.subjects},
+          readsFrom: {
+            db.payments,
+            db.students,
+            db.groups,
+            db.subjects,
+            db.levels,
+          },
         )
         .get();
     final count = await db

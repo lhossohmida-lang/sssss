@@ -272,7 +272,13 @@ class RequestService {
     return db
         .customSelect(
           'SELECT 1',
-          readsFrom: {db.sessionRequests, db.groups, db.subjects, db.sessions},
+          readsFrom: {
+            db.sessionRequests,
+            db.groups,
+            db.subjects,
+            db.levels,
+            db.sessions,
+          },
         )
         .watch()
         .asyncMap((_) => mine(teacherId));
@@ -286,7 +292,14 @@ class RequestService {
     return db
         .customSelect(
           'SELECT 1',
-          readsFrom: {db.sessionRequests, db.groups, db.subjects, db.teachers},
+          readsFrom: {
+            db.sessionRequests,
+            db.groups,
+            db.subjects,
+            db.levels,
+            db.teachers,
+            db.sessions,
+          },
         )
         .watch()
         .asyncMap((_) => all(status: status));

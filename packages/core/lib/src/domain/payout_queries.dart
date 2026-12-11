@@ -104,7 +104,13 @@ class PayoutQueries {
     return db
         .customSelect(
           'SELECT 1',
-          readsFrom: {db.teacherPayouts, db.teachers, db.groups},
+          readsFrom: {
+            db.teacherPayouts,
+            db.teachers,
+            db.groups,
+            db.subjects,
+            db.levels,
+          },
         )
         .watch()
         .asyncMap((_) => list(status: status, teacherId: teacherId));
@@ -163,6 +169,12 @@ class PayoutQueries {
             db.payments,
             db.attendance,
             db.groupStudents,
+            // نصيب الأستاذ يُحسب من الحصص المنعقدة وضيوفها ورصيد التلاميذ.
+            db.sessions,
+            db.sessionGuests,
+            db.studentCredits,
+            db.groups,
+            db.teachers,
           },
         )
         .watch()

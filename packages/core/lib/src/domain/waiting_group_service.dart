@@ -59,6 +59,7 @@ class WaitingGroupService {
             db.groupStudents,
             db.sessions,
             db.subjects,
+            db.levels,
             db.teachers,
           },
         )
@@ -86,6 +87,7 @@ class WaitingGroupService {
             db.groupStudents,
             db.sessions,
             db.subjects,
+            db.levels,
             db.teachers,
           },
         )
