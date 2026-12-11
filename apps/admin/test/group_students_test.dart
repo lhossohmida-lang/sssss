@@ -315,7 +315,23 @@ void main() {
       expect(inDialog(find.textContaining(Money.format(1900))), findsNothing);
       expect(find.text('ورقة الفوج (طباعة)'), findsOneWidget);
       await tester.enterText(fieldOf('المبلغ المدفوع الآن (دج)'), '60');
-      await tester.tap(find.widgetWithText(ClayButton, 'دفع وطباعة الوصل'));
+      await tester.tap(
+        find.widgetWithText(ClayButton, 'تأكيد الدفع للأستاذ وطباعة الوصل'),
+      );
+      await tester.pumpAndSettle();
+      // سؤال التأكيد يذكر الأستاذ والمبلغ والباقي بعد الدفع (البند 1)، ولا يُدفع شيء قبله.
+      expect(
+        find.text(
+          'سيُدفع للأستاذ كمال مبلغ ${Money.format(60)}، '
+          'ويصير الباقي له ${Money.format(40)}. تأكيد؟',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        await runDb(tester, () => db.select(db.teacherPayments).get()),
+        isEmpty,
+      );
+      await tester.tap(find.widgetWithText(ClayButton, 'تأكيد الدفع'));
       await tester.pumpAndSettle();
       final paid = await runDb(
         tester,
@@ -336,4 +352,66 @@ void main() {
       );
     },
   );
+  appTest('البند 1: «تأكيد دفع الأستاذ» من بطاقة مال الفوج ينقص الباقي له', (
+    tester,
+  ) async {
+    final page = await openGroupPage(tester);
+    await openNewStudent(tester);
+    await tapChip(tester, 'مسدّدة كاملة (${Money.format(2000)})');
+    await save(tester);
+    final id = await studentId(tester, page.runtime);
+    final db = page.runtime.db;
+    await runDb(tester, () async {
+      final first =
+          await (db.select(db.sessions)
+                ..orderBy([(s) => OrderingTerm(expression: s.date)])
+                ..limit(1))
+              .getSingle();
+      await AttendanceService(
+        db,
+        page.runtime.writer,
+        CycleService(db, page.runtime.writer),
+        DuesService(db, page.runtime.writer),
+      ).mark(
+        sessionId: first.id,
+        studentId: id,
+        status: AttendanceStatus.present,
+      );
+    });
+    await tester.pumpAndSettle();
+    final balance = find.byKey(const ValueKey('group-money-teacher-balance'));
+    await tester.ensureVisible(balance);
+    Finder inBalance(String text) =>
+        find.descendant(of: balance, matching: find.text(text));
+    expect(inBalance('الباقي للأستاذ'), findsOneWidget);
+    expect(inBalance(Money.format(100)), findsOneWidget);
+    final pay = find.byKey(const ValueKey('group-money-pay-teacher'));
+    await tester.ensureVisible(pay);
+    await tester.tap(pay);
+    await tester.pumpAndSettle();
+    // المبلغ الافتراضي هو الباقي كله.
+    await tester.tap(find.byKey(const ValueKey('teacher-pay-confirm')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'سيُدفع للأستاذ كمال مبلغ ${Money.format(100)}، '
+        'ويصير الباقي له ${Money.format(0)}. تأكيد؟',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(ClayButton, 'تأكيد الدفع'));
+    await tester.pumpAndSettle();
+    final paid = await runDb(
+      tester,
+      () => db.select(db.teacherPayments).getSingle(),
+    );
+    expect(paid.amount, 100);
+    expect(page.presenter.shown.single.title, 'وصل ${paid.receiptNumber}');
+    await tester.ensureVisible(balance);
+    expect(inBalance('دُفع للأستاذ'), findsOneWidget);
+    expect(inBalance(Money.format(0)), findsOneWidget);
+    expect(find.text('دُفع للأستاذ كل ما يستحقه حتى الآن'), findsOneWidget);
+    final button = tester.widget<ClayButton>(pay);
+    expect(button.onPressed, isNull);
+  });
 }

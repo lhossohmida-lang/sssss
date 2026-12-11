@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
-
 /// بطاقة رقم في لوحة التحكم.
 class _Kpi {
   const _Kpi({
