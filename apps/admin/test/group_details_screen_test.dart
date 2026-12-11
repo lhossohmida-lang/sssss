@@ -166,6 +166,7 @@ void main() {
       expect(unpaid, contains('حاضر · لم يدفع'));
       expect(unpaid, isNot(contains('مدفوعة')));
       // مفتاح الألوان تحت الشبكة.
+      await scrollToText(tester, 'مربع أزرق: حصة مدفوعة');
       expect(find.text('مربع أزرق: حصة مدفوعة'), findsOneWidget);
       expect(find.text('مربع أحمر: حضر ولم يدفع'), findsOneWidget);
       semantics.dispose();
@@ -239,6 +240,7 @@ void main() {
       // عنوان العمود «م» بتسمية «حصة مراجعة»، ولسمير وحده خلية فيه.
       expect(find.text('م'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^حصة مراجعة')), findsOneWidget);
+      await scrollToText(tester, 'م: حصة مراجعة من دورة من حضرها');
       expect(find.text('م: حصة مراجعة من دورة من حضرها'), findsOneWidget);
       final first = tester.getSemantics(find.text('سمير بن علي')).label;
       expect(RegExp('حاضر').allMatches(first), hasLength(2));
@@ -322,3 +324,15 @@ void main() {
     expect(find.byTooltip('تعديل الفوج'), findsNothing);
   });
 }
+
+/// مفتاح الألوان تحت الشبكة، وقد تدفعه بطاقة مال الفوج خارج الشاشة.
+Future<void> scrollToText(WidgetTester tester, String text) =>
+    tester.scrollUntilVisible(
+      find.text(text),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );

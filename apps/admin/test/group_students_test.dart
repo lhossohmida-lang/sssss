@@ -411,7 +411,6 @@ void main() {
     expect(inBalance('دُفع للأستاذ'), findsOneWidget);
     expect(inBalance(Money.format(0)), findsOneWidget);
     expect(find.text('دُفع للأستاذ كل ما يستحقه حتى الآن'), findsOneWidget);
-    final button = tester.widget<ClayButton>(pay);
-    expect(button.onPressed, isNull);
+    expect(pay, findsNothing);
   });
 }

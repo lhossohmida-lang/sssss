@@ -730,6 +730,7 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                 if (account != null) ...[
                   const SizedBox(height: ClaySpacing.sm),
                   // ما دُفع للأستاذ وما بقي له عن الفوج كله (البند 1 من NEXT_PLAN)، وتأكيد الدفع من هنا.
+                  // في صف واحد كي لا تنزل الشبكة تحت البطاقة.
                   Row(
                     key: const ValueKey('group-money-teacher-balance'),
                     children: [
@@ -739,27 +740,29 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                         account.remaining,
                         account.remaining > 0 ? p.status.warning : p.textMuted,
                       ),
+                      Expanded(
+                        child: account.remaining > 0
+                            ? ClayButton(
+                                key: const ValueKey('group-money-pay-teacher'),
+                                label: 'تأكيد دفع الأستاذ',
+                                icon: ClayIcons.payments,
+                                kind: ClayButtonKind.secondary,
+                                expand: true,
+                                onPressed: () => _confirmTeacherPay(account),
+                              )
+                            : Text(
+                                'دُفع للأستاذ كل ما يستحقه حتى الآن',
+                                key: const ValueKey(
+                                  'group-money-teacher-paid-all',
+                                ),
+                                style: text.bodySmall!.copyWith(
+                                  color: p.textMuted,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: ClaySpacing.sm),
-                  ClayButton(
-                    key: const ValueKey('group-money-pay-teacher'),
-                    label: 'تأكيد دفع الأستاذ',
-                    icon: ClayIcons.payments,
-                    kind: ClayButtonKind.secondary,
-                    expand: true,
-                    onPressed: account.remaining > 0
-                        ? () => _confirmTeacherPay(account)
-                        : null,
-                  ),
-                  if (account.remaining <= 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: ClaySpacing.xs),
-                      child: Text(
-                        'دُفع للأستاذ كل ما يستحقه حتى الآن',
-                        style: text.bodySmall!.copyWith(color: p.textMuted),
-                      ),
-                    ),
                 ],
                 if (sheet.rows.isNotEmpty)
                   // مطويّة كي لا تدفع الشبكة إلى أسفل الشاشة في فوج كثير التلاميذ.
