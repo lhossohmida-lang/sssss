@@ -234,7 +234,9 @@ void main() {
         expect(recorded, qrs.length, reason: 'كل مسحة سجّلت حضوراً');
         timings['burst_scans'] = qrs.length;
         timings['burst_scans_total_ms'] = scansDone;
-        timings['burst_scan_max_ms'] = scanTimes.last;
+        timings['burst_scan_max_ms'] = scanTimes.reduce(
+          (a, b) => a > b ? a : b,
+        );
         timings['burst_dashboard_reloads'] = emissions;
         timings['burst_dashboard_settled_ms'] = settled;
 
