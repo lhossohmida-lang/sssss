@@ -5,7 +5,8 @@ name: ios
 # وقبل البناء يُشغَّل كل تطبيق حقيقي بإضافاته الأصلية على محاكي iPhone ويُتحقق أنه يصل شاشته الأولى بلا انهيار، تعويضاً
 # عن غياب جهاز iPhone حقيقي.
 #
-# يستدعيه build فتُرفق الملفات الثلاثة بالإصدار، ويُشغَّل وحده عند تغيير ملفات iOS أو يدوياً (أرتيفاكتات فقط).
+# متوقف منذ 2026-12-11 بقرار صاحب المشروع (DECISIONS.md): لا يستدعيه build ولا يعمل عند تغيير ملفات iOS؛
+# يبقى للتشغيل اليدوي فقط إن تقرر يوماً بناء نسخ iPhone من جديد.
 on:
   workflow_call:
     inputs:
@@ -14,13 +15,6 @@ on:
         type: string
         default: ""
   workflow_dispatch:
-  push:
-    paths:
-      - "apps/*/ios/**"
-      - "apps/*/integration_test/device_smoke_test.dart"
-      - "packages/ui/lib/device_smoke.dart"
-      - "tool/ipa_check.py"
-      - ".github/workflows/ios.yml"
 
 permissions:
   contents: read
