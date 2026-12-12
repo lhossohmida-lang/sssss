@@ -20,6 +20,15 @@ abstract final class SmsTemplateKeys {
   static const String paymentReminder = 'payment_reminder';
   static const String broadcast = 'broadcast';
 
+  /// تأخر تلميذ عن حصة قسم (معطّل افتراضياً).
+  static const String classLate = 'class_late';
+
+  /// إلغاء حصة قسم ليوم.
+  static const String classCancelled = 'class_cancelled';
+
+  /// ملاحظة أستاذ لوليّ التلميذ (§4.16).
+  static const String teacherNote = 'teacher_note';
+
   /// القوالب الافتراضية.
   static const Map<String, String> defaults = {
     accountCreated:
@@ -55,6 +64,11 @@ abstract final class SmsTemplateKeys {
     paymentReminder:
         '{school}: يرجى تسديد مستحقات {name} في {subject}: {amount} دج.',
     broadcast: '{school}: رسالة إلى {name}.',
+    classLate:
+        '{school}: تأخر {name} عن حصة {subject} يوم {date} بـ {minutes} دقيقة.',
+    classCancelled:
+        '{school}: أُلغيت حصة {subject} لـ {name} يوم {date}، {time}.',
+    teacherNote: '{school}: ملاحظة من الأستاذ {teacher} عن {name}: {note}',
   };
 }
 

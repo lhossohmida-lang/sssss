@@ -20,6 +20,12 @@ class _Upcoming extends _Row {
   final UpcomingSession session;
 }
 
+class _ClassRow extends _Row {
+  const _ClassRow(this.entry);
+
+  final StudentClassPeriod entry;
+}
+
 class _Weekly extends _Row {
   const _Weekly(this.entry);
 
@@ -46,6 +52,10 @@ class ParentScheduleScreen extends ConsumerWidget {
     }
     final upcoming = ref.watch(childUpcomingProvider(child.id));
     final weekly = ref.watch(childWeeklyProvider(child.id));
+    final classWeek = ref.watch(featureFlagsProvider).privateClasses
+        ? ref.watch(childClassWeekProvider(child.id)).value ??
+              const <StudentClassPeriod>[]
+        : const <StudentClassPeriod>[];
     return Column(
       children: [
         const ChildSwitcher(),
@@ -54,6 +64,7 @@ class ParentScheduleScreen extends ConsumerWidget {
             (AsyncData(value: final u), AsyncData(value: final w)) => _content(
               u,
               w,
+              classWeek,
             ),
             (AsyncError(), _) || (_, AsyncError()) => ClayErrorView(
               message: 'تعذّرت قراءة الجدول',
@@ -69,8 +80,12 @@ class ParentScheduleScreen extends ConsumerWidget {
     );
   }
 
-  Widget _content(List<UpcomingSession> upcoming, WeeklySchedule weekly) {
-    if (upcoming.isEmpty && weekly.isEmpty) {
+  Widget _content(
+    List<UpcomingSession> upcoming,
+    WeeklySchedule weekly,
+    List<StudentClassPeriod> classWeek,
+  ) {
+    if (upcoming.isEmpty && weekly.isEmpty && classWeek.isEmpty) {
       return const ClayEmptyView(
         title: 'لا حصص في جدوله',
         message: 'تظهر حصصه هنا حين ينتسب إلى فوج',
@@ -78,6 +93,11 @@ class ParentScheduleScreen extends ConsumerWidget {
       );
     }
     final rows = <_Row>[
+      // برنامج القسم الأسبوعي من الأحد إلى الخميس.
+      if (classWeek.isNotEmpty) ...[
+        _Header('برنامج القسم ${classWeek.first.className}'),
+        for (final e in classWeek) _ClassRow(e),
+      ],
       if (upcoming.isNotEmpty) ...[
         const _Header('الحصص القادمة'),
         for (final s in upcoming) _Upcoming(s),
@@ -102,6 +122,14 @@ class ParentScheduleScreen extends ConsumerWidget {
           child: Text(title, style: Theme.of(context).textTheme.titleSmall),
         ),
         _Upcoming(:final session) => _UpcomingTile(session: session),
+        _ClassRow(:final entry) => ClayListTile(
+          title: entry.period.subjectName,
+          subtitle:
+              '${GroupService.weekdayName(entry.period.weekday)} '
+              '${entry.period.timeText} · ${entry.period.teacherName}'
+              '${entry.period.roomName == null ? '' : ' · ${entry.period.roomName}'}',
+          subtitleLines: 2,
+        ),
         _Weekly(:final entry) => ClayListTile(
           title: '${entry.subjectName} · م${entry.groupNumber}',
           subtitle:

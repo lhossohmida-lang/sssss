@@ -86,6 +86,21 @@ abstract final class SmsTemplateCatalog {
       title: 'رسالة جماعية',
       variables: {'school', 'name'},
     ),
+    SmsTemplateDefinition(
+      key: SmsTemplateKeys.classLate,
+      title: 'تأخر تلميذ القسم (معطّل حتى تفعّله)',
+      variables: {'school', 'name', 'subject', 'date', 'minutes'},
+    ),
+    SmsTemplateDefinition(
+      key: SmsTemplateKeys.classCancelled,
+      title: 'إلغاء حصة قسم',
+      variables: {'school', 'name', 'subject', 'date', 'time'},
+    ),
+    SmsTemplateDefinition(
+      key: SmsTemplateKeys.teacherNote,
+      title: 'ملاحظة الأستاذ للولي',
+      variables: {'school', 'teacher', 'name', 'note'},
+    ),
   ];
 
   static SmsTemplateDefinition? find(String key) {

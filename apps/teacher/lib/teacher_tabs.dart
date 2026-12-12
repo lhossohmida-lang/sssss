@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart';
+import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'screens/account_screen.dart';
+import 'screens/classes_screens.dart';
 import 'screens/files_screens.dart';
 import 'screens/grades_screens.dart';
 import 'screens/home_screens.dart';
@@ -17,7 +20,21 @@ final List<AppTab> teacherTabs = [
   AppTab(
     path: '/groups',
     destination: const ClayDestination(label: 'أفواجي', icon: ClayIcons.groups),
+    feature: SchoolFeature.supportGroups,
+    // مع الأقسام يتميّز عن «أقسامي».
+    labelWhenOn: (feature: SchoolFeature.privateClasses, label: 'أفواج الدعم'),
     builder: (_) => const TeacherGroupsScreen(),
+  ),
+  // مدرسة خاصة بلا أفواج دعم: «أقسامي» مكان «أفواجي». ومع النوعين تُفتح من الرئيسية.
+  AppTab(
+    path: '/classes',
+    destination: const ClayDestination(
+      label: 'أقسامي',
+      icon: Icons.class_outlined,
+    ),
+    feature: SchoolFeature.privateClasses,
+    onlyWhenOff: SchoolFeature.supportGroups,
+    builder: (_) => const TeacherClassesScreen(),
   ),
   AppTab(
     path: '/requests',
@@ -25,6 +42,8 @@ final List<AppTab> teacherTabs = [
       label: 'طلباتي',
       icon: ClayIcons.schedule,
     ),
+    // الطلبات لحصص الأفواج وحدها (طلبات حصص الأقسام خارج هذه النسخة).
+    feature: SchoolFeature.supportGroups,
     builder: (_) => const TeacherRequestsScreen(),
   ),
   AppTab(
@@ -99,6 +118,21 @@ final List<AppPage> teacherPages = [
     path: '/attendance/:id',
     builder: (context, state) =>
         TeacherSessionRoster(sessionId: state.pathParameters['id']!),
+  ),
+  AppPage(
+    path: '/classes/:id',
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) =>
+        TeacherClassDetailsScreen(classId: state.pathParameters['id']!),
+  ),
+  AppPage(
+    path: '/classes/:id/period/:periodId',
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) => TeacherClassRoster(
+      classId: state.pathParameters['id']!,
+      periodId: state.pathParameters['periodId']!,
+      date: state.uri.queryParameters['date'],
+    ),
   ),
   AppPage(
     path: '/groups/:id',

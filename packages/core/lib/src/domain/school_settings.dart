@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'date_key.dart';
 import 'enums.dart';
+import 'feature_flags.dart';
 import 'money.dart';
 import 'phone.dart';
 import 'setting_keys.dart';
@@ -64,6 +65,11 @@ class SchoolSettings {
     this.duesSessionThreshold = defaultDuesThreshold,
     this.workerHalfDayMinutes = defaultWorkerHalfDay,
     this.workerFullDayMinutes = defaultWorkerFullDay,
+    this.supportGroupsEnabled = true,
+    this.privateClassesEnabled = false,
+    this.featuresChosen = false,
+    this.classFeeGraceDays = defaultClassFeeGraceDays,
+    this.classFeeAutoReminder = false,
   });
 
   static const int defaultScanMargin = 30;
@@ -73,6 +79,9 @@ class SchoolSettings {
   /// نصف اليوم أربع ساعات واليوم الكامل ثمان، إلى أن يضبطهما المدير.
   static const int defaultWorkerHalfDay = 240;
   static const int defaultWorkerFullDay = 480;
+
+  /// مهلة الدفع لفترة رسوم القسم قبل أن يُعدّ التلميذ متأخراً.
+  static const int defaultClassFeeGraceDays = 7;
 
   final String schoolName;
   final String schoolAddress;
@@ -90,6 +99,25 @@ class SchoolSettings {
   final int workerHalfDayMinutes;
   final int workerFullDayMinutes;
 
+  /// أنواع الدراسة: أفواج الدعم وأقسام المدرسة الخاصة (أحدهما على الأقل).
+  final bool supportGroupsEnabled;
+  final bool privateClassesEnabled;
+
+  /// اختار المدير نوع مدرسته فلا يُسأل ثانية.
+  final bool featuresChosen;
+
+  /// أيام المهلة بعد بداية فترة رسوم القسم.
+  final int classFeeGraceDays;
+
+  /// تذكير أسبوعي آلي لأولياء المتأخرين في رسوم الأقسام.
+  final bool classFeeAutoReminder;
+
+  /// ما المفعّل من أنواع الدراسة.
+  FeatureFlags get features => FeatureFlags(
+    supportGroups: supportGroupsEnabled,
+    privateClasses: privateClassesEnabled,
+  );
+
   SchoolSettings copyWith({
     String? schoolName,
     String? schoolAddress,
@@ -102,6 +130,11 @@ class SchoolSettings {
     int? duesSessionThreshold,
     int? workerHalfDayMinutes,
     int? workerFullDayMinutes,
+    bool? supportGroupsEnabled,
+    bool? privateClassesEnabled,
+    bool? featuresChosen,
+    int? classFeeGraceDays,
+    bool? classFeeAutoReminder,
   }) => SchoolSettings(
     schoolName: schoolName ?? this.schoolName,
     schoolAddress: schoolAddress ?? this.schoolAddress,
@@ -114,6 +147,11 @@ class SchoolSettings {
     duesSessionThreshold: duesSessionThreshold ?? this.duesSessionThreshold,
     workerHalfDayMinutes: workerHalfDayMinutes ?? this.workerHalfDayMinutes,
     workerFullDayMinutes: workerFullDayMinutes ?? this.workerFullDayMinutes,
+    supportGroupsEnabled: supportGroupsEnabled ?? this.supportGroupsEnabled,
+    privateClassesEnabled: privateClassesEnabled ?? this.privateClassesEnabled,
+    featuresChosen: featuresChosen ?? this.featuresChosen,
+    classFeeGraceDays: classFeeGraceDays ?? this.classFeeGraceDays,
+    classFeeAutoReminder: classFeeAutoReminder ?? this.classFeeAutoReminder,
   );
 
   /// يبني الإعدادات من أزواج الجدول. المفاتيح الغائبة أو التالفة تأخذ القيمة
@@ -121,6 +159,12 @@ class SchoolSettings {
   factory SchoolSettings.fromMap(Map<String, String> values) {
     int number(String key, int fallback) =>
         int.tryParse((values[key] ?? '').trim()) ?? fallback;
+    bool flag(String key, bool fallback) =>
+        switch ((values[key] ?? '').trim()) {
+          'true' => true,
+          'false' => false,
+          _ => fallback,
+        };
 
     final period = values[SettingKeys.registrationFeePeriod];
     var parsedPeriod = FeePeriod.year;
@@ -168,6 +212,14 @@ class SchoolSettings {
         SettingKeys.workerFullDayMinutes,
         defaultWorkerFullDay,
       ),
+      supportGroupsEnabled: flag(SettingKeys.featureSupportGroups, true),
+      privateClassesEnabled: flag(SettingKeys.featurePrivateClasses, false),
+      featuresChosen: flag(SettingKeys.featuresChosen, false),
+      classFeeGraceDays: number(
+        SettingKeys.classFeeGraceDays,
+        defaultClassFeeGraceDays,
+      ),
+      classFeeAutoReminder: flag(SettingKeys.classFeeAutoReminder, false),
     );
   }
 
@@ -184,6 +236,11 @@ class SchoolSettings {
     SettingKeys.duesSessionThreshold: '$duesSessionThreshold',
     SettingKeys.workerHalfDayMinutes: '$workerHalfDayMinutes',
     SettingKeys.workerFullDayMinutes: '$workerFullDayMinutes',
+    SettingKeys.featureSupportGroups: '$supportGroupsEnabled',
+    SettingKeys.featurePrivateClasses: '$privateClassesEnabled',
+    SettingKeys.featuresChosen: '$featuresChosen',
+    SettingKeys.classFeeGraceDays: '$classFeeGraceDays',
+    SettingKeys.classFeeAutoReminder: '$classFeeAutoReminder',
   };
 
   /// الفصل الذي يضم [date]، أو `null`.
@@ -252,6 +309,13 @@ class SchoolSettings {
         workerFullDayMinutes <= workerHalfDayMinutes) {
       errors[SettingKeys.workerFullDayMinutes] =
           'مدة اليوم الكامل أطول من مدة نصف اليوم ولا تزيد عن 24 ساعة';
+    }
+    if (!supportGroupsEnabled && !privateClassesEnabled) {
+      errors[SettingKeys.featureSupportGroups] =
+          'فعّل أفواج الدعم أو أقسام المدرسة الخاصة على الأقل';
+    }
+    if (classFeeGraceDays < 0 || classFeeGraceDays > 60) {
+      errors[SettingKeys.classFeeGraceDays] = 'المهلة من 0 إلى 60 يوماً';
     }
     final semesterError = _validateSemesters();
     if (semesterError != null) errors[SettingKeys.semesters] = semesterError;

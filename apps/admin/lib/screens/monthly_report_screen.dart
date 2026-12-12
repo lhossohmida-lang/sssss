@@ -199,7 +199,8 @@ class _ReportBody extends StatelessWidget {
         title: 'إجمالي الخارج',
         amount: report.outgoingAmount,
         subtitle:
-            '${report.expenseCount} مصروف · ${report.teacherPayoutCount} خلاص أستاذ',
+            '${report.expenseCount} مصروف · ${report.teacherPayoutCount} خلاص أستاذ'
+            '${report.classTeacherPayCount > 0 ? ' · ${report.classTeacherPayCount} أجر أستاذ قسم' : ''}',
         icon: Icons.north_east,
         tone: ClayTone.danger,
       ),
@@ -221,6 +222,12 @@ class _ReportBody extends StatelessWidget {
               label: item.type.label,
               amount: item.amount,
               count: item.count,
+            ),
+          if (report.classFeeCount > 0)
+            _BreakdownRow(
+              label: 'رسوم الأقسام المحصَّلة',
+              amount: report.classFeeAmount,
+              count: report.classFeeCount,
             ),
         ],
         totalLabel: 'المجموع',
@@ -252,14 +259,20 @@ class _ReportBody extends StatelessWidget {
               amount: report.teacherPayoutAmount,
               count: report.teacherPayoutCount,
             ),
+          if (report.classTeacherPayCount > 0)
+            _BreakdownRow(
+              label: 'أجور أساتذة الأقسام',
+              amount: report.classTeacherPayAmount,
+              count: report.classTeacherPayCount,
+            ),
         ],
         totalLabel: 'المجموع',
-        total: report.teacherPayoutAmount,
+        total: report.teacherPayoutAmount + report.classTeacherPayAmount,
       ),
       const SizedBox(height: ClaySpacing.md),
       Text(
         'يُحتسب الوصل بتاريخ قبضه، والمصروف بتاريخ تسجيله، وخلاص الأستاذ '
-        'بتاريخ تسليم المال.',
+        'وأجر أستاذ القسم بتاريخ تسليم المال.',
         style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: context.palette.textMuted),
       ),

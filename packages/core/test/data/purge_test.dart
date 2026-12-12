@@ -148,6 +148,20 @@ void main() {
         'DROP TABLE guardian_students',
         'DROP TABLE activities',
         'DROP TABLE join_requests',
+        // ما أضافته النسخة 14.
+        for (final table in [
+          'school_classes',
+          'class_periods',
+          'class_students',
+          'class_sessions',
+          'class_attendance',
+          'class_fee_periods',
+          'class_fee_payments',
+          'teacher_pay_rules',
+          'class_teacher_payments',
+          'student_notes',
+        ])
+          'DROP TABLE $table',
         'PRAGMA user_version = 11',
       ]) {
         await db.customStatement(sql);
@@ -160,6 +174,7 @@ void main() {
       expect(await db.select(db.deletedRecords).get(), isEmpty);
       expect(await db.select(db.guardianStudents).get(), isEmpty);
       expect(await db.select(db.joinRequests).get(), isEmpty);
+      expect(await db.select(db.schoolClasses).get(), isEmpty);
       expect((await db.select(db.parents).get()).single.isGuardian, isNull);
       expect(await db.select(db.payments).get(), isEmpty);
       expect(await db.select(db.attendance).get(), isEmpty);

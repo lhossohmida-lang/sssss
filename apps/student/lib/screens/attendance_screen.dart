@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'class_views.dart';
+
 /// لون حال الحصة في التقويم والقائمة.
 ClayTone toneOf(ChildSessionState state) => switch (state) {
   ChildSessionState.present => ClayTone.success,
@@ -53,34 +55,38 @@ class _ParentAttendanceScreenState
       children: [
         const ChildSwitcher(),
         Expanded(
-          child: profile.when(
-            loading: () => const ClaySkeletonList(),
-            error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة بيانات ابنك',
-              onRetry: () => ref.invalidate(studentProfileProvider),
-            ),
-            data: (data) {
-              final enrolments = data?.enrolments ?? const <EnrolmentInfo>[];
-              if (enrolments.isEmpty) {
-                return const ClayEmptyView(
-                  title: 'لا مواد بعد',
-                  message: 'لم ينتسب بعد إلى أي فوج',
-                  icon: ClayIcons.subjects,
+          child: ClassOrGroups(
+            studentId: child.id,
+            classes: (_) => ClassAttendanceView(studentId: child.id),
+            groups: profile.when(
+              loading: () => const ClaySkeletonList(),
+              error: (_, _) => ClayErrorView(
+                message: 'تعذّرت قراءة بيانات ابنك',
+                onRetry: () => ref.invalidate(studentProfileProvider),
+              ),
+              data: (data) {
+                final enrolments = data?.enrolments ?? const <EnrolmentInfo>[];
+                if (enrolments.isEmpty) {
+                  return const ClayEmptyView(
+                    title: 'لا مواد بعد',
+                    message: 'لم ينتسب بعد إلى أي فوج',
+                    icon: ClayIcons.subjects,
+                  );
+                }
+                final selected = enrolments.firstWhere(
+                  (e) => e.groupId == _groupId,
+                  orElse: () => enrolments.first,
                 );
-              }
-              final selected = enrolments.firstWhere(
-                (e) => e.groupId == _groupId,
-                orElse: () => enrolments.first,
-              );
-              return _SubjectAttendance(
-                studentId: child.id,
-                enrolments: enrolments,
-                selected: selected,
-                month: _month,
-                onSubject: (id) => setState(() => _groupId = id),
-                onMonth: (m) => setState(() => _month = m),
-              );
-            },
+                return _SubjectAttendance(
+                  studentId: child.id,
+                  enrolments: enrolments,
+                  selected: selected,
+                  month: _month,
+                  onSubject: (id) => setState(() => _groupId = id),
+                  onMonth: (m) => setState(() => _month = m),
+                );
+              },
+            ),
           ),
         ),
       ],

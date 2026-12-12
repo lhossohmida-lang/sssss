@@ -133,25 +133,57 @@ void main() {
   group('تبويبات الإدارة وقائمة المزيد', () {
     test('تبويب بشرط يختفي عن عامل بلا صلاحيات ويظهر بها', () {
       for (final tab in adminTabs) {
+        // الأنواع التي يظهر بها التبويب (الأقسام مثلاً تحلّ محل الأفواج حين تُعطَّل).
+        final flags = FeatureFlags(
+          supportGroups: tab.onlyWhenOff != SchoolFeature.supportGroups,
+          privateClasses: tab.onlyWhenOff != SchoolFeature.privateClasses,
+        );
         final module = tab.requires;
         if (module == null) {
-          expect(tab.visibleTo(nobody), isTrue, reason: tab.path);
+          expect(tab.visibleTo(nobody, flags: flags), isTrue, reason: tab.path);
           continue;
         }
-        expect(tab.visibleTo(nobody), isFalse, reason: tab.path);
+        expect(tab.visibleTo(nobody, flags: flags), isFalse, reason: tab.path);
         expect(
           tab.visibleTo(
             worker(WorkerPermissions.none.withModule(module, allowed: true)),
+            flags: flags,
           ),
           isTrue,
           reason: tab.path,
         );
-        expect(tab.visibleTo(owner), isTrue, reason: tab.path);
+        expect(tab.visibleTo(owner, flags: flags), isTrue, reason: tab.path);
       }
+    });
+
+    test('الأقسام في الشريط بلا أفواج، وفي «المزيد» مع الأفواج، ومخفية حين لا تُفعَّل', () {
+      final tab = adminTabs.singleWhere((t) => t.path == '/classes');
+      final groups = adminTabs.singleWhere((t) => t.path == '/groups');
+      const classesOnly = FeatureFlags(
+        supportGroups: false,
+        privateClasses: true,
+      );
+      expect(tab.visibleTo(owner, flags: classesOnly), isTrue);
+      expect(groups.visibleTo(owner, flags: classesOnly), isFalse);
+      expect(tab.visibleTo(owner, flags: FeatureFlags.all), isFalse);
+      expect(tab.visibleTo(owner, flags: FeatureFlags.supportOnly), isFalse);
+      expect(groups.visibleTo(owner, flags: FeatureFlags.supportOnly), isTrue);
+      final entry = moreEntries.singleWhere((e) => e.path == '/classes');
+      expect(entry.isTab, isTrue);
+      expect(entry.features, {
+        SchoolFeature.privateClasses,
+        SchoolFeature.supportGroups,
+      });
     });
 
     test('كل قسم في «المزيد» له صفحة بالشرط نفسه', () {
       for (final entry in moreEntries) {
+        if (entry.isTab) {
+          // يُفتح تبويباً: شرطه شرط التبويب نفسه.
+          final tab = adminTabs.singleWhere((t) => t.path == entry.path);
+          expect(tab.requires, entry.requires, reason: entry.label);
+          continue;
+        }
         final page = adminPages.where((p) => p.path == entry.path).firstOrNull;
         expect(page, isNotNull, reason: '${entry.label} بلا صفحة');
         expect(
@@ -269,7 +301,7 @@ void main() {
       );
       await loginWith(tester, empty.email, empty.password);
       expect(find.text('التلاميذ'), findsNothing);
-      expect(find.text('الأفواج'), findsNothing);
+      expect(find.text('أفواج الدعم'), findsNothing);
       expect(find.text('المدفوعات'), findsNothing);
       await tester.tap(find.text('المزيد').last);
       await tester.pumpAndSettle();
@@ -296,11 +328,17 @@ void main() {
       await tester.pumpAndSettle();
       final scrollable = find.byType(Scrollable).last;
       // بترتيب ظهورها: مجموعة بعد مجموعة، لأن التمرير إلى الأسفل فقط.
+      // المدرسة الجديدة: أفواج الدعم وحدها، فأقسام المدرسة الخاصة مخفية.
+      bool shown(MoreEntry entry) =>
+          entry.features.every(FeatureFlags.supportOnly.has);
       final inPageOrder = [
         for (final section in MoreSection.values)
-          ...moreEntries.where((entry) => entry.section == section),
+          ...moreEntries.where(
+            (entry) => entry.section == section && shown(entry),
+          ),
       ];
-      expect(inPageOrder, hasLength(moreEntries.length));
+      expect(inPageOrder, hasLength(moreEntries.where(shown).length));
+      expect(find.text('أقسام المدرسة'), findsNothing);
       for (final entry in inPageOrder) {
         final finder = find.text(entry.label);
         if (finder.evaluate().isEmpty) {

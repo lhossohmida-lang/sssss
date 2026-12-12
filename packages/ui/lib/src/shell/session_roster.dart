@@ -22,10 +22,14 @@ class SessionRosterScreen extends ConsumerStatefulWidget {
     required this.canWrite,
     required this.canExcuse,
     this.belowHeader,
+    this.studentAction,
     super.key,
   });
 
   final String sessionId;
+
+  /// زر إضافي في صف كل تلميذ (تطبيق الأستاذ: «ملاحظة لولي الأمر»).
+  final Widget Function(RosterStudent student)? studentAction;
 
   /// ما يُعرض تحت بطاقة الحصة (تطبيق الإدارة: زر ضيوف الحصة).
   final Widget Function(SessionRoster roster)? belowHeader;
@@ -246,6 +250,7 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                           canExcuse: widget.canExcuse,
                           closed: r.closed && !widget.canExcuse,
                           busy: _busy,
+                          action: widget.studentAction?.call(r.students[i]),
                           onMark: (status) => _run(
                             () => service.mark(
                               sessionId: s.id,
@@ -292,9 +297,11 @@ class _StudentRow extends StatelessWidget {
     required this.busy,
     required this.onMark,
     required this.onClear,
+    this.action,
   });
 
   final RosterStudent student;
+  final Widget? action;
   final bool editable;
   final bool canExcuse;
   final bool closed;
@@ -340,6 +347,7 @@ class _StudentRow extends StatelessWidget {
                   ClayBadge(label: current.label, tone: _tones[current]!),
                 if (student.guest)
                   const ClayBadge(label: 'ضيف', tone: ClayTone.info),
+                ?action,
                 if (current != null &&
                     student.method == AttendanceMethod.qr &&
                     editable)

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,11 +31,19 @@ class _Kpi {
 
 /// إجراء سريع.
 class _Quick {
-  const _Quick({required this.icon, required this.label, required this.path});
+  const _Quick({
+    required this.icon,
+    required this.label,
+    required this.path,
+    this.isTab = false,
+  });
 
   final IconData icon;
   final String label;
   final String path;
+
+  /// هل المسار تبويب (يُنتقل إليه) لا صفحة (تُدفع)؟
+  final bool isTab;
 }
 
 /// لوحة التحكم: أرقام اليوم (حصص وحضور ومقبوضات ومستحقات وخلاص وانتظار)
@@ -49,6 +59,7 @@ class DashboardScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     final school = ref.watch(schoolNameProvider).value ?? '';
     final stats = ref.watch(dashboardProvider);
+    final flags = ref.watch(featureFlagsProvider);
     if (session == null) return const ClayLoadingView();
     final policy = session.policy;
     bool can(PermissionModule m) => policy.canAnyOf(m);
@@ -97,6 +108,13 @@ class DashboardScreen extends ConsumerWidget {
         ),
       // الماسح (وماسح الهاتف) لا يظهران هنا (NEXT_PLAN البند 3): يُفتح الماسح من «المزيد»، والقارئ الخارجي يعمل
       // في كل الشاشات (GlobalScanHost).
+      if (flags.privateClasses && can(PermissionModule.classes))
+        const _Quick(
+          icon: Icons.class_outlined,
+          label: 'الأقسام',
+          path: '/classes',
+          isTab: true,
+        ),
       if (can(PermissionModule.attendance))
         const _Quick(
           icon: ClayIcons.attendance,
@@ -243,6 +261,8 @@ class DashboardScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             children: [
               header,
+              if (use(PermissionModule.settings, PermissionAction.edit))
+                const _SchoolKindPrompt(),
               if (quick.isNotEmpty) ...[
                 Wrap(
                   spacing: ClaySpacing.sm,
@@ -253,7 +273,8 @@ class DashboardScreen extends ConsumerWidget {
                         label: q.label,
                         icon: q.icon,
                         kind: ClayButtonKind.secondary,
-                        onPressed: () => context.push(q.path),
+                        onPressed: () =>
+                            q.isTab ? context.go(q.path) : context.push(q.path),
                       ),
                   ],
                 ),
@@ -291,6 +312,124 @@ class DashboardScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(dashboardProvider),
       ),
       data: body,
+    );
+  }
+}
+
+/// سؤال أول تشغيل: ماذا تقدّم المدرسة؟ يظهر لمن يعدّل الإعدادات ما دام لم يُختر بعد ولا أفواج
+/// ولا أقسام في المدرسة. المدرسة القائمة بأفواجها لا تُسأل: يُكتب اختيارها بصمت (أفواج الدعم وحدها،
+/// كما كانت) فلا يظهر السؤال لاحقاً حتى لو حُذفت أفواجها كلها. بطاقة في اللوحة لا حوار يحجبها، كي
+/// يبقى التطبيق قابلاً للتصفح قبل الاختيار.
+class _SchoolKindPrompt extends ConsumerStatefulWidget {
+  const _SchoolKindPrompt();
+
+  @override
+  ConsumerState<_SchoolKindPrompt> createState() => _SchoolKindPromptState();
+}
+
+class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
+  bool _saving = false;
+  bool _wroteDefault = false;
+
+  /// مدرسة قائمة (فيها أفواج أو أقسام) لم يُسجَّل اختيارها: يُحفظ ما هي عليه الآن بلا سؤال.
+  Future<void> _keepCurrent() async {
+    if (_wroteDefault) return;
+    _wroteDefault = true;
+    final service = ref.read(settingsServiceProvider);
+    final current = await service.load();
+    if (current.featuresChosen) return;
+    await service.save(current.copyWith(featuresChosen: true));
+  }
+
+  Future<void> _choose({required bool support, required bool classes}) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final service = ref.read(settingsServiceProvider);
+      final current = await service.load();
+      await service.save(
+        current.copyWith(
+          supportGroupsEnabled: support,
+          privateClassesEnabled: classes,
+          featuresChosen: true,
+        ),
+      );
+    } on SettingsValidationException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.errors.values.join('، '))));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(schoolSettingsProvider).value;
+    final groups = ref.watch(groupsProvider).value;
+    final classes = ref.watch(classesProvider).value;
+    if (settings == null ||
+        settings.featuresChosen ||
+        groups == null ||
+        classes == null) {
+      return const SizedBox.shrink();
+    }
+    if (groups.isNotEmpty || classes.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_keepCurrent());
+      });
+      return const SizedBox.shrink();
+    }
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ClaySpacing.lg),
+      child: ClayCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('ماذا تقدّم مدرستك؟', style: text.titleMedium),
+            const SizedBox(height: ClaySpacing.xs),
+            Text(
+              'نُظهر لك الشاشات التي تحتاجها فقط. يمكنك تغيير اختيارك متى شئت '
+              'من الإعدادات.',
+              style: text.bodySmall!.copyWith(color: p.textMuted),
+            ),
+            const SizedBox(height: ClaySpacing.md),
+            Wrap(
+              spacing: ClaySpacing.sm,
+              runSpacing: ClaySpacing.sm,
+              children: [
+                ClayButton(
+                  key: const Key('kind-support'),
+                  label: 'دروس دعم بالأفواج',
+                  kind: ClayButtonKind.secondary,
+                  onPressed: _saving
+                      ? null
+                      : () => _choose(support: true, classes: false),
+                ),
+                ClayButton(
+                  key: const Key('kind-classes'),
+                  label: 'مدرسة خاصة بأقسام',
+                  kind: ClayButtonKind.secondary,
+                  onPressed: _saving
+                      ? null
+                      : () => _choose(support: false, classes: true),
+                ),
+                ClayButton(
+                  key: const Key('kind-both'),
+                  label: 'الاثنان معاً',
+                  kind: ClayButtonKind.secondary,
+                  onPressed: _saving
+                      ? null
+                      : () => _choose(support: true, classes: true),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

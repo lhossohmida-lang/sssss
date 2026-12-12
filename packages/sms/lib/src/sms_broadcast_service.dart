@@ -8,7 +8,16 @@ import 'sms_template_service.dart';
 enum SmsBroadcastAudience {
   parents('أولياء التلاميذ'),
   teachers('الأساتذة'),
-  workers('العمال');
+  workers('العمال'),
+
+  /// أولياء تلاميذ قسم واحد (يُختار القسم).
+  classParents('أولياء تلاميذ قسم'),
+
+  /// أولياء المتأخرين في رسوم الأقسام.
+  classLateFees('المتأخرون في رسوم الأقسام');
+
+  /// يخص أقسام المدرسة الخاصة (يظهر حين تكون مفعّلة).
+  bool get forClasses => this == classParents || this == classLateFees;
 
   const SmsBroadcastAudience(this.label);
 
@@ -61,7 +70,11 @@ class SmsBroadcastService {
   final SmsQueueService queue;
   final SmsTemplateService templates;
 
-  Future<SmsBroadcastPreview> preview(SmsBroadcastAudience audience) async {
+  /// [classId] للجمهور «أولياء تلاميذ قسم».
+  Future<SmsBroadcastPreview> preview(
+    SmsBroadcastAudience audience, {
+    String? classId,
+  }) async {
     final recipients = <String, _RecipientBuilder>{};
     var invalidContacts = 0;
 
@@ -112,6 +125,35 @@ class SmsBroadcastService {
         for (final worker in workers) {
           add(worker.phone, worker.name);
         }
+      case SmsBroadcastAudience.classParents:
+        if (classId == null) break;
+        final rows = await db
+            .customSelect(
+              'SELECT s.first_name, s.last_name, s.parent_phone '
+              'FROM class_students cs JOIN students s ON s.id = cs.student_id '
+              'WHERE cs.class_id = ? AND cs.deleted_at IS NULL '
+              'AND cs.left_at IS NULL AND s.deleted_at IS NULL '
+              'ORDER BY s.last_name, s.first_name',
+              variables: [Variable<String>(classId)],
+              readsFrom: {db.classStudents, db.students},
+            )
+            .get();
+        for (final row in rows) {
+          add(
+            row.read<String>('parent_phone'),
+            '${row.read<String>('first_name')} ${row.read<String>('last_name')}'
+                .trim(),
+          );
+        }
+      case SmsBroadcastAudience.classLateFees:
+        final settings = await SettingsService(db, queue.writer).load();
+        final late = await ClassFeeService(
+          db,
+          queue.writer,
+        ).watchLate(graceDays: settings.classFeeGraceDays).first;
+        for (final item in late) {
+          add(item.parentPhone, item.studentName);
+        }
     }
 
     return SmsBroadcastPreview(
@@ -135,9 +177,10 @@ class SmsBroadcastService {
   Future<SmsBroadcastResult> enqueue({
     required SmsBroadcastAudience audience,
     required String schoolName,
+    String? classId,
   }) async {
     final body = (await templates.get(SmsTemplateKeys.broadcast)).body;
-    final preview = await this.preview(audience);
+    final preview = await this.preview(audience, classId: classId);
     var queued = 0;
     var failed = 0;
     final school = schoolName.trim().isEmpty ? 'المدرسة' : schoolName.trim();

@@ -28,6 +28,8 @@ class MoreEntry {
     this.requiredPermissions = const {},
     this.anyPermissions,
     this.ownerOnly = false,
+    this.features = const {},
+    this.isTab = false,
   });
 
   final String label;
@@ -53,6 +55,12 @@ class MoreEntry {
 
   /// الأقسام السحابية الحساسة لصاحب المدرسة وحده.
   final bool ownerOnly;
+
+  /// أنواع الدراسة التي يشترط ظهوره تفعيلها كلها.
+  final Set<SchoolFeature> features;
+
+  /// مساره تبويب لا مكان له في الشريط: يُفتح بالانتقال إليه لا فوق «المزيد».
+  final bool isTab;
 }
 
 /// أقسام «المزيد» مجمّعة؛ كل مهمة لاحقة تضيف قسمها مع صفحته في `adminPages`.
@@ -64,12 +72,31 @@ const List<MoreEntry> moreEntries = [
     section: MoreSection.teaching,
     requires: PermissionModule.attendance,
   ),
+  // الأقسام تبويب في الشريط حين تُعطَّل أفواج الدعم؛ وإلا فمكانها هنا.
+  MoreEntry(
+    label: 'أقسام المدرسة',
+    icon: Icons.class_outlined,
+    path: '/classes',
+    section: MoreSection.teaching,
+    requires: PermissionModule.classes,
+    features: {SchoolFeature.privateClasses, SchoolFeature.supportGroups},
+    isTab: true,
+  ),
+  MoreEntry(
+    label: 'المتأخرون في رسوم الأقسام',
+    icon: Icons.schedule_send_outlined,
+    path: '/classes/late',
+    section: MoreSection.finance,
+    requires: PermissionModule.classes,
+    features: {SchoolFeature.privateClasses},
+  ),
   MoreEntry(
     label: 'الجدول الأسبوعي',
     icon: ClayIcons.schedule,
     path: '/schedule',
     section: MoreSection.teaching,
     requires: PermissionModule.groups,
+    features: {SchoolFeature.supportGroups},
   ),
   MoreEntry(
     label: 'قوائم الانتظار',
@@ -77,6 +104,7 @@ const List<MoreEntry> moreEntries = [
     path: '/waiting',
     section: MoreSection.teaching,
     requires: PermissionModule.waiting,
+    features: {SchoolFeature.supportGroups},
   ),
   MoreEntry(
     label: 'الماسح',
@@ -169,11 +197,19 @@ const List<MoreEntry> moreEntries = [
     requires: PermissionModule.students,
   ),
   MoreEntry(
+    label: 'ملاحظات الأساتذة',
+    icon: ClayIcons.chat,
+    path: '/notes',
+    section: MoreSection.team,
+    requires: PermissionModule.students,
+  ),
+  MoreEntry(
     label: 'النشاطات',
     icon: ClayIcons.subjects,
     path: '/activities',
     section: MoreSection.team,
     requires: PermissionModule.groups,
+    features: {SchoolFeature.supportGroups},
   ),
   MoreEntry(
     label: 'طلبات الأساتذة',
@@ -355,6 +391,7 @@ class MorePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     final pendingRequests = ref.watch(pendingRequestsCountProvider).value ?? 0;
+    final flags = ref.watch(featureFlagsProvider);
     final rows = <_Row>[
       if (session != null) ...[
         _AccountRow(session.displayName, session.role.label),
@@ -366,6 +403,7 @@ class MorePage extends ConsumerWidget {
         for (final entry in moreEntries)
           if (entry.section == section &&
               session != null &&
+              entry.features.every(flags.has) &&
               (!entry.ownerOnly || session.role == UserRole.owner) &&
               entry.requiredPermissions.entries.every(
                 (requirement) =>
@@ -440,7 +478,8 @@ class MorePage extends ConsumerWidget {
         return ClayListTile(
           leading: Icon(entry.icon, color: context.palette.accent),
           title: entry.label,
-          onTap: () => context.push(entry.path),
+          onTap: () =>
+              entry.isTab ? context.go(entry.path) : context.push(entry.path),
           trailing: [
             if (entry.path == '/requests' && pendingRequests > 0)
               ClayBadge(

@@ -88,7 +88,7 @@ Future<GroupPage> openGroupPage(WidgetTester tester) async {
       startDate: '2026-11-07',
     );
   });
-  await tester.tap(find.text('الأفواج').last);
+  await tester.tap(find.text('أفواج الدعم').last);
   await tester.pumpAndSettle();
   await tapGroup(tester);
   return (runtime: runtime, provisioner: provisioner, presenter: presenter);

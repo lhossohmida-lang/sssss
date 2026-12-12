@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'class_views.dart';
+
 /// رئيسية الوليّ: مبدّل الأبناء، وملخص الابن المختار (اسمه ومستواه وما
 /// بقي عليه)، وبطاقة لكل مادة ينتسب إليها بأستاذها وحضوره فيها. حساب الوليّ
 /// المستقل بأكثر من ابن يبدأ بهم جميعاً في صفحة واحدة. وزر «المواد
@@ -91,7 +93,21 @@ class _ChildHome extends ConsumerWidget {
               ),
               sliver: SliverToBoxAdapter(child: _ExploreButton()),
             ),
-            if (data.enrolments.isEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: ClaySpacing.screenPadding,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    NotesEntry(studentId: studentId),
+                    ClassTodayCard(studentId: studentId),
+                  ],
+                ),
+              ),
+            ),
+            if (data.enrolments.isEmpty && !childHasClass(ref, studentId))
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: ClayEmptyView(

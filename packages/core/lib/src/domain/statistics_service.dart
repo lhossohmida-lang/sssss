@@ -27,10 +27,15 @@ class StatisticsScope {
   bool get hasEnrollment => students || groups;
 
   Set<TableInfo<Table, Object?>> tables(AppDatabase db) => {
-    if (payments) db.payments,
+    // المقبوضات تضم وصولات الأفواج ورسوم أقسام المدرسة.
+    if (payments) ...{db.payments, db.classFeePayments},
     if (expenses) db.expenses,
     // المصروف للأساتذة يُجمع من الخلاص ومن الدفعات المباشرة معاً.
-    if (payouts) ...{db.teacherPayouts, db.teacherPayments},
+    if (payouts) ...{
+      db.teacherPayouts,
+      db.teacherPayments,
+      db.classTeacherPayments,
+    },
     if (attendance) ...{db.attendance, db.sessions},
     if (students) db.students,
     if (groups) db.groups,
@@ -140,13 +145,16 @@ class StatisticsService {
     if (scope.payments) {
       final rows = await db
           .customSelect(
-            'SELECT CAST(strftime(\'%m\', datetime(created_at / 1000, '
+            'SELECT CAST(strftime(\'%m\', datetime(at / 1000, '
             '\'unixepoch\', \'localtime\')) AS INTEGER) AS month, '
-            'COALESCE(SUM(amount), 0) AS amount FROM payments '
-            'WHERE deleted_at IS NULL AND created_at >= ? AND created_at < ? '
-            'GROUP BY month',
+            'COALESCE(SUM(amount), 0) AS amount FROM ('
+            'SELECT created_at AS at, amount FROM payments '
+            'WHERE deleted_at IS NULL '
+            'UNION ALL SELECT paid_at AS at, amount FROM class_fee_payments '
+            'WHERE deleted_at IS NULL) '
+            'WHERE at >= ? AND at < ? GROUP BY month',
             variables: [Variable<int>(start), Variable<int>(end)],
-            readsFrom: {db.payments},
+            readsFrom: {db.payments, db.classFeePayments},
           )
           .get();
       for (final row in rows) {
@@ -188,10 +196,16 @@ class StatisticsService {
             'WHERE deleted_at IS NULL AND paid_at IS NOT NULL '
             "AND (paid_by IS NULL OR paid_by NOT LIKE 'tp:%') "
             'UNION ALL SELECT paid_at, amount FROM teacher_payments '
+            'WHERE deleted_at IS NULL '
+            'UNION ALL SELECT paid_at, amount FROM class_teacher_payments '
             'WHERE deleted_at IS NULL) '
             'WHERE paid_at >= ? AND paid_at < ? GROUP BY month',
             variables: [Variable<int>(start), Variable<int>(end)],
-            readsFrom: {db.teacherPayouts, db.teacherPayments},
+            readsFrom: {
+              db.teacherPayouts,
+              db.teacherPayments,
+              db.classTeacherPayments,
+            },
           )
           .get();
       for (final row in rows) {

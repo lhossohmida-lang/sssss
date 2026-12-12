@@ -175,6 +175,7 @@ abstract final class AttendancePdf {
           switch (data.rows[i].method) {
             AttendanceMethod.qr => 'مسح الرمز',
             AttendanceMethod.manual => 'يدوي',
+            AttendanceMethod.auto => 'تلقائي',
             null => '',
           },
         ]),

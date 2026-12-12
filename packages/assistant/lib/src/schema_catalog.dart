@@ -308,6 +308,56 @@ abstract final class AssistantSchema {
       module: PermissionModule.groups,
     ),
     AssistantTable(
+      'school_classes',
+      'أقسام المدرسة الخاصة: السنة الدراسية (level_id) واسم القسم وقاعته ورسوم شهره.',
+      module: PermissionModule.classes,
+    ),
+    AssistantTable(
+      'class_periods',
+      'برنامج دراسة القسم الأسبوعي: اليوم (7 الأحد … 4 الخميس) والبداية والنهاية بالدقائق والمادة والأستاذ والقاعة.',
+      module: PermissionModule.classes,
+    ),
+    AssistantTable(
+      'class_students',
+      'تلاميذ الأقسام: متى انتسب التلميذ إلى القسم ومتى غادره (left_at).',
+      module: PermissionModule.classes,
+    ),
+    AssistantTable(
+      'class_sessions',
+      'حصص الأقسام الفعلية بتاريخها، تُنشأ عند تسجيل الحضور.',
+      module: PermissionModule.classes,
+    ),
+    AssistantTable(
+      'class_attendance',
+      'حضور تلاميذ الأقسام في كل حصة: present حاضر، absent غائب، excused غائب برخصة.',
+      module: PermissionModule.classes,
+    ),
+    AssistantTable(
+      'class_fee_periods',
+      'رسوم تلاميذ الأقسام: الفترة (من وإلى) والمبلغ المستحق due_amount.',
+      module: PermissionModule.classes,
+    ),
+    AssistantTable(
+      'class_fee_payments',
+      'دفعات رسوم الأقسام بوصولاتها (المبلغ ووقت الدفع ومن قبضه).',
+      module: PermissionModule.classes,
+    ),
+    AssistantTable(
+      'teacher_pay_rules',
+      'قواعد أجر أساتذة الأقسام (للمرحلة القادمة).',
+      module: PermissionModule.payouts,
+    ),
+    AssistantTable(
+      'class_teacher_payments',
+      'دفعات أجور أساتذة الأقسام (للمرحلة القادمة).',
+      module: PermissionModule.payouts,
+    ),
+    AssistantTable(
+      'student_notes',
+      'ملاحظات الأساتذة على التلاميذ للأولياء (للمرحلة القادمة).',
+      module: PermissionModule.students,
+    ),
+    AssistantTable(
       'settings',
       'إعدادات المدرسة: أزواج مفتاح/قيمة (اسم المدرسة وحقوق التسجيل والفصول ...).',
       module: PermissionModule.settings,
