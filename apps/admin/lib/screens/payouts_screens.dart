@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'class_payouts_screens.dart';
+
 /// خلاص الأساتذة: ما يستحقونه من نصيبهم عن الدورات المكتملة (بقدر ما سدّد
 /// التلاميذ وحضروا)، وما أُفرج عنه لاحقاً حين دفع المتأخرون، مع تسليم المال.
 class PayoutsScreen extends ConsumerStatefulWidget {
@@ -16,9 +18,52 @@ class PayoutsScreen extends ConsumerStatefulWidget {
 class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
   PayoutStatus _status = PayoutStatus.unpaid;
   String? _teacherId;
+  bool? _classes;
 
   @override
   Widget build(BuildContext context) {
+    final flags = ref.watch(featureFlagsProvider);
+    final showClasses = flags.privateClasses
+        ? (_classes ?? !flags.supportGroups)
+        : false;
+    final sections = flags.privateClasses && flags.supportGroups
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ClaySpacing.screenPadding,
+              0,
+              ClaySpacing.screenPadding,
+              ClaySpacing.md,
+            ),
+            child: Wrap(
+              spacing: ClaySpacing.sm,
+              children: [
+                ClayChip(
+                  key: const Key('payouts-groups'),
+                  label: 'أفواج الدعم',
+                  selected: !showClasses,
+                  onTap: () => setState(() => _classes = false),
+                ),
+                ClayChip(
+                  key: const Key('payouts-classes'),
+                  label: 'أقسام المدرسة',
+                  selected: showClasses,
+                  onTap: () => setState(() => _classes = true),
+                ),
+              ],
+            ),
+          )
+        : null;
+    if (showClasses) {
+      return Scaffold(
+        appBar: const ClayAppBar(title: 'خلاص الأساتذة', showBack: true),
+        body: Column(
+          children: [
+            ?sections,
+            const Expanded(child: ClassPayoutsPanel()),
+          ],
+        ),
+      );
+    }
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     final teachers =
@@ -32,6 +77,7 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
       appBar: const ClayAppBar(title: 'خلاص الأساتذة', showBack: true),
       body: Column(
         children: [
+          ?sections,
           if (summary != null)
             Padding(
               padding: const EdgeInsets.symmetric(

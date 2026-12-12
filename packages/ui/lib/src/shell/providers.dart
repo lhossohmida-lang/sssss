@@ -603,6 +603,13 @@ final Provider<ClassAttendanceService> classAttendanceServiceProvider =
       return ClassAttendanceService(runtime.db, runtime.writer);
     });
 
+/// قواعد أجر أساتذة الأقسام وحساباتهم ودفعاتهم.
+final Provider<ClassPayoutService> classPayoutServiceProvider =
+    Provider<ClassPayoutService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return ClassPayoutService(runtime.db, runtime.writer);
+    });
+
 /// رسوم الأقسام ووصولاتها.
 final Provider<ClassFeeService> classFeeServiceProvider =
     Provider<ClassFeeService>((ref) {

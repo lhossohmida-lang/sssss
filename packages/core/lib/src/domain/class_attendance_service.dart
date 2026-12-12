@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
+import 'class_payout_service.dart';
 import 'class_service.dart';
 import 'date_key.dart';
 import 'enums.dart';
@@ -513,6 +514,51 @@ class ClassAttendanceService {
       created: session.created,
     );
   }
+
+  /// يسجّل حالة أستاذ الحصة يدوياً: حاضر، متأخر بدقائق، غائب، غائب برخصة، أو عوّضه أستاذ آخر.
+  /// الحضور والتأخر والتعويض تعتمد انعقاد الحصة؛ الغياب يلغي الاعتماد إن لم يحضر تلاميذ.
+  Future<void> setTeacherStatus(
+    String sessionId,
+    ClassTeacherStatus status, {
+    int lateMinutes = 0,
+    String? substituteId,
+  }) async {
+    final row = await (db.select(
+      db.classSessions,
+    )..where((s) => s.id.equals(sessionId))).getSingle();
+    if (status == ClassTeacherStatus.late && lateMinutes <= 0) {
+      throw ValidationException.field('lateMinutes', 'اكتب دقائق التأخر');
+    }
+    if (status == ClassTeacherStatus.substitute &&
+        (substituteId == null || substituteId == row.teacherId)) {
+      throw ValidationException.field('substitute', 'اختر الأستاذ البديل');
+    }
+    final held =
+        status == ClassTeacherStatus.present ||
+        status == ClassTeacherStatus.late ||
+        status == ClassTeacherStatus.substitute;
+    await writer.patch(
+      db.classSessions,
+      key: {'id': sessionId},
+      values: {
+        'teacher_status': status.code,
+        'teacher_late_minutes': status == ClassTeacherStatus.late
+            ? lateMinutes
+            : 0,
+        'substitute_teacher_id': status == ClassTeacherStatus.substitute
+            ? substituteId
+            : null,
+        if (held && row.heldAt == null) 'held_at': writer.now(),
+      },
+    );
+  }
+
+  /// «انعقدت الحصة»: يعتمدها لأجر الأستاذ ولو لم يحضر تلاميذ.
+  Future<void> markHeld(String sessionId) => writer.patch(
+    db.classSessions,
+    key: {'id': sessionId},
+    values: {'held_at': writer.now()},
+  );
 
   /// يغلق حصص الأقسام المنتهية ([now] بعد نهايتها) ولم تُغلق: كل تلميذ في قائمتها بلا تسجيل
   /// يصير غائباً (`auto`)، ثم تُغلق. لا تُنشأ حصص لخانات لم يُسجَّل فيها شيء (يوم عطلة أو ماسح

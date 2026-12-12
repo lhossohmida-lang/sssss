@@ -2,6 +2,7 @@ import 'package:admin/admin_tabs.dart';
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
 import 'package:school_ui/school_ui.dart';
@@ -39,6 +40,7 @@ Future<AppRuntime> boot(
     accounts: const [owner],
     pages: adminPages,
     pdfPresenter: pdfPresenter,
+    provisioner: FakeAccountProvisioner(),
   );
   await loginWith(tester, owner.email, owner.password);
   final db = runtime.db;
@@ -398,5 +400,143 @@ void main() {
         SmsTemplateKeys.classCancelled,
       ]),
     );
+  });
+
+  appTest('حالة الأستاذ في الحصة: تأخره بالدقائق يُحفظ، والانعقاد بزر', (
+    tester,
+  ) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    final id = await seedClass(tester, runtime);
+    final attendance = ClassAttendanceService(runtime.db, runtime.writer);
+    final periodId = (await tester.runAsync(
+      () => runtime.db.select(runtime.db.classPeriods).getSingle(),
+    ))!.id;
+    final sessionId = (await tester.runAsync(
+      () => attendance.sessionFor(periodId, '2026-01-04'),
+    ))!;
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .go('/classes/$id/session/$sessionId');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('class-session-held')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('class-session-held')));
+    await tester.pumpAndSettle();
+    var session = (await tester.runAsync(
+      () => runtime.db.select(runtime.db.classSessions).getSingle(),
+    ))!;
+    expect(session.heldAt, isNotNull);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('class-session-held')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('class-teacher-status')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ClassTeacherStatus.late.label).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('class-teacher-late')), '12');
+    await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
+    await tester.pumpAndSettle();
+    session = (await tester.runAsync(
+      () => runtime.db.select(runtime.db.classSessions).getSingle(),
+    ))!;
+    expect(session.teacherStatus, ClassTeacherStatus.late.code);
+    expect(session.teacherLateMinutes, 12);
+    await tester.pumpAndSettle();
+    expect(find.text('تأخر 12 دقيقة'), findsOneWidget);
+  });
+
+  appTest('أجر أستاذ القسم: كشفه في خلاص الأساتذة والدفع بوصل', (tester) async {
+    final presenter = FakePdfPresenter();
+    final runtime = await boot(
+      tester,
+      preset: classesOnly,
+      pdfPresenter: presenter,
+    );
+    await seedClass(tester, runtime);
+    final attendance = ClassAttendanceService(runtime.db, runtime.writer);
+    final payouts = ClassPayoutService(runtime.db, runtime.writer);
+    final periodId = (await tester.runAsync(
+      () => runtime.db.select(runtime.db.classPeriods).getSingle(),
+    ))!.id;
+    await tester.runAsync(
+      () => payouts.saveRule(
+        teacherId: 't1',
+        model: TeacherPayModel.perSession,
+        rate: 1500,
+        validFrom: '2026-01-01',
+      ),
+    );
+    for (final date in ['2026-01-04', '2026-01-11']) {
+      final session = await tester.runAsync(
+        () => attendance.sessionFor(periodId, date),
+      );
+      await tester.runAsync(() => attendance.markHeld(session!));
+    }
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/payouts');
+    await tester.pumpAndSettle();
+    expect(find.text('كمال'), findsOneWidget);
+    expect(find.text('له ${Money.format(3000)}'), findsOneWidget);
+    await tester.tap(find.text('كمال'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('class-teacher-remaining')), findsOneWidget);
+    expect(find.textContaining(Money.format(3000)), findsWidgets);
+    await tester.tap(find.byKey(const Key('class-teacher-pay')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('class-teacher-amount')),
+      '2000',
+    );
+    await tester.tap(find.widgetWithText(ClayButton, 'دفع'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('دفع وطباعة الوصل'));
+    for (var i = 0; i < 40 && presenter.shown.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    expect(presenter.shown, hasLength(1));
+    expect(presenter.shown.single.title, endsWith('-K00001'));
+    final paid = await tester.runAsync(
+      () => runtime.db.select(runtime.db.classTeacherPayments).getSingle(),
+    );
+    expect(paid!.amount, 2000);
+    expect(paid.dueBefore, 3000);
+    await tester.pumpAndSettle();
+    expect(find.text('الباقي له ${Money.format(1000)}'), findsOneWidget);
+  });
+
+  appTest('قاعدة أجر من ملف الأستاذ: التحقق ثم الحفظ', (tester) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    await seedClass(tester, runtime);
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/teachers/t1');
+    final add = find.byKey(const Key('add-pay-rule'));
+    for (var i = 0; i < 40 && find.byType(Scrollable).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      add,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('لا قاعدة أجر'), findsOneWidget);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pay-rule-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('اكتب المبلغ'), findsWidgets);
+    await tester.enterText(find.byKey(const Key('pay-rule-rate')), '1200');
+    await tester.tap(find.byKey(const Key('pay-rule-save')));
+    await tester.pumpAndSettle();
+    final rules = await tester.runAsync(
+      () => runtime.db.select(runtime.db.teacherPayRules).get(),
+    );
+    expect(rules, hasLength(1));
+    expect(rules!.single.rate, 1200);
+    expect(rules.single.model, TeacherPayModel.perSession.code);
+    await tester.pumpAndSettle();
+    expect(find.text('${Money.format(1200)} للحصة'), findsOneWidget);
   });
 }

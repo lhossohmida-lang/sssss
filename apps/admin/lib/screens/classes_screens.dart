@@ -2160,6 +2160,8 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
               onPressed: () => _toggleCancel(session),
             ),
           ),
+        if (session.status != 'cancelled')
+          _TeacherStatusBar(session: session, canEdit: canEdit),
         const SizedBox(height: ClaySpacing.sm),
         Expanded(
           child: session.status == 'cancelled'
@@ -2262,6 +2264,226 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
                 Expanded(child: _body(session)),
               ],
             ),
+    );
+  }
+}
+
+/// حالة أستاذ الحصة (حاضر، متأخر، غائب، معذور، مستخلف) و«انعقدت الحصة»:
+/// تُحسب منها أجرته في الأقسام.
+class _TeacherStatusBar extends ConsumerWidget {
+  const _TeacherStatusBar({required this.session, required this.canEdit});
+
+  final ClassSessionRow session;
+  final bool canEdit;
+
+  Future<void> _change(
+    BuildContext context,
+    WidgetRef ref,
+    ClassTeacherStatus status,
+  ) async {
+    final service = ref.read(classAttendanceServiceProvider);
+    var minutes = 0;
+    String? substitute;
+    if (status == ClassTeacherStatus.late) {
+      final value = await showDialog<int>(
+        context: context,
+        builder: (_) => const _LateMinutesDialog(),
+      );
+      if (value == null) return;
+      minutes = value;
+    }
+    if (status == ClassTeacherStatus.substitute) {
+      if (!context.mounted) return;
+      substitute = await showDialog<String>(
+        context: context,
+        builder: (_) => _SubstituteDialog(excludeId: session.teacherId),
+      );
+      if (substitute == null) return;
+    }
+    if (!context.mounted) return;
+    await _run(
+      context,
+      () => service.setTeacherStatus(
+        session.id,
+        status,
+        lateMinutes: minutes,
+        substituteId: substitute,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    final status = ClassTeacherStatus.of(session.teacherStatus);
+    final teachers =
+        ref.watch(teacherOptionsProvider).value ?? const <TeacherRow>[];
+    final substitute = teachers
+        .where((t) => t.id == session.substituteTeacherId)
+        .firstOrNull
+        ?.name;
+    final detail = switch (status) {
+      ClassTeacherStatus.late => 'تأخر ${session.teacherLateMinutes} دقيقة',
+      ClassTeacherStatus.substitute => 'استخلفه ${substitute ?? 'أستاذ'}',
+      _ => null,
+    };
+    final editable = canEdit && session.closedAt == null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        ClaySpacing.screenPadding,
+        ClaySpacing.sm,
+        ClaySpacing.screenPadding,
+        0,
+      ),
+      child: ClayCard(
+        flat: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClayDropdown<ClassTeacherStatus>(
+              key: const Key('class-teacher-status'),
+              label: 'الأستاذ في هذه الحصة',
+              value: status,
+              searchable: false,
+              options: [
+                for (final item in ClassTeacherStatus.values)
+                  ClayOption(value: item, label: item.label),
+              ],
+              onChanged: editable
+                  ? (value) {
+                      if (value != null && value != status) {
+                        _change(context, ref, value);
+                      }
+                    }
+                  : null,
+            ),
+            if (detail != null)
+              Padding(
+                padding: const EdgeInsets.only(top: ClaySpacing.xs),
+                child: Text(
+                  detail,
+                  style: text.bodySmall!.copyWith(color: p.textMuted),
+                ),
+              ),
+            if (session.heldAt == null &&
+                status == ClassTeacherStatus.scheduled &&
+                editable) ...[
+              const SizedBox(height: ClaySpacing.sm),
+              ClayButton(
+                key: const Key('class-session-held'),
+                label: 'انعقدت الحصة',
+                kind: ClayButtonKind.secondary,
+                expand: true,
+                onPressed: () => _run(
+                  context,
+                  () => ref
+                      .read(classAttendanceServiceProvider)
+                      .markHeld(session.id),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LateMinutesDialog extends StatefulWidget {
+  const _LateMinutesDialog();
+
+  @override
+  State<_LateMinutesDialog> createState() => _LateMinutesDialogState();
+}
+
+class _LateMinutesDialogState extends State<_LateMinutesDialog> {
+  final _minutes = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _minutes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClayDialog(
+      title: 'تأخر الأستاذ',
+      content: ClayTextField(
+        key: const Key('class-teacher-late'),
+        controller: _minutes,
+        label: 'دقائق التأخر',
+        error: _error,
+        keyboardType: TextInputType.number,
+        textDirection: TextDirection.ltr,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      ),
+      actions: [
+        ClayButton(
+          label: 'حفظ',
+          onPressed: () {
+            final value = Num.tryParse(_minutes.text) ?? 0;
+            if (value <= 0) {
+              setState(() => _error = 'اكتب دقائق التأخر');
+              return;
+            }
+            Navigator.of(context).pop(value);
+          },
+        ),
+        ClayButton(
+          label: 'إلغاء',
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+class _SubstituteDialog extends ConsumerStatefulWidget {
+  const _SubstituteDialog({required this.excludeId});
+
+  final String excludeId;
+
+  @override
+  ConsumerState<_SubstituteDialog> createState() => _SubstituteDialogState();
+}
+
+class _SubstituteDialogState extends ConsumerState<_SubstituteDialog> {
+  String? _teacherId;
+
+  @override
+  Widget build(BuildContext context) {
+    final teachers =
+        ref.watch(teacherOptionsProvider).value ?? const <TeacherRow>[];
+    return ClayDialog(
+      title: 'الأستاذ المستخلف',
+      content: ClayDropdown<String?>(
+        key: const Key('class-substitute'),
+        label: 'من درّس الحصة؟',
+        value: _teacherId,
+        options: [
+          for (final teacher in teachers)
+            if (teacher.id != widget.excludeId)
+              ClayOption(value: teacher.id, label: teacher.name),
+        ],
+        onChanged: (value) => setState(() => _teacherId = value),
+      ),
+      actions: [
+        ClayButton(
+          label: 'حفظ',
+          onPressed: _teacherId == null
+              ? null
+              : () => Navigator.of(context).pop(_teacherId),
+        ),
+        ClayButton(
+          label: 'إلغاء',
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

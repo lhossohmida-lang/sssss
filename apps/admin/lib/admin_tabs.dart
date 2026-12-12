@@ -9,6 +9,7 @@ import 'screens/attendance_screens.dart';
 import 'screens/audit_log_screen.dart';
 import 'screens/bulk_people_screen.dart';
 import 'screens/catalog_screens.dart';
+import 'screens/class_payouts_screens.dart';
 import 'screens/classes_screens.dart';
 import 'screens/contacts_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -227,6 +228,13 @@ final List<AppPage> adminPages = [
     requires: PermissionModule.payouts,
     builder: (context, state) =>
         PayoutDetailsScreen(payoutId: state.pathParameters['id']!),
+  ),
+  AppPage(
+    path: '/payouts/classes/:teacherId',
+    requires: PermissionModule.payouts,
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) =>
+        ClassTeacherPayScreen(teacherId: state.pathParameters['teacherId']!),
   ),
   AppPage(
     path: '/fees',
