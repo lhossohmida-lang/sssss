@@ -197,6 +197,13 @@ const List<MoreEntry> moreEntries = [
     requires: PermissionModule.students,
   ),
   MoreEntry(
+    label: 'ملاحظات الأساتذة',
+    icon: ClayIcons.chat,
+    path: '/notes',
+    section: MoreSection.team,
+    requires: PermissionModule.students,
+  ),
+  MoreEntry(
     label: 'النشاطات',
     icon: ClayIcons.subjects,
     path: '/activities',

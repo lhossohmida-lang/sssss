@@ -119,8 +119,19 @@ select test.allowed(
 select test.allowed(
   $$insert into student_notes (id, created_at, updated_at, student_id, teacher_id, group_id,
       class_id, kind, body, read_at, hidden_at)
-    values ('k-note', 1, 1, 'k-s1', 'k-t1', null, 'k-c1', 'praise', 'مشاركة ممتازة', null, null)$$,
+    values ('k-note', (extract(epoch from now()) * 1000)::bigint, (extract(epoch from now()) * 1000)::bigint, 'k-s1', 'k-t1', null, 'k-c1', 'praise',
+      'مشاركة ممتازة', null, null)$$,
   'الأستاذ يكتب ملاحظة عن تلميذ قسمه');
+select test.denied(
+  $$insert into student_notes (id, created_at, updated_at, student_id, teacher_id, group_id,
+      class_id, kind, body, read_at, hidden_at)
+    values ('k-note-old', 1, 1, 'k-s1', 'k-t1', null, 'k-c1', 'other', 'تاريخ قديم', null, null)$$,
+  'الأستاذ لا يُرجِع تاريخ الملاحظة للتحايل على الحد');
+select test.sees('select 1 from notifications', 0, 'الأستاذ لا يرى إشعار الوليّ');
+select test.denied(
+  $$update student_notes set hidden_at = null, read_at = 3, updated_at = (extract(epoch from now()) * 1000)::bigint
+     where id = 'k-note'$$,
+  'الأستاذ لا يعلّم ملاحظته مقروءة');
 select test.denied(
   $$insert into student_notes (id, created_at, updated_at, student_id, teacher_id, group_id,
       class_id, kind, body, read_at, hidden_at)
@@ -152,11 +163,14 @@ select test.sees('select 1 from class_fee_payments', 1, 'الوليّ يرى إ�
 select test.sees($$select 1 from teacher_cards where id = 'k-t1'$$, 1, 'الوليّ يرى بطاقة أستاذ القسم');
 select test.sees('select 1 from teacher_pay_rules', 0, 'الوليّ لا يرى أجور الأساتذة');
 select test.sees('select 1 from student_notes', 1, 'الوليّ يرى ملاحظة ابنه');
+select test.sees(
+  $$select 1 from notifications where kind = 'teacher_note' and entity_id = 'k-note'$$, 1,
+  'الملاحظة تصل الوليّ إشعاراً');
 select test.allowed(
-  $$update student_notes set read_at = 9, updated_at = 9 where id = 'k-note'$$,
+  $$update student_notes set read_at = 9, updated_at = (extract(epoch from now()) * 1000)::bigint + 1000 where id = 'k-note'$$,
   'الوليّ يعلّم الملاحظة مقروءة');
 select test.denied(
-  $$update student_notes set body = 'تغيير', updated_at = 10 where id = 'k-note'$$,
+  $$update student_notes set body = 'تغيير', updated_at = (extract(epoch from now()) * 1000)::bigint + 2000 where id = 'k-note'$$,
   'الوليّ لا يغيّر نص الملاحظة');
 select test.denied(
   $$update class_attendance set status = 'present', updated_at = 10 where id = 'k-att'$$,
@@ -168,13 +182,34 @@ select test.login('k-acc-p2');
 select test.sees('select 1 from school_classes', 0, 'الوليّ الغريب لا يرى القسم');
 select test.sees('select 1 from class_attendance', 0, 'الوليّ الغريب لا يرى الحضور');
 select test.sees('select 1 from student_notes', 0, 'الوليّ الغريب لا يرى الملاحظات');
+select test.sees('select 1 from notifications', 0, 'الوليّ الغريب لا يصله إشعار الملاحظة');
 select test.sees($$select 1 from teacher_cards where id = 'k-t1'$$, 0, 'الوليّ الغريب لا يرى الأستاذ');
 select test.logout();
 
 -- الإدارة تُخفي الملاحظة فتختفي عن الوليّ.
-update student_notes set hidden_at = 20, updated_at = 20 where id = 'k-note';
+update student_notes set hidden_at = 20, updated_at = (extract(epoch from now()) * 1000)::bigint + 3000 where id = 'k-note';
 select test.login('k-acc-p1');
 select test.sees('select 1 from student_notes', 0, 'الملاحظة المخفية لا تصل الوليّ');
+select test.logout();
+
+-- الحد اليومي: 25 ملاحظة للأستاذ في اليوم.
+select test.login('k-acc-t1');
+do $$
+begin
+  for i in 2..25 loop
+    insert into student_notes (id, created_at, updated_at, student_id, teacher_id, group_id,
+        class_id, kind, body, read_at, hidden_at)
+    values ('k-note-' || i, (extract(epoch from now()) * 1000)::bigint, (extract(epoch from now()) * 1000)::bigint, 'k-s1', 'k-t1', null, 'k-c1', 'study',
+        'ملاحظة ' || i, null, null);
+  end loop;
+end
+$$;
+select test.denied(
+  $$insert into student_notes (id, created_at, updated_at, student_id, teacher_id, group_id,
+      class_id, kind, body, read_at, hidden_at)
+    values ('k-note-26', (extract(epoch from now()) * 1000)::bigint, (extract(epoch from now()) * 1000)::bigint, 'k-s1', 'k-t1', null, 'k-c1', 'study',
+      'الملاحظة 26', null, null)$$,
+  'الملاحظة 26 في اليوم تُرفض');
 select test.logout();
 
 -- الإيصال فريد.

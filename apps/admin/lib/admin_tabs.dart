@@ -33,6 +33,7 @@ import 'screens/settings_screen.dart';
 import 'screens/sms_screen.dart';
 import 'screens/staff_debts_card.dart';
 import 'screens/statistics_screen.dart';
+import 'screens/student_notes_screen.dart';
 import 'screens/student_profile_screen.dart';
 import 'screens/students_screen.dart';
 import 'screens/teacher_attendance_screens.dart';
@@ -116,6 +117,11 @@ final List<AppPage> adminPages = [
     path: '/guardians',
     requires: PermissionModule.students,
     builder: (context, state) => const GuardiansScreen(),
+  ),
+  AppPage(
+    path: '/notes',
+    requires: PermissionModule.students,
+    builder: (context, state) => const StudentNotesScreen(),
   ),
   AppPage(
     path: '/activities',

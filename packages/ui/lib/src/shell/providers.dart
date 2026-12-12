@@ -610,6 +610,13 @@ final Provider<ClassPayoutService> classPayoutServiceProvider =
       return ClassPayoutService(runtime.db, runtime.writer);
     });
 
+/// ملاحظات الأساتذة لأولياء الأمور.
+final Provider<StudentNoteService> studentNoteServiceProvider =
+    Provider<StudentNoteService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return StudentNoteService(runtime.db, runtime.writer);
+    });
+
 /// رسوم الأقسام ووصولاتها.
 final Provider<ClassFeeService> classFeeServiceProvider =
     Provider<ClassFeeService>((ref) {
@@ -837,13 +844,12 @@ final Provider<void> sessionCloserProvider = Provider<void>((ref) {
     }),
   );
   if (!eligible) return;
+  final sms = SmsEventService(runtime.db, runtime.writer);
   final closer = SessionCloser(
     ref.watch(attendanceServiceProvider),
     classes: ref.watch(classAttendanceServiceProvider),
-    classFeeReminders: SmsEventService(
-      runtime.db,
-      runtime.writer,
-    ).classFeeAutoReminders,
+    classFeeReminders: sms.classFeeAutoReminders,
+    teacherNotes: sms.teacherNotesDue,
     afterClosing: ref.watch(attendanceArchiveServiceProvider).archiveNew,
   )..start();
   ref.onDispose(closer.dispose);

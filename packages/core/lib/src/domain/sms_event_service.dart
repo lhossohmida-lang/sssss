@@ -859,7 +859,7 @@ class SmsEventService {
         .customSelect(
           'SELECT n.body, n.student_id, t.name AS teacher FROM student_notes n '
           'JOIN teachers t ON t.id = n.teacher_id WHERE n.id = ? '
-          'AND n.deleted_at IS NULL',
+          'AND n.deleted_at IS NULL AND n.hidden_at IS NULL',
           variables: [Variable<String>(noteId)],
           readsFrom: {db.studentNotes, db.teachers},
         )
@@ -875,6 +875,50 @@ class SmsEventService {
         'name': student.name,
         'teacher': row.read<String>('teacher'),
         'note': row.read<String>('body').trim(),
+      },
+    );
+  }
+
+  /// يضع رسالة لكل ملاحظة أستاذ جديدة (آخر 48 ساعة، غير مخفية) لم تُوضع بعد. يُستدعى دورياً على
+  /// جهاز الإدارة لأن الملاحظة تُكتب في تطبيق الأستاذ وتصل بالمزامنة. يعيد عدد ما وُضع.
+  Future<int> teacherNotesDue(DateTime now) async {
+    final since = now
+        .subtract(const Duration(hours: 48))
+        .millisecondsSinceEpoch;
+    final rows = await db
+        .customSelect(
+          'SELECT n.id FROM student_notes n WHERE n.deleted_at IS NULL '
+          'AND n.hidden_at IS NULL AND n.created_at >= ? '
+          'AND NOT EXISTS (SELECT 1 FROM sms_queue q WHERE q.event_key = '
+          "'teacher_note:' || n.id) ORDER BY n.created_at",
+          variables: [Variable<int>(since)],
+          readsFrom: {db.studentNotes, db.smsQueue},
+        )
+        .get();
+    var queued = 0;
+    for (final row in rows) {
+      if (await teacherNote(row.read<String>('id'))) queued++;
+    }
+    return queued;
+  }
+
+  /// يلغي رسالة ملاحظة لم تُرسل بعد (حين تُخفيها الإدارة).
+  Future<bool> cancelTeacherNote(String noteId) async {
+    final row =
+        await (db.select(db.smsQueue)..where(
+              (sms) =>
+                  sms.eventKey.equals('teacher_note:$noteId') &
+                  sms.status.equals(SmsStatus.pending.code),
+            ))
+            .getSingleOrNull();
+    if (row == null) return false;
+    return writer.patch(
+      db.smsQueue,
+      key: {'id': row.id},
+      values: {
+        'status': SmsStatus.cancelled.code,
+        'last_error': 'أخفت الإدارة الملاحظة',
+        'not_before': null,
       },
     );
   }

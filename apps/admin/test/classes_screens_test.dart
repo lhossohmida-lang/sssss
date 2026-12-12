@@ -539,4 +539,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('${Money.format(1200)} للحصة'), findsOneWidget);
   });
+
+  appTest('ملاحظات الأساتذة: تظهر للإدارة من «المزيد» وتُخفى', (tester) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    final id = await seedClass(tester, runtime);
+    await tester.runAsync(
+      () => StudentNoteService(runtime.db, runtime.writer).add(
+        teacherId: 't1',
+        studentId: 's1',
+        kind: StudentNoteKind.praise,
+        body: 'مشاركة ممتازة اليوم',
+        classId: id,
+      ),
+    );
+    await openMoreEntry(tester, 'ملاحظات الأساتذة');
+    expect(find.text('مشاركة ممتازة اليوم'), findsOneWidget);
+    expect(find.text('كمال ← أمين بن علي'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'إخفاء'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'إخفاء'));
+    await tester.pumpAndSettle();
+    final note = await tester.runAsync(
+      () => runtime.db.select(runtime.db.studentNotes).getSingle(),
+    );
+    expect(note!.hiddenAt, isNotNull);
+    await tester.pumpAndSettle();
+    expect(find.text('مخفية'), findsWidgets);
+    expect(find.widgetWithText(TextButton, 'إظهار'), findsOneWidget);
+  });
 }

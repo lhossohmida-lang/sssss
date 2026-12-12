@@ -120,6 +120,7 @@ export 'src/domain/stable_id.dart';
 export 'src/domain/staff_debt_service.dart';
 export 'src/domain/statistics_service.dart';
 export 'src/domain/student_card.dart';
+export 'src/domain/student_note_service.dart';
 export 'src/domain/student_queries.dart';
 export 'src/domain/student_service.dart';
 export 'src/domain/teacher_attendance.dart';
