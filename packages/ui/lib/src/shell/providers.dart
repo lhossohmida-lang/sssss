@@ -634,6 +634,95 @@ final StreamProvider<List<ClassItem>> classesProvider =
       (ref) => ref.watch(classServiceProvider).watchAll(),
     );
 
+/// قراءات تطبيقي الأستاذ والوليّ للأقسام.
+final Provider<ClassViewQueries> classViewQueriesProvider =
+    Provider<ClassViewQueries>(
+      (ref) => ClassViewQueries(ref.watch(runtimeProvider).db),
+    );
+
+/// أقسام الأستاذ صاحب الجلسة (تطبيق الأستاذ).
+final StreamProvider<List<ClassItem>> myClassesProvider =
+    StreamProvider.autoDispose<List<ClassItem>>((ref) {
+      final me = ref.watch(myTeacherIdProvider);
+      if (me == null) return Stream.value(const <ClassItem>[]);
+      return ref.watch(classServiceProvider).watchAll(teacherId: me);
+    });
+
+/// حصص أقسام الأستاذ في يوم (`YYYY-MM-DD`).
+final myClassDayProvider = StreamProvider.autoDispose
+    .family<List<ClassDayItem>, String>((ref, date) {
+      final me = ref.watch(myTeacherIdProvider);
+      if (me == null) return Stream.value(const <ClassDayItem>[]);
+      return ref.watch(classViewQueriesProvider).watchTeacherDay(me, date);
+    });
+
+/// برنامج قسم أسبوعي بأساتذته ومواده.
+final classPeriodsProvider = StreamProvider.autoDispose
+    .family<List<ClassPeriodItem>, String>(
+      (ref, classId) => ref.watch(classServiceProvider).watchPeriods(classId),
+    );
+
+/// تلاميذ قسم الحاليون.
+final classStudentsProvider = StreamProvider.autoDispose
+    .family<List<ClassStudentItem>, String>(
+      (ref, classId) => ref.watch(classServiceProvider).watchStudents(classId),
+    );
+
+/// ما يحدّد حصص تلميذ في يوم.
+typedef ChildDayKey = ({String studentId, String date});
+
+/// حصص قسم التلميذ في يوم بحاله فيها (تطبيق الوليّ).
+final childClassDayProvider = StreamProvider.autoDispose
+    .family<List<ClassDayItem>, ChildDayKey>(
+      (ref, key) => ref
+          .watch(classViewQueriesProvider)
+          .watchStudentDay(key.studentId, key.date),
+    );
+
+/// برنامج قسم التلميذ الأسبوعي (تطبيق الوليّ).
+final childClassWeekProvider = StreamProvider.autoDispose
+    .family<List<StudentClassPeriod>, String>(
+      (ref, studentId) =>
+          ref.watch(classViewQueriesProvider).watchStudentWeek(studentId),
+    );
+
+/// سجل حضور التلميذ في قسمه (تطبيق الوليّ).
+final childClassAttendanceProvider = StreamProvider.autoDispose
+    .family<List<ClassAttendanceRecord>, String>(
+      (ref, studentId) =>
+          ref.watch(classViewQueriesProvider).watchStudentAttendance(studentId),
+    );
+
+/// فترات رسوم أقسام التلميذ بما دُفع منها (تطبيق الوليّ).
+final childClassFeesProvider = StreamProvider.autoDispose
+    .family<List<ClassFeeItem>, String>(
+      (ref, studentId) =>
+          ref.watch(classFeeServiceProvider).watchForStudent(studentId),
+    );
+
+/// ملاحظات الأساتذة عن التلميذ (غير المخفية)، الأحدث أولاً.
+final childNotesProvider = StreamProvider.autoDispose
+    .family<List<StudentNoteItem>, String>(
+      (ref, studentId) =>
+          ref.watch(studentNoteServiceProvider).watchForStudent(studentId),
+    );
+
+/// عدد ملاحظات الأساتذة غير المقروءة عن التلميذ.
+final childUnreadNotesProvider = StreamProvider.autoDispose.family<int, String>(
+  (ref, studentId) =>
+      ref.watch(studentNoteServiceProvider).watchUnread(studentId),
+);
+
+/// ملاحظات الأستاذ صاحب الجلسة عن تلميذ.
+final myNotesForStudentProvider = StreamProvider.autoDispose
+    .family<List<StudentNoteItem>, String>((ref, studentId) {
+      final me = ref.watch(myTeacherIdProvider);
+      if (me == null) return Stream.value(const <StudentNoteItem>[]);
+      return ref
+          .watch(studentNoteServiceProvider)
+          .watchByTeacher(me, studentId: studentId);
+    });
+
 /// مهلة دفع رسوم الأقسام بالأيام (من الإعدادات).
 final Provider<int> classFeeGraceDaysProvider = Provider<int>(
   (ref) =>

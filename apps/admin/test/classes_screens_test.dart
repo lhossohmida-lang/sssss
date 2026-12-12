@@ -192,6 +192,67 @@ void main() {
     expect(find.text('أفواج الدعم'), findsNothing);
   });
 
+  appTest('مدرسة قائمة بأفواجها: لا تُسأل ويُسجَّل اختيارها بصمت', (
+    tester,
+  ) async {
+    final runtime = await boot(tester);
+    await runDb(
+      tester,
+      () => runtime.db
+          .into(runtime.db.groups)
+          .insert(
+            GroupsCompanion.insert(
+              id: 'g1',
+              createdAt: 1,
+              updatedAt: 1,
+              number: 1,
+              subjectId: 'math',
+              teacherId: 't1',
+            ),
+          ),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('kind-classes')), findsNothing);
+    final settings = (await tester.runAsync(
+      () => SettingsService(runtime.db, runtime.writer).load(),
+    ))!;
+    expect(settings.featuresChosen, isTrue);
+    expect(settings.supportGroupsEnabled, isTrue);
+    expect(settings.privateClassesEnabled, isFalse);
+  });
+
+  appTest('العامل بلا صلاحية الإعدادات لا يُسأل عن نوع المدرسة', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const worker = TestAccount(
+      id: 'u-worker',
+      email: 'worker@school.local',
+      password: 'worker-pass-1',
+      role: UserRole.worker,
+      entityId: 'w1',
+      displayName: 'عامل الاستقبال',
+      permissions:
+          '{"students":["view","add"],"groups":["view"],"classes":["view"]}',
+    );
+    await bootApp(
+      tester,
+      adminTabs,
+      app: AppIdentity.admin,
+      accounts: const [worker],
+      pages: adminPages,
+      provisioner: FakeAccountProvisioner(),
+    );
+    await loginWith(tester, worker.email, worker.password);
+    expect(find.byKey(const Key('kind-support')), findsNothing);
+    expect(find.byKey(const Key('kind-classes')), findsNothing);
+  });
+
   appTest('المدرسة القديمة كما هي: لا أقسام حتى تُفعَّل', (tester) async {
     await boot(tester, preset: const SchoolSettings(featuresChosen: true));
     expect(find.text('أفواج الدعم'), findsWidgets);

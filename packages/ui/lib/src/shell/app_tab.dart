@@ -13,6 +13,7 @@ class AppTab {
     this.roles,
     this.feature,
     this.onlyWhenOff,
+    this.labelWhenOn,
   });
 
   /// مسار التبويب، مثل `/students`.
@@ -33,6 +34,21 @@ class AppTab {
   /// يظهر في الشريط فقط إن كانت هذه الميزة معطّلة (الشريط يتسع لخمسة)، ويبقى مساره مفتوحاً
   /// من «المزيد» حين لا يظهر.
   final SchoolFeature? onlyWhenOff;
+
+  /// اسم آخر للتبويب حين تكون ميزة مفعّلة (مثل «أفواجي» ← «أفواج الدعم» إن وُجدت الأقسام).
+  final ({SchoolFeature feature, String label})? labelWhenOn;
+
+  /// وجهة التبويب بالاسم الذي يناسب ميزات المدرسة.
+  ClayDestination destinationFor(FeatureFlags flags) {
+    final alt = labelWhenOn;
+    if (alt == null || !flags.has(alt.feature)) return destination;
+    return ClayDestination(
+      label: alt.label,
+      icon: destination.icon,
+      selectedIcon: destination.selectedIcon,
+      badge: destination.badge,
+    );
+  }
 
   /// هل يصل المستخدم إلى مسار التبويب (ظهر في الشريط أم لا)؟
   bool reachableBy(

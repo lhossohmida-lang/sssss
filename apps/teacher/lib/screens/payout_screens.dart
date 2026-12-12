@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'classes_screens.dart';
+
 /// «2026-11-14 10:30» من وقت بالمللي ثانية.
 String _dateText(int millis) {
   final t = DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true).toLocal();
@@ -13,11 +15,57 @@ String _dateText(int millis) {
 
 /// خلاصي: ما يستحقه الأستاذ من نصيبه عن دوراته المكتملة وما سُلِّم له وما
 /// بقي معلّقاً حتى يسدّد التلاميذ، مع قائمة خلاصاته وتفصيلها.
-class TeacherPayoutScreen extends ConsumerWidget {
+class TeacherPayoutScreen extends ConsumerStatefulWidget {
   const TeacherPayoutScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TeacherPayoutScreen> createState() =>
+      _TeacherPayoutScreenState();
+}
+
+class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
+  /// `true` لـ«أقسامي»؛ `null` حتى يختار (الافتراضي حسب أنواع الدراسة).
+  bool? _classes;
+
+  @override
+  Widget build(BuildContext context) {
+    final flags = ref.watch(featureFlagsProvider);
+    final classes = flags.privateClasses && (_classes ?? !flags.supportGroups);
+    final body = classes ? const MyClassPayPanel() : _groupsBody(context);
+    if (!flags.privateClasses || !flags.supportGroups) return body;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ClaySpacing.screenPadding,
+            ClaySpacing.sm,
+            ClaySpacing.screenPadding,
+            0,
+          ),
+          child: Wrap(
+            spacing: ClaySpacing.sm,
+            children: [
+              ClayChip(
+                key: const Key('payout-groups'),
+                label: 'أفواج الدعم',
+                selected: !classes,
+                onTap: () => setState(() => _classes = false),
+              ),
+              ClayChip(
+                key: const Key('payout-classes'),
+                label: 'أقسامي',
+                selected: classes,
+                onTap: () => setState(() => _classes = true),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: body),
+      ],
+    );
+  }
+
+  Widget _groupsBody(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     final me = ref.watch(myTeacherIdProvider);

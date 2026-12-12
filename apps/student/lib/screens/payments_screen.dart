@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'class_views.dart';
+
 /// مدفوعات الابن: ما بقي عليه موزَّعاً على موادّه وحقوق التسجيل والنقل، ثم
 /// قائمة ما دُفع عنه بوصولاتها؛ والضغط على دفعة يعرض وصلها PDF.
 class ParentPaymentsScreen extends ConsumerStatefulWidget {
@@ -47,72 +49,77 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
       children: [
         const ChildSwitcher(),
         Expanded(
-          child: payments.when(
-            loading: () => const ClaySkeletonList(),
-            error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة المدفوعات',
-              onRetry: () => ref.invalidate(childPaymentsProvider),
-            ),
-            data: (page) => CustomScrollView(
-              slivers: [
-                if (profile != null)
-                  SliverPadding(
-                    padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-                    sliver: SliverToBoxAdapter(
-                      child: _Remaining(profile: profile),
-                    ),
-                  ),
-                if (page.items.isEmpty)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: ClayEmptyView(
-                      title: 'لا مدفوعات بعد',
-                      message: 'تظهر هنا دفعاته ووصولاتها',
-                      icon: ClayIcons.receipt,
-                    ),
-                  )
-                else ...[
-                  const SliverPadding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: ClaySpacing.screenPadding,
-                    ),
-                    sliver: SliverToBoxAdapter(child: _ListTitle()),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: ClaySpacing.screenPadding,
-                    ),
-                    sliver: SliverFixedExtentList(
-                      itemExtent: 104,
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => _PaymentTile(
-                          item: page.items[i],
-                          onTap: () => _openReceipt(page.items[i].id),
-                        ),
-                        childCount: page.items.length,
+          child: ClassOrGroups(
+            studentId: child.id,
+            classes: (_) => ClassFeesView(studentId: child.id),
+            groups: payments.when(
+              loading: () => const ClaySkeletonList(),
+              error: (_, _) => ClayErrorView(
+                message: 'تعذّرت قراءة المدفوعات',
+                onRetry: () => ref.invalidate(childPaymentsProvider),
+              ),
+              data: (page) => CustomScrollView(
+                slivers: [
+                  if (profile != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+                      sliver: SliverToBoxAdapter(
+                        child: _Remaining(profile: profile),
                       ),
                     ),
-                  ),
-                  if (page.hasMore)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.all(
-                          ClaySpacing.screenPadding,
-                        ),
-                        child: ClayButton(
-                          label: 'عرض المزيد',
-                          kind: ClayButtonKind.secondary,
-                          expand: true,
-                          onPressed: () =>
-                              setState(() => _limit += PaymentService.pageSize),
+                  if (page.items.isEmpty)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: ClayEmptyView(
+                        title: 'لا مدفوعات بعد',
+                        message: 'تظهر هنا دفعاته ووصولاتها',
+                        icon: ClayIcons.receipt,
+                      ),
+                    )
+                  else ...[
+                    const SliverPadding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: ClaySpacing.screenPadding,
+                      ),
+                      sliver: SliverToBoxAdapter(child: _ListTitle()),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: ClaySpacing.screenPadding,
+                      ),
+                      sliver: SliverFixedExtentList(
+                        itemExtent: 104,
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) => _PaymentTile(
+                            item: page.items[i],
+                            onTap: () => _openReceipt(page.items[i].id),
+                          ),
+                          childCount: page.items.length,
                         ),
                       ),
                     ),
+                    if (page.hasMore)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.all(
+                            ClaySpacing.screenPadding,
+                          ),
+                          child: ClayButton(
+                            label: 'عرض المزيد',
+                            kind: ClayButtonKind.secondary,
+                            expand: true,
+                            onPressed: () => setState(
+                              () => _limit += PaymentService.pageSize,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: ClaySpacing.xl),
+                  ),
                 ],
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: ClaySpacing.xl),
-                ),
-              ],
+              ),
             ),
           ),
         ),

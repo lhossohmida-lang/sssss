@@ -220,14 +220,14 @@ class ShellPage extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
 
     return ClayAdaptiveScaffold(
-      destinations: [for (final i in visible) tabs[i].destination],
+      destinations: [for (final i in visible) tabs[i].destinationFor(flags)],
       currentIndex: current < 0 ? 0 : current,
       onSelected: (index) => shell.goBranch(
         visible[index],
         initialLocation: visible[index] == shell.currentIndex,
       ),
       appBar: ClayAppBar(
-        title: tab.destination.label,
+        title: tab.destinationFor(flags).label,
         actions: [
           if (hasChat)
             IconButton(

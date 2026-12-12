@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -315,7 +317,9 @@ class DashboardScreen extends ConsumerWidget {
 }
 
 /// سؤال أول تشغيل: ماذا تقدّم المدرسة؟ يظهر لمن يعدّل الإعدادات ما دام لم يُختر بعد ولا أفواج
-/// ولا أقسام في المدرسة. المدرسة القائمة بأفواجها لا تُسأل (تبقى أفواج الدعم كما هي).
+/// ولا أقسام في المدرسة. المدرسة القائمة بأفواجها لا تُسأل: يُكتب اختيارها بصمت (أفواج الدعم وحدها،
+/// كما كانت) فلا يظهر السؤال لاحقاً حتى لو حُذفت أفواجها كلها. بطاقة في اللوحة لا حوار يحجبها، كي
+/// يبقى التطبيق قابلاً للتصفح قبل الاختيار.
 class _SchoolKindPrompt extends ConsumerStatefulWidget {
   const _SchoolKindPrompt();
 
@@ -325,6 +329,17 @@ class _SchoolKindPrompt extends ConsumerStatefulWidget {
 
 class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
   bool _saving = false;
+  bool _wroteDefault = false;
+
+  /// مدرسة قائمة (فيها أفواج أو أقسام) لم يُسجَّل اختيارها: يُحفظ ما هي عليه الآن بلا سؤال.
+  Future<void> _keepCurrent() async {
+    if (_wroteDefault) return;
+    _wroteDefault = true;
+    final service = ref.read(settingsServiceProvider);
+    final current = await service.load();
+    if (current.featuresChosen) return;
+    await service.save(current.copyWith(featuresChosen: true));
+  }
 
   Future<void> _choose({required bool support, required bool classes}) async {
     if (_saving) return;
@@ -357,9 +372,13 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
     if (settings == null ||
         settings.featuresChosen ||
         groups == null ||
-        groups.isNotEmpty ||
-        classes == null ||
-        classes.isNotEmpty) {
+        classes == null) {
+      return const SizedBox.shrink();
+    }
+    if (groups.isNotEmpty || classes.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_keepCurrent());
+      });
       return const SizedBox.shrink();
     }
     final text = Theme.of(context).textTheme;

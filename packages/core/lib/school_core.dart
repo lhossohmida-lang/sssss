@@ -59,6 +59,7 @@ export 'src/domain/class_fee_service.dart';
 export 'src/domain/class_fee_statement_pdf.dart';
 export 'src/domain/class_payout_service.dart';
 export 'src/domain/class_service.dart';
+export 'src/domain/class_view_queries.dart';
 export 'src/domain/contact_service.dart';
 export 'src/domain/cycle_service.dart';
 export 'src/domain/dashboard_queries.dart';

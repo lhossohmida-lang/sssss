@@ -484,6 +484,26 @@ class ClassFeeService {
         .map((rows) => [for (final row in rows) _feeItem(row)]);
   }
 
+  /// كل فترات رسوم التلميذ في كل أقسامه، الأحدث أولاً (تطبيق الوليّ).
+  Stream<List<ClassFeeItem>> watchForStudent(String studentId) {
+    return db
+        .customSelect(
+          '${_feeSelect}WHERE f.student_id = ? AND f.deleted_at IS NULL '
+          'ORDER BY f.from_date DESC',
+          variables: [Variable<String>(studentId)],
+          readsFrom: {db.classFeePeriods, db.classFeePayments},
+        )
+        .watch()
+        .map((rows) => [for (final row in rows) _feeItem(row)]);
+  }
+
+  /// ملخص حال فترات رسوم في يوم [on] (اليوم إن غاب) بمهلة [graceDays].
+  ClassFeeStatus summarize(
+    List<ClassFeeItem> items, {
+    required int graceDays,
+    String? on,
+  }) => _status(items, graceDays, on: on);
+
   /// دفعات فترة رسوم.
   Stream<List<ClassFeePaymentRow>> watchPayments(String feeId) =>
       (db.select(db.classFeePayments)

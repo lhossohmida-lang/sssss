@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'classes_screens.dart';
+
 /// حالة الحصة بالنسبة لوقت الآن.
 enum SessionPhase {
   upcoming('لم تبدأ', ClayTone.neutral),
@@ -42,6 +44,7 @@ class TeacherHomeScreen extends ConsumerWidget {
     final now = DateTime.now();
     final today = DateKey.of(now);
     final sessions = ref.watch(myDaySessionsProvider(today));
+    final flags = ref.watch(featureFlagsProvider);
 
     return ListView(
       padding: const EdgeInsets.all(ClaySpacing.screenPadding),
@@ -70,40 +73,128 @@ class TeacherHomeScreen extends ConsumerWidget {
               kind: ClayButtonKind.secondary,
               onPressed: () => context.push('/my-attendance'),
             ),
+            // مع النوعين معاً لا مكان لـ«أقسامي» في الشريط: مدخلها هنا.
+            if (flags.privateClasses && flags.supportGroups)
+              ClayButton(
+                key: const Key('my-classes'),
+                label: 'أقسامي',
+                icon: Icons.class_outlined,
+                kind: ClayButtonKind.secondary,
+                onPressed: () => context.go('/classes'),
+              ),
           ],
         ),
         const SizedBox(height: ClaySpacing.lg),
         Text('حصص اليوم', style: text.titleMedium),
         const SizedBox(height: ClaySpacing.sm),
-        sessions.when(
-          loading: () => const SizedBox(
-            height: 320,
-            child: ClaySkeletonList(count: 3, itemExtent: 96),
-          ),
-          error: (_, _) => ClayErrorView(
-            message: 'تعذّرت قراءة حصص اليوم',
-            onRetry: () => ref.invalidate(myDaySessionsProvider),
-          ),
-          data: (items) {
-            if (items.isEmpty) {
-              return const ClayEmptyView(
-                title: 'لا حصص لك اليوم',
-                message: 'تظهر هنا حصصك المبرمجة في هذا اليوم',
-                icon: ClayIcons.schedule,
-              );
-            }
-            return Column(
-              children: [
-                for (final item in items)
-                  SizedBox(
-                    height: 104,
-                    child: _SessionTile(item: item, now: now),
-                  ),
-              ],
-            );
+        _TodayList(
+          groups: sessions,
+          classes: flags.privateClasses
+              ? ref.watch(myClassDayProvider(today))
+              : const AsyncData(<ClassDayItem>[]),
+          now: now,
+          me: session?.entityId,
+          onRetry: () {
+            ref.invalidate(myDaySessionsProvider);
+            ref.invalidate(myClassDayProvider);
           },
         ),
       ],
+    );
+  }
+}
+
+/// حصص الأفواج وحصص الأقسام في قائمة واحدة مرتبة بالوقت.
+class _TodayList extends StatelessWidget {
+  const _TodayList({
+    required this.groups,
+    required this.classes,
+    required this.now,
+    required this.me,
+    required this.onRetry,
+  });
+
+  final AsyncValue<List<DaySession>> groups;
+  final AsyncValue<List<ClassDayItem>> classes;
+  final DateTime now;
+  final String? me;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (groups.hasError || classes.hasError) {
+      return ClayErrorView(message: 'تعذّرت قراءة حصص اليوم', onRetry: onRetry);
+    }
+    final g = groups.value;
+    final c = classes.value;
+    if (g == null || c == null) {
+      return const SizedBox(
+        height: 320,
+        child: ClaySkeletonList(count: 3, itemExtent: 96),
+      );
+    }
+    if (g.isEmpty && c.isEmpty) {
+      return const ClayEmptyView(
+        title: 'لا حصص لك اليوم',
+        message: 'تظهر هنا حصصك المبرمجة في هذا اليوم',
+        icon: ClayIcons.schedule,
+      );
+    }
+    final entries = <(int, Widget)>[
+      for (final item in g)
+        (item.session.startMinutes, _SessionTile(item: item, now: now)),
+      for (final item in c)
+        (item.startMinutes, _ClassSessionTile(item: item, now: now, me: me)),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return Column(
+      children: [
+        for (final entry in entries) SizedBox(height: 104, child: entry.$2),
+      ],
+    );
+  }
+}
+
+/// حصة قسم في «حصص اليوم»: منها إلى ورقة حضورها.
+class _ClassSessionTile extends StatelessWidget {
+  const _ClassSessionTile({
+    required this.item,
+    required this.now,
+    required this.me,
+  });
+
+  final ClassDayItem item;
+  final DateTime now;
+  final String? me;
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = DateKey.minutesOf(now);
+    final phase = item.cancelled
+        ? SessionPhase.cancelled
+        : item.closed
+        ? SessionPhase.closed
+        : minutes < item.startMinutes
+        ? SessionPhase.upcoming
+        : minutes < item.endMinutes
+        ? SessionPhase.ongoing
+        : SessionPhase.finished;
+    final canOpen =
+        !item.cancelled && item.periodId != null && item.teacherId == me;
+    return ClayListTile(
+      title: 'القسم ${item.className} · ${item.subjectName}',
+      subtitle:
+          '${item.timeText} · ${item.roomName ?? 'بلا قاعة'}'
+          '${item.substituteId == me && item.teacherId != me ? ' · بديلاً عن ${item.teacherName}' : ''}\n'
+          'حاضر ${item.present} · غائب ${item.absent} · '
+          'بلا تسجيل ${item.unmarked}',
+      subtitleLines: 2,
+      onTap: canOpen
+          ? () => context.push(
+              '/classes/${item.classId}/period/${item.periodId}'
+              '?date=${item.date}',
+            )
+          : null,
+      trailing: [ClayBadge(label: phase.label, tone: phase.tone)],
     );
   }
 }
@@ -274,10 +365,19 @@ class TeacherSessionRoster extends ConsumerWidget {
         ),
       );
     }
+    final groupId = roster.value?.session.groupId;
     return SessionRosterScreen(
       sessionId: sessionId,
       canWrite: true,
       canExcuse: false,
+      // الضيف ليس من تلاميذ الفوج: لا ملاحظة عنه.
+      studentAction: (student) => student.guest
+          ? const SizedBox.shrink()
+          : NoteButton(
+              studentId: student.studentId,
+              studentName: student.name,
+              groupId: groupId,
+            ),
     );
   }
 }

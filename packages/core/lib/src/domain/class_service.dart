@@ -103,8 +103,8 @@ class ClassService {
   // الأقسام
 
   /// الأقسام النشطة، مرتبة بالمستوى ثم بالترتيب ثم بالاسم.
-  /// [levelId] يحصرها في سنة دراسية واحدة.
-  Stream<List<ClassItem>> watchAll({String? levelId}) {
+  /// [levelId] يحصرها في سنة دراسية واحدة، و[teacherId] في الأقسام التي يدرّس فيها أستاذ.
+  Stream<List<ClassItem>> watchAll({String? levelId, String? teacherId}) {
     return db
         .customSelect(
           'SELECT c.*, l.name AS level_name, r.name AS room_name, '
@@ -116,8 +116,12 @@ class ClassService {
           'LEFT JOIN rooms r ON r.id = c.room_id AND r.deleted_at IS NULL '
           'WHERE c.deleted_at IS NULL AND c.archived_at IS NULL '
           '${levelId == null ? '' : 'AND c.level_id = ? '}'
+          '${teacherId == null ? '' : 'AND EXISTS (SELECT 1 FROM class_periods tp WHERE tp.class_id = c.id AND tp.teacher_id = ? AND tp.deleted_at IS NULL) '}'
           'ORDER BY l.sort_order, l.name, c.sort_order, c.name',
-          variables: [if (levelId != null) Variable<String>(levelId)],
+          variables: [
+            if (levelId != null) Variable<String>(levelId),
+            if (teacherId != null) Variable<String>(teacherId),
+          ],
           readsFrom: {
             db.schoolClasses,
             db.levels,
