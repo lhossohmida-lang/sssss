@@ -217,6 +217,9 @@ final StreamProvider<SchoolSettings> schoolSettingsProvider =
 final Provider<FeatureFlags> featureFlagsProvider = Provider<FeatureFlags>((
   ref,
 ) {
+  // قبل الدخول لا تبويبات: لا حاجة لمراقبة الإعدادات (ولا لاستعلام حيّ على قاعدة شاشة الإعداد الأول).
+  final signedIn = ref.watch(sessionProvider.select((s) => s.value != null));
+  if (!signedIn) return FeatureFlags.all;
   final settings = ref.watch(schoolSettingsProvider);
   return settings.hasValue ? settings.requireValue.features : FeatureFlags.all;
 });

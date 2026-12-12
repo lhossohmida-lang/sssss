@@ -205,8 +205,9 @@ class ShellPage extends ConsumerWidget {
     ];
     var current = visible.indexOf(shell.currentIndex);
     // تبويب مفتوح من «المزيد» لا مكان له في الشريط: يُضاء «المزيد».
-    if (current < 0)
+    if (current < 0) {
       current = visible.lastIndexWhere((i) => tabs[i].path == '/more');
+    }
     final tab = tabs[shell.currentIndex];
     final school = ref.watch(schoolNameProvider).value ?? '';
     final unread = ref.watch(unreadCountProvider).value ?? 0;
