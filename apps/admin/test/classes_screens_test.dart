@@ -321,4 +321,82 @@ void main() {
     expect(rows.length, greaterThan(1));
     expect(rows.every((f) => f.dueAmount == 3000), isTrue);
   });
+
+  appTest('تذكير المتأخرين في رسوم الأقسام يضع رسالة للولي', (tester) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    await seedClass(tester, runtime);
+    await tester.tap(find.text('الأقسام').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('المتأخرون في الرسوم (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('class-late-remind-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إرسال التذكير'));
+    List<SmsQueueRow> queued = const [];
+    for (var i = 0; i < 40 && queued.isEmpty; i++) {
+      queued =
+          await tester.runAsync(
+            () => runtime.db.select(runtime.db.smsQueue).get(),
+          ) ??
+          const [];
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(queued, hasLength(1));
+    expect(queued.single.kind, SmsTemplateKeys.paymentReminder);
+    expect(queued.single.message, contains('رسوم القسم'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أُضيفت 1 رسالة'), findsOneWidget);
+  });
+
+  appTest('حصة تعويضية تظهر في البرنامج، وإلغاؤها من شاشة حضورها', (
+    tester,
+  ) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    final id = await seedClass(tester, runtime);
+    var date = DateKey.of(DateTime.now().add(const Duration(days: 1)));
+    while (!ClassService.studyWeekdays.contains(DateKey.weekday(date))) {
+      date = DateKey.next(date);
+    }
+    await tester.runAsync(
+      () => ClassAttendanceService(runtime.db, runtime.writer).addMakeup(
+        classId: id,
+        date: date,
+        startMinutes: 15 * 60,
+        endMinutes: 16 * 60,
+        subjectId: 'math',
+        teacherId: 't1',
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('الأقسام').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 متوسط - أ'));
+    await tester.pumpAndSettle();
+    final makeup = find.textContaining('$date · 15:00');
+    await tester.scrollUntilVisible(
+      makeup,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('تعويضية'), findsOneWidget);
+    await tester.tap(makeup);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('حصة تعويضية $date'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('class-session-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'إلغاء الحصة').last);
+    await tester.pumpAndSettle();
+    expect(find.text('الحصة ملغاة'), findsOneWidget);
+    expect(find.text('استعادة الحصة'), findsOneWidget);
+    final sms = await tester.runAsync(
+      () => runtime.db.select(runtime.db.smsQueue).get(),
+    );
+    expect(
+      sms!.map((row) => row.kind),
+      containsAll([
+        SmsTemplateKeys.scheduleChange,
+        SmsTemplateKeys.classCancelled,
+      ]),
+    );
+  });
 }

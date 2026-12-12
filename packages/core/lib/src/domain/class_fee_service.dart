@@ -7,6 +7,7 @@ import 'date_key.dart';
 import 'enums.dart';
 import 'payment_service.dart';
 import 'pricing.dart';
+import 'sms_event_service.dart';
 
 /// جدول رسوم القسم: شهري أو فصلي (ثلاثة أشهر) أو سنوي بأقساط.
 enum ClassFeeSchedule {
@@ -646,6 +647,10 @@ class ClassFeeService {
         ),
         key: {'id': id},
       );
+      final payment = await (db.select(
+        db.classFeePayments,
+      )..where((p) => p.id.equals(id))).getSingle();
+      await SmsEventService(db, writer).classPaymentReceipt(payment);
     });
     return receipt;
   }

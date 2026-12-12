@@ -69,6 +69,7 @@ class SchoolSettings {
     this.privateClassesEnabled = false,
     this.featuresChosen = false,
     this.classFeeGraceDays = defaultClassFeeGraceDays,
+    this.classFeeAutoReminder = false,
   });
 
   static const int defaultScanMargin = 30;
@@ -108,6 +109,9 @@ class SchoolSettings {
   /// أيام المهلة بعد بداية فترة رسوم القسم.
   final int classFeeGraceDays;
 
+  /// تذكير أسبوعي آلي لأولياء المتأخرين في رسوم الأقسام.
+  final bool classFeeAutoReminder;
+
   /// ما المفعّل من أنواع الدراسة.
   FeatureFlags get features => FeatureFlags(
     supportGroups: supportGroupsEnabled,
@@ -130,6 +134,7 @@ class SchoolSettings {
     bool? privateClassesEnabled,
     bool? featuresChosen,
     int? classFeeGraceDays,
+    bool? classFeeAutoReminder,
   }) => SchoolSettings(
     schoolName: schoolName ?? this.schoolName,
     schoolAddress: schoolAddress ?? this.schoolAddress,
@@ -146,6 +151,7 @@ class SchoolSettings {
     privateClassesEnabled: privateClassesEnabled ?? this.privateClassesEnabled,
     featuresChosen: featuresChosen ?? this.featuresChosen,
     classFeeGraceDays: classFeeGraceDays ?? this.classFeeGraceDays,
+    classFeeAutoReminder: classFeeAutoReminder ?? this.classFeeAutoReminder,
   );
 
   /// يبني الإعدادات من أزواج الجدول. المفاتيح الغائبة أو التالفة تأخذ القيمة
@@ -213,6 +219,7 @@ class SchoolSettings {
         SettingKeys.classFeeGraceDays,
         defaultClassFeeGraceDays,
       ),
+      classFeeAutoReminder: flag(SettingKeys.classFeeAutoReminder, false),
     );
   }
 
@@ -233,6 +240,7 @@ class SchoolSettings {
     SettingKeys.featurePrivateClasses: '$privateClassesEnabled',
     SettingKeys.featuresChosen: '$featuresChosen',
     SettingKeys.classFeeGraceDays: '$classFeeGraceDays',
+    SettingKeys.classFeeAutoReminder: '$classFeeAutoReminder',
   };
 
   /// الفصل الذي يضم [date]، أو `null`.

@@ -3,9 +3,11 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
+import 'class_service.dart';
 import 'date_key.dart';
 import 'enums.dart';
 import 'group_sql.dart';
+import 'sms_event_service.dart';
 import 'stable_id.dart';
 
 /// تلميذ في قائمة حضور حصة قسم.
@@ -87,10 +89,12 @@ class ClosedClassSession {
 
 /// حضور تلاميذ أقسام المدرسة الخاصة حصةً حصة.
 class ClassAttendanceService {
-  ClassAttendanceService(this.db, this.writer);
+  ClassAttendanceService(this.db, this.writer)
+    : sms = SmsEventService(db, writer);
 
   final AppDatabase db;
   final SyncWriter writer;
+  final SmsEventService sms;
 
   /// حصة القسم لخانة [periodId] في يوم [date]، تُنشأ أول مرة بمعرّف ثابت
   /// فلا يُنشئ جهازان حصتين لليوم نفسه.
@@ -170,13 +174,20 @@ class ClassAttendanceService {
         );
   }
 
-  /// يسجّل حضور تلميذ في الحصة.
+  /// يسجّل حضور تلميذ في الحصة. تصحيح غياب بعد الإغلاق يلغي تنبيه الغياب إن لم يُرسل بعد.
   Future<void> mark(
     String sessionId,
     String studentId,
     AttendanceStatus status,
   ) async {
     final id = StableId.classAttendance(sessionId, studentId);
+    // القراءة قبل الكتابة: تنبيه غياب مؤجل يُلغى إن لم يعد غائباً.
+    final pending = status == AttendanceStatus.absent
+        ? null
+        : await sms.pendingClassAbsence(
+            sessionId: sessionId,
+            studentId: studentId,
+          );
     await writer.save(
       db.classAttendance,
       ClassAttendanceCompanion.insert(
@@ -190,6 +201,7 @@ class ClassAttendanceService {
       ),
       key: {'id': id},
     );
+    if (pending != null) await sms.cancelQueued(pending);
   }
 
   /// يسجّل الحالة نفسها لكل من لم يُسجَّل حضوره بعد.
@@ -208,11 +220,18 @@ class ClassAttendanceService {
     return rest.length;
   }
 
-  /// يمحو تسجيل حضور تلميذ.
-  Future<void> clear(String sessionId, String studentId) => writer.softDelete(
-    db.classAttendance,
-    key: {'id': StableId.classAttendance(sessionId, studentId)},
-  );
+  /// يمحو تسجيل حضور تلميذ (ويُلغى تنبيه غيابه إن لم يُرسل بعد).
+  Future<void> clear(String sessionId, String studentId) async {
+    final pending = await sms.pendingClassAbsence(
+      sessionId: sessionId,
+      studentId: studentId,
+    );
+    await writer.softDelete(
+      db.classAttendance,
+      key: {'id': StableId.classAttendance(sessionId, studentId)},
+    );
+    if (pending != null) await sms.cancelQueued(pending);
+  }
 
   /// عدد غيابات كل تلميذ في القسم (غائب أو غائب برخصة).
   Stream<Map<String, int>> watchAbsenceCounts(String classId) {
@@ -410,6 +429,10 @@ class ClassAttendanceService {
       );
     }
     final late = _late(now, slot.startMinutes, graceMinutes);
+    final pending = await sms.pendingClassAbsence(
+      sessionId: session.id,
+      studentId: studentId,
+    );
     await writer.save(
       db.classAttendance,
       ClassAttendanceCompanion.insert(
@@ -430,6 +453,14 @@ class ClassAttendanceService {
         db.classSessions,
         key: {'id': session.id},
         values: {'held_at': writer.now()},
+      );
+    }
+    if (pending != null) await sms.cancelQueued(pending);
+    if (late > 0) {
+      await sms.classLate(
+        sessionId: session.id,
+        studentId: studentId,
+        minutes: late,
       );
     }
     return ClassScanMark(
@@ -541,10 +572,116 @@ class ClassAttendanceService {
           key: {'id': id},
           values: {'closed_at': writer.now()},
         );
+        await sms.classAbsent(sessionId: id, studentIds: unmarked);
         return unmarked;
       });
       if (absent != null) closed.add(ClosedClassSession(id, absent));
     }
     return closed;
   }
+
+  // ---------------------------------------------------------------------------
+  // إلغاء الحصص والحصص التعويضية
+  // ---------------------------------------------------------------------------
+
+  /// حصة القسم وتتحدث عند تغيّرها.
+  Stream<ClassSessionRow?> watchSession(String sessionId) => (db.select(
+    db.classSessions,
+  )..where((s) => s.id.equals(sessionId))).watchSingleOrNull();
+
+  /// يلغي حصة القسم ليومها ويخبر الأولياء (لا تُحسب في الحضور ولا في أجر الأستاذ).
+  Future<void> cancelSession(String sessionId) async {
+    final row = await (db.select(
+      db.classSessions,
+    )..where((s) => s.id.equals(sessionId))).getSingle();
+    if (row.status == 'cancelled') return;
+    if (row.closedAt != null) {
+      throw ValidationException.field(
+        'session',
+        'الحصة أُغلقت بعد انعقادها، فلا تُلغى',
+      );
+    }
+    await writer.runUndoGroup('إلغاء حصة القسم', () async {
+      await writer.patch(
+        db.classSessions,
+        key: {'id': sessionId},
+        values: {'status': 'cancelled'},
+      );
+      await sms.classScheduleChange(sessionId);
+    });
+  }
+
+  /// يعيد حصة ملغاة كما كانت (عادية أو تعويضية) ويخبر الأولياء.
+  Future<void> restoreSession(String sessionId) async {
+    final row = await (db.select(
+      db.classSessions,
+    )..where((s) => s.id.equals(sessionId))).getSingle();
+    if (row.status != 'cancelled') return;
+    await writer.runUndoGroup('استعادة حصة القسم', () async {
+      await writer.patch(
+        db.classSessions,
+        key: {'id': sessionId},
+        values: {'status': row.periodId == null ? 'makeup' : 'normal'},
+      );
+      await sms.classScheduleChange(sessionId);
+    });
+  }
+
+  /// يضيف حصة تعويضية للقسم (بلا خانة أسبوعية) ويخبر الأولياء بموعدها.
+  Future<String> addMakeup({
+    required String classId,
+    required String date,
+    required int startMinutes,
+    required int endMinutes,
+    required String subjectId,
+    required String teacherId,
+  }) async {
+    final errors = <String, String>{};
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) {
+      errors['date'] = 'اختر التاريخ';
+    } else if (!ClassService.studyWeekdays.contains(DateKey.weekday(date))) {
+      errors['date'] = 'الجمعة والسبت عطلة، اختر يوماً من الأحد إلى الخميس';
+    }
+    if (endMinutes <= startMinutes) errors['time'] = 'وقت النهاية بعد البداية';
+    if (subjectId.isEmpty) errors['subject'] = 'اختر المادة';
+    if (teacherId.isEmpty) errors['teacher'] = 'اختر الأستاذ';
+    if (errors.isNotEmpty) throw ValidationException(errors);
+    final id = writer.newId();
+    await writer.runUndoGroup('حصة تعويضية للقسم', () async {
+      await writer.save(
+        db.classSessions,
+        ClassSessionsCompanion.insert(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          classId: classId,
+          date: date,
+          startMinutes: startMinutes,
+          endMinutes: endMinutes,
+          subjectId: subjectId,
+          teacherId: teacherId,
+          status: const Value('makeup'),
+        ),
+        key: {'id': id},
+      );
+      await sms.classScheduleChange(id);
+    });
+    return id;
+  }
+
+  /// الحصص التعويضية والملغاة للقسم من [fromDate] فصاعداً، الأقرب أولاً.
+  Stream<List<ClassSessionRow>> watchChanges(String classId, String fromDate) =>
+      (db.select(db.classSessions)
+            ..where(
+              (s) =>
+                  s.classId.equals(classId) &
+                  s.deletedAt.isNull() &
+                  s.date.isBiggerOrEqualValue(fromDate) &
+                  s.status.isIn(const ['makeup', 'cancelled']),
+            )
+            ..orderBy([
+              (s) => OrderingTerm(expression: s.date),
+              (s) => OrderingTerm(expression: s.startMinutes),
+            ]))
+          .watch();
 }

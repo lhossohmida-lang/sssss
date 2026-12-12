@@ -13,6 +13,7 @@ class SessionCloser {
     this.service, {
     this.period = const Duration(minutes: 1),
     this.classes,
+    this.classFeeReminders,
     this.afterClosing,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
@@ -22,6 +23,9 @@ class SessionCloser {
 
   /// حصص أقسام المدرسة الخاصة تُغلق بجانب حصص الأفواج (§4.13).
   final ClassAttendanceService? classes;
+
+  /// التذكير الأسبوعي الآلي برسوم الأقسام (يقرّر بنفسه هل حان وهل هو مفعّل).
+  final Future<int> Function(DateTime now)? classFeeReminders;
 
   /// يُستدعى بعد كل جولة إغلاق (حتى إن لم تُغلق حصة): أرشفة سجلات الحضور. فشله لا يوقف الإغلاق.
   final Future<AttendanceArchiveReport> Function()? afterClosing;
@@ -55,6 +59,7 @@ class SessionCloser {
       if (classes != null) {
         closed += (await classes.closeDueSessions(now)).length;
       }
+      await classFeeReminders?.call(now);
       lastError = null;
       await _archive();
       return closed;

@@ -448,9 +448,19 @@ void main() {
           tester,
           () => SmsKindPolicy(runtime.db, runtime.writer).disabled(),
         ),
-        {SmsTemplateKeys.paymentReceipt},
+        // تأخر تلميذ القسم معطّل أصلاً حتى يفعّله المدير.
+        {SmsTemplateKeys.paymentReceipt, ...SmsKindPolicy.offByDefault},
       );
-      expect(find.text('موقوف: لا تُرسل رسائل هذا النوع'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('وصل الدفع'),
+            matching: find.byType(ClayListTile),
+          ),
+          matching: find.text('موقوف: لا تُرسل رسائل هذا النوع'),
+        ),
+        findsOneWidget,
+      );
       expect(tester.widget<ClayToggle>(toggleOf('وصل الدفع')).value, isFalse);
 
       await tester.tap(toggleOf('وصل الدفع'));
@@ -460,7 +470,7 @@ void main() {
           tester,
           () => SmsKindPolicy(runtime.db, runtime.writer).disabled(),
         ),
-        isEmpty,
+        SmsKindPolicy.offByDefault,
       );
     });
 

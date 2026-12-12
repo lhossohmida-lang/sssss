@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../auth/credentials.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import 'class_fee_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
@@ -10,6 +11,7 @@ import 'group_sql.dart';
 import 'money.dart';
 import 'phone.dart';
 import 'setting_keys.dart';
+import 'settings_service.dart';
 import 'sms_kind_policy.dart';
 import 'sms_templates.dart';
 
@@ -578,6 +580,301 @@ class SmsEventService {
         'name': teacher.name,
         'request': request,
         'note': note.trim().isEmpty ? 'دون ملاحظة' : note.trim(),
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // أقسام المدرسة الخاصة (§4.14)
+  // ---------------------------------------------------------------------------
+
+  Future<QueryRow?> _classSession(String sessionId) => db
+      .customSelect(
+        'SELECT se.class_id, se.date, se.start_minutes, se.end_minutes, '
+        'se.status, sub.name AS subject, c.name AS class_name, '
+        'l.name AS level_name, r.name AS room '
+        'FROM class_sessions se JOIN subjects sub ON sub.id = se.subject_id '
+        'JOIN school_classes c ON c.id = se.class_id '
+        'JOIN levels l ON l.id = c.level_id '
+        'LEFT JOIN class_periods p ON p.id = se.period_id '
+        'LEFT JOIN rooms r ON r.id = COALESCE(p.room_id, c.room_id) '
+        'WHERE se.id = ?',
+        variables: [Variable<String>(sessionId)],
+        readsFrom: {
+          db.classSessions,
+          db.subjects,
+          db.schoolClasses,
+          db.levels,
+          db.classPeriods,
+          db.rooms,
+        },
+      )
+      .getSingleOrNull();
+
+  /// مفتاح حدث غياب تلميذ عن حصة قسم.
+  static String classAbsentKey(String sessionId, String studentId) =>
+      'class_absent:$sessionId:$studentId';
+
+  /// يضع تنبيه غياب لكل تلميذ غيّبه إغلاق حصة القسم، بعد 15 دقيقة من نهايتها (قالب غياب التلميذ).
+  Future<int> classAbsent({
+    required String sessionId,
+    required Iterable<String> studentIds,
+  }) async {
+    final wanted = studentIds.toSet();
+    if (wanted.isEmpty) return 0;
+    final session = await _classSession(sessionId);
+    if (session == null) return 0;
+    final rows = await db
+        .customSelect(
+          'SELECT s.id, s.first_name, s.last_name, s.parent_phone '
+          'FROM class_attendance a JOIN students s ON s.id = a.student_id '
+          'WHERE a.session_id = ? AND a.status = ? AND a.deleted_at IS NULL '
+          'AND s.deleted_at IS NULL',
+          variables: [
+            Variable<String>(sessionId),
+            Variable<String>(AttendanceStatus.absent.code),
+          ],
+          readsFrom: {db.classAttendance, db.students},
+        )
+        .get();
+    final date = session.read<String>('date');
+    final notBeforeAt = DateKey.parse(date).add(
+      Duration(
+        minutes: session.read<int>('end_minutes') + absenceDelay.inMinutes,
+      ),
+    );
+    var queued = 0;
+    for (final student in rows) {
+      final studentId = student.read<String>('id');
+      if (!wanted.contains(studentId)) continue;
+      if (await _enqueueTemplate(
+        phone: student.read<String>('parent_phone'),
+        key: SmsTemplateKeys.attendanceAbsent,
+        eventKey: classAbsentKey(sessionId, studentId),
+        values: {
+          'name':
+              '${student.read<String>('first_name')} '
+              '${student.read<String>('last_name')}',
+          'subject': session.read<String>('subject'),
+          'date': date,
+        },
+        notBeforeAt: notBeforeAt,
+      )) {
+        queued++;
+      }
+    }
+    return queued;
+  }
+
+  /// تنبيه غياب قسم لم يُرسل بعد (لإلغائه إن صُحّح الحضور).
+  Future<SmsQueueRow?> pendingClassAbsence({
+    required String sessionId,
+    required String studentId,
+  }) =>
+      (db.select(db.smsQueue)..where(
+            (sms) =>
+                sms.eventKey.equals(classAbsentKey(sessionId, studentId)) &
+                sms.status.equals(SmsStatus.pending.code),
+          ))
+          .getSingleOrNull();
+
+  /// يلغي تنبيه غياب مؤجلاً قرأه [pendingClassAbsence].
+  Future<bool> cancelQueued(SmsQueueRow row) => writer.patch(
+    db.smsQueue,
+    key: {'id': row.id},
+    values: {
+      'status': SmsStatus.cancelled.code,
+      'last_error': correctedAbsenceMessage,
+      'not_before': null,
+    },
+  );
+
+  /// يلغي تنبيه غياب حصة القسم إن صُحّح الحضور قبل إرساله.
+  Future<bool> cancelPendingClassAbsence({
+    required String sessionId,
+    required String studentId,
+  }) async {
+    final row = await pendingClassAbsence(
+      sessionId: sessionId,
+      studentId: studentId,
+    );
+    return row != null && await cancelQueued(row);
+  }
+
+  /// تأخر تلميذ عن حصة قسم (يُرسل فقط إن فعّل المدير هذا النوع).
+  Future<bool> classLate({
+    required String sessionId,
+    required String studentId,
+    required int minutes,
+  }) async {
+    if (minutes <= 0) return false;
+    final session = await _classSession(sessionId);
+    final student = await _studentContact(studentId);
+    if (session == null || student == null) return false;
+    return _enqueueTemplate(
+      phone: student.phone,
+      key: SmsTemplateKeys.classLate,
+      eventKey: 'class_late:$sessionId:$studentId',
+      values: {
+        'name': student.name,
+        'subject': session.read<String>('subject'),
+        'date': session.read<String>('date'),
+        'minutes': '$minutes',
+      },
+    );
+  }
+
+  /// وصل دفع رسوم القسم لوليّ التلميذ (قالب وصل الدفع).
+  Future<bool> classPaymentReceipt(ClassFeePaymentRow payment) async {
+    final student = await _studentContact(payment.studentId);
+    if (student == null) return false;
+    final fee = await db
+        .customSelect(
+          'SELECT f.from_date, f.to_date, c.name AS class_name, '
+          'l.name AS level_name FROM class_fee_periods f '
+          'JOIN school_classes c ON c.id = f.class_id '
+          'JOIN levels l ON l.id = c.level_id WHERE f.id = ?',
+          variables: [Variable<String>(payment.feeId)],
+          readsFrom: {db.classFeePeriods, db.schoolClasses, db.levels},
+        )
+        .getSingleOrNull();
+    final className = fee == null
+        ? ''
+        : '${fee.read<String>('level_name')} - ${fee.read<String>('class_name')}';
+    return _enqueueTemplate(
+      phone: student.phone,
+      key: SmsTemplateKeys.paymentReceipt,
+      eventKey: 'class_payment:${payment.id}',
+      values: {
+        'name': student.name,
+        'receipt': payment.receiptNumber,
+        'amount': Money.format(payment.amount),
+        'item': fee == null
+            ? 'رسوم القسم'
+            : 'رسوم القسم $className من ${fee.read<String>('from_date')} '
+                  'إلى ${fee.read<String>('to_date')}',
+        'subject': className,
+      },
+    );
+  }
+
+  /// يذكّر أولياء المتأخرين في رسوم الأقسام [late] (قالب تذكير المستحقات)، مرة لكل تلميذ وقسم في
+  /// اليوم [date]. يعيد عدد الرسائل الموضوعة.
+  Future<int> classFeeReminders(
+    Iterable<LateClassFee> late, {
+    required String date,
+  }) async {
+    var queued = 0;
+    for (final item in late) {
+      if (await _enqueueTemplate(
+        phone: item.parentPhone,
+        key: SmsTemplateKeys.paymentReminder,
+        eventKey: 'class_fee_reminder:${item.classId}:${item.studentId}:$date',
+        values: {
+          'name': item.studentName,
+          'subject': 'رسوم القسم ${item.className}',
+          'cycle': '',
+          'amount': Money.format(item.owed),
+        },
+      )) {
+        queued++;
+      }
+    }
+    return queued;
+  }
+
+  /// التذكير الآلي الأسبوعي (كل أحد) إن فعّله المدير في الإعدادات.
+  Future<int> classFeeAutoReminders(DateTime now) async {
+    if (now.weekday != DateTime.sunday) return 0;
+    final settings = await SettingsService(db, writer).load();
+    if (!settings.privateClassesEnabled || !settings.classFeeAutoReminder) {
+      return 0;
+    }
+    final late = await ClassFeeService(
+      db,
+      writer,
+      clock: () => now,
+    ).watchLate(graceDays: settings.classFeeGraceDays).first;
+    return classFeeReminders(late, date: DateKey.of(now));
+  }
+
+  /// يخبر أولياء تلاميذ القسم بإلغاء حصة أو بحصة تعويضية (أو باستعادة حصة ملغاة).
+  Future<int> classScheduleChange(String sessionId) async {
+    final session = await _classSession(sessionId);
+    if (session == null) return 0;
+    final date = session.read<String>('date');
+    final status = session.read<String>('status');
+    final time =
+        '${DateKey.formatMinutes(session.read<int>('start_minutes'))}'
+        '–${DateKey.formatMinutes(session.read<int>('end_minutes'))}';
+    final students = await db
+        .customSelect(
+          'SELECT s.first_name, s.last_name, s.parent_phone '
+          'FROM class_students cs JOIN students s ON s.id = cs.student_id '
+          'WHERE cs.class_id = ? AND cs.deleted_at IS NULL '
+          'AND cs.left_at IS NULL AND s.deleted_at IS NULL',
+          variables: [Variable<String>(session.read<String>('class_id'))],
+          readsFrom: {db.classStudents, db.students},
+        )
+        .get();
+    final names = <String, Set<String>>{};
+    for (final row in students) {
+      final phone = row.read<String>('parent_phone');
+      if (!PhoneNumbers.isValid(phone)) continue;
+      names
+          .putIfAbsent(PhoneNumbers.toInternational(phone), () => <String>{})
+          .add(
+            '${row.read<String>('first_name')} ${row.read<String>('last_name')}',
+          );
+    }
+    var queued = 0;
+    for (final entry in names.entries) {
+      final values = {
+        'name': entry.value.join('، '),
+        'subject': session.read<String>('subject'),
+        'date': '${_weekdays[DateKey.weekday(date)]} $date',
+        'time': time,
+        'room':
+            session.readNullable<String>('room') ??
+            '${session.read<String>('level_name')} - '
+                '${session.read<String>('class_name')}',
+      };
+      if (await _enqueueTemplate(
+        phone: entry.key,
+        key: status == 'cancelled'
+            ? SmsTemplateKeys.classCancelled
+            : SmsTemplateKeys.scheduleChange,
+        eventKey: 'class_schedule:$sessionId:$status:${entry.key}',
+        values: values,
+      )) {
+        queued++;
+      }
+    }
+    return queued;
+  }
+
+  /// ملاحظة أستاذ لوليّ تلميذ (§4.16).
+  Future<bool> teacherNote(String noteId) async {
+    final row = await db
+        .customSelect(
+          'SELECT n.body, n.student_id, t.name AS teacher FROM student_notes n '
+          'JOIN teachers t ON t.id = n.teacher_id WHERE n.id = ? '
+          'AND n.deleted_at IS NULL',
+          variables: [Variable<String>(noteId)],
+          readsFrom: {db.studentNotes, db.teachers},
+        )
+        .getSingleOrNull();
+    if (row == null) return false;
+    final student = await _studentContact(row.read<String>('student_id'));
+    if (student == null) return false;
+    return _enqueueTemplate(
+      phone: student.phone,
+      key: SmsTemplateKeys.teacherNote,
+      eventKey: 'teacher_note:$noteId',
+      values: {
+        'name': student.name,
+        'teacher': row.read<String>('teacher'),
+        'note': row.read<String>('body').trim(),
       },
     );
   }

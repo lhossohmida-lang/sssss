@@ -445,22 +445,31 @@ void main() {
     late SmsKindPolicy policy;
     setUp(() => policy = SmsKindPolicy(env.db, env.writer));
 
-    test('الأصل أن كل شيء يُرسل، والإيقاف والتفعيل يُحفظان', () async {
-      expect(await policy.disabled(), isEmpty);
-      expect(await policy.isEnabled(SmsTemplateKeys.paymentReceipt), isTrue);
-      await policy.setEnabled(SmsTemplateKeys.paymentReceipt, enabled: false);
-      await policy.setEnabled(SmsTemplateKeys.attendanceAbsent, enabled: false);
-      expect(await policy.disabled(), {
-        SmsTemplateKeys.paymentReceipt,
-        SmsTemplateKeys.attendanceAbsent,
-      });
-      expect(await policy.isEnabled(SmsTemplateKeys.paymentReceipt), isFalse);
-      await policy.setEnabled(SmsTemplateKeys.paymentReceipt, enabled: true);
-      expect(await policy.disabled(), {SmsTemplateKeys.attendanceAbsent});
-      expect(await policy.watchDisabled().first, {
-        SmsTemplateKeys.attendanceAbsent,
-      });
-    });
+    test(
+      'الأصل أن كل شيء يُرسل (إلا تأخر القسم)، والإيقاف والتفعيل يُحفظان',
+      () async {
+        // تأخر تلميذ القسم معطّل حتى يفعّله المدير (§4.14).
+        expect(await policy.disabled(), SmsKindPolicy.offByDefault);
+        expect(await policy.isEnabled(SmsTemplateKeys.paymentReceipt), isTrue);
+        await policy.setEnabled(SmsTemplateKeys.paymentReceipt, enabled: false);
+        await policy.setEnabled(
+          SmsTemplateKeys.attendanceAbsent,
+          enabled: false,
+        );
+        expect(await policy.disabled(), {
+          SmsTemplateKeys.paymentReceipt,
+          SmsTemplateKeys.attendanceAbsent,
+          SmsTemplateKeys.classLate,
+        });
+        expect(await policy.isEnabled(SmsTemplateKeys.paymentReceipt), isFalse);
+        await policy.setEnabled(SmsTemplateKeys.paymentReceipt, enabled: true);
+        await policy.setEnabled(SmsTemplateKeys.classLate, enabled: true);
+        expect(await policy.disabled(), {SmsTemplateKeys.attendanceAbsent});
+        expect(await policy.watchDisabled().first, {
+          SmsTemplateKeys.attendanceAbsent,
+        });
+      },
+    );
 
     test('نص تالف أو فارغ يعني لا شيء موقوفاً', () {
       expect(SmsKindPolicy.parse(null), isEmpty);

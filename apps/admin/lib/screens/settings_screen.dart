@@ -40,6 +40,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _classGrace = TextEditingController();
   bool _supportGroups = true;
   bool _privateClasses = false;
+  bool _classFeeAutoReminder = false;
 
   SchoolSettings? _loaded;
   File? _logo;
@@ -69,6 +70,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _classGrace.text = '${settings.classFeeGraceDays}';
         _supportGroups = settings.supportGroupsEnabled;
         _privateClasses = settings.privateClassesEnabled;
+        _classFeeAutoReminder = settings.classFeeAutoReminder;
         _period = settings.registrationFeePeriod;
         _semesters = settings.semesters;
       });
@@ -165,6 +167,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       // من حفظ الإعدادات اختار أنواع الدراسة، فلا يُسأل عنها مرة أخرى.
       featuresChosen: true,
       classFeeGraceDays: classGrace!,
+      classFeeAutoReminder: _classFeeAutoReminder,
     );
   }
 
@@ -602,6 +605,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ],
                           helper: 'بعد هذه المدة من بداية فترة الرسوم يظهر التلميذ في قائمة المتأخرين',
                           error: _errors[SettingKeys.classFeeGraceDays],
+                        ),
+                        gap(),
+                        _FeatureSwitch(
+                          key: const Key('class-fee-auto-reminder'),
+                          title: 'تذكير أسبوعي برسوم الأقسام',
+                          subtitle:
+                              'كل يوم أحد تُرسل رسالة تذكير لأولياء '
+                              'المتأخرين في دفع رسوم الأقسام',
+                          value: _classFeeAutoReminder,
+                          onChanged: canEdit
+                              ? (value) => setState(
+                                  () => _classFeeAutoReminder = value,
+                                )
+                              : null,
                         ),
                       ],
                     ]),

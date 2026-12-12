@@ -833,6 +833,10 @@ final Provider<void> sessionCloserProvider = Provider<void>((ref) {
   final closer = SessionCloser(
     ref.watch(attendanceServiceProvider),
     classes: ref.watch(classAttendanceServiceProvider),
+    classFeeReminders: SmsEventService(
+      runtime.db,
+      runtime.writer,
+    ).classFeeAutoReminders,
     afterClosing: ref.watch(attendanceArchiveServiceProvider).archiveNew,
   )..start();
   ref.onDispose(closer.dispose);

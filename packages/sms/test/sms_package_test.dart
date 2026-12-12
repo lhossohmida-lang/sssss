@@ -590,6 +590,74 @@ void main() {
       },
     );
 
+    test('class parents: only current students of that class', () async {
+      await h.db.batch((batch) {
+        batch.insertAll(h.db.students, [
+          _student('s1', 'سمير', 'بن علي', '0550123456'),
+          _student('s2', 'نور', 'قاسم', '0550123457'),
+          _student('s3', 'أمين', 'سعدي', '0550123458'),
+        ]);
+        batch.insert(
+          h.db.levels,
+          LevelsCompanion.insert(
+            id: 'l1',
+            createdAt: 1,
+            updatedAt: 1,
+            name: '1 متوسط',
+            stage: 'middle',
+            sortOrder: 1,
+          ),
+        );
+        batch.insert(
+          h.db.schoolClasses,
+          SchoolClassesCompanion.insert(
+            id: 'c1',
+            createdAt: 1,
+            updatedAt: 1,
+            levelId: 'l1',
+            name: 'أ',
+          ),
+        );
+        batch.insertAll(h.db.classStudents, [
+          ClassStudentsCompanion.insert(
+            id: 'cs1',
+            createdAt: 1,
+            updatedAt: 1,
+            classId: 'c1',
+            studentId: 's1',
+            joinedAt: 1,
+          ),
+          // غادر القسم: لا يصله شيء.
+          ClassStudentsCompanion.insert(
+            id: 'cs2',
+            createdAt: 1,
+            updatedAt: 1,
+            classId: 'c1',
+            studentId: 's2',
+            joinedAt: 1,
+            leftAt: const Value(5),
+          ),
+        ]);
+      });
+      final service = SmsBroadcastService(
+        h.db,
+        h.queue,
+        SmsTemplateService(h.db, h.writer),
+      );
+
+      final result = await service.preview(
+        SmsBroadcastAudience.classParents,
+        classId: 'c1',
+      );
+      expect(result.recipients.map((r) => r.name), ['سمير بن علي']);
+      expect(
+        (await service.preview(SmsBroadcastAudience.classParents)).recipients,
+        isEmpty,
+      );
+      expect(SmsBroadcastAudience.classParents.forClasses, isTrue);
+      expect(SmsBroadcastAudience.parents.forClasses, isFalse);
+    });
+
     test('renders personalized broadcast messages before queueing', () async {
       await h.db
           .into(h.db.teachers)

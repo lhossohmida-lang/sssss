@@ -350,6 +350,15 @@ final List<AppPage> adminPages = [
     ),
   ),
   AppPage(
+    path: '/classes/:id/session/:sessionId',
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) => ClassAttendanceScreen(
+      classId: state.pathParameters['id']!,
+      sessionId: state.pathParameters['sessionId']!,
+    ),
+  ),
+  AppPage(
     path: '/schedule',
     requires: PermissionModule.groups,
     feature: SchoolFeature.supportGroups,
