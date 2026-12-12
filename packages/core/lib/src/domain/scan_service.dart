@@ -2,12 +2,15 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import 'class_attendance_service.dart';
+import 'class_fee_service.dart';
 import 'cycle_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
 import 'group_sql.dart';
 import 'qr_code.dart';
+import 'school_settings.dart';
 import 'sms_event_service.dart';
 import 'stable_id.dart';
 import 'wage_service.dart';
@@ -19,6 +22,7 @@ class ScanConfig {
     this.graceMinutes = 5,
     this.debounceSeconds = 20,
     this.duesGraceSessions = 2,
+    this.classFeeGraceDays = SchoolSettings.defaultClassFeeGraceDays,
   });
 
   /// كم دقيقة قبل بداية الحصة يُقبل المسح.
@@ -32,6 +36,9 @@ class ScanConfig {
 
   /// عدد حصص الدورة الحالية المنعقدة قبل اعتبار غير الدافع «عليه مستحقات».
   final int duesGraceSessions;
+
+  /// أيام المهلة بعد بداية فترة رسوم القسم قبل اعتبار التلميذ متأخراً.
+  final int classFeeGraceDays;
 }
 
 /// صاحب رمز كما يُخزَّن في فهرس الماسح بالذاكرة.
@@ -112,7 +119,11 @@ class ScanResult {
     this.sessionCreated = false,
     this.workedMinutes,
     this.attendedGroupNumber,
+    this.className,
   });
+
+  /// قسم المدرسة الخاصة إن كانت الحصة حصة قسم (و[subjectName] مادتها).
+  final String? className;
 
   /// حضر في فوج آخر لنفس المادة (R25): رقم ذلك الفوج، و[groupNumber] فوجه الذي سُجّل فيه.
   final int? attendedGroupNumber;
@@ -149,13 +160,18 @@ class ScanService {
     this.cycles,
     this.dues, {
     this.config = const ScanConfig(),
-  });
+  }) : classes = ClassAttendanceService(db, writer),
+       _classFees = ClassFeeService(db, writer);
 
   final AppDatabase db;
   final SyncWriter writer;
   final CycleService cycles;
   final DuesService dues;
   final ScanConfig config;
+
+  /// حضور أقسام المدرسة الخاصة (§4.13).
+  final ClassAttendanceService classes;
+  final ClassFeeService _classFees;
 
   final Map<String, QrEntry> _index = {};
   final Map<String, DateTime> _lastScan = {};
@@ -268,11 +284,23 @@ class ScanService {
           readsFrom: {db.groupStudents, db.groups},
         )
         .get();
+    // حصة قسم جارية: تُقدَّم إن كانت أقرب بدايةً من حصة الفوج، أو لم تكن له حصة فوج.
+    final classSlot = await classes.currentForStudent(
+      owner.id,
+      now,
+      marginMinutes: config.marginMinutes,
+    );
     final found = await _currentSession(
       [for (final row in groupRows) row.read<String>('group_id')],
       now,
       skipPresentStudent: owner.id,
+      nearerThan: classSlot == null || classSlot.attended
+          ? null
+          : classSlot.distance,
     );
+    if (found == null && classSlot != null) {
+      return _scanStudentClass(owner, classSlot, now);
+    }
     if (found == null) {
       // لا حصة من فوجه الآن: قد يكون ضيفاً على حصة (مراجعة أو حصة فوج آخر) يدخلها برمزه.
       final guest = await _guestSessionFor(owner.id, now);
@@ -348,6 +376,82 @@ class ScanService {
       roomName: info.roomName,
       sessionId: session.id,
       sessionCreated: found.created,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // أقسام المدرسة الخاصة (§4.13)
+  // ---------------------------------------------------------------------------
+
+  Future<ScanResult> _scanStudentClass(
+    QrEntry owner,
+    ClassScanSlot slot,
+    DateTime now,
+  ) async {
+    final mark = await classes.scanStudent(
+      slot,
+      owner.id,
+      now,
+      graceMinutes: config.graceMinutes,
+    );
+    final ScanOutcome outcome;
+    if (mark.alreadyPresent) {
+      outcome = ScanOutcome.studentAlreadyPresent;
+    } else if ((await _classFees.statusOf(
+          slot.classId,
+          owner.id,
+          graceDays: config.classFeeGraceDays,
+          on: DateKey.of(now),
+        )).state ==
+        ClassFeeState.late) {
+      outcome = ScanOutcome.studentDues;
+    } else {
+      outcome = ScanOutcome.studentOk;
+    }
+    return ScanResult(
+      outcome: outcome,
+      owner: owner,
+      subjectName: slot.subjectName,
+      className: slot.className,
+      roomName: slot.roomName,
+      sessionId: mark.sessionId,
+      lateMinutes: mark.lateMinutes,
+      sessionCreated: mark.created,
+    );
+  }
+
+  /// دخول أستاذ لحصة قسم: يُسجَّل حضوره في الحصة (للأجر §4.11) ودخوله العام (لمسح الخروج).
+  Future<ScanResult> _scanTeacherClass(
+    QrEntry owner,
+    ClassScanSlot slot,
+    DateTime now,
+  ) async {
+    final mark = await classes.scanTeacher(
+      slot,
+      owner.id,
+      now,
+      graceMinutes: config.graceMinutes,
+    );
+    final stamp = now.toUtc().millisecondsSinceEpoch;
+    final row = TeacherAttendanceRow(
+      id: writer.newId(),
+      createdAt: stamp,
+      updatedAt: stamp,
+      teacherId: owner.id,
+      date: DateKey.of(now),
+      checkIn: stamp,
+      lateMinutes: mark.lateMinutes,
+    );
+    await writer.save(db.teacherAttendance, row, key: {'id': row.id});
+    return ScanResult(
+      outcome: ScanOutcome.teacherIn,
+      owner: owner,
+      subjectName: slot.subjectName,
+      className: slot.className,
+      roomName: slot.roomName,
+      sessionId: mark.sessionId,
+      lateMinutes: mark.lateMinutes,
+      sessionCreated: mark.created,
     );
   }
 
@@ -586,11 +690,23 @@ class ScanService {
                   g.archivedAt.isNull(),
             ))
             .get();
+    final classSlot = await classes.currentForTeacher(
+      owner.id,
+      now,
+      marginMinutes: config.marginMinutes,
+    );
     final found = await _currentSession(
       [for (final g in groupRows) g.id],
       now,
       skipAttendedByTeacher: owner.id,
+      nearerThan: classSlot == null || classSlot.attended
+          ? null
+          : classSlot.distance,
     );
+
+    if (found == null && classSlot != null) {
+      return _scanTeacherClass(owner, classSlot, now);
+    }
 
     if (found == null) {
       final row = TeacherAttendanceRow(
@@ -879,6 +995,7 @@ class ScanService {
     DateTime now, {
     String? skipAttendedByTeacher,
     String? skipPresentStudent,
+    int? nearerThan,
   }) async {
     if (groupIds.isEmpty) return null;
     final today = DateKey.of(now);
@@ -969,6 +1086,12 @@ class ScanService {
 
     int distance(QueryRow row) =>
         (row.read<int>('start_minutes') - minutes).abs();
+
+    // حصة قسم أقرب أو بنفس القرب: تُقدَّم، ولا تُنشأ حصة فوج.
+    if (nearerThan != null) {
+      bool beaten(QueryRow? row) => row == null || distance(row) >= nearerThan;
+      if (beaten(plannedRow) && beaten(slot)) return null;
+    }
 
     if (plannedRow != null &&
         (slot == null || distance(plannedRow) <= distance(slot))) {

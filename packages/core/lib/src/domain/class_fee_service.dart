@@ -515,6 +515,24 @@ class ClassFeeService {
         });
   }
 
+  /// حال رسوم تلميذ في قسمه الآن (للماسح: «حاضر — عليه مستحقات»).
+  Future<ClassFeeStatus> statusOf(
+    String classId,
+    String studentId, {
+    required int graceDays,
+    String? on,
+  }) async {
+    final rows = await db
+        .customSelect(
+          '${_feeSelect}WHERE f.class_id = ? AND f.student_id = ? '
+          'AND f.deleted_at IS NULL',
+          variables: [Variable<String>(classId), Variable<String>(studentId)],
+          readsFrom: {db.classFeePeriods, db.classFeePayments},
+        )
+        .get();
+    return _status([for (final row in rows) _feeItem(row)], graceDays, on: on);
+  }
+
   /// كل التلاميذ المتأخرين في رسوم أقسامهم الحالية، الأقدم تأخراً أولاً.
   Stream<List<LateClassFee>> watchLate({required int graceDays}) {
     return db
@@ -670,8 +688,12 @@ class ClassFeeService {
     paid: row.read<int>('paid'),
   );
 
-  ClassFeeStatus _status(List<ClassFeeItem> items, int graceDays) {
-    final now = today;
+  ClassFeeStatus _status(
+    List<ClassFeeItem> items,
+    int graceDays, {
+    String? on,
+  }) {
+    final now = on ?? today;
     final started = [
       for (final item in items)
         if (item.fee.fromDate.compareTo(now) <= 0) item,

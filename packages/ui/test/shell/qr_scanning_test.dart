@@ -44,6 +44,28 @@ void main() {
     expect(none.isFailure, isTrue);
   });
 
+  test('حصة القسم: «حضر في المادة — القسم» مع تأخر التلميذ', () {
+    final ok = ScanPresentation.of(
+      const ScanResult(
+        outcome: ScanOutcome.studentOk,
+        subjectName: 'رياضيات',
+        className: '1 متوسط - أ',
+        roomName: 'القاعة 1',
+        lateMinutes: 12,
+      ),
+    )!;
+    expect(ok.headline, 'حاضر');
+    expect(ok.detail, 'حضر في رياضيات — 1 متوسط - أ · القاعة 1\nمتأخر 12 د');
+    final teacher = ScanPresentation.of(
+      const ScanResult(
+        outcome: ScanOutcome.teacherIn,
+        subjectName: 'رياضيات',
+        className: '1 متوسط - أ',
+      ),
+    )!;
+    expect(teacher.detail, 'رياضيات — 1 متوسط - أ\nفي الوقت');
+  });
+
   test('تلميذ حاضر مسبقاً: معلومة لا خطأ', () {
     final again = present(ScanOutcome.studentAlreadyPresent, group: 1);
     expect(again.tone, ClayTone.info);

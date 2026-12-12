@@ -832,6 +832,7 @@ final Provider<void> sessionCloserProvider = Provider<void>((ref) {
   if (!eligible) return;
   final closer = SessionCloser(
     ref.watch(attendanceServiceProvider),
+    classes: ref.watch(classAttendanceServiceProvider),
     afterClosing: ref.watch(attendanceArchiveServiceProvider).archiveNew,
   )..start();
   ref.onDispose(closer.dispose);
@@ -885,6 +886,7 @@ final Provider<ScanService> scanServiceProvider =
                 marginMinutes: settings.scanMarginMinutes,
                 graceMinutes: settings.graceMinutes,
                 duesGraceSessions: settings.duesSessionThreshold,
+                classFeeGraceDays: settings.classFeeGraceDays,
               ),
       );
     });

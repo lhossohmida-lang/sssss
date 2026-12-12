@@ -5,6 +5,7 @@ import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
 import 'date_key.dart';
 import 'enums.dart';
+import 'group_sql.dart';
 import 'stable_id.dart';
 
 /// تلميذ في قائمة حضور حصة قسم.
@@ -20,6 +21,68 @@ class ClassAttendanceItem {
 
   /// `null` ما دام الحضور لم يُسجَّل.
   final AttendanceStatus? status;
+}
+
+/// حصة قسم جارية (أو قادمة ضمن هامش الماسح) وجدها الماسح لتلميذ أو أستاذ.
+class ClassScanSlot {
+  const ClassScanSlot({
+    required this.classId,
+    required this.className,
+    required this.subjectName,
+    required this.date,
+    required this.startMinutes,
+    required this.endMinutes,
+    required this.distance,
+    this.periodId,
+    this.sessionId,
+    this.roomName,
+    this.attended = false,
+  });
+
+  final String classId;
+  final String className;
+  final String subjectName;
+  final String date;
+  final int startMinutes;
+  final int endMinutes;
+
+  /// البعد بالدقائق بين الآن وبداية الحصة (للمفاضلة مع حصص الأفواج).
+  final int distance;
+
+  /// خانة الجدول الأسبوعي (فارغة للحصة التعويضية).
+  final String? periodId;
+
+  /// الحصة إن كانت موجودة؛ فارغة إن لم تُنشأ بعد لخانة [periodId].
+  final String? sessionId;
+  final String? roomName;
+
+  /// هل سُجّل حضور صاحب الرمز فيها من قبل؟
+  final bool attended;
+}
+
+/// ما سجّله الماسح في حصة قسم.
+class ClassScanMark {
+  const ClassScanMark({
+    required this.sessionId,
+    required this.alreadyPresent,
+    required this.lateMinutes,
+    this.created = false,
+  });
+
+  final String sessionId;
+  final bool alreadyPresent;
+  final int lateMinutes;
+
+  /// هل أُنشئت الحصة عند هذا المسح؟
+  final bool created;
+}
+
+/// حصة قسم أُغلقت تلقائياً ومن غُيّب فيها.
+class ClosedClassSession {
+  const ClosedClassSession(this.sessionId, this.absentStudentIds);
+
+  final String sessionId;
+  final List<String> absentStudentIds;
 }
 
 /// حضور تلاميذ أقسام المدرسة الخاصة حصةً حصة.
@@ -170,5 +233,318 @@ class ClassAttendanceService {
               row.read<String>('student_id'): row.read<int>('n'),
           },
         );
+  }
+
+  // ---------------------------------------------------------------------------
+  // الماسح (§4.13)
+  // ---------------------------------------------------------------------------
+
+  /// حصة القسم الجارية الآن (أو القادمة ضمن [marginMinutes]) لتلميذ في أحد أقسامه النشطة.
+  ///
+  /// يُفضَّل ما لم يُسجَّل حضوره فيه، ثم الأقرب بدايةً. لا يُنشئ شيئاً.
+  Future<ClassScanSlot?> currentForStudent(
+    String studentId,
+    DateTime now, {
+    required int marginMinutes,
+  }) => _current(
+    now,
+    marginMinutes: marginMinutes,
+    sessionOwner:
+        'JOIN class_students cs ON cs.class_id = c.id AND cs.student_id = ? '
+        'AND cs.deleted_at IS NULL AND cs.left_at IS NULL',
+    periodOwner:
+        'JOIN class_students cs ON cs.class_id = c.id AND cs.student_id = ? '
+        'AND cs.deleted_at IS NULL AND cs.left_at IS NULL',
+    attended:
+        'EXISTS (SELECT 1 FROM class_attendance a WHERE a.session_id = se.id '
+        "AND a.student_id = ? AND a.status = 'present' "
+        'AND a.deleted_at IS NULL)',
+    ownerId: studentId,
+  );
+
+  /// حصة القسم الجارية الآن لأستاذ (أستاذها أو البديل فيها).
+  Future<ClassScanSlot?> currentForTeacher(
+    String teacherId,
+    DateTime now, {
+    required int marginMinutes,
+  }) => _current(
+    now,
+    marginMinutes: marginMinutes,
+    sessionOwner: '',
+    sessionWhere: ' AND COALESCE(se.substitute_teacher_id, se.teacher_id) = ?',
+    periodOwner: '',
+    periodWhere: ' AND p.teacher_id = ?',
+    attended: "se.teacher_status IN ('present', 'late')",
+    ownerId: teacherId,
+  );
+
+  Future<ClassScanSlot?> _current(
+    DateTime now, {
+    required int marginMinutes,
+    required String sessionOwner,
+    required String periodOwner,
+    required String attended,
+    required String ownerId,
+    String sessionWhere = '',
+    String periodWhere = '',
+  }) async {
+    final today = DateKey.of(now);
+    final minutes = DateKey.minutesOf(now);
+    final attendedUsesOwner = attended.contains('?');
+    final rows = await db
+        .customSelect(
+          'SELECT se.id AS session_id, se.period_id, c.id AS class_id, '
+          'c.name AS class_name, se.start_minutes, se.end_minutes, '
+          '${GroupSql.subjectLabel} AS subject_name, r.name AS room_name, '
+          '($attended) AS attended '
+          'FROM class_sessions se '
+          'JOIN school_classes c ON c.id = se.class_id '
+          'AND c.deleted_at IS NULL AND c.archived_at IS NULL '
+          '$sessionOwner '
+          'JOIN subjects sub ON sub.id = se.subject_id '
+          'LEFT JOIN class_periods p ON p.id = se.period_id '
+          'LEFT JOIN rooms r ON r.id = COALESCE(p.room_id, c.room_id) '
+          'WHERE se.deleted_at IS NULL AND se.date = ? '
+          "AND se.status <> 'cancelled' "
+          'AND se.start_minutes - ? <= ? AND se.end_minutes >= ?$sessionWhere '
+          'UNION ALL '
+          'SELECT NULL, p.id, c.id, c.name, p.start_minutes, p.end_minutes, '
+          '${GroupSql.subjectLabel}, r.name, 0 '
+          'FROM class_periods p '
+          'JOIN school_classes c ON c.id = p.class_id '
+          'AND c.deleted_at IS NULL AND c.archived_at IS NULL '
+          '$periodOwner '
+          'JOIN subjects sub ON sub.id = p.subject_id '
+          'LEFT JOIN rooms r ON r.id = COALESCE(p.room_id, c.room_id) '
+          'WHERE p.deleted_at IS NULL AND p.weekday = ? '
+          'AND p.start_minutes - ? <= ? AND p.end_minutes >= ?$periodWhere '
+          'AND NOT EXISTS (SELECT 1 FROM class_sessions x '
+          'WHERE x.period_id = p.id AND x.date = ? AND x.deleted_at IS NULL)',
+          variables: [
+            if (attendedUsesOwner) Variable<String>(ownerId),
+            if (sessionOwner.isNotEmpty) Variable<String>(ownerId),
+            Variable<String>(today),
+            Variable<int>(marginMinutes),
+            Variable<int>(minutes),
+            Variable<int>(minutes),
+            if (sessionWhere.isNotEmpty) Variable<String>(ownerId),
+            if (periodOwner.isNotEmpty) Variable<String>(ownerId),
+            Variable<int>(now.weekday),
+            Variable<int>(marginMinutes),
+            Variable<int>(minutes),
+            Variable<int>(minutes),
+            if (periodWhere.isNotEmpty) Variable<String>(ownerId),
+            Variable<String>(today),
+          ],
+          readsFrom: {
+            db.classSessions,
+            db.classPeriods,
+            db.schoolClasses,
+            db.classStudents,
+            db.classAttendance,
+            db.subjects,
+            db.rooms,
+          },
+        )
+        .get();
+    if (rows.isEmpty) return null;
+    final slots =
+        [
+          for (final row in rows)
+            ClassScanSlot(
+              classId: row.read<String>('class_id'),
+              className: row.read<String>('class_name'),
+              subjectName: row.read<String>('subject_name'),
+              date: today,
+              startMinutes: row.read<int>('start_minutes'),
+              endMinutes: row.read<int>('end_minutes'),
+              distance: (row.read<int>('start_minutes') - minutes).abs(),
+              periodId: row.read<String?>('period_id'),
+              sessionId: row.read<String?>('session_id'),
+              roomName: row.read<String?>('room_name'),
+              attended: row.read<int>('attended') != 0,
+            ),
+        ]..sort((a, b) {
+          if (a.attended != b.attended) return a.attended ? 1 : -1;
+          final byDistance = a.distance.compareTo(b.distance);
+          if (byDistance != 0) return byDistance;
+          return a.className.compareTo(b.className);
+        });
+    return slots.first;
+  }
+
+  Future<({String id, bool created})> _open(ClassScanSlot slot) async {
+    final existing = slot.sessionId;
+    if (existing != null) return (id: existing, created: false);
+    final id = await sessionFor(slot.periodId!, slot.date);
+    return (id: id, created: true);
+  }
+
+  static int _late(DateTime now, int start, int graceMinutes) {
+    final late = DateKey.minutesOf(now) - start;
+    return late > graceMinutes ? late : 0;
+  }
+
+  /// يسجّل تلميذاً حاضراً بالمسح في [slot]. المسح المكرر لا يغيّر شيئاً.
+  Future<ClassScanMark> scanStudent(
+    ClassScanSlot slot,
+    String studentId,
+    DateTime now, {
+    required int graceMinutes,
+  }) async {
+    final session = await _open(slot);
+    final id = StableId.classAttendance(session.id, studentId);
+    final existing = await (db.select(
+      db.classAttendance,
+    )..where((a) => a.id.equals(id))).getSingleOrNull();
+    final row = await (db.select(
+      db.classSessions,
+    )..where((s) => s.id.equals(session.id))).getSingle();
+    if (existing != null &&
+        existing.deletedAt == null &&
+        existing.status == AttendanceStatus.present.code) {
+      return ClassScanMark(
+        sessionId: session.id,
+        alreadyPresent: true,
+        lateMinutes: existing.lateMinutes,
+      );
+    }
+    final late = _late(now, slot.startMinutes, graceMinutes);
+    await writer.save(
+      db.classAttendance,
+      ClassAttendanceCompanion.insert(
+        id: id,
+        createdAt: 0,
+        updatedAt: 0,
+        sessionId: session.id,
+        studentId: studentId,
+        status: AttendanceStatus.present.code,
+        method: Value(AttendanceMethod.qr.code),
+        markedBy: Value(writer.actor().userId),
+        lateMinutes: Value(late),
+      ),
+      key: {'id': id},
+    );
+    if (row.heldAt == null) {
+      await writer.patch(
+        db.classSessions,
+        key: {'id': session.id},
+        values: {'held_at': writer.now()},
+      );
+    }
+    return ClassScanMark(
+      sessionId: session.id,
+      alreadyPresent: false,
+      lateMinutes: late,
+      created: session.created,
+    );
+  }
+
+  /// يسجّل دخول الأستاذ إلى [slot]: حاضر أو متأخر بحسب مهلة السماح، وتُعتمد الحصة منعقدة.
+  ///
+  /// البديل يبقى «بديلاً». المسح بعد تسجيل حضوره لا يغيّر شيئاً.
+  Future<ClassScanMark> scanTeacher(
+    ClassScanSlot slot,
+    String teacherId,
+    DateTime now, {
+    required int graceMinutes,
+  }) async {
+    final session = await _open(slot);
+    final row = await (db.select(
+      db.classSessions,
+    )..where((s) => s.id.equals(session.id))).getSingle();
+    final marked =
+        row.teacherStatus == 'present' ||
+        row.teacherStatus == 'late' ||
+        (row.teacherStatus == 'substitute' && row.heldAt != null);
+    if (marked) {
+      return ClassScanMark(
+        sessionId: session.id,
+        alreadyPresent: true,
+        lateMinutes: row.teacherLateMinutes,
+      );
+    }
+    final late = _late(now, slot.startMinutes, graceMinutes);
+    final substitute = row.substituteTeacherId == teacherId;
+    await writer.patch(
+      db.classSessions,
+      key: {'id': session.id},
+      values: {
+        if (!substitute) 'teacher_status': late > 0 ? 'late' : 'present',
+        'teacher_late_minutes': late,
+        'held_at': row.heldAt ?? writer.now(),
+      },
+    );
+    return ClassScanMark(
+      sessionId: session.id,
+      alreadyPresent: false,
+      lateMinutes: late,
+      created: session.created,
+    );
+  }
+
+  /// يغلق حصص الأقسام المنتهية ([now] بعد نهايتها) ولم تُغلق: كل تلميذ في قائمتها بلا تسجيل
+  /// يصير غائباً (`auto`)، ثم تُغلق. لا تُنشأ حصص لخانات لم يُسجَّل فيها شيء (يوم عطلة أو ماسح
+  /// متوقف)، فلا يُغيَّب قسم كامل خطأً. آمن عند التكرار.
+  Future<List<ClosedClassSession>> closeDueSessions(DateTime now) async {
+    final today = DateKey.of(now);
+    final minutes = DateKey.minutesOf(now);
+    final due = await db
+        .customSelect(
+          'SELECT se.id FROM class_sessions se '
+          'JOIN school_classes c ON c.id = se.class_id '
+          'WHERE se.deleted_at IS NULL AND se.closed_at IS NULL '
+          "AND se.status <> 'cancelled' AND c.deleted_at IS NULL "
+          'AND (se.date < ? OR (se.date = ? AND se.end_minutes <= ?)) '
+          'ORDER BY se.date, se.start_minutes, se.id',
+          variables: [
+            Variable<String>(today),
+            Variable<String>(today),
+            Variable<int>(minutes),
+          ],
+          readsFrom: {db.classSessions, db.schoolClasses},
+        )
+        .get();
+    final closed = <ClosedClassSession>[];
+    for (final row in due) {
+      final id = row.read<String>('id');
+      final absent = await db.transaction(() async {
+        final session = await (db.select(
+          db.classSessions,
+        )..where((s) => s.id.equals(id))).getSingle();
+        if (session.closedAt != null || session.status == 'cancelled') {
+          return null;
+        }
+        final roster = await watchRoster(id).first;
+        final unmarked = [
+          for (final item in roster)
+            if (item.status == null) item.studentId,
+        ];
+        for (final studentId in unmarked) {
+          final attendanceId = StableId.classAttendance(id, studentId);
+          await writer.save(
+            db.classAttendance,
+            ClassAttendanceCompanion.insert(
+              id: attendanceId,
+              createdAt: 0,
+              updatedAt: 0,
+              sessionId: id,
+              studentId: studentId,
+              status: AttendanceStatus.absent.code,
+              method: Value(AttendanceMethod.auto.code),
+            ),
+            key: {'id': attendanceId},
+          );
+        }
+        await writer.patch(
+          db.classSessions,
+          key: {'id': id},
+          values: {'closed_at': writer.now()},
+        );
+        return unmarked;
+      });
+      if (absent != null) closed.add(ClosedClassSession(id, absent));
+    }
+    return closed;
   }
 }

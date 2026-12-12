@@ -12,12 +12,16 @@ class SessionCloser {
   SessionCloser(
     this.service, {
     this.period = const Duration(minutes: 1),
+    this.classes,
     this.afterClosing,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final AttendanceService service;
   final Duration period;
+
+  /// حصص أقسام المدرسة الخاصة تُغلق بجانب حصص الأفواج (§4.13).
+  final ClassAttendanceService? classes;
 
   /// يُستدعى بعد كل جولة إغلاق (حتى إن لم تُغلق حصة): أرشفة سجلات الحضور. فشله لا يوقف الإغلاق.
   final Future<AttendanceArchiveReport> Function()? afterClosing;
@@ -45,7 +49,12 @@ class SessionCloser {
     if (_running || _disposed) return 0;
     _running = true;
     try {
-      final closed = await service.closeDueSessions(_clock());
+      final now = _clock();
+      var closed = await service.closeDueSessions(now);
+      final classes = this.classes;
+      if (classes != null) {
+        closed += (await classes.closeDueSessions(now)).length;
+      }
       lastError = null;
       await _archive();
       return closed;
