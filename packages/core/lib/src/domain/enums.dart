@@ -81,7 +81,10 @@ enum AttendanceStatus {
 /// طريقة تسجيل الحضور.
 enum AttendanceMethod {
   qr('qr', 'مسح الرمز'),
-  manual('manual', 'يدوي');
+  manual('manual', 'يدوي'),
+
+  /// غياب سجّله الإغلاق التلقائي لحصة قسم انتهت دون تسجيل.
+  auto('auto', 'تلقائي');
 
   const AttendanceMethod(this.code, this.label);
 

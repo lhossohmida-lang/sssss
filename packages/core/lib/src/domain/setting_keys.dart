@@ -49,4 +49,21 @@ abstract final class SettingKeys {
   /// أنواع رسائل SMS المعطَّلة: JSON قائمة من مفاتيح القوالب (`payment_receipt`...). الرسالة
   /// من نوع معطَّل لا تُوضع في الطابور أصلاً.
   static const String smsDisabledKinds = 'sms_disabled_kinds';
+
+  /// أنواع رسائل معطّلة افتراضياً فعّلها المدير (JSON قائمة)، مثل تأخر تلميذ القسم.
+  static const String smsEnabledKinds = 'sms_enabled_kinds';
+
+  /// أنواع الدراسة في المدرسة: أفواج الدعم (افتراضياً مفعّلة) وأقسام المدرسة الخاصة (افتراضياً معطّلة).
+  /// غياب المفتاح يعني القيمة الافتراضية، فمدرسة قائمة تبقى أفواج دعم فقط.
+  static const String featureSupportGroups = 'feature_support_groups';
+  static const String featurePrivateClasses = 'feature_private_classes';
+
+  /// هل اختار المدير نوع مدرسته (سؤال أول مرة)؟
+  static const String featuresChosen = 'features_chosen';
+
+  /// الأيام بعد بداية فترة رسوم القسم قبل أن يصير التلميذ «متأخراً» إن لم يدفع.
+  static const String classFeeGraceDays = 'class_fee_grace_days';
+
+  /// تذكير آلي أسبوعي (كل أحد) لأولياء المتأخرين في رسوم الأقسام؛ افتراضياً مطفأ.
+  static const String classFeeAutoReminder = 'class_fee_auto_reminder';
 }

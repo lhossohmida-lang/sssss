@@ -212,6 +212,18 @@ final StreamProvider<SchoolSettings> schoolSettingsProvider =
       (ref) => ref.watch(settingsServiceProvider).watch(),
     );
 
+/// أنواع الدراسة المفعّلة (أفواج الدعم وأقسام المدرسة الخاصة). أثناء التحميل كل شيء ظاهر كي لا تومض
+/// التبويبات.
+final Provider<FeatureFlags> featureFlagsProvider = Provider<FeatureFlags>((
+  ref,
+) {
+  // قبل الدخول لا تبويبات: لا حاجة لمراقبة الإعدادات (ولا لاستعلام حيّ على قاعدة شاشة الإعداد الأول).
+  final signedIn = ref.watch(sessionProvider.select((s) => s.value != null));
+  if (!signedIn) return FeatureFlags.all;
+  final settings = ref.watch(schoolSettingsProvider);
+  return settings.hasValue ? settings.requireValue.features : FeatureFlags.all;
+});
+
 /// المستويات الدراسية الحية مرتبة.
 final StreamProvider<List<LevelRow>> levelsProvider =
     StreamProvider<List<LevelRow>>(
@@ -572,6 +584,160 @@ final StreamProvider<List<GroupItem>> groupsProvider =
       (ref) => ref.watch(groupServiceProvider).watchAll(),
     );
 
+/// أقسام المدرسة الخاصة: الأقسام وبرامجها وتلاميذها.
+final Provider<ClassService> classServiceProvider = Provider<ClassService>((
+  ref,
+) {
+  final runtime = ref.watch(runtimeProvider);
+  return ClassService(
+    runtime.db,
+    runtime.writer,
+    ref.watch(scheduleServiceProvider),
+  );
+});
+
+/// حضور حصص الأقسام.
+final Provider<ClassAttendanceService> classAttendanceServiceProvider =
+    Provider<ClassAttendanceService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return ClassAttendanceService(runtime.db, runtime.writer);
+    });
+
+/// قواعد أجر أساتذة الأقسام وحساباتهم ودفعاتهم.
+final Provider<ClassPayoutService> classPayoutServiceProvider =
+    Provider<ClassPayoutService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return ClassPayoutService(runtime.db, runtime.writer);
+    });
+
+/// ملاحظات الأساتذة لأولياء الأمور.
+final Provider<StudentNoteService> studentNoteServiceProvider =
+    Provider<StudentNoteService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return StudentNoteService(runtime.db, runtime.writer);
+    });
+
+/// رسوم الأقسام ووصولاتها.
+final Provider<ClassFeeService> classFeeServiceProvider =
+    Provider<ClassFeeService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return ClassFeeService(
+        runtime.db,
+        runtime.writer,
+        device: DeviceInfoStore(runtime.db),
+      );
+    });
+
+/// الأقسام النشطة كلها.
+final StreamProvider<List<ClassItem>> classesProvider =
+    StreamProvider<List<ClassItem>>(
+      (ref) => ref.watch(classServiceProvider).watchAll(),
+    );
+
+/// قراءات تطبيقي الأستاذ والوليّ للأقسام.
+final Provider<ClassViewQueries> classViewQueriesProvider =
+    Provider<ClassViewQueries>(
+      (ref) => ClassViewQueries(ref.watch(runtimeProvider).db),
+    );
+
+/// أقسام الأستاذ صاحب الجلسة (تطبيق الأستاذ).
+final StreamProvider<List<ClassItem>> myClassesProvider =
+    StreamProvider.autoDispose<List<ClassItem>>((ref) {
+      final me = ref.watch(myTeacherIdProvider);
+      if (me == null) return Stream.value(const <ClassItem>[]);
+      return ref.watch(classServiceProvider).watchAll(teacherId: me);
+    });
+
+/// حصص أقسام الأستاذ في يوم (`YYYY-MM-DD`).
+final myClassDayProvider = StreamProvider.autoDispose
+    .family<List<ClassDayItem>, String>((ref, date) {
+      final me = ref.watch(myTeacherIdProvider);
+      if (me == null) return Stream.value(const <ClassDayItem>[]);
+      return ref.watch(classViewQueriesProvider).watchTeacherDay(me, date);
+    });
+
+/// برنامج قسم أسبوعي بأساتذته ومواده.
+final classPeriodsProvider = StreamProvider.autoDispose
+    .family<List<ClassPeriodItem>, String>(
+      (ref, classId) => ref.watch(classServiceProvider).watchPeriods(classId),
+    );
+
+/// تلاميذ قسم الحاليون.
+final classStudentsProvider = StreamProvider.autoDispose
+    .family<List<ClassStudentItem>, String>(
+      (ref, classId) => ref.watch(classServiceProvider).watchStudents(classId),
+    );
+
+/// ما يحدّد حصص تلميذ في يوم.
+typedef ChildDayKey = ({String studentId, String date});
+
+/// حصص قسم التلميذ في يوم بحاله فيها (تطبيق الوليّ).
+final childClassDayProvider = StreamProvider.autoDispose
+    .family<List<ClassDayItem>, ChildDayKey>(
+      (ref, key) => ref
+          .watch(classViewQueriesProvider)
+          .watchStudentDay(key.studentId, key.date),
+    );
+
+/// برنامج قسم التلميذ الأسبوعي (تطبيق الوليّ).
+final childClassWeekProvider = StreamProvider.autoDispose
+    .family<List<StudentClassPeriod>, String>(
+      (ref, studentId) =>
+          ref.watch(classViewQueriesProvider).watchStudentWeek(studentId),
+    );
+
+/// سجل حضور التلميذ في قسمه (تطبيق الوليّ).
+final childClassAttendanceProvider = StreamProvider.autoDispose
+    .family<List<ClassAttendanceRecord>, String>(
+      (ref, studentId) =>
+          ref.watch(classViewQueriesProvider).watchStudentAttendance(studentId),
+    );
+
+/// فترات رسوم أقسام التلميذ بما دُفع منها (تطبيق الوليّ).
+final childClassFeesProvider = StreamProvider.autoDispose
+    .family<List<ClassFeeItem>, String>(
+      (ref, studentId) =>
+          ref.watch(classFeeServiceProvider).watchForStudent(studentId),
+    );
+
+/// ملاحظات الأساتذة عن التلميذ (غير المخفية)، الأحدث أولاً.
+final childNotesProvider = StreamProvider.autoDispose
+    .family<List<StudentNoteItem>, String>(
+      (ref, studentId) =>
+          ref.watch(studentNoteServiceProvider).watchForStudent(studentId),
+    );
+
+/// عدد ملاحظات الأساتذة غير المقروءة عن التلميذ.
+final childUnreadNotesProvider = StreamProvider.autoDispose.family<int, String>(
+  (ref, studentId) =>
+      ref.watch(studentNoteServiceProvider).watchUnread(studentId),
+);
+
+/// ملاحظات الأستاذ صاحب الجلسة عن تلميذ.
+final myNotesForStudentProvider = StreamProvider.autoDispose
+    .family<List<StudentNoteItem>, String>((ref, studentId) {
+      final me = ref.watch(myTeacherIdProvider);
+      if (me == null) return Stream.value(const <StudentNoteItem>[]);
+      return ref
+          .watch(studentNoteServiceProvider)
+          .watchByTeacher(me, studentId: studentId);
+    });
+
+/// مهلة دفع رسوم الأقسام بالأيام (من الإعدادات).
+final Provider<int> classFeeGraceDaysProvider = Provider<int>(
+  (ref) =>
+      ref.watch(schoolSettingsProvider).value?.classFeeGraceDays ??
+      SchoolSettings.defaultClassFeeGraceDays,
+);
+
+/// المتأخرون في رسوم الأقسام.
+final StreamProvider<List<LateClassFee>> lateClassFeesProvider =
+    StreamProvider<List<LateClassFee>>(
+      (ref) => ref
+          .watch(classFeeServiceProvider)
+          .watchLate(graceDays: ref.watch(classFeeGraceDaysProvider)),
+    );
+
 /// دورات الأفواج وحصصها.
 final Provider<CycleService> cycleServiceProvider = Provider<CycleService>((
   ref,
@@ -767,8 +933,12 @@ final Provider<void> sessionCloserProvider = Provider<void>((ref) {
     }),
   );
   if (!eligible) return;
+  final sms = SmsEventService(runtime.db, runtime.writer);
   final closer = SessionCloser(
     ref.watch(attendanceServiceProvider),
+    classes: ref.watch(classAttendanceServiceProvider),
+    classFeeReminders: sms.classFeeAutoReminders,
+    teacherNotes: sms.teacherNotesDue,
     afterClosing: ref.watch(attendanceArchiveServiceProvider).archiveNew,
   )..start();
   ref.onDispose(closer.dispose);
@@ -822,6 +992,7 @@ final Provider<ScanService> scanServiceProvider =
                 marginMinutes: settings.scanMarginMinutes,
                 graceMinutes: settings.graceMinutes,
                 duesGraceSessions: settings.duesSessionThreshold,
+                classFeeGraceDays: settings.classFeeGraceDays,
               ),
       );
     });

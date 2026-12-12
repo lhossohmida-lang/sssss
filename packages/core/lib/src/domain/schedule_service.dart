@@ -9,14 +9,17 @@ enum ConflictKind {
   room('القاعة محجوزة'),
 
   /// نفس الأستاذ عنده حصة في نفس الوقت.
-  teacher('الأستاذ مشغول');
+  teacher('الأستاذ مشغول'),
+
+  /// للقسم نفسه حصة أخرى في نفس الوقت من برنامجه.
+  classSelf('القسم مشغول');
 
   const ConflictKind(this.label);
 
   final String label;
 }
 
-/// تعارض مع مجموعة أخرى في القاعة أو الأستاذ.
+/// تعارض مع فوج دعم أو قسم آخر في القاعة أو الأستاذ.
 class ScheduleConflict {
   const ScheduleConflict({
     required this.kind,
@@ -25,20 +28,24 @@ class ScheduleConflict {
     required this.startMinutes,
     required this.endMinutes,
     this.roomId,
+    this.className,
   });
 
   final ConflictKind kind;
 
-  /// المجموعة التي تشغل الوقت.
+  /// ما يشغل الوقت: معرّف الفوج ورقمه، أو معرّف القسم واسمه ([className]).
   final String groupId;
   final int groupNumber;
   final int startMinutes;
   final int endMinutes;
   final String? roomId;
 
+  /// اسم القسم إن كان ما يشغل الوقت حصة قسم من أقسام المدرسة الخاصة.
+  final String? className;
+
   /// رسالة واضحة للمستخدم.
   String get message =>
-      '${kind.label}: الفوج $groupNumber من '
+      '${kind.label}: ${className == null ? 'الفوج $groupNumber' : 'القسم $className'} من '
       '${DateKey.formatMinutes(startMinutes)} إلى '
       '${DateKey.formatMinutes(endMinutes)}';
 }
@@ -61,13 +68,55 @@ class ScheduleService {
     String? excludeGroupId,
   }) async {
     _checkRange(startMinutes, endMinutes);
-    final occupied = await _slotOccupancy(
+    final occupied = [
+      ...await _slotOccupancy(
+        weekday: weekday,
+        startMinutes: startMinutes,
+        endMinutes: endMinutes,
+        excludeGroupId: excludeGroupId,
+      ),
+      ...await _periodOccupancy(
+        weekday: weekday,
+        startMinutes: startMinutes,
+        endMinutes: endMinutes,
+      ),
+    ];
+    return _conflicts(occupied, roomId: roomId, teacherId: teacherId);
+  }
+
+  /// تعارضات حصة مقترحة في برنامج قسم ([classId]): مع خانات أفواج الدعم، ومع حصص الأقسام الأخرى
+  /// (الأستاذ والقاعة)، ومع حصص القسم نفسه ([ConflictKind.classSelf]).
+  ///
+  /// [excludePeriodId] الحصة التي يجري تعديلها (لا تتعارض مع نفسها).
+  Future<List<ScheduleConflict>> classPeriodConflicts({
+    required String classId,
+    required int weekday,
+    required int startMinutes,
+    required int endMinutes,
+    required String teacherId,
+    String? roomId,
+    String? excludePeriodId,
+  }) async {
+    _checkRange(startMinutes, endMinutes);
+    final periods = await _periodOccupancy(
       weekday: weekday,
       startMinutes: startMinutes,
       endMinutes: endMinutes,
-      excludeGroupId: excludeGroupId,
+      excludePeriodId: excludePeriodId,
     );
-    return _conflicts(occupied, roomId: roomId, teacherId: teacherId);
+    final occupied = [
+      ...await _slotOccupancy(
+        weekday: weekday,
+        startMinutes: startMinutes,
+        endMinutes: endMinutes,
+      ),
+      ...periods,
+    ];
+    return [
+      for (final item in periods)
+        if (item.groupId == classId) item.toConflict(ConflictKind.classSelf),
+      ..._conflicts(occupied, roomId: roomId, teacherId: teacherId),
+    ];
   }
 
   /// تعارضات حصة مقترحة في تاريخ محدد.
@@ -120,12 +169,19 @@ class ScheduleService {
     int minCapacity = 0,
   }) async {
     _checkRange(startMinutes, endMinutes);
-    final occupied = await _slotOccupancy(
-      weekday: weekday,
-      startMinutes: startMinutes,
-      endMinutes: endMinutes,
-      excludeGroupId: excludeGroupId,
-    );
+    final occupied = [
+      ...await _slotOccupancy(
+        weekday: weekday,
+        startMinutes: startMinutes,
+        endMinutes: endMinutes,
+        excludeGroupId: excludeGroupId,
+      ),
+      ...await _periodOccupancy(
+        weekday: weekday,
+        startMinutes: startMinutes,
+        endMinutes: endMinutes,
+      ),
+    ];
     return _freeRooms(occupied, minCapacity);
   }
 
@@ -287,13 +343,79 @@ class ScheduleService {
         )
         .get();
 
+    // حصص الأقسام في ذلك اليوم: ما انعقد أو سيُعقد منها (لا الملغاة)، وحصص البرنامج التي لم تُنشأ
+    // حصتها لذلك التاريخ بعد.
+    final classRows = await db
+        .customSelect(
+          'SELECT c.id AS group_id, 0 AS number, c.name AS class_name, '
+          'COALESCE(cs.substitute_teacher_id, cs.teacher_id) AS teacher_id, '
+          'COALESCE(p.room_id, c.room_id) AS room_id, '
+          'cs.start_minutes, cs.end_minutes '
+          'FROM class_sessions cs JOIN school_classes c ON c.id = cs.class_id '
+          'LEFT JOIN class_periods p ON p.id = cs.period_id '
+          'WHERE cs.date = ? AND cs.start_minutes < ? AND cs.end_minutes > ? '
+          "AND cs.deleted_at IS NULL AND cs.status <> 'cancelled' "
+          'AND c.deleted_at IS NULL AND c.archived_at IS NULL '
+          'UNION ALL '
+          'SELECT c.id AS group_id, 0 AS number, c.name AS class_name, '
+          'p.teacher_id, COALESCE(p.room_id, c.room_id) AS room_id, '
+          'p.start_minutes, p.end_minutes '
+          'FROM class_periods p JOIN school_classes c ON c.id = p.class_id '
+          'WHERE p.weekday = ? AND p.start_minutes < ? AND p.end_minutes > ? '
+          'AND p.deleted_at IS NULL '
+          'AND c.deleted_at IS NULL AND c.archived_at IS NULL '
+          'AND NOT EXISTS (SELECT 1 FROM class_sessions cs '
+          'WHERE cs.period_id = p.id AND cs.date = ? AND cs.deleted_at IS NULL)',
+          variables: [
+            Variable<String>(date),
+            Variable<int>(endMinutes),
+            Variable<int>(startMinutes),
+            Variable<int>(DateKey.weekday(date)),
+            Variable<int>(endMinutes),
+            Variable<int>(startMinutes),
+            Variable<String>(date),
+          ],
+          readsFrom: {db.classSessions, db.classPeriods, db.schoolClasses},
+        )
+        .get();
+
     return [
       ...sessionRows.map(_Occupied.fromRow),
       // خانة المجموعة التي تُنقل حصتها لا تتعارض مع نفسها.
       ...slotRows
           .map(_Occupied.fromRow)
           .where((item) => item.groupId != excludedGroup),
+      ...classRows.map(_Occupied.fromRow),
     ];
+  }
+
+  /// حصص برامج الأقسام النشطة المتقاطعة مع الوقت المطلوب في يوم الأسبوع.
+  Future<List<_Occupied>> _periodOccupancy({
+    required int weekday,
+    required int startMinutes,
+    required int endMinutes,
+    String? excludePeriodId,
+  }) async {
+    final rows = await db
+        .customSelect(
+          'SELECT c.id AS group_id, 0 AS number, c.name AS class_name, '
+          'p.teacher_id, COALESCE(p.room_id, c.room_id) AS room_id, '
+          'p.start_minutes, p.end_minutes '
+          'FROM class_periods p JOIN school_classes c ON c.id = p.class_id '
+          'WHERE p.weekday = ? AND p.start_minutes < ? AND p.end_minutes > ? '
+          'AND p.deleted_at IS NULL '
+          'AND c.deleted_at IS NULL AND c.archived_at IS NULL '
+          'AND p.id <> ?',
+          variables: [
+            Variable<int>(weekday),
+            Variable<int>(endMinutes),
+            Variable<int>(startMinutes),
+            Variable<String>(excludePeriodId ?? ''),
+          ],
+          readsFrom: {db.classPeriods, db.schoolClasses},
+        )
+        .get();
+    return rows.map(_Occupied.fromRow).toList();
   }
 }
 
@@ -305,6 +427,7 @@ class _Occupied {
     required this.roomId,
     required this.startMinutes,
     required this.endMinutes,
+    this.className,
   });
 
   factory _Occupied.fromRow(QueryRow row) => _Occupied(
@@ -314,6 +437,9 @@ class _Occupied {
     roomId: row.read<String?>('room_id'),
     startMinutes: row.read<int>('start_minutes'),
     endMinutes: row.read<int>('end_minutes'),
+    className: row.data.containsKey('class_name')
+        ? row.read<String>('class_name')
+        : null,
   );
 
   final String groupId;
@@ -323,6 +449,9 @@ class _Occupied {
   final int startMinutes;
   final int endMinutes;
 
+  /// اسم القسم إن كان ما يشغل الوقت حصة قسم.
+  final String? className;
+
   ScheduleConflict toConflict(ConflictKind kind) => ScheduleConflict(
     kind: kind,
     groupId: groupId,
@@ -330,5 +459,6 @@ class _Occupied {
     startMinutes: startMinutes,
     endMinutes: endMinutes,
     roomId: roomId,
+    className: className,
   );
 }

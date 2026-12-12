@@ -71,8 +71,21 @@ Future<SchoolSettings> stored(WidgetTester tester, AppRuntime runtime) async =>
       () => SettingsService(runtime.db, runtime.writer).load(),
     ))!;
 
+/// ينزل في صفحة الإعدادات حتى يظهر [finder] (القائمة تبني ما يقترب من الشاشة فقط).
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.dragUntilVisible(
+    finder,
+    find.byType(ListView).first,
+    const Offset(0, -300),
+  );
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
 Future<void> save(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(ClayButton, 'حفظ الإعدادات'));
+  final button = find.widgetWithText(ClayButton, 'حفظ الإعدادات');
+  await scrollTo(tester, button);
+  await tester.tap(button);
   await tester.pumpAndSettle();
 }
 
@@ -288,6 +301,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '1 ابتدائي');
     await tester.tap(find.widgetWithText(ClayButton, 'حفظ').last);
     await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('يوجد مستوى بهذا الاسم'));
     expect(find.text('يوجد مستوى بهذا الاسم'), findsOneWidget);
   });
 
@@ -298,10 +312,20 @@ void main() {
       tester.widget<ClayBadge>(find.byType(ClayBadge)).label,
       contains('عرض فقط'),
     );
+    await scrollTo(tester, find.widgetWithText(ClayButton, 'حفظ الإعدادات'));
     final saveButton = tester.widget<ClayButton>(
       find.widgetWithText(ClayButton, 'حفظ الإعدادات'),
     );
     expect(saveButton.onPressed, isNull);
+    expect(
+      tester.widget<ClayToggle>(find.byType(ClayToggle).first).onChanged,
+      isNull,
+    );
+    await tester.dragUntilVisible(
+      find.text('اسم المدرسة'),
+      find.byType(ListView).first,
+      const Offset(0, 300),
+    );
     expect(tester.widget<TextField>(field('اسم المدرسة')).enabled, isFalse);
   });
 
@@ -367,4 +391,30 @@ void main() {
     // حذف الملف نفسه مختبَر في LogoService؛ هنا تبقى قراءة FileImage
     // معلّقة في زمن الاختبار الوهمي فتقفل الملف على Windows.
   });
+  appTest(
+    'أنواع الدراسة: تفعيل الأقسام وإيقاف الأفواج بتأكيد، والبيانات باقية',
+    (tester) async {
+      final runtime = await openSettings(tester, owner);
+      final classes = find.byKey(const Key('feature-private-classes'));
+      await scrollTo(tester, classes);
+      await tester.tap(
+        find.descendant(of: classes, matching: find.byType(ClayToggle)),
+      );
+      await tester.pumpAndSettle();
+      final groups = find.byKey(const Key('feature-support-groups'));
+      await tester.tap(
+        find.descendant(of: groups, matching: find.byType(ClayToggle)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('إيقاف أفواج الدعم'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ClayButton, 'إيقاف'));
+      await tester.pumpAndSettle();
+      expect(find.text('مهلة دفع رسوم الأقسام (يوم)'), findsOneWidget);
+      await save(tester);
+      final settings = await stored(tester, runtime);
+      expect(settings.privateClassesEnabled, isTrue);
+      expect(settings.supportGroupsEnabled, isFalse);
+      expect(settings.featuresChosen, isTrue);
+    },
+  );
 }

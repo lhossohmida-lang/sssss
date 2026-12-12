@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'class_payouts_screens.dart';
 import 'staff_card_action.dart';
 import 'staff_debts_card.dart';
 import 'teacher_balance_card.dart';
@@ -534,6 +535,7 @@ class TeacherProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: ClaySpacing.lg),
                   TeacherBalanceCard(teacherId: t.id),
+                  TeacherPayRulesCard(teacherId: t.id),
                   StaffDebtsCard(
                     kind: StaffKind.teacher,
                     staffId: t.id,

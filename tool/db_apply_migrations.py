@@ -27,7 +27,7 @@ from db_backup import backup_sql  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MIGRATIONS_DIR = ROOT / "supabase" / "migrations"
 
-# أعمدة وجداول الترحيلات 0010 و0011 و0016 و0018 ودوال 0017 و0018: يُتحقق منها بعد التطبيق.
+# أعمدة وجداول الترحيلات 0010 و0011 و0016 و0018 و0021 ودوال 0017 و0018: يُتحقق منها بعد التطبيق.
 VERIFY_SQL = """
 select
   (select count(*) from information_schema.columns
@@ -42,12 +42,15 @@ select
       or (table_name = 'parents' and column_name = 'is_guardian'))) as cols,
   (select count(*) from information_schema.tables
     where table_schema = 'public' and table_name in ('contacts', 'session_guests', 'deleted_records',
-      'guardian_students', 'activities', 'join_requests')) as tabs,
+      'guardian_students', 'activities', 'join_requests',
+      'school_classes', 'class_periods', 'class_students', 'class_sessions', 'class_attendance',
+      'class_fee_periods', 'class_fee_payments', 'teacher_pay_rules', 'class_teacher_payments',
+      'student_notes')) as tabs,
   (select count(*) from pg_proc
     where proname in ('sync_login_email', 'login_by_name_ready',
       'public_catalog', 'submit_visit_request')) as funcs
 """
-EXPECTED_VERIFY = "10|6|4"
+EXPECTED_VERIFY = "10|16|4"
 
 
 def version_of(path: pathlib.Path) -> tuple[str, str]:

@@ -76,7 +76,7 @@ void main() {
       tester,
       () => runtime.db.select(runtime.db.groups).getSingle(),
     );
-    await tester.tap(find.text('الأفواج').last);
+    await tester.tap(find.text('أفواج الدعم').last);
     await tester.pumpAndSettle();
     await openGroupList(tester);
     await tester.tap(find.text('فوج ${group.number}'));

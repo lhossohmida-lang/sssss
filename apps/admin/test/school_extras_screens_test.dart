@@ -154,6 +154,9 @@ void main() {
       'لوحة ويندوز العريضة وهاتف المدير: البطاقتان ظاهرتان حتى بلا أساتذة ولا عمال',
       (tester) async {
         await boot(tester);
+        // سؤال نوع المدرسة يظهر أول مرة فوق البطاقات: نجيبه ليختفي.
+        await tester.tap(find.byKey(const Key('kind-support')));
+        await tester.pumpAndSettle();
         for (final size in const [
           Size(1400, 900),
           Size(900, 700),
@@ -445,9 +448,19 @@ void main() {
           tester,
           () => SmsKindPolicy(runtime.db, runtime.writer).disabled(),
         ),
-        {SmsTemplateKeys.paymentReceipt},
+        // تأخر تلميذ القسم معطّل أصلاً حتى يفعّله المدير.
+        {SmsTemplateKeys.paymentReceipt, ...SmsKindPolicy.offByDefault},
       );
-      expect(find.text('موقوف: لا تُرسل رسائل هذا النوع'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('وصل الدفع'),
+            matching: find.byType(ClayListTile),
+          ),
+          matching: find.text('موقوف: لا تُرسل رسائل هذا النوع'),
+        ),
+        findsOneWidget,
+      );
       expect(tester.widget<ClayToggle>(toggleOf('وصل الدفع')).value, isFalse);
 
       await tester.tap(toggleOf('وصل الدفع'));
@@ -457,7 +470,7 @@ void main() {
           tester,
           () => SmsKindPolicy(runtime.db, runtime.writer).disabled(),
         ),
-        isEmpty,
+        SmsKindPolicy.offByDefault,
       );
     });
 

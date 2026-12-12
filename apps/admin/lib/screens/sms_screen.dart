@@ -269,6 +269,7 @@ class _SmsBroadcastTab extends ConsumerStatefulWidget {
 
 class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
   SmsBroadcastAudience _audience = SmsBroadcastAudience.parents;
+  String? _classId;
   late Future<SmsBroadcastPreview> _preview;
   bool _saving = false;
 
@@ -282,7 +283,18 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
     if (value == null) return;
     setState(() {
       _audience = value;
-      _preview = ref.read(smsBroadcastServiceProvider).preview(value);
+      _preview = ref
+          .read(smsBroadcastServiceProvider)
+          .preview(value, classId: _classId);
+    });
+  }
+
+  void _changeClass(String? classId) {
+    setState(() {
+      _classId = classId;
+      _preview = ref
+          .read(smsBroadcastServiceProvider)
+          .preview(_audience, classId: classId);
     });
   }
 
@@ -314,7 +326,7 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
     try {
       final result = await ref
           .read(smsBroadcastServiceProvider)
-          .enqueue(audience: _audience, schoolName: school);
+          .enqueue(audience: _audience, schoolName: school, classId: _classId);
       if (mounted) {
         _notify(
           context,
@@ -334,6 +346,7 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
     final templates = ref.watch(smsTemplateViewsProvider);
     final school = ref.watch(schoolNameProvider).value ?? 'المدرسة';
     final canAdd = ref.can(PermissionModule.sms, PermissionAction.add);
+    final classesOn = ref.watch(featureFlagsProvider).privateClasses;
 
     return FutureBuilder<SmsBroadcastPreview>(
       future: _preview,
@@ -371,10 +384,26 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
                       value: _audience,
                       options: [
                         for (final audience in SmsBroadcastAudience.values)
-                          ClayOption(value: audience, label: audience.label),
+                          if (!audience.forClasses || classesOn)
+                            ClayOption(value: audience, label: audience.label),
                       ],
                       onChanged: _changeAudience,
                     ),
+                    if (_audience == SmsBroadcastAudience.classParents) ...[
+                      const SizedBox(height: ClaySpacing.md),
+                      ClayDropdown<String>(
+                        key: const Key('sms-broadcast-class'),
+                        label: 'القسم',
+                        value: _classId,
+                        options: [
+                          for (final item
+                              in ref.watch(classesProvider).value ??
+                                  const <ClassItem>[])
+                            ClayOption(value: item.id, label: item.fullName),
+                        ],
+                        onChanged: _changeClass,
+                      ),
+                    ],
                     const SizedBox(height: ClaySpacing.md),
                     if (snapshot.connectionState == ConnectionState.waiting)
                       const LinearProgressIndicator(),

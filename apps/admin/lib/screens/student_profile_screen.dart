@@ -216,7 +216,7 @@ class StudentProfileScreen extends ConsumerWidget {
                         ltr: !LoginCredentials.isNameEmail(parent.email),
                       ),
                   ]),
-                  card('الأفواج', [
+                  card('أفواج الدعم', [
                     if (profile.enrolments.isEmpty)
                       Text(
                         'غير منتسب إلى أي فوج',

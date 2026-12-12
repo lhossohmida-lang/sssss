@@ -27,7 +27,7 @@ const Map<String, String> _auditEntityLabels = {
   'subjects': 'المواد',
   'rooms': 'القاعات',
   'transport_lines': 'خطوط النقل',
-  'groups': 'الأفواج',
+  'groups': 'أفواج الدعم',
   'group_students': 'انتساب التلاميذ للأفواج',
   'waiting_lists': 'قوائم الانتظار',
   'waiting_entries': 'منتظرو الأفواج',

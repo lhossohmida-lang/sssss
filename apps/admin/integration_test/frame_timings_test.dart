@@ -82,7 +82,7 @@ void main() {
       await scrollList(6);
     }, reportKey: 'students_list');
     await binding.watchPerformance(() async {
-      await openTab('الأفواج');
+      await openTab('أفواج الدعم');
       await scrollList(4);
     }, reportKey: 'groups_list');
     await binding.watchPerformance(() async {

@@ -94,14 +94,28 @@ class ScanPresentation {
 
   /// عرض نتيجة [result]. تُهمل `repeated` (قراءة مزدوجة) فلا تُعرض.
   static ScanPresentation? of(ScanResult result) {
-    final group = [
-      if (result.groupNumber != null) 'الفوج ${result.groupNumber}',
-      if (result.subjectName != null) result.subjectName!,
-      if (result.roomName != null) result.roomName!,
-    ].join(' · ');
+    final className = result.className;
+    final group = className != null
+        ? [
+            if (result.subjectName != null)
+              '${result.subjectName} — $className'
+            else
+              className,
+            if (result.roomName != null) result.roomName!,
+          ].join(' · ')
+        : [
+            if (result.groupNumber != null) 'الفوج ${result.groupNumber}',
+            if (result.subjectName != null) result.subjectName!,
+            if (result.roomName != null) result.roomName!,
+          ].join(' · ');
     final late = result.lateMinutes > 0
         ? 'متأخر ${result.lateMinutes} د'
         : 'في الوقت';
+    // تأخر تلميذ القسم يُخزَّن ويُعرض (تقارير التأخر)؛ تأخر الأفواج لا يُحسب للتلميذ.
+    final studentLate = className != null && result.lateMinutes > 0
+        ? 'متأخر ${result.lateMinutes} د'
+        : null;
+    final attended = className != null ? 'حضر في $group' : group;
     final visited = result.attendedGroupNumber;
     if (visited != null) {
       final dues = result.outcome == ScanOutcome.studentDues;
@@ -124,7 +138,7 @@ class ScanPresentation {
       ScanOutcome.repeated => null,
       ScanOutcome.studentOk => ScanPresentation(
         headline: 'حاضر',
-        detail: group,
+        detail: studentLate == null ? attended : '$attended\n$studentLate',
         tone: ClayTone.success,
         icon: ClayIcons.check,
       ),
@@ -132,7 +146,7 @@ class ScanPresentation {
         headline: 'حاضر — عليه مستحقات',
         detail: group.isEmpty
             ? 'يُنبَّه وليّه لتسوية المستحقات'
-            : '$group\nيُنبَّه وليّه لتسوية المستحقات',
+            : '$attended\nيُنبَّه وليّه لتسوية المستحقات',
         tone: ClayTone.warning,
         icon: ClayIcons.dues,
       ),

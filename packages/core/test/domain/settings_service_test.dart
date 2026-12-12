@@ -53,6 +53,61 @@ void main() {
       expect(s.graceMinutes, 7);
     });
 
+    test('أنواع الدراسة: مدرسة قديمة بلا مفاتيح أفواج دعم فقط', () {
+      final s = SchoolSettings.fromMap(const {});
+      expect(s.supportGroupsEnabled, isTrue);
+      expect(s.privateClassesEnabled, isFalse);
+      expect(s.featuresChosen, isFalse);
+      expect(s.classFeeGraceDays, 7);
+      expect(s.features, FeatureFlags.supportOnly);
+      final broken = SchoolSettings.fromMap({
+        SettingKeys.featureSupportGroups: 'نعم',
+        SettingKeys.featurePrivateClasses: '',
+        SettingKeys.classFeeGraceDays: 'x',
+      });
+      expect(broken.features, FeatureFlags.supportOnly);
+      expect(broken.classFeeGraceDays, 7);
+    });
+
+    test('أنواع الدراسة: الذهاب والعودة والتحقق', () {
+      const classesOnly = SchoolSettings(
+        supportGroupsEnabled: false,
+        privateClassesEnabled: true,
+        featuresChosen: true,
+        classFeeGraceDays: 15,
+      );
+      final back = SchoolSettings.fromMap(classesOnly.toMap());
+      expect(back, classesOnly);
+      expect(back.features.supportGroups, isFalse);
+      expect(back.features.privateClasses, isTrue);
+      expect(back.featuresChosen, isTrue);
+      expect(back.classFeeGraceDays, 15);
+      expect(classesOnly.validate(), isEmpty);
+
+      final none = classesOnly.copyWith(privateClassesEnabled: false);
+      expect(
+        none.validate()[SettingKeys.featureSupportGroups],
+        'فعّل أفواج الدعم أو أقسام المدرسة الخاصة على الأقل',
+      );
+      expect(
+        classesOnly.copyWith(classFeeGraceDays: 61).validate(),
+        contains(SettingKeys.classFeeGraceDays),
+      );
+      expect(
+        classesOnly.copyWith(classFeeGraceDays: -1).validate(),
+        contains(SettingKeys.classFeeGraceDays),
+      );
+      expect(classesOnly.copyWith(classFeeGraceDays: 0).validate(), isEmpty);
+    });
+
+    test('FeatureFlags.has', () {
+      const flags = FeatureFlags(supportGroups: false, privateClasses: true);
+      expect(flags.has(null), isTrue);
+      expect(flags.has(SchoolFeature.supportGroups), isFalse);
+      expect(flags.has(SchoolFeature.privateClasses), isTrue);
+      expect(FeatureFlags.all.has(SchoolFeature.supportGroups), isTrue);
+    });
+
     test('فصول تالفة تُتجاهل والسليمة تبقى', () {
       final s = SchoolSettings.fromMap({
         SettingKeys.semesters:

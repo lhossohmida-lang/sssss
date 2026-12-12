@@ -60,6 +60,12 @@ abstract final class MonthlyFinanceReportPdf {
                   '${payment.count} وصل',
                   Money.format(payment.amount),
                 ),
+              if (data.report.classFeeCount > 0)
+                _row(
+                  'رسوم الأقسام المحصَّلة',
+                  '${data.report.classFeeCount} وصل',
+                  Money.format(data.report.classFeeAmount),
+                ),
             ],
             totalLabel: 'إجمالي المقبوضات',
             total: data.report.receivedAmount,
@@ -88,6 +94,12 @@ abstract final class MonthlyFinanceReportPdf {
                 '${data.report.teacherPayoutCount} عملية',
                 Money.format(data.report.teacherPayoutAmount),
               ),
+              if (data.report.classTeacherPayCount > 0)
+                _row(
+                  'أجور أساتذة الأقسام',
+                  '${data.report.classTeacherPayCount} عملية',
+                  Money.format(data.report.classTeacherPayAmount),
+                ),
             ],
             totalLabel: 'إجمالي الخارج',
             total: data.report.outgoingAmount,

@@ -74,7 +74,38 @@ abstract final class SyncProfile {
     'guardian_students',
     'activities',
     'join_requests',
+    // الترحيل 0021: أقسام المدرسة الخاصة. آخراً: خادم لم يُطبَّق عليه بعد يفشل سحبها وحدها.
+    'school_classes',
+    'class_periods',
+    'class_students',
+    'class_sessions',
+    'class_attendance',
+    'class_fee_periods',
+    'class_fee_payments',
+    'teacher_pay_rules',
+    'class_teacher_payments',
+    'student_notes',
   ];
+
+  /// جداول الأقسام التي يسحبها الأستاذ والوليّ ولا يدفعان تغييراتها (القراءة وحدها تحكمها قواعد الخادم).
+  /// الأستاذ يدفع حضور حصص أقسامه وملاحظاته، والوليّ يدفع تعليم الملاحظة مقروءة.
+  static const Set<String> _classTables = {
+    'school_classes',
+    'class_periods',
+    'class_students',
+    'class_sessions',
+    'class_attendance',
+    'class_fee_periods',
+    'class_fee_payments',
+    'teacher_pay_rules',
+    'class_teacher_payments',
+    'student_notes',
+  };
+
+  static const Map<UserRole, Set<String>> _classPush = {
+    UserRole.teacher: {'class_sessions', 'class_attendance', 'student_notes'},
+    UserRole.parent: {'student_notes'},
+  };
 
   /// الجداول التي يُضاف إليها فقط ولا تُعدَّل على الخادم.
   static const Set<String> insertOnly = {'audit_log'};
@@ -111,6 +142,10 @@ abstract final class SyncProfile {
             'guardian_students',
             push: false,
             repullOnChange: true,
+          ),
+          _ when _classTables.contains(name) => SyncTable(
+            name,
+            push: _classPush[role]!.contains(name),
           ),
           _ => SyncTable(name),
         },

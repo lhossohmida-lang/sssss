@@ -149,4 +149,51 @@ void main() {
       expect(tab(requires: PermissionModule.students).visibleTo(owner), isTrue);
     });
   });
+
+  group('أنواع الدراسة المفعّلة', () {
+    const owner = AccessPolicy(role: UserRole.owner);
+    const groupsOnly = FeatureFlags.supportOnly;
+    const classesOnly = FeatureFlags(
+      supportGroups: false,
+      privateClasses: true,
+    );
+    AppTab tab({SchoolFeature? feature, SchoolFeature? onlyWhenOff}) => AppTab(
+      path: '/t',
+      destination: const ClayDestination(label: 'ت', icon: ClayIcons.home),
+      builder: (_) => const SizedBox(),
+      feature: feature,
+      onlyWhenOff: onlyWhenOff,
+    );
+
+    test('تبويب الأفواج يختفي ويُمنع إن عُطّلت', () {
+      final groups = tab(feature: SchoolFeature.supportGroups);
+      expect(groups.visibleTo(owner, flags: groupsOnly), isTrue);
+      expect(groups.visibleTo(owner, flags: classesOnly), isFalse);
+      expect(groups.reachableBy(owner, flags: classesOnly), isFalse);
+    });
+
+    test('تبويب الأقسام في الشريط فقط حين تُعطَّل الأفواج', () {
+      final classes = tab(
+        feature: SchoolFeature.privateClasses,
+        onlyWhenOff: SchoolFeature.supportGroups,
+      );
+      expect(classes.visibleTo(owner, flags: groupsOnly), isFalse);
+      expect(classes.reachableBy(owner, flags: groupsOnly), isFalse);
+      expect(classes.visibleTo(owner, flags: classesOnly), isTrue);
+      // الاثنان مفعّلان: خارج الشريط، ومساره مفتوح من «المزيد».
+      expect(classes.visibleTo(owner, flags: FeatureFlags.all), isFalse);
+      expect(classes.reachableBy(owner, flags: FeatureFlags.all), isTrue);
+    });
+
+    test('صفحة مرتبطة بنوع معطّل ممنوعة', () {
+      final page = AppPage(
+        path: '/schedule',
+        builder: (_, _) => const SizedBox(),
+        feature: SchoolFeature.supportGroups,
+      );
+      expect(page.visibleTo(owner, flags: groupsOnly), isTrue);
+      expect(page.visibleTo(owner, flags: classesOnly), isFalse);
+      expect(page.visibleTo(owner), isTrue);
+    });
+  });
 }

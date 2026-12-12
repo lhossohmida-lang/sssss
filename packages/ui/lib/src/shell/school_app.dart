@@ -32,6 +32,9 @@ class _AuthRefresh extends ChangeNotifier {
 
   late final StreamSubscription<AuthSession?> _subscription;
 
+  /// تغيّر غير الجلسة (أنواع الدراسة المفعّلة) يستدعي إعادة حساب التوجيه.
+  void ping() => notifyListeners();
+
   @override
   void dispose() {
     unawaited(_subscription.cancel());
@@ -52,19 +55,25 @@ abstract final class AppRoutes {
   static const String account = '/my-account';
 }
 
+FeatureFlags _allFeatures() => FeatureFlags.all;
+
 /// يبني موجِّه تطبيق من [tabs] لكل دور يدخله.
 ///
 /// التبويبات كلها تُسجَّل مساراتٍ، ويُخفى ما لا يملك المستخدم صلاحيته من
-/// التنقل ويُمنع الوصول إليه برابط مباشر.
+/// التنقل ويُمنع الوصول إليه برابط مباشر. وكذلك ما يرتبط بنوع دراسة عطّلته المدرسة ([features]).
 GoRouter buildAppRouter({
   required AppRuntime runtime,
   required List<AppTab> tabs,
   required Listenable refresh,
   List<AppPage> pages = const [],
+  FeatureFlags Function() features = _allFeatures,
 }) {
   final auth = runtime.auth;
   assert(tabs.isNotEmpty, 'تطبيق بلا تبويبات');
-  assert(tabs.length <= 5, 'الشريط السفلي يتسع لخمسة تبويبات');
+  assert(
+    tabs.where((t) => t.onlyWhenOff == null).length <= 5,
+    'الشريط السفلي يتسع لخمسة تبويبات',
+  );
 
   AppTab? tabAt(String location) {
     for (final tab in tabs) {
@@ -76,8 +85,9 @@ GoRouter buildAppRouter({
   }
 
   String firstTabFor(AuthSession session) {
+    final flags = features();
     final tab = tabs.firstWhere(
-      (t) => t.visibleTo(session.policy),
+      (t) => t.visibleTo(session.policy, flags: flags),
       orElse: () => tabs.first,
     );
     return tab.path;
@@ -100,12 +110,14 @@ GoRouter buildAppRouter({
         location == '/') {
       return firstTabFor(session);
     }
+    final flags = features();
     final tab = tabAt(location);
-    if (tab != null && !tab.visibleTo(session.policy)) {
+    if (tab != null && !tab.reachableBy(session.policy, flags: flags)) {
       return firstTabFor(session);
     }
     for (final page in pages) {
-      if (page.matches(location) && !page.visibleTo(session.policy)) {
+      if (page.matches(location) &&
+          !page.visibleTo(session.policy, flags: flags)) {
         return firstTabFor(session);
       }
     }
@@ -185,12 +197,17 @@ class ShellPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     if (session == null) return const SizedBox.shrink();
+    final flags = ref.watch(featureFlagsProvider);
 
     final visible = [
       for (var i = 0; i < tabs.length; i++)
-        if (tabs[i].visibleTo(session.policy)) i,
+        if (tabs[i].visibleTo(session.policy, flags: flags)) i,
     ];
-    final current = visible.indexOf(shell.currentIndex);
+    var current = visible.indexOf(shell.currentIndex);
+    // تبويب مفتوح من «المزيد» لا مكان له في الشريط: يُضاء «المزيد».
+    if (current < 0) {
+      current = visible.lastIndexWhere((i) => tabs[i].path == '/more');
+    }
     final tab = tabs[shell.currentIndex];
     final school = ref.watch(schoolNameProvider).value ?? '';
     final unread = ref.watch(unreadCountProvider).value ?? 0;
@@ -203,14 +220,14 @@ class ShellPage extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
 
     return ClayAdaptiveScaffold(
-      destinations: [for (final i in visible) tabs[i].destination],
+      destinations: [for (final i in visible) tabs[i].destinationFor(flags)],
       currentIndex: current < 0 ? 0 : current,
       onSelected: (index) => shell.goBranch(
         visible[index],
         initialLocation: visible[index] == shell.currentIndex,
       ),
       appBar: ClayAppBar(
-        title: tab.destination.label,
+        title: tab.destinationFor(flags).label,
         actions: [
           if (hasChat)
             IconButton(
@@ -332,6 +349,7 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
     tabs: widget.tabs,
     refresh: _refresh,
     pages: widget.pages,
+    features: () => ref.read(featureFlagsProvider),
   );
 
   @override
@@ -345,6 +363,8 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
   Widget build(BuildContext context) {
     // مهام الخلفية (التغييب التلقائي) تعيش ما دام التطبيق مفتوحاً.
     ref.watch(sessionCloserProvider);
+    // تفعيل نوع دراسة أو تعطيله يبدّل التبويبات ويمنع صفحاته فوراً.
+    ref.listen(featureFlagsProvider, (_, _) => _refresh.ping());
     ref.watch(attendanceWorkbookSyncProvider);
     ref.read(pushNavigationHandlerProvider).value = _router.go;
     ref.watch(pushNotificationsProvider);

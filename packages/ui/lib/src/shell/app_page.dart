@@ -14,6 +14,7 @@ class AppPage {
     this.requiredPermissions = const {},
     this.anyPermissions,
     this.ownerOnly = false,
+    this.feature,
   });
 
   /// مسار الصفحة، ويقبل معاملات مثل `/students/:id`.
@@ -39,6 +40,9 @@ class AppPage {
   /// يقصر الصفحة على صاحب المدرسة حتى لو منح العامل صلاحية الوحدة.
   final bool ownerOnly;
 
+  /// نوع الدراسة الذي ترتبط به الصفحة؛ تُمنع إن عطّلته المدرسة.
+  final SchoolFeature? feature;
+
   /// هل تنطبق هذه الصفحة على [location]؟ (للتحقق من الصلاحية)
   bool matches(String location) {
     final pattern = path.split('/');
@@ -50,7 +54,8 @@ class AppPage {
     return true;
   }
 
-  bool visibleTo(AccessPolicy policy) {
+  bool visibleTo(AccessPolicy policy, {FeatureFlags flags = FeatureFlags.all}) {
+    if (!flags.has(feature)) return false;
     if (ownerOnly && policy.role != UserRole.owner) return false;
     if (!requiredPermissions.entries.every(
       (entry) => policy.can(entry.key, entry.value),

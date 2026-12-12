@@ -42,6 +42,10 @@ class MonthlyFinanceReport {
     required List<MonthlyExpenseTotal> expenses,
     required this.teacherPayoutAmount,
     required this.teacherPayoutCount,
+    this.classFeeAmount = 0,
+    this.classFeeCount = 0,
+    this.classTeacherPayAmount = 0,
+    this.classTeacherPayCount = 0,
   }) : payments = List.unmodifiable(payments),
        expenses = List.unmodifiable(expenses);
 
@@ -52,11 +56,24 @@ class MonthlyFinanceReport {
   final int teacherPayoutAmount;
   final int teacherPayoutCount;
 
-  int get receivedAmount => payments.fold(0, (sum, item) => sum + item.amount);
-  int get receiptCount => payments.fold(0, (sum, item) => sum + item.count);
+  /// رسوم أقسام المدرسة المقبوضة (وصولات الأقسام، منفصلة عن وصولات الأفواج).
+  final int classFeeAmount;
+  final int classFeeCount;
+
+  /// ما دُفع لأساتذة الأقسام من أجورهم.
+  final int classTeacherPayAmount;
+  final int classTeacherPayCount;
+
+  /// وصولات أفواج الدعم وحدها.
+  int get groupReceivedAmount =>
+      payments.fold(0, (sum, item) => sum + item.amount);
+  int get receivedAmount => groupReceivedAmount + classFeeAmount;
+  int get receiptCount =>
+      payments.fold(0, (sum, item) => sum + item.count) + classFeeCount;
   int get expenseAmount => expenses.fold(0, (sum, item) => sum + item.amount);
   int get expenseCount => expenses.fold(0, (sum, item) => sum + item.count);
-  int get outgoingAmount => expenseAmount + teacherPayoutAmount;
+  int get outgoingAmount =>
+      expenseAmount + teacherPayoutAmount + classTeacherPayAmount;
   int get netAmount => receivedAmount - outgoingAmount;
 }
 
@@ -78,6 +95,8 @@ class MonthlyFinanceReports {
             db.expenseCategories,
             db.teacherPayouts,
             db.teacherPayments,
+            db.classFeePayments,
+            db.classTeacherPayments,
           },
         )
         .watch()
@@ -167,12 +186,39 @@ class MonthlyFinanceReports {
         )
         .getSingle();
 
+    final classRow = await db
+        .customSelect(
+          'SELECT '
+          '(SELECT COUNT(*) FROM class_fee_payments WHERE deleted_at IS NULL '
+          'AND paid_at >= ? AND paid_at < ?) AS fee_count, '
+          '(SELECT COALESCE(SUM(amount), 0) FROM class_fee_payments '
+          'WHERE deleted_at IS NULL AND paid_at >= ? AND paid_at < ?) '
+          'AS fee_amount, '
+          '(SELECT COUNT(*) FROM class_teacher_payments WHERE deleted_at IS NULL '
+          'AND paid_at >= ? AND paid_at < ?) AS pay_count, '
+          '(SELECT COALESCE(SUM(amount), 0) FROM class_teacher_payments '
+          'WHERE deleted_at IS NULL AND paid_at >= ? AND paid_at < ?) '
+          'AS pay_amount',
+          variables: [
+            for (var i = 0; i < 4; i++) ...[
+              Variable<int>(bounds.from),
+              Variable<int>(bounds.to),
+            ],
+          ],
+          readsFrom: {db.classFeePayments, db.classTeacherPayments},
+        )
+        .getSingle();
+
     return MonthlyFinanceReport(
       month: month,
       payments: payments,
       expenses: expenses,
       teacherPayoutAmount: payoutRow.read<int>('amount'),
       teacherPayoutCount: payoutRow.read<int>('count'),
+      classFeeAmount: classRow.read<int>('fee_amount'),
+      classFeeCount: classRow.read<int>('fee_count'),
+      classTeacherPayAmount: classRow.read<int>('pay_amount'),
+      classTeacherPayCount: classRow.read<int>('pay_count'),
     );
   }
 
