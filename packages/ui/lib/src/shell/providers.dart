@@ -581,6 +581,57 @@ final StreamProvider<List<GroupItem>> groupsProvider =
       (ref) => ref.watch(groupServiceProvider).watchAll(),
     );
 
+/// أقسام المدرسة الخاصة: الأقسام وبرامجها وتلاميذها.
+final Provider<ClassService> classServiceProvider = Provider<ClassService>((
+  ref,
+) {
+  final runtime = ref.watch(runtimeProvider);
+  return ClassService(
+    runtime.db,
+    runtime.writer,
+    ref.watch(scheduleServiceProvider),
+  );
+});
+
+/// حضور حصص الأقسام.
+final Provider<ClassAttendanceService> classAttendanceServiceProvider =
+    Provider<ClassAttendanceService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return ClassAttendanceService(runtime.db, runtime.writer);
+    });
+
+/// رسوم الأقسام ووصولاتها.
+final Provider<ClassFeeService> classFeeServiceProvider =
+    Provider<ClassFeeService>((ref) {
+      final runtime = ref.watch(runtimeProvider);
+      return ClassFeeService(
+        runtime.db,
+        runtime.writer,
+        device: DeviceInfoStore(runtime.db),
+      );
+    });
+
+/// الأقسام النشطة كلها.
+final StreamProvider<List<ClassItem>> classesProvider =
+    StreamProvider<List<ClassItem>>(
+      (ref) => ref.watch(classServiceProvider).watchAll(),
+    );
+
+/// مهلة دفع رسوم الأقسام بالأيام (من الإعدادات).
+final Provider<int> classFeeGraceDaysProvider = Provider<int>(
+  (ref) =>
+      ref.watch(schoolSettingsProvider).value?.classFeeGraceDays ??
+      SchoolSettings.defaultClassFeeGraceDays,
+);
+
+/// المتأخرون في رسوم الأقسام.
+final StreamProvider<List<LateClassFee>> lateClassFeesProvider =
+    StreamProvider<List<LateClassFee>>(
+      (ref) => ref
+          .watch(classFeeServiceProvider)
+          .watchLate(graceDays: ref.watch(classFeeGraceDaysProvider)),
+    );
+
 /// دورات الأفواج وحصصها.
 final Provider<CycleService> cycleServiceProvider = Provider<CycleService>((
   ref,

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
@@ -8,6 +9,7 @@ import 'screens/attendance_screens.dart';
 import 'screens/audit_log_screen.dart';
 import 'screens/bulk_people_screen.dart';
 import 'screens/catalog_screens.dart';
+import 'screens/classes_screens.dart';
 import 'screens/contacts_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/drive_screen.dart';
@@ -59,11 +61,24 @@ final List<AppTab> adminTabs = [
   AppTab(
     path: '/groups',
     destination: const ClayDestination(
-      label: 'الأفواج',
+      label: 'أفواج الدعم',
       icon: ClayIcons.groups,
     ),
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     builder: (_) => const GroupsScreen(),
+  ),
+  // مدرسة خاصة بلا أفواج دعم: الأقسام مكان الأفواج في الشريط. ومع النوعين معاً تُفتح من «المزيد».
+  AppTab(
+    path: '/classes',
+    destination: const ClayDestination(
+      label: 'الأقسام',
+      icon: Icons.class_outlined,
+    ),
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+    onlyWhenOff: SchoolFeature.supportGroups,
+    builder: (_) => const ClassesScreen(),
   ),
   AppTab(
     path: '/payments',
@@ -104,6 +119,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/activities',
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     builder: (context, state) => const ActivitiesScreen(),
   ),
   AppPage(
@@ -300,17 +316,43 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/waiting',
     requires: PermissionModule.waiting,
+    feature: SchoolFeature.supportGroups,
     builder: (context, state) => const WaitingListsScreen(),
   ),
   AppPage(
     path: '/waiting/:id',
     requires: PermissionModule.waiting,
+    feature: SchoolFeature.supportGroups,
     builder: (context, state) =>
         WaitingDetailsScreen(listId: state.pathParameters['id']!),
   ),
   AppPage(
+    path: '/classes/late',
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) => const LateClassFeesScreen(),
+  ),
+  // بعد `/classes/late` حتى لا يُقرأ «late» معرّفاً لقسم.
+  AppPage(
+    path: '/classes/:id',
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) =>
+        ClassDetailsScreen(classId: state.pathParameters['id']!),
+  ),
+  AppPage(
+    path: '/classes/:id/period/:periodId',
+    requires: PermissionModule.classes,
+    feature: SchoolFeature.privateClasses,
+    builder: (context, state) => ClassAttendanceScreen(
+      classId: state.pathParameters['id']!,
+      periodId: state.pathParameters['periodId']!,
+    ),
+  ),
+  AppPage(
     path: '/schedule',
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     builder: (context, state) => const ScheduleScreen(),
   ),
   AppPage(
@@ -327,6 +369,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/groups/new',
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     action: PermissionAction.add,
     builder: (context, state) => GroupFormScreen(
       initialSubjectId: state.uri.queryParameters['subject'],
@@ -355,6 +398,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/groups/:id/edit',
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     action: PermissionAction.edit,
     builder: (context, state) =>
         GroupFormScreen(groupId: state.pathParameters['id']),
@@ -362,12 +406,14 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/groups/review',
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     action: PermissionAction.add,
     builder: (context, state) => const ReviewSessionFormScreen(),
   ),
   AppPage(
     path: '/groups/:id/start',
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     action: PermissionAction.edit,
     builder: (context, state) =>
         WaitingGroupStartScreen(groupId: state.pathParameters['id']!),
@@ -376,6 +422,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/groups/:id',
     requires: PermissionModule.groups,
+    feature: SchoolFeature.supportGroups,
     builder: (context, state) => GroupDetailsScreen(
       groupId: state.pathParameters['id']!,
       initialPastDate: state.uri.queryParameters['pastFrom'],

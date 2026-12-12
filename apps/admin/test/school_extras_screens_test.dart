@@ -154,6 +154,9 @@ void main() {
       'لوحة ويندوز العريضة وهاتف المدير: البطاقتان ظاهرتان حتى بلا أساتذة ولا عمال',
       (tester) async {
         await boot(tester);
+        // سؤال نوع المدرسة يظهر أول مرة فوق البطاقات: نجيبه ليختفي.
+        await tester.tap(find.byKey(const Key('kind-support')));
+        await tester.pumpAndSettle();
         for (final size in const [
           Size(1400, 900),
           Size(900, 700),

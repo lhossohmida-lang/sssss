@@ -115,8 +115,8 @@ Future<AppRuntime> openGroups(
     });
   });
   // من لا يملك صلاحية المجموعات لا يرى تبويبها.
-  if (find.text('الأفواج').evaluate().isNotEmpty) {
-    await tester.tap(find.text('الأفواج').last);
+  if (find.text('أفواج الدعم').evaluate().isNotEmpty) {
+    await tester.tap(find.text('أفواج الدعم').last);
     await tester.pumpAndSettle();
   }
   return runtime;
@@ -1017,7 +1017,7 @@ void main() {
       expect(find.text('فوج 2'), findsOneWidget);
       expect(find.text('فوج 3'), findsNothing);
       // مسار التنقل: الأفواج › رياضيات › 3 ثانوي.
-      expect(find.widgetWithText(TextButton, 'الأفواج'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'أفواج الدعم'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'رياضيات'), findsOneWidget);
       expect(find.widgetWithText(TextButton, '3 ثانوي'), findsOneWidget);
 
@@ -1049,7 +1049,7 @@ void main() {
 
       await tester.tap(find.text('فيزياء'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'الأفواج'));
+      await tester.tap(find.widgetWithText(TextButton, 'أفواج الدعم'));
       await tester.pumpAndSettle();
       expect(find.text('رياضيات'), findsOneWidget);
     });

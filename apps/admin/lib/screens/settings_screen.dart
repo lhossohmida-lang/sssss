@@ -37,6 +37,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _threshold = TextEditingController();
   final _workerHalf = TextEditingController();
   final _workerFull = TextEditingController();
+  final _classGrace = TextEditingController();
+  bool _supportGroups = true;
+  bool _privateClasses = false;
 
   SchoolSettings? _loaded;
   File? _logo;
@@ -63,6 +66,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _threshold.text = '${settings.duesSessionThreshold}';
         _workerHalf.text = '${settings.workerHalfDayMinutes}';
         _workerFull.text = '${settings.workerFullDayMinutes}';
+        _classGrace.text = '${settings.classFeeGraceDays}';
+        _supportGroups = settings.supportGroupsEnabled;
+        _privateClasses = settings.privateClassesEnabled;
         _period = settings.registrationFeePeriod;
         _semesters = settings.semesters;
       });
@@ -102,6 +108,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _threshold,
       _workerHalf,
       _workerFull,
+      _classGrace,
     ]) {
       c.dispose();
     }
@@ -136,6 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final threshold = number(_threshold, SettingKeys.duesSessionThreshold);
     final workerHalf = number(_workerHalf, SettingKeys.workerHalfDayMinutes);
     final workerFull = number(_workerFull, SettingKeys.workerFullDayMinutes);
+    final classGrace = number(_classGrace, SettingKeys.classFeeGraceDays);
     if (errors.isNotEmpty) {
       setState(() => _errors = errors);
       return null;
@@ -152,6 +160,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       duesSessionThreshold: threshold!,
       workerHalfDayMinutes: workerHalf!,
       workerFullDayMinutes: workerFull!,
+      supportGroupsEnabled: _supportGroups,
+      privateClassesEnabled: _privateClasses,
+      // من حفظ الإعدادات اختار أنواع الدراسة، فلا يُسأل عنها مرة أخرى.
+      featuresChosen: true,
+      classFeeGraceDays: classGrace!,
     );
   }
 
@@ -172,6 +185,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// يغيّر نوع دراسة بعد تأكيد إيقافه (البيانات تبقى، والشاشات تختفي).
+  Future<void> _setFeature({bool? support, bool? classes}) async {
+    final turningOff = support == false || classes == false;
+    if (turningOff) {
+      final name = support == false ? 'أفواج الدعم' : 'أقسام المدرسة الخاصة';
+      final ok = await showClayConfirm(
+        context,
+        title: 'إيقاف $name',
+        message:
+            'ستختفي شاشات $name بعد الحفظ، وتبقى بياناتها كلها محفوظة. '
+            'يمكنك تفعيلها مرة أخرى متى شئت.',
+        confirmLabel: 'إيقاف',
+      );
+      if (!ok || !mounted) return;
+    }
+    setState(() {
+      if (support != null) _supportGroups = support;
+      if (classes != null) _privateClasses = classes;
+    });
   }
 
   Future<void> _editSemester(int? index) async {
@@ -523,6 +557,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         error: _errors[SettingKeys.workerFullDayMinutes],
                       ),
                     ]),
+                    section('أنواع الدراسة في المدرسة', [
+                      Text(
+                        'فعّل ما تقدّمه المدرسة. إيقاف نوع يخفي شاشاته فقط، '
+                        'وتبقى كل بياناته محفوظة وتعود عند تفعيله.',
+                        style: text.bodySmall!.copyWith(color: p.textMuted),
+                      ),
+                      gap(),
+                      _FeatureSwitch(
+                        key: const Key('feature-support-groups'),
+                        title: 'أفواج الدعم',
+                        subtitle: 'دروس دعم بأفواج ودورات وحضور بالحصة',
+                        value: _supportGroups,
+                        onChanged: canEdit
+                            ? (value) => _setFeature(support: value)
+                            : null,
+                      ),
+                      _FeatureSwitch(
+                        key: const Key('feature-private-classes'),
+                        title: 'أقسام المدرسة الخاصة',
+                        subtitle: 'سنوات دراسية وأقسام ببرنامج أسبوعي من الأحد إلى الخميس',
+                        value: _privateClasses,
+                        onChanged: canEdit
+                            ? (value) => _setFeature(classes: value)
+                            : null,
+                      ),
+                      if (_errors[SettingKeys.featureSupportGroups] != null)
+                        Text(
+                          _errors[SettingKeys.featureSupportGroups]!,
+                          style: text.bodySmall!.copyWith(
+                            color: p.status.danger,
+                          ),
+                        ),
+                      if (_privateClasses) ...[
+                        gap(),
+                        ClayTextField(
+                          controller: _classGrace,
+                          label: 'مهلة دفع رسوم الأقسام (يوم)',
+                          enabled: canEdit,
+                          keyboardType: TextInputType.number,
+                          textDirection: TextDirection.ltr,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          helper: 'بعد هذه المدة من بداية فترة الرسوم يظهر التلميذ في قائمة المتأخرين',
+                          error: _errors[SettingKeys.classFeeGraceDays],
+                        ),
+                      ],
+                    ]),
                     section('أرشيف سجل الحضور (PDF)', [
                       _AttendanceArchiveField(canEdit: canEdit),
                     ]),
@@ -558,6 +640,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// مفتاح تفعيل نوع دراسة بعنوانه ووصفه.
+class _FeatureSwitch extends StatelessWidget {
+  const _FeatureSwitch({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: text.titleSmall),
+                Text(
+                  subtitle,
+                  style: text.bodySmall!.copyWith(color: p.textMuted),
+                ),
+              ],
+            ),
+          ),
+          ClayToggle(value: value, onChanged: onChanged, semanticLabel: title),
+        ],
+      ),
     );
   }
 }
