@@ -65,6 +65,7 @@ void main() {
           TutorialCatalog.forTab(AppIdentity.admin, path);
       expect(lesson('/students')?.id, 'students');
       expect(lesson('/groups')?.id, 'groups');
+      expect(lesson('/classes')?.id, 'classes');
       expect(lesson('/payments')?.id, 'payments');
       expect(lesson('/dashboard')?.id, TutorialCatalog.welcomeId);
       expect(lesson('/more'), isNull, reason: 'يُفتح له الدليل كله');
@@ -75,6 +76,7 @@ void main() {
           TutorialCatalog.forTab(AppIdentity.teacher, path);
       expect(lesson('/home')?.id, 'attendance');
       expect(lesson('/groups')?.id, 'groups');
+      expect(lesson('/classes')?.id, 'classes');
       expect(lesson('/requests')?.id, 'requests');
       expect(lesson('/payout')?.id, 'earnings');
       expect(lesson('/account')?.id, TutorialCatalog.welcomeId);
