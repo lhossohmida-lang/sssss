@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 
@@ -50,7 +53,7 @@ void main() {
   setUp(() async {
     env = TestEnv();
     schedule = ScheduleService(env.db);
-    classes = ClassService(env.db, env.writer, schedule);
+    classes = ClassService(env.db, env.writer, schedule, clock: () => today);
     attendance = ClassAttendanceService(env.db, env.writer);
     today = DateTime(2026, 12, 20);
     fees = ClassFeeService(env.db, env.writer, clock: () => today);
@@ -369,6 +372,250 @@ void main() {
       await fees.deletePayment(payment.id);
       expect(await fees.pay(fee, 1000), endsWith('-C000002'));
     });
+  });
+
+  group('حقوق التسجيل والتخفيض والتوليد', () {
+    Future<List<RegistrationFeeRow>> registration() =>
+        (env.db.select(env.db.registrationFees)
+              ..where((f) => f.deletedAt.isNull())
+              ..orderBy([(f) => OrderingTerm.asc(f.studentId)]))
+            .get();
+
+    test(
+      'الانتساب يُنشئ حقوق التسجيل مرة واحدة بمبلغ المدرسة أو القسم',
+      () async {
+        await SettingsService(
+          env.db,
+          env.writer,
+        ).save(const SchoolSettings(registrationFee: 1500));
+        final a = await classes.create(levelId: 'l1', name: 'أ');
+        final b = await classes.create(
+          levelId: 'l1',
+          name: 'ب',
+          registrationFee: 2000,
+        );
+        await classes.addStudent(a, 's1');
+        await classes.addStudent(b, 's2');
+        // إخراج وإعادة في الفترة نفسها: لا سطر ثانٍ.
+        await classes.removeStudent(a, 's1');
+        await classes.addStudent(a, 's1');
+        final rows = await registration();
+        expect(
+          [for (final r in rows) (r.studentId, r.amount)],
+          [('s1', 1500), ('s2', 2000)],
+        );
+        expect(rows.first.periodKey, '2026-2027');
+      },
+    );
+
+    test('حقوق صفر لا تُنشئ سطراً، والتراجع يزيل الانتساب وحقوقه', () async {
+      await SettingsService(
+        env.db,
+        env.writer,
+      ).save(const SchoolSettings(registrationFee: 1500));
+      final free = await classes.create(
+        levelId: 'l1',
+        name: 'أ',
+        registrationFee: 0,
+      );
+      await classes.addStudent(free, 's1');
+      expect(await registration(), isEmpty);
+      final paid = await classes.create(levelId: 'l1', name: 'ب');
+      await classes.addStudent(paid, 's2');
+      expect(await registration(), hasLength(1));
+      await UndoService(env.db, env.writer).undoLatest();
+      expect(await registration(), isEmpty);
+      expect(await classes.classOf('s2'), isNull);
+    });
+
+    test('تعديل القسم يحفظ الجدول وحقوق التسجيل', () async {
+      final id = await classes.create(
+        levelId: 'l1',
+        name: 'أ',
+        feeSchedule: ClassFeeSchedule.trimester,
+        registrationFee: 1000,
+      );
+      await classes.update(id, name: 'أ', monthlyFee: 4000);
+      final row = await (env.db.select(
+        env.db.schoolClasses,
+      )..where((c) => c.id.equals(id))).getSingle();
+      expect(row.feeSchedule, 'trimester');
+      expect(row.registrationFee, isNull);
+      expect(
+        () => classes.create(levelId: 'l1', name: 'ج', registrationFee: -1),
+        throwsA(fails('registrationFee', 'سالبة')),
+      );
+    });
+
+    test('التخفيض يحدد المطلوب، والإعفاء يجعلها خالصة', () async {
+      final id = await classes.create(levelId: 'l1', name: 'أ');
+      await classes.addStudent(id, 's1');
+      await classes.addStudent(id, 's2');
+      await fees.addFeePeriod(
+        classId: id,
+        studentId: 's1',
+        fromDate: '2026-12-01',
+        toDate: '2026-12-31',
+        amount: 5000,
+        discount: const ClassFeeDiscount(DiscountType.percent, 20),
+      );
+      await fees.addFeePeriod(
+        classId: id,
+        studentId: 's2',
+        fromDate: '2026-12-01',
+        toDate: '2026-12-31',
+        amount: 5000,
+        discount: const ClassFeeDiscount(DiscountType.exempt),
+      );
+      final s1 = (await fees.watchAccount(id, 's1').first).single;
+      expect(s1.due, 4000);
+      expect(s1.fee.discountType, 'percent');
+      final status = await fees.watchStatuses(id, graceDays: 7).first;
+      expect(status['s2']!.state, ClassFeeState.paid);
+      expect(
+        () => fees.addFeePeriod(
+          classId: id,
+          studentId: 's1',
+          fromDate: '2027-01-01',
+          toDate: '2027-01-31',
+          amount: 5000,
+          discount: const ClassFeeDiscount(DiscountType.percent, 120),
+        ),
+        throwsA(fails('discount', 'بين 1 و100')),
+      );
+    });
+
+    test('تقسيم السنة: شهري وفصلي وسنوي بأقساط', () {
+      final monthly = ClassFeeService.planSlots(
+        schedule: ClassFeeSchedule.monthly,
+        fromDate: '2026-09-15',
+        toDate: '2027-06-30',
+        amount: 5000,
+      );
+      expect(monthly, hasLength(10));
+      expect(monthly.first.fromDate, '2026-09-15');
+      expect(monthly.first.toDate, '2026-09-30');
+      expect(monthly[1].fromDate, '2026-10-01');
+      expect(monthly.last.toDate, '2027-06-30');
+      final trimester = ClassFeeService.planSlots(
+        schedule: ClassFeeSchedule.trimester,
+        fromDate: '2026-09-01',
+        toDate: '2027-06-30',
+        amount: 14000,
+      );
+      expect(
+        [for (final s in trimester) '${s.fromDate}..${s.toDate}'],
+        [
+          '2026-09-01..2026-11-30',
+          '2026-12-01..2027-02-28',
+          '2027-03-01..2027-05-31',
+          '2027-06-01..2027-06-30',
+        ],
+      );
+      final yearly = ClassFeeService.planSlots(
+        schedule: ClassFeeSchedule.yearly,
+        fromDate: '2026-09-01',
+        toDate: '2027-06-30',
+        amount: 40000,
+        installments: 3,
+      );
+      expect([for (final s in yearly) s.amount], [13333, 13333, 13334]);
+      expect(yearly.fold<int>(0, (sum, s) => sum + s.amount), 40000);
+      expect(yearly.last.toDate, '2027-06-30');
+    });
+
+    test('التوليد يتخطى الموجود ويُنشئ الباقي بتراجع واحد', () async {
+      final id = await classes.create(levelId: 'l1', name: 'أ');
+      await classes.addStudent(id, 's1');
+      await classes.addStudent(id, 's2');
+      await fees.addFeePeriod(
+        classId: id,
+        studentId: 's1',
+        fromDate: '2026-09-01',
+        toDate: '2026-09-30',
+        amount: 5000,
+      );
+      final slots = ClassFeeService.planSlots(
+        schedule: ClassFeeSchedule.monthly,
+        fromDate: '2026-09-01',
+        toDate: '2026-11-30',
+        amount: 5000,
+      );
+      final plan = await fees.previewGeneration(
+        classId: id,
+        studentIds: ['s1', 's2'],
+        slots: slots,
+        discounts: {'s2': const ClassFeeDiscount(DiscountType.fixed, 1000)},
+      );
+      expect(plan, hasLength(6));
+      expect(plan.where((r) => r.skipped), hasLength(1));
+      expect(plan.firstWhere((r) => r.studentId == 's2').due, 4000);
+      expect(await fees.generate(id, plan), 5);
+      // التوليد مرة ثانية لا يكرر شيئاً.
+      expect(await fees.generate(id, plan), 0);
+      expect(await fees.watchAccount(id, 's1').first, hasLength(3));
+      await UndoService(env.db, env.writer).undoLatest();
+      expect(await fees.watchAccount(id, 's2').first, isEmpty);
+      expect(await fees.watchAccount(id, 's1').first, hasLength(1));
+    });
+
+    test(
+      'كشف الحساب: الفترات بالأقدم والدفعات بترتيب الدفع، وPDF يُبنى',
+      () async {
+        final id = await classes.create(levelId: 'l1', name: 'أ');
+        await classes.addStudent(id, 's1');
+        final first = await fees.addFeePeriod(
+          classId: id,
+          studentId: 's1',
+          fromDate: '2026-09-01',
+          toDate: '2026-09-30',
+          amount: 5000,
+        );
+        await fees.addFeePeriod(
+          classId: id,
+          studentId: 's1',
+          fromDate: '2026-10-01',
+          toDate: '2026-10-31',
+          amount: 5000,
+        );
+        await fees.pay(first, 2000);
+        await fees.pay(first, 3000);
+        final statement = await fees.statement(id, 's1');
+        expect(
+          [for (final f in statement.fees) f.fee.fromDate],
+          ['2026-09-01', '2026-10-01'],
+        );
+        expect([for (final p in statement.payments) p.amount], [2000, 3000]);
+        final bytes = await ClassFeeStatementPdf.build(
+          schoolName: 'مدرسة',
+          studentName: 'تلميذ',
+          className: '1 متوسط - أ',
+          dateText: '2026-12-20',
+          periods: [
+            for (final f in statement.fees)
+              (
+                fromDate: f.fee.fromDate,
+                toDate: f.fee.toDate,
+                amount: f.fee.amount,
+                discount: '',
+                due: f.due,
+                paid: f.paid,
+              ),
+          ],
+          payments: [
+            for (final p in statement.payments)
+              (
+                receiptNumber: p.receiptNumber,
+                dateText: '2026-12-20',
+                period: '2026-09-01',
+                amount: p.amount,
+              ),
+          ],
+          fontData: File('../ui/assets/fonts/Cairo.ttf').readAsBytesSync(),
+        );
+        expect(bytes.length, greaterThan(1000));
+      },
+    );
   });
 
   test('الجداول تُكتب عبر الكاتب فتُزامَن', () async {

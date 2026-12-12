@@ -74,6 +74,187 @@ Future<bool> _run(
   }
 }
 
+/// التخفيض المسجل على فترة رسوم (القيمة المجهولة تُقرأ «دون تخفيض»).
+ClassFeeDiscount _discountOf(ClassFeePeriodRow fee) {
+  for (final type in DiscountType.values) {
+    if (type.code == fee.discountType) {
+      return ClassFeeDiscount(type, fee.discountValue);
+    }
+  }
+  return ClassFeeDiscount.none;
+}
+
+Future<Uint8List> _cairo() async {
+  final font = await rootBundle.load(
+    'packages/school_ui/assets/fonts/Cairo.ttf',
+  );
+  return font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes);
+}
+
+/// وصل دفعة من رسوم القسم: يُعرض للمعاينة ومنها يُطبع (§4.12).
+/// [payments] دفعات الفترة كلها، ليُحسب الباقي بعد هذه الدفعة.
+Future<void> _printClassReceipt(
+  BuildContext context,
+  WidgetRef ref, {
+  required ClassItem item,
+  required String studentName,
+  required ClassFeePeriodRow fee,
+  required ClassFeePaymentRow payment,
+  required List<ClassFeePaymentRow> payments,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final settings = await container.read(settingsServiceProvider).load();
+  final logoFile = await container.read(logoServiceProvider).resolve();
+  final receivedBy = await container
+      .read(payoutServiceProvider)
+      .userName(payment.paidBy);
+  final paidUntilNow = payments
+      .where((p) => p.paidAt <= payment.paidAt)
+      .fold<int>(0, (sum, p) => sum + p.amount);
+  final remaining = fee.dueAmount - paidUntilNow;
+  final discount = _discountOf(fee).label;
+  final data = ReceiptData(
+    schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
+    schoolAddress: settings.schoolAddress,
+    schoolPhone: settings.schoolPhone,
+    receiptNumber: payment.receiptNumber,
+    dateText: paymentDateText(payment.paidAt),
+    studentName: studentName,
+    description:
+        'رسوم القسم ${item.fullName} من ${fee.fromDate} إلى ${fee.toDate}'
+        '${discount.isEmpty ? '' : ' ($discount)'}',
+    amount: payment.amount,
+    remaining: remaining < 0 ? 0 : remaining,
+    receivedByName: receivedBy,
+    note: payment.note,
+    logo: logoFile == null ? null : await logoFile.readAsBytes(),
+  );
+  final bytes = await ReceiptPdf.build(data, fontData: await _cairo());
+  if (!context.mounted) return;
+  await container
+      .read(pdfPresenterProvider)
+      .show(
+        context,
+        bytes: bytes,
+        fileName: 'class-receipt-${payment.receiptNumber}.pdf',
+        title: 'وصل ${payment.receiptNumber}',
+      );
+}
+
+/// كشف حساب التلميذ في رسوم قسمه: كل الفترات والدفعات وما بقي (§4.12).
+Future<void> _printStatement(
+  BuildContext context,
+  WidgetRef ref, {
+  required ClassItem item,
+  required String studentId,
+  required String studentName,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final settings = await container.read(settingsServiceProvider).load();
+  final service = container.read(classFeeServiceProvider);
+  final statement = await service.statement(item.id, studentId);
+  final periodOf = {
+    for (final f in statement.fees)
+      f.fee.id: '${f.fee.fromDate} ← ${f.fee.toDate}',
+  };
+  final bytes = await ClassFeeStatementPdf.build(
+    schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
+    studentName: studentName,
+    className: item.fullName,
+    dateText: service.today,
+    periods: [
+      for (final f in statement.fees)
+        (
+          fromDate: f.fee.fromDate,
+          toDate: f.fee.toDate,
+          amount: f.fee.amount,
+          discount: _discountOf(f.fee).label,
+          due: f.due,
+          paid: f.paid,
+        ),
+    ],
+    payments: [
+      for (final p in statement.payments)
+        (
+          receiptNumber: p.receiptNumber,
+          dateText: paymentDateText(p.paidAt),
+          period: periodOf[p.feeId] ?? '',
+          amount: p.amount,
+        ),
+    ],
+    fontData: await _cairo(),
+  );
+  if (!context.mounted) return;
+  await container
+      .read(pdfPresenterProvider)
+      .show(
+        context,
+        bytes: bytes,
+        fileName: 'class-statement-$studentId.pdf',
+        title: 'كشف حساب $studentName',
+      );
+}
+
+/// حقلا التخفيض: النوع، والنسبة أو المبلغ إن احتاجهما.
+class _DiscountFields extends StatelessWidget {
+  const _DiscountFields({
+    required this.type,
+    required this.value,
+    required this.onType,
+    this.error,
+  });
+
+  final DiscountType type;
+  final TextEditingController value;
+  final ValueChanged<DiscountType> onType;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final needsValue =
+        type == DiscountType.percent || type == DiscountType.fixed;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClayDropdown<DiscountType>(
+          key: const Key('class-fee-discount'),
+          label: 'التخفيض (إخوة، يتيم، إعفاء)',
+          value: type,
+          searchable: false,
+          error: needsValue ? null : error,
+          options: [
+            for (final t in DiscountType.values)
+              ClayOption(value: t, label: t.label),
+          ],
+          onChanged: (t) => onType(t ?? DiscountType.none),
+        ),
+        if (needsValue) ...[
+          const SizedBox(height: ClaySpacing.md),
+          ClayTextField(
+            key: const Key('class-fee-discount-value'),
+            controller: value,
+            label: type == DiscountType.percent
+                ? 'النسبة (%)'
+                : 'مبلغ التخفيض (${Money.currency})',
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            error: error,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// عنوان مبلغ الفترة بحسب جدول الرسوم.
+String _feeLabel(ClassFeeSchedule schedule) => switch (schedule) {
+  ClassFeeSchedule.monthly => 'رسوم الشهر',
+  ClassFeeSchedule.trimester => 'رسوم الأشهر الثلاثة',
+  ClassFeeSchedule.yearly => 'رسوم السنة',
+};
+
 ClayTone _feeTone(ClassFeeState state) => switch (state) {
   ClassFeeState.paid => ClayTone.success,
   ClassFeeState.partial => ClayTone.warning,
@@ -221,7 +402,13 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
       widget.initial?.row.levelId ??
       widget.levelId ??
       widget.levels.firstOrNull?.id;
+  late final _registration = TextEditingController(
+    text: widget.initial?.row.registrationFee?.toString() ?? '',
+  );
   late String? _roomId = widget.initial?.row.roomId;
+  late ClassFeeSchedule _schedule = ClassFeeSchedule.fromCode(
+    widget.initial?.row.feeSchedule ?? 'monthly',
+  );
   Map<String, String> _errors = const {};
   bool _saving = false;
 
@@ -229,6 +416,7 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
   void dispose() {
     _name.dispose();
     _fee.dispose();
+    _registration.dispose();
     super.dispose();
   }
 
@@ -237,6 +425,14 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
     final fee = _fee.text.trim().isEmpty ? 0 : Num.tryParse(_fee.text);
     if (fee == null) {
       setState(() => _errors = {'monthlyFee': 'أدخل رقماً صحيحاً'});
+      return;
+    }
+    final registrationText = _registration.text.trim();
+    final registration = registrationText.isEmpty
+        ? null
+        : Num.tryParse(registrationText);
+    if (registrationText.isNotEmpty && registration == null) {
+      setState(() => _errors = {'registrationFee': 'أدخل رقماً صحيحاً'});
       return;
     }
     if (_levelId == null) {
@@ -256,6 +452,8 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
               name: _name.text,
               roomId: _roomId,
               monthlyFee: fee,
+              registrationFee: registration,
+              feeSchedule: _schedule,
             )
           : await service
                 .update(
@@ -263,6 +461,8 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
                   name: _name.text,
                   roomId: _roomId,
                   monthlyFee: fee,
+                  registrationFee: registration,
+                  feeSchedule: _schedule,
                 )
                 .then((_) => initial.id);
       if (mounted) Navigator.of(context).pop(id);
@@ -315,14 +515,39 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
             onChanged: (value) => setState(() => _roomId = value),
           ),
           const SizedBox(height: ClaySpacing.md),
+          ClayDropdown<ClassFeeSchedule>(
+            key: const Key('class-fee-schedule'),
+            label: 'جدول الرسوم',
+            value: _schedule,
+            searchable: false,
+            options: [
+              for (final schedule in ClassFeeSchedule.values)
+                ClayOption(value: schedule, label: schedule.label),
+            ],
+            onChanged: (value) =>
+                setState(() => _schedule = value ?? ClassFeeSchedule.monthly),
+          ),
+          const SizedBox(height: ClaySpacing.md),
           ClayTextField(
+            key: const Key('class-fee'),
             controller: _fee,
-            label: 'رسوم الشهر (${Money.currency})',
+            label: '${_feeLabel(_schedule)} (${Money.currency})',
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            helper: 'المبلغ المقترح عند تسجيل رسوم تلميذ',
+            helper: 'المبلغ المقترح عند تسجيل رسوم تلميذ أو توليدها',
             error: _errors['monthlyFee'],
+          ),
+          const SizedBox(height: ClaySpacing.md),
+          ClayTextField(
+            key: const Key('class-registration-fee'),
+            controller: _registration,
+            label: 'حقوق التسجيل (${Money.currency})',
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            helper: 'فارغ: مبلغ إعدادات المدرسة. صفر: بلا حقوق تسجيل',
+            error: _errors['registrationFee'],
             onSubmitted: (_) => _submit(),
           ),
         ],
@@ -802,10 +1027,11 @@ class _StudentsTab extends ConsumerWidget {
     final canAdd = ref.can(PermissionModule.classes, PermissionAction.add);
     final absences = ref.watch(_absencesProvider(item.id)).value ?? const {};
     final fees = ref.watch(_feeStatusProvider(item.id)).value ?? const {};
-    return ClayListPage<ClassStudentItem>(
+    final students = ref.watch(_studentsProvider(item.id));
+    final list = ClayListPage<ClassStudentItem>(
       title: 'التلاميذ',
       embedded: true,
-      data: ref.watch(_studentsProvider(item.id)),
+      data: students,
       emptyTitle: 'لا تلاميذ في القسم بعد',
       emptyMessage: 'أضف تلاميذ القسم ليظهروا في الحضور والرسوم',
       searchHint: 'ابحث عن تلميذ',
@@ -834,6 +1060,410 @@ class _StudentsTab extends ConsumerWidget {
           ],
         );
       },
+    );
+    final roster = students.value ?? const <ClassStudentItem>[];
+    if (!canAdd || roster.isEmpty) return list;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ClaySpacing.lg,
+            ClaySpacing.md,
+            ClaySpacing.lg,
+            0,
+          ),
+          child: ClayButton(
+            key: const Key('class-generate-fees'),
+            label: 'توليد رسوم القسم',
+            icon: ClayIcons.payments,
+            kind: ClayButtonKind.secondary,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => _GenerateFeesDialog(item: item, students: roster),
+            ),
+          ),
+        ),
+        Expanded(child: list),
+      ],
+    );
+  }
+}
+
+/// مولّد رسوم القسم (§4.12): يقسم السنة إلى فترات بحسب جدول القسم لكل تلميذ
+/// محدد، مع تخفيض لكل تلميذ، ويعرض معاينة قبل الحفظ ويتخطى المسجل من قبل.
+class _GenerateFeesDialog extends ConsumerStatefulWidget {
+  const _GenerateFeesDialog({required this.item, required this.students});
+
+  final ClassItem item;
+  final List<ClassStudentItem> students;
+
+  @override
+  ConsumerState<_GenerateFeesDialog> createState() =>
+      _GenerateFeesDialogState();
+}
+
+class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
+  late ClassFeeSchedule _schedule = ClassFeeSchedule.fromCode(
+    widget.item.row.feeSchedule,
+  );
+  late final _amount = TextEditingController(
+    text: widget.item.row.monthlyFee > 0 ? '${widget.item.row.monthlyFee}' : '',
+  );
+  final _installments = TextEditingController(text: '3');
+  late String _from = _defaultFrom();
+  late String _to = _defaultTo(_from);
+  late final Set<String> _selected = {
+    for (final s in widget.students) s.studentId,
+  };
+  final Map<String, ClassFeeDiscount> _discounts = {};
+  List<ClassFeePlanRow>? _plan;
+  Map<String, String> _errors = const {};
+  bool _busy = false;
+
+  static String _defaultFrom() {
+    final now = DateTime.now();
+    return DateKey.of(DateTime(now.year, now.month));
+  }
+
+  /// آخر جوان من السنة الدراسية التي تبدأ فيها الفترة.
+  static String _defaultTo(String from) {
+    final start = DateKey.parse(from);
+    final year = start.month >= 7 ? start.year + 1 : start.year;
+    return DateKey.of(DateTime(year, 6, 30));
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _installments.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick({required bool from}) async {
+    final picked = await showClayDatePicker(
+      context,
+      title: from ? 'بداية السنة' : 'نهاية السنة',
+      initial: DateKey.parse(from ? _from : _to),
+    );
+    if (picked == null) return;
+    setState(() {
+      _plan = null;
+      if (from) {
+        _from = DateKey.of(picked);
+      } else {
+        _to = DateKey.of(picked);
+      }
+    });
+  }
+
+  Future<void> _editDiscount(ClassStudentItem student) async {
+    final current = _discounts[student.studentId] ?? ClassFeeDiscount.none;
+    final picked = await showDialog<ClassFeeDiscount>(
+      context: context,
+      builder: (_) => _DiscountDialog(name: student.name, initial: current),
+    );
+    if (picked == null) return;
+    setState(() {
+      _plan = null;
+      if (picked.type == DiscountType.none) {
+        _discounts.remove(student.studentId);
+      } else {
+        _discounts[student.studentId] = picked;
+      }
+    });
+  }
+
+  Future<void> _preview() async {
+    final amount = Num.tryParse(_amount.text);
+    if (amount == null) {
+      setState(() => _errors = {'amount': 'أدخل المبلغ'});
+      return;
+    }
+    if (_selected.isEmpty) {
+      setState(() => _errors = {'students': 'اختر تلميذاً واحداً على الأقل'});
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _errors = const {};
+    });
+    try {
+      final slots = ClassFeeService.planSlots(
+        schedule: _schedule,
+        fromDate: _from,
+        toDate: _to,
+        amount: amount,
+        installments: Num.tryParse(_installments.text) ?? 1,
+      );
+      final plan = await ref
+          .read(classFeeServiceProvider)
+          .previewGeneration(
+            classId: widget.item.id,
+            studentIds: [
+              for (final s in widget.students)
+                if (_selected.contains(s.studentId)) s.studentId,
+            ],
+            slots: slots,
+            discounts: _discounts,
+          );
+      if (mounted) setState(() => _plan = plan);
+    } on ValidationException catch (e) {
+      if (mounted) setState(() => _errors = e.errors);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final plan = _plan;
+    if (plan == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final created = await ref
+          .read(classFeeServiceProvider)
+          .generate(widget.item.id, plan);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('سُجّلت $created فترة رسوم')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _previewView(BuildContext context, List<ClassFeePlanRow> plan) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    final created = plan.where((r) => !r.skipped).toList();
+    final skipped = plan.length - created.length;
+    final total = created.fold<int>(0, (sum, r) => sum + r.due);
+    final slots = {for (final r in plan) r.slot};
+    return Column(
+      key: const Key('class-fee-preview'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'ستُسجَّل ${created.length} فترة بمجموع ${Money.format(total)}',
+          style: text.titleSmall,
+        ),
+        if (skipped > 0)
+          Text(
+            'تُتخطى $skipped فترة مسجلة من قبل',
+            style: text.bodySmall!.copyWith(color: p.textMuted),
+          ),
+        const SizedBox(height: ClaySpacing.sm),
+        for (final slot in slots)
+          Text(
+            '${slot.fromDate} ← ${slot.toDate}: ${Money.format(slot.amount)}',
+            style: text.bodySmall,
+          ),
+        if (_discounts.isNotEmpty) ...[
+          const SizedBox(height: ClaySpacing.sm),
+          for (final s in widget.students)
+            if (_selected.contains(s.studentId) &&
+                _discounts[s.studentId] != null)
+              Text(
+                '${s.name}: ${_discounts[s.studentId]!.label}',
+                style: text.bodySmall,
+              ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    final plan = _plan;
+    final dateError = _errors['fromDate'] ?? _errors['toDate'];
+    return ClayDialog(
+      title: 'توليد رسوم ${widget.item.fullName}',
+      content: plan != null
+          ? _previewView(context, plan)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClayDropdown<ClassFeeSchedule>(
+                  label: 'جدول الرسوم',
+                  value: _schedule,
+                  searchable: false,
+                  options: [
+                    for (final schedule in ClassFeeSchedule.values)
+                      ClayOption(value: schedule, label: schedule.label),
+                  ],
+                  onChanged: (value) => setState(
+                    () => _schedule = value ?? ClassFeeSchedule.monthly,
+                  ),
+                ),
+                const SizedBox(height: ClaySpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClayButton(
+                        label: 'من $_from',
+                        kind: ClayButtonKind.secondary,
+                        onPressed: () => _pick(from: true),
+                      ),
+                    ),
+                    const SizedBox(width: ClaySpacing.sm),
+                    Expanded(
+                      child: ClayButton(
+                        label: 'إلى $_to',
+                        kind: ClayButtonKind.secondary,
+                        onPressed: () => _pick(from: false),
+                      ),
+                    ),
+                  ],
+                ),
+                if (dateError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: ClaySpacing.sm),
+                    child: Text(
+                      dateError,
+                      style: text.bodySmall!.copyWith(color: p.status.danger),
+                    ),
+                  ),
+                const SizedBox(height: ClaySpacing.md),
+                ClayTextField(
+                  key: const Key('class-generate-amount'),
+                  controller: _amount,
+                  label: '${_feeLabel(_schedule)} (${Money.currency})',
+                  keyboardType: TextInputType.number,
+                  textDirection: TextDirection.ltr,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  error: _errors['amount'],
+                ),
+                if (_schedule == ClassFeeSchedule.yearly) ...[
+                  const SizedBox(height: ClaySpacing.md),
+                  ClayTextField(
+                    controller: _installments,
+                    label: 'عدد الأقساط',
+                    keyboardType: TextInputType.number,
+                    textDirection: TextDirection.ltr,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  ),
+                ],
+                const SizedBox(height: ClaySpacing.md),
+                Text('التلاميذ', style: text.titleSmall),
+                if (_errors['students'] != null)
+                  Text(
+                    _errors['students']!,
+                    style: text.bodySmall!.copyWith(color: p.status.danger),
+                  ),
+                for (final student in widget.students)
+                  Row(
+                    children: [
+                      ClayCheckbox(
+                        value: _selected.contains(student.studentId),
+                        semanticLabel: student.name,
+                        onChanged: (on) => setState(() {
+                          _plan = null;
+                          on
+                              ? _selected.add(student.studentId)
+                              : _selected.remove(student.studentId);
+                        }),
+                      ),
+                      const SizedBox(width: ClaySpacing.sm),
+                      Expanded(child: Text(student.name)),
+                      TextButton(
+                        onPressed: () => _editDiscount(student),
+                        child: Text(
+                          _discounts[student.studentId]?.label ?? 'تخفيض',
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+      actions: [
+        if (plan == null)
+          ClayButton(
+            key: const Key('class-generate-preview'),
+            label: 'معاينة',
+            loading: _busy,
+            onPressed: _preview,
+          )
+        else ...[
+          ClayButton(
+            key: const Key('class-generate-save'),
+            label: 'حفظ',
+            loading: _busy,
+            onPressed: plan.any((r) => !r.skipped) ? _save : null,
+          ),
+          ClayButton(
+            label: 'رجوع',
+            kind: ClayButtonKind.secondary,
+            onPressed: () => setState(() => _plan = null),
+          ),
+        ],
+        ClayButton(
+          label: 'إلغاء',
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// تخفيض تلميذ واحد عند التوليد.
+class _DiscountDialog extends StatefulWidget {
+  const _DiscountDialog({required this.name, required this.initial});
+
+  final String name;
+  final ClassFeeDiscount initial;
+
+  @override
+  State<_DiscountDialog> createState() => _DiscountDialogState();
+}
+
+class _DiscountDialogState extends State<_DiscountDialog> {
+  late DiscountType _type = widget.initial.type;
+  late final _value = TextEditingController(
+    text: widget.initial.value > 0 ? '${widget.initial.value}' : '',
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _value.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final discount = ClassFeeDiscount(_type, Num.tryParse(_value.text) ?? 0);
+    try {
+      discount.check();
+      Navigator.of(context).pop(discount);
+    } on ValidationException catch (e) {
+      setState(() => _error = e.errors['discount']);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClayDialog(
+      title: 'تخفيض ${widget.name}',
+      content: _DiscountFields(
+        type: _type,
+        value: _value,
+        error: _error,
+        onType: (type) => setState(() => _type = type),
+      ),
+      actions: [
+        ClayButton(label: 'حفظ', onPressed: _submit),
+        ClayButton(
+          label: 'إلغاء',
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }
@@ -917,44 +1547,76 @@ class _StudentAccount extends ConsumerWidget {
     WidgetRef ref,
     ClassFeeItem fee,
   ) async {
-    final controller = TextEditingController(text: '${fee.remaining}');
     final amount = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => ClayDialog(
-        title: 'دفع الرسوم',
-        content: ClayTextField(
-          key: const Key('class-fee-amount'),
-          controller: controller,
-          label: 'المبلغ (${Money.currency})',
-          helper: 'الباقي ${Money.format(fee.remaining)}',
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          textDirection: TextDirection.ltr,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        ),
-        actions: [
-          ClayButton(
-            label: 'تسجيل الدفع',
-            onPressed: () =>
-                Navigator.of(dialogContext)
-                    .pop(Num.tryParse(controller.text) ?? 0),
-          ),
-          ClayButton(
-            label: 'إلغاء',
-            kind: ClayButtonKind.secondary,
-            onPressed: () => Navigator.of(dialogContext).pop(),
-          ),
+      builder: (_) => _PayDialog(remaining: fee.remaining),
+    );
+    if (amount == null || !context.mounted) return;
+    final service = ref.read(classFeeServiceProvider);
+    String? receipt;
+    final done = await _run(context, () async {
+      receipt = await service.pay(fee.fee.id, amount);
+      return receipt;
+    });
+    if (!done || !context.mounted) return;
+    _say(context, 'سُجّل الدفع بالوصل $receipt');
+    final payments = await service.watchPayments(fee.fee.id).first;
+    final payment = payments.where((p) => p.receiptNumber == receipt);
+    if (payment.isEmpty || !context.mounted) return;
+    await _printClassReceipt(
+      context,
+      ref,
+      item: item,
+      studentName: student.name,
+      fee: fee.fee,
+      payment: payment.first,
+      payments: payments,
+    );
+  }
+
+  Future<void> _showPayments(
+    BuildContext context,
+    WidgetRef ref,
+    ClassFeeItem fee,
+  ) async {
+    final payments = await ref
+        .read(classFeeServiceProvider)
+        .watchPayments(fee.fee.id)
+        .first;
+    if (!context.mounted) return;
+    await showClayBottomSheet<void>(
+      context,
+      title: 'وصولات ${fee.fee.fromDate} ← ${fee.fee.toDate}',
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (payments.isEmpty) const Text('لا دفعات بعد'),
+          for (final payment in payments)
+            ClayListTile(
+              title: payment.receiptNumber,
+              subtitle:
+                  '${Money.format(payment.amount)} · '
+                  '${paymentDateText(payment.paidAt)}',
+              trailing: [
+                IconButton(
+                  tooltip: 'طباعة الوصل',
+                  icon: const Icon(ClayIcons.print),
+                  onPressed: () => _printClassReceipt(
+                    sheetContext,
+                    ref,
+                    item: item,
+                    studentName: student.name,
+                    fee: fee.fee,
+                    payment: payment,
+                    payments: payments,
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
-    controller.dispose();
-    if (amount == null || !context.mounted) return;
-    String? receipt;
-    final done = await _run(context, () async {
-      receipt = await ref.read(classFeeServiceProvider).pay(fee.fee.id, amount);
-      return receipt;
-    });
-    if (done && context.mounted) _say(context, 'سُجّل الدفع بالوصل $receipt');
   }
 
   Future<void> _removeFromClass(BuildContext context, WidgetRef ref) async {
@@ -996,8 +1658,13 @@ class _StudentAccount extends ConsumerWidget {
         for (final fee in fees)
           ClayListTile(
             title: '${fee.fee.fromDate} ← ${fee.fee.toDate}',
-            subtitle:
-                '${Money.format(fee.due)} · دُفع ${Money.format(fee.paid)}',
+            subtitle: [
+              Money.format(fee.due),
+              if (_discountOf(fee.fee).label.isNotEmpty)
+                _discountOf(fee.fee).label,
+              'دُفع ${Money.format(fee.paid)}',
+            ].join(' · '),
+            onTap: fee.paid > 0 ? () => _showPayments(context, ref, fee) : null,
             trailing: [
               ClayBadge(
                 label: fee.state(today, grace).label,
@@ -1012,6 +1679,22 @@ class _StudentAccount extends ConsumerWidget {
             ],
           ),
         const SizedBox(height: ClaySpacing.md),
+        if (fees.isNotEmpty) ...[
+          ClayButton(
+            key: const Key('class-fee-statement'),
+            label: 'طباعة كشف الحساب',
+            icon: ClayIcons.print,
+            kind: ClayButtonKind.secondary,
+            onPressed: () => _printStatement(
+              context,
+              ref,
+              item: item,
+              studentId: student.studentId,
+              studentName: student.name,
+            ),
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+        ],
         if (canAdd)
           ClayButton(
             label: 'تسجيل رسوم',
@@ -1027,6 +1710,55 @@ class _StudentAccount extends ConsumerWidget {
             onPressed: () => _removeFromClass(context, ref),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// مبلغ دفعة من رسوم القسم (الباقي افتراضياً).
+class _PayDialog extends StatefulWidget {
+  const _PayDialog({required this.remaining});
+
+  final int remaining;
+
+  @override
+  State<_PayDialog> createState() => _PayDialogState();
+}
+
+class _PayDialogState extends State<_PayDialog> {
+  late final _controller = TextEditingController(text: '${widget.remaining}');
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClayDialog(
+      title: 'دفع الرسوم',
+      content: ClayTextField(
+        key: const Key('class-fee-amount'),
+        controller: _controller,
+        label: 'المبلغ (${Money.currency})',
+        helper: 'الباقي ${Money.format(widget.remaining)}',
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        textDirection: TextDirection.ltr,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      ),
+      actions: [
+        ClayButton(
+          label: 'تسجيل الدفع وطباعة الوصل',
+          onPressed: () =>
+              Navigator.of(context).pop(Num.tryParse(_controller.text) ?? 0),
+        ),
+        ClayButton(
+          label: 'إلغاء',
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }
@@ -1049,6 +1781,8 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
   );
   late String _from = DateKey.of(DateTime.now());
   late String _to = _monthEnd(_from);
+  DiscountType _discountType = DiscountType.none;
+  final _discountValue = TextEditingController();
   Map<String, String> _errors = const {};
   bool _saving = false;
 
@@ -1062,6 +1796,7 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
   @override
   void dispose() {
     _amount.dispose();
+    _discountValue.dispose();
     super.dispose();
   }
 
@@ -1102,6 +1837,10 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
             fromDate: _from,
             toDate: _to,
             amount: amount,
+            discount: ClassFeeDiscount(
+              _discountType,
+              Num.tryParse(_discountValue.text) ?? 0,
+            ),
           );
       if (mounted) Navigator.of(context).pop();
     } on ValidationException catch (e) {
@@ -1157,7 +1896,13 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             error: _errors['amount'],
-            onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: ClaySpacing.md),
+          _DiscountFields(
+            type: _discountType,
+            value: _discountValue,
+            error: _errors['discount'],
+            onType: (type) => setState(() => _discountType = type),
           ),
         ],
       ),
@@ -1399,6 +2144,16 @@ class LateClassFeesScreen extends ConsumerWidget {
         onTap: () => context.push('/classes/${item.classId}'),
         trailing: [
           ClayBadge(label: Money.format(item.owed), tone: ClayTone.danger),
+          if (item.parentPhone.trim().isNotEmpty)
+            IconButton(
+              tooltip: 'اتصال بالولي',
+              icon: const Icon(Icons.call_rounded),
+              onPressed: () => unawaited(
+                launchExternal(
+                  Uri(scheme: 'tel', path: item.parentPhone.trim()),
+                ),
+              ),
+            ),
         ],
       ),
     );

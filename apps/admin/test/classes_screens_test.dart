@@ -27,6 +27,7 @@ Future<AppRuntime> boot(
   WidgetTester tester, {
   SchoolSettings? preset,
   Size size = const Size(420, 900),
+  PdfPresenter? pdfPresenter,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -37,6 +38,7 @@ Future<AppRuntime> boot(
     app: AppIdentity.admin,
     accounts: const [owner],
     pages: adminPages,
+    pdfPresenter: pdfPresenter,
   );
   await loginWith(tester, owner.email, owner.password);
   final db = runtime.db;
@@ -239,5 +241,84 @@ void main() {
     expect(find.text('المتأخرون في رسوم الأقسام'), findsOneWidget);
     expect(find.textContaining('أمين'), findsOneWidget);
     expect(id, isNotEmpty);
+  });
+
+  /// يترك العمل الحقيقي (القاعدة وبناء PDF) يكتمل حتى يتحقق [done].
+  Future<void> settle(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 60 && !done(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+  }
+
+  Future<void> openStudents(WidgetTester tester) async {
+    await tester.tap(find.text('الأقسام').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 متوسط - أ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('التلاميذ'));
+    await tester.pumpAndSettle();
+  }
+
+  appTest('دفع رسوم القسم يطبع الوصل، وكشف الحساب يُطبع', (tester) async {
+    final presenter = FakePdfPresenter();
+    final runtime = await boot(
+      tester,
+      preset: classesOnly,
+      pdfPresenter: presenter,
+    );
+    await seedClass(tester, runtime);
+    await openStudents(tester);
+    await tester.tap(find.textContaining('أمين'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('دفع'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('class-fee-amount')), '3000');
+    await tester.tap(
+      find.widgetWithText(ClayButton, 'تسجيل الدفع وطباعة الوصل'),
+    );
+    await settle(tester, () => presenter.shown.isNotEmpty);
+    expect(presenter.shown, hasLength(1));
+    expect(presenter.shown.single.fileName, endsWith('-C000001.pdf'));
+    expect(String.fromCharCodes(presenter.shown.single.bytes.take(5)), '%PDF-');
+    await tester.pumpAndSettle();
+    expect(find.text('خالص'), findsWidgets);
+    await tester.tap(find.byKey(const Key('class-fee-statement')));
+    await settle(tester, () => presenter.shown.length > 1);
+    expect(presenter.shown, hasLength(2));
+    expect(presenter.shown.last.title, startsWith('كشف حساب'));
+  });
+
+  appTest('توليد رسوم القسم: معاينة ثم حفظ الفترات', (tester) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    final id = await seedClass(tester, runtime);
+    await openStudents(tester);
+    await tester.tap(find.byKey(const Key('class-generate-fees')));
+    await tester.pumpAndSettle();
+    expect(find.text('توليد رسوم 1 متوسط - أ'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('class-generate-preview')));
+    await settle(
+      tester,
+      () => find.byKey(const Key('class-fee-preview')).evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('class-fee-preview')), findsOneWidget);
+    expect(find.textContaining('ستُسجَّل'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('class-generate-save')));
+    await settle(
+      tester,
+      () => find.byKey(const Key('class-fee-preview')).evaluate().isEmpty,
+    );
+    await tester.pumpAndSettle();
+    final rows = await runDb(
+      tester,
+      () => (runtime.db.select(
+        runtime.db.classFeePeriods,
+      )..where((f) => f.classId.equals(id) & f.deletedAt.isNull())).get(),
+    );
+    expect(rows.length, greaterThan(1));
+    expect(rows.every((f) => f.dueAmount == 3000), isTrue);
   });
 }

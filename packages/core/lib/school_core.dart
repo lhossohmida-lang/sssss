@@ -56,6 +56,7 @@ export 'src/domain/child_attendance.dart';
 export 'src/domain/child_schedule.dart';
 export 'src/domain/class_attendance_service.dart';
 export 'src/domain/class_fee_service.dart';
+export 'src/domain/class_fee_statement_pdf.dart';
 export 'src/domain/class_service.dart';
 export 'src/domain/contact_service.dart';
 export 'src/domain/cycle_service.dart';

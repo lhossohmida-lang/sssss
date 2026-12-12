@@ -4,7 +4,128 @@ import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
 import 'date_key.dart';
+import 'enums.dart';
 import 'payment_service.dart';
+import 'pricing.dart';
+
+/// جدول رسوم القسم: شهري أو فصلي (ثلاثة أشهر) أو سنوي بأقساط.
+enum ClassFeeSchedule {
+  monthly('monthly', 'شهري'),
+  trimester('trimester', 'كل ثلاثة أشهر'),
+  yearly('yearly', 'سنوي بأقساط');
+
+  const ClassFeeSchedule(this.code, this.label);
+
+  /// القيمة المخزَّنة في `school_classes.fee_schedule`.
+  final String code;
+  final String label;
+
+  /// القيمة المجهولة تُقرأ شهرية.
+  static ClassFeeSchedule fromCode(String code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return monthly;
+  }
+}
+
+/// تخفيض على فترة رسوم: إخوة أو يتيم أو إعفاء.
+class ClassFeeDiscount {
+  const ClassFeeDiscount(this.type, [this.value = 0]);
+
+  static const ClassFeeDiscount none = ClassFeeDiscount(DiscountType.none);
+
+  final DiscountType type;
+
+  /// النسبة (0 إلى 100) أو المبلغ بالدينار بحسب [type].
+  final int value;
+
+  /// يرمي [ValidationException] إن كانت القيمة لا تناسب النوع.
+  void check() {
+    switch (type) {
+      case DiscountType.percent:
+        if (value <= 0 || value > 100) {
+          throw ValidationException.field(
+            'discount',
+            'نسبة التخفيض بين 1 و100',
+          );
+        }
+      case DiscountType.fixed:
+        if (value <= 0) {
+          throw ValidationException.field('discount', 'اكتب مبلغ التخفيض');
+        }
+      case DiscountType.none:
+      case DiscountType.exempt:
+        break;
+    }
+  }
+
+  /// ما يجب دفعه من [amount] بعد التخفيض.
+  int apply(int amount) {
+    if (type == DiscountType.none) return amount;
+    return Pricing.netPrice(
+      price: amount,
+      discountType: type,
+      discountValue: value,
+    );
+  }
+
+  /// «تخفيض 20%» أو «تخفيض 500 دج» أو «إعفاء كامل»، وفارغ دون تخفيض.
+  String get label => switch (type) {
+    DiscountType.none => '',
+    DiscountType.percent => 'تخفيض $value%',
+    DiscountType.fixed => 'تخفيض $value دج',
+    DiscountType.exempt => 'إعفاء كامل',
+  };
+}
+
+/// فترة يقترحها مولّد الرسوم: من، إلى، والمبلغ قبل التخفيض.
+class ClassFeeSlot {
+  const ClassFeeSlot({
+    required this.fromDate,
+    required this.toDate,
+    required this.amount,
+  });
+
+  final String fromDate;
+  final String toDate;
+  final int amount;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClassFeeSlot &&
+      other.fromDate == fromDate &&
+      other.toDate == toDate &&
+      other.amount == amount;
+
+  @override
+  int get hashCode => Object.hash(fromDate, toDate, amount);
+
+  @override
+  String toString() => 'ClassFeeSlot($fromDate..$toDate: $amount)';
+}
+
+/// سطر في معاينة توليد الرسوم: تلميذ وفترة، وهل سيُتخطى.
+class ClassFeePlanRow {
+  const ClassFeePlanRow({
+    required this.studentId,
+    required this.studentName,
+    required this.slot,
+    required this.discount,
+    this.skipReason,
+  });
+
+  final String studentId;
+  final String studentName;
+  final ClassFeeSlot slot;
+  final ClassFeeDiscount discount;
+
+  /// سبب التخطي (فترة مسجلة تتداخل معها)، أو `null` إن كانت ستُنشأ.
+  final String? skipReason;
+
+  bool get skipped => skipReason != null;
+  int get due => discount.apply(slot.amount);
+}
 
 /// حال رسوم تلميذ في قسم.
 enum ClassFeeState {
@@ -119,6 +240,7 @@ class ClassFeeService {
     required String fromDate,
     required String toDate,
     required int amount,
+    ClassFeeDiscount discount = ClassFeeDiscount.none,
     String note = '',
   }) async {
     if (amount <= 0) {
@@ -130,6 +252,163 @@ class ClassFeeService {
         'نهاية الفترة يجب ألا تسبق بدايتها',
       );
     }
+    discount.check();
+    final overlap = await _overlap(classId, studentId, fromDate, toDate);
+    if (overlap != null) {
+      throw ValidationException.field('fromDate', overlap);
+    }
+    final id = writer.newId();
+    await writer.runUndoGroup('تسجيل رسوم القسم', () async {
+      await _saveFee(
+        id: id,
+        classId: classId,
+        studentId: studentId,
+        slot: ClassFeeSlot(fromDate: fromDate, toDate: toDate, amount: amount),
+        discount: discount,
+        note: note,
+      );
+    });
+    return id;
+  }
+
+  /// يقسّم السنة من [fromDate] إلى [toDate] إلى فترات متجاورة بحسب
+  /// [schedule]: شهرية أو كل ثلاثة أشهر (تبدأ كل فترة أول الشهر ما عدا الأولى)،
+  /// أو [installments] قسطاً للسنوي يُقسم عليها [amount] (الباقي على الأخير).
+  /// في الشهري والفصلي [amount] هو مبلغ كل فترة.
+  static List<ClassFeeSlot> planSlots({
+    required ClassFeeSchedule schedule,
+    required String fromDate,
+    required String toDate,
+    required int amount,
+    int installments = 1,
+  }) {
+    if (amount <= 0) {
+      throw ValidationException.field('amount', 'اكتب مبلغ الرسوم');
+    }
+    if (toDate.compareTo(fromDate) < 0) {
+      throw ValidationException.field(
+        'toDate',
+        'نهاية السنة يجب ألا تسبق بدايتها',
+      );
+    }
+    final first = DateKey.parse(fromDate);
+    final last = DateKey.parse(toDate);
+    final months = (last.year - first.year) * 12 + last.month - first.month + 1;
+    if (months > 24) {
+      throw ValidationException.field('toDate', 'المدة أطول من سنتين');
+    }
+    final step = switch (schedule) {
+      ClassFeeSchedule.monthly => 1,
+      ClassFeeSchedule.trimester => 3,
+      ClassFeeSchedule.yearly =>
+        (months / installments.clamp(1, months)).ceil(),
+    };
+    final ranges = <(String, String)>[];
+    var start = first;
+    while (!start.isAfter(last)) {
+      final nextStart = DateTime(start.year, start.month + step);
+      final end = nextStart.subtract(const Duration(days: 1));
+      ranges.add((
+        DateKey.of(start),
+        DateKey.of(end.isAfter(last) ? last : end),
+      ));
+      start = nextStart;
+    }
+    if (schedule != ClassFeeSchedule.yearly) {
+      return [
+        for (final (from, to) in ranges)
+          ClassFeeSlot(fromDate: from, toDate: to, amount: amount),
+      ];
+    }
+    final share = amount ~/ ranges.length;
+    return [
+      for (var i = 0; i < ranges.length; i++)
+        ClassFeeSlot(
+          fromDate: ranges[i].$1,
+          toDate: ranges[i].$2,
+          amount: i == ranges.length - 1
+              ? amount - share * (ranges.length - 1)
+              : share,
+        ),
+    ];
+  }
+
+  /// معاينة توليد رسوم القسم: كل تلميذ من [studentIds] مع كل فترة من [slots]،
+  /// ويُعلَّم ما يتداخل مع رسوم مسجلة ليُتخطى. [discounts] تخفيض لكل تلميذ.
+  Future<List<ClassFeePlanRow>> previewGeneration({
+    required String classId,
+    required List<String> studentIds,
+    required List<ClassFeeSlot> slots,
+    Map<String, ClassFeeDiscount> discounts = const {},
+  }) async {
+    for (final discount in discounts.values) {
+      discount.check();
+    }
+    final names = <String, String>{};
+    if (studentIds.isNotEmpty) {
+      final rows = await (db.select(
+        db.students,
+      )..where((s) => s.id.isIn(studentIds))).get();
+      for (final row in rows) {
+        names[row.id] = '${row.firstName} ${row.lastName}';
+      }
+    }
+    final plan = <ClassFeePlanRow>[];
+    for (final studentId in studentIds) {
+      for (final slot in slots) {
+        plan.add(
+          ClassFeePlanRow(
+            studentId: studentId,
+            studentName: names[studentId] ?? '',
+            slot: slot,
+            discount: discounts[studentId] ?? ClassFeeDiscount.none,
+            skipReason: await _overlap(
+              classId,
+              studentId,
+              slot.fromDate,
+              slot.toDate,
+            ),
+          ),
+        );
+      }
+    }
+    return plan;
+  }
+
+  /// يحفظ أسطر المعاينة غير المتخطاة دفعة واحدة (تراجع واحد) ويعيد عددها.
+  /// يُعاد فحص التداخل عند الحفظ فلا تتكرر فترة سُجلت بعد المعاينة.
+  Future<int> generate(String classId, List<ClassFeePlanRow> plan) async {
+    var created = 0;
+    await writer.runUndoGroup('توليد رسوم القسم', () async {
+      for (final row in plan) {
+        if (row.skipped) continue;
+        final overlap = await _overlap(
+          classId,
+          row.studentId,
+          row.slot.fromDate,
+          row.slot.toDate,
+        );
+        if (overlap != null) continue;
+        await _saveFee(
+          id: writer.newId(),
+          classId: classId,
+          studentId: row.studentId,
+          slot: row.slot,
+          discount: row.discount,
+          note: '',
+        );
+        created++;
+      }
+    });
+    return created;
+  }
+
+  Future<String?> _overlap(
+    String classId,
+    String studentId,
+    String fromDate,
+    String toDate,
+  ) async {
     final overlap = await db
         .customSelect(
           'SELECT from_date, to_date FROM class_fee_periods '
@@ -144,33 +423,37 @@ class ClassFeeService {
           readsFrom: {db.classFeePeriods},
         )
         .getSingleOrNull();
-    if (overlap != null) {
-      throw ValidationException.field(
-        'fromDate',
-        'للتلميذ رسوم مسجلة من ${overlap.read<String>('from_date')} '
-            'إلى ${overlap.read<String>('to_date')} تتداخل مع هذه الفترة',
-      );
-    }
-    final id = writer.newId();
-    await writer.runUndoGroup('تسجيل رسوم القسم', () async {
-      await writer.save(
-        db.classFeePeriods,
-        ClassFeePeriodsCompanion.insert(
-          id: id,
-          createdAt: 0,
-          updatedAt: 0,
-          classId: classId,
-          studentId: studentId,
-          fromDate: fromDate,
-          toDate: toDate,
-          amount: amount,
-          note: Value(note.trim()),
-          dueAmount: Value(amount),
-        ),
-        key: {'id': id},
-      );
-    });
-    return id;
+    if (overlap == null) return null;
+    return 'للتلميذ رسوم مسجلة من ${overlap.read<String>('from_date')} '
+        'إلى ${overlap.read<String>('to_date')} تتداخل مع هذه الفترة';
+  }
+
+  Future<void> _saveFee({
+    required String id,
+    required String classId,
+    required String studentId,
+    required ClassFeeSlot slot,
+    required ClassFeeDiscount discount,
+    required String note,
+  }) {
+    return writer.save(
+      db.classFeePeriods,
+      ClassFeePeriodsCompanion.insert(
+        id: id,
+        createdAt: 0,
+        updatedAt: 0,
+        classId: classId,
+        studentId: studentId,
+        fromDate: slot.fromDate,
+        toDate: slot.toDate,
+        amount: slot.amount,
+        note: Value(note.trim()),
+        discountType: Value(discount.type.code),
+        discountValue: Value(discount.value),
+        dueAmount: Value(discount.apply(slot.amount)),
+      ),
+      key: {'id': id},
+    );
   }
 
   /// يحذف فترة رسوم لم يُدفع منها شيء.
@@ -287,6 +570,24 @@ class ClassFeeService {
           return late.values.toList()
             ..sort((a, b) => a.since.compareTo(b.since));
         });
+  }
+
+  /// كل ما يلزم لكشف حساب التلميذ في القسم: فتراته (الأقدم أولاً) ودفعاتها
+  /// (بترتيب الدفع).
+  Future<({List<ClassFeeItem> fees, List<ClassFeePaymentRow> payments})>
+  statement(String classId, String studentId) async {
+    final fees = (await watchAccount(
+      classId,
+      studentId,
+    ).first).reversed.toList();
+    final ids = [for (final item in fees) item.fee.id];
+    final payments = ids.isEmpty
+        ? <ClassFeePaymentRow>[]
+        : await (db.select(db.classFeePayments)
+                ..where((p) => p.feeId.isIn(ids) & p.deletedAt.isNull())
+                ..orderBy([(p) => OrderingTerm.asc(p.paidAt)]))
+              .get();
+    return (fees: fees, payments: payments);
   }
 
   /// يسجّل دفعة على فترة رسوم ويعيد رقم الوصل.

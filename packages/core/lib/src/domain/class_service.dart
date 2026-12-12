@@ -3,8 +3,11 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
+import 'class_fee_service.dart';
 import 'date_key.dart';
+import 'dues_service.dart';
 import 'schedule_service.dart';
+import 'settings_service.dart';
 import 'stable_id.dart';
 
 /// قسم من أقسام المدرسة الخاصة مع ما يُعرض عنه في القوائم.
@@ -76,11 +79,17 @@ class ClassStudentItem {
 /// أقسام المدرسة الخاصة: السنة الدراسية (المستوى) ← القسم، وبرنامج دراسته
 /// الأسبوعي، وتلاميذه.
 class ClassService {
-  ClassService(this.db, this.writer, this.schedule);
+  ClassService(
+    this.db,
+    this.writer,
+    this.schedule, {
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final AppDatabase db;
   final SyncWriter writer;
   final ScheduleService schedule;
+  final DateTime Function() _clock;
 
   /// أيام الدراسة بترتيب العرض: الأحد إلى الخميس (ترقيم `DateTime.weekday`).
   static const List<int> studyWeekdays = [7, 1, 2, 3, 4];
@@ -146,9 +155,12 @@ class ClassService {
     required String name,
     String? roomId,
     int monthlyFee = 0,
+    int? registrationFee,
+    ClassFeeSchedule feeSchedule = ClassFeeSchedule.monthly,
   }) async {
     final cleanName = await _checkName(levelId, name);
     _checkFee(monthlyFee);
+    _checkRegistrationFee(registrationFee);
     final level =
         await (db.select(db.levels)
               ..where((l) => l.id.equals(levelId) & l.deletedAt.isNull()))
@@ -177,6 +189,8 @@ class ClassService {
           roomId: Value(roomId),
           sortOrder: Value(order.read<int>('last') + 1),
           monthlyFee: Value(monthlyFee),
+          feeSchedule: Value(feeSchedule.code),
+          registrationFee: Value(registrationFee),
         ),
         key: {'id': id},
       );
@@ -184,12 +198,17 @@ class ClassService {
     return id;
   }
 
-  /// يعدّل اسم القسم أو قاعته أو رسومه الشهرية.
+  /// يعدّل اسم القسم أو قاعته أو رسومه.
+  ///
+  /// [registrationFee] الفارغ يعني «حقوق التسجيل المحددة في إعدادات المدرسة»،
+  /// و[feeSchedule] الفارغ يُبقي الجدول كما هو.
   Future<void> update(
     String classId, {
     required String name,
     String? roomId,
     required int monthlyFee,
+    int? registrationFee,
+    ClassFeeSchedule? feeSchedule,
   }) async {
     final current = await _class(classId);
     final cleanName = await _checkName(
@@ -198,6 +217,7 @@ class ClassService {
       excludeId: classId,
     );
     _checkFee(monthlyFee);
+    _checkRegistrationFee(registrationFee);
     await writer.runUndoGroup('تعديل القسم $cleanName', () async {
       await writer.patch(
         db.schoolClasses,
@@ -206,6 +226,8 @@ class ClassService {
           'name': cleanName,
           'room_id': roomId,
           'monthly_fee': monthlyFee,
+          'registration_fee': registrationFee,
+          'fee_schedule': (feeSchedule?.code ?? current.feeSchedule),
         },
       );
     });
@@ -413,6 +435,9 @@ class ClassService {
       );
     }
     final id = StableId.classStudent(classId, studentId);
+    // تُقرأ الإعدادات قبل أي كتابة.
+    final settings = await SettingsService(db, writer).load();
+    final feeAmount = target.registrationFee ?? settings.registrationFee;
     await writer.runUndoGroup('إضافة تلميذ إلى القسم ${target.name}', () async {
       await writer.save(
         db.classStudents,
@@ -427,6 +452,15 @@ class ClassService {
         ),
         key: {'id': id},
       );
+      // حقوق التسجيل: مبلغ القسم أو مبلغ إعدادات المدرسة، مرة واحدة في الفترة
+      // (تلميذ في فوج دعم وقسم معاً لا يدفعها مرتين). الصفر لا يُنشئ شيئاً.
+      if (feeAmount > 0) {
+        await DuesService(db, writer).ensureRegistrationFee(
+          studentId: studentId,
+          periodKey: settings.feePeriodKey(DateKey.of(_clock())),
+          amount: feeAmount,
+        );
+      }
     });
   }
 
@@ -528,6 +562,15 @@ class ClassService {
   static void _checkFee(int fee) {
     if (fee < 0) {
       throw ValidationException.field('monthlyFee', 'الرسوم لا تكون سالبة');
+    }
+  }
+
+  static void _checkRegistrationFee(int? fee) {
+    if (fee != null && fee < 0) {
+      throw ValidationException.field(
+        'registrationFee',
+        'حقوق التسجيل لا تكون سالبة',
+      );
     }
   }
 
