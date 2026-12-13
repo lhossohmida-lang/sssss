@@ -86,11 +86,29 @@ final Provider<Future<String?> Function()> developerDeviceIdProvider =
     Provider<Future<String?> Function()>((_) => currentPushInstallationId);
 
 /// يفتح واجهة المطوّر فوق الشاشة الحالية (من شاشة الدخول أو لوحة التحكم).
+///
+/// شاشات ما قبل الاتصال بمدرسة (الربط ودليل المدارس واختيار المدرسة) ليست داخل ProviderScope المدرسة، فتُفتح
+/// الواجهة هناك داخل ProviderScope خاص بها؛ وداخل المدرسة تستعمل ProviderScope المدرسة نفسه.
 void openDeveloperScreen(BuildContext context) {
+  final inSchool = _hasProviderScope(context);
   unawaited(
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const DeveloperScreen())),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => inSchool
+            ? const DeveloperScreen()
+            : const ProviderScope(child: DeveloperScreen()),
+      ),
+    ),
   );
+}
+
+bool _hasProviderScope(BuildContext context) {
+  try {
+    ProviderScope.containerOf(context, listen: false);
+    return true;
+  } on StateError {
+    return false;
+  }
 }
 
 /// واجهة المطوّر: المدارس المسجلة في الدليل وما دفعته كل واحدة، وتسجيل الدفعات

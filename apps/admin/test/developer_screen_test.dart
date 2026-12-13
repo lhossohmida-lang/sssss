@@ -415,4 +415,27 @@ void main() {
     expect(directory.devices, isEmpty);
     expect(find.textContaining('الإشعارات غير متاحة'), findsOneWidget);
   });
+
+  testWidgets(
+    'الضغطة المطوّلة على اسم التطبيق تفتح واجهة المطوّر من شاشة الربط (قبل الاتصال بمدرسة)',
+    (tester) async {
+      // شاشات الربط ودليل المدارس واختيار المدرسة خارج ProviderScope المدرسة.
+      AuthScaffold.developerEntry = openDeveloperScreen;
+      addTearDown(() => AuthScaffold.developerEntry = null);
+      await tester.pumpWidget(
+        const ClayApp(
+          app: AppIdentity.admin,
+          home: AuthScaffold(
+            app: AppIdentity.admin,
+            title: 'ربط الجهاز',
+            children: [],
+          ),
+        ),
+      );
+      await tester.longPress(find.text(AppIdentity.admin.displayName));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DeveloperScreen), findsOneWidget);
+    },
+  );
 }
