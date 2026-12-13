@@ -1016,7 +1016,21 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
             subject.subject.levelId == widget.item.row.levelId)
           subject,
     ];
-    final teachers = ref.watch(teachersProvider).value ?? const <TeacherItem>[];
+    // الأستاذ يُختار من أساتذة المادة المختارة فقط (ويبقى أستاذ الحصة المحفوظ ظاهراً عند تعديلها).
+    final subjectId = _subjectId;
+    final subjectTeachers = subjectId == null
+        ? const <TeacherRow>[]
+        : ref.watch(subjectTeachersProvider(subjectId)).value ??
+              const <TeacherRow>[];
+    final allTeachers =
+        ref.watch(teachersProvider).value ?? const <TeacherItem>[];
+    final teachers = [
+      ...subjectTeachers,
+      for (final teacher in allTeachers)
+        if (teacher.id == _teacherId &&
+            !subjectTeachers.any((t) => t.id == teacher.id))
+          teacher.teacher,
+    ];
     final rooms = ref.watch(roomsProvider).value ?? const <RoomRow>[];
     final timeError = _errors['time'];
     return ClayDialog(
@@ -1098,11 +1112,20 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
               for (final subject in subjects)
                 ClayOption(value: subject.id, label: subject.name),
             ],
-            onChanged: (value) => setState(() => _subjectId = value),
+            onChanged: (value) => setState(() {
+              if (value != _subjectId) _teacherId = null;
+              _subjectId = value;
+            }),
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<String>(
+            key: const Key('period-teacher'),
             label: 'الأستاذ',
+            hint: subjectId == null
+                ? 'اختر المادة أولاً'
+                : teachers.isEmpty
+                ? 'لا أستاذ يدرّس هذه المادة'
+                : 'اختر الأستاذ',
             value: _teacherId,
             error: _errors['teacher'],
             options: [

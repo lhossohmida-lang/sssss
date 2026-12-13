@@ -142,6 +142,31 @@ void main() {
       expect(queued, isNotEmpty);
     });
 
+    test('نقل الإرسال إلى هذا الهاتف يمسح شريحة الهاتف السابق', () async {
+      final a = _Device(() => DateTime(2026, 11, 17, 10));
+      addTearDown(a.close);
+      final settings = SmsSettingsService(a.db, a.writer);
+      await a.writer.save(
+        a.db.settings,
+        SettingsCompanion.insert(
+          key: SettingKeys.smsSenderDevice,
+          value: 'other-phone',
+          updatedAt: a.writer.now(),
+        ),
+        key: {'key': SettingKeys.smsSenderDevice},
+      );
+      await settings.saveSimSlotIndex(1);
+
+      await a.sender.claim();
+      expect(await a.sender.isThisDevice(), isTrue);
+      expect(await settings.simSlotIndex(), isNull);
+
+      // إعادة الضغط على الهاتف نفسه لا تمسح الشريحة التي اختارها.
+      await settings.saveSimSlotIndex(0);
+      await a.sender.claim();
+      expect(await settings.simSlotIndex(), 0);
+    });
+
     test('الإزالة تُبقي الإعداد فارغاً فلا يرسل جهاز', () async {
       final a = _Device(() => DateTime(2026, 11, 17, 10));
       addTearDown(a.close);

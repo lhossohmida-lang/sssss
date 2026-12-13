@@ -48,7 +48,22 @@ class SmsSenderDevice {
   }
 
   /// يجعل هذا الجهاز هو المرسل (ويحلّ محل غيره).
-  Future<void> claim() => _save(deviceId());
+  ///
+  /// الشريحة المختارة تخص الهاتف السابق (خانة غير موجودة أو شريحة أخرى هنا)، فتُمسح عند
+  /// انتقال الإرسال إلى هذا الجهاز ويُسأل المدير عن شريحته إن كان فيه أكثر من واحدة.
+  Future<void> claim() async {
+    if (await isThisDevice()) return;
+    await _save(deviceId());
+    await writer.save(
+      db.settings,
+      SettingsCompanion.insert(
+        key: SettingKeys.smsSimSlotIndex,
+        value: '-1',
+        updatedAt: writer.now(),
+      ),
+      key: {'key': SettingKeys.smsSimSlotIndex},
+    );
+  }
 
   /// يزيل التعيين فلا يرسل أي جهاز حتى يُعيَّن جهاز.
   Future<void> release() => _save(Future<String>.value(''));

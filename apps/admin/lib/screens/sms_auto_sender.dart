@@ -199,6 +199,10 @@ class SmsAutoStatusCard extends ConsumerWidget {
               const SizedBox(height: ClaySpacing.xs),
               Text(detail, style: text.bodySmall),
             ],
+            if (dispatcher != null && isSender && platform != null) ...[
+              const SizedBox(height: ClaySpacing.md),
+              SmsSimChooser(platform: platform),
+            ],
             if (dispatcher != null && isSender) ...[
               const SizedBox(height: ClaySpacing.md),
               ClayButton(
@@ -302,4 +306,87 @@ class SmsAutoStatusCard extends ConsumerWidget {
       : '${time.day}/${time.month} '
             '${time.hour.toString().padLeft(2, '0')}:'
             '${time.minute.toString().padLeft(2, '0')}';
+}
+
+/// شرائح هذا الهاتف (المرسل)؛ تُقرأ بعد إذن الرسائل.
+final smsSimCardsProvider = FutureProvider.autoDispose<List<SmsSimCard>>((
+  ref,
+) async {
+  final platform = ref.watch(smsPlatformProvider);
+  if (platform == null) return const [];
+  if (!await platform.requestPermissions()) return const [];
+  return platform.availableSimCards();
+});
+
+/// الشريحة المحفوظة للإرسال، أو `null` إن لم تُختر.
+final smsSimSlotProvider = StreamProvider.autoDispose<int?>((ref) {
+  final db = ref.watch(runtimeProvider).db;
+  return (db.select(db.settings)
+        ..where((s) => s.key.equals(SettingKeys.smsSimSlotIndex)))
+      .watchSingleOrNull()
+      .map((row) {
+        final value = int.tryParse(row?.value ?? '');
+        return value == null || value < 0 ? null : value;
+      });
+});
+
+/// اختيار شريحة الإرسال على الهاتف المرسل حين يكون فيه أكثر من شريحة. قبل هذا لم يكن في
+/// التطبيق مكان لاختيارها، فيتوقف الإرسال على هاتف بشريحتين برسالة «اختر شريحة الإرسال».
+class SmsSimChooser extends ConsumerWidget {
+  const SmsSimChooser({required this.platform, super.key});
+
+  final SmsDispatchPlatform platform;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sims = ref.watch(smsSimCardsProvider).value ?? const <SmsSimCard>[];
+    if (sims.length < 2) return const SizedBox.shrink();
+    final selected = ref.watch(smsSimSlotProvider).value;
+    final text = Theme.of(context).textTheme;
+    final canEdit = ref.can(PermissionModule.sms, PermissionAction.use);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('شريحة الإرسال', style: text.titleSmall),
+        if (selected == null || !sims.any((s) => s.slotIndex == selected))
+          Text(
+            'في هذا الهاتف أكثر من شريحة: اختر التي تُرسل منها الرسائل.',
+            style: text.bodySmall,
+          ),
+        const SizedBox(height: ClaySpacing.xs),
+        Wrap(
+          spacing: ClaySpacing.sm,
+          runSpacing: ClaySpacing.sm,
+          children: [
+            for (final sim in sims)
+              ChoiceChip(
+                key: Key('sms-sim-${sim.slotIndex}'),
+                label: Text(_simLabel(sim)),
+                selected: sim.slotIndex == selected,
+                onSelected: !canEdit
+                    ? null
+                    : (_) async {
+                        final runtime = ref.read(runtimeProvider);
+                        await SmsSettingsService(
+                          runtime.db,
+                          runtime.writer,
+                        ).saveSimSlotIndex(sim.slotIndex);
+                        ref.read(smsAutoDispatcherProvider)?.kick();
+                      },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static String _simLabel(SmsSimCard sim) {
+    final name = [
+      sim.carrierName.trim(),
+      sim.displayName.trim(),
+    ].where((part) => part.isNotEmpty).toSet().join(' · ');
+    return name.isEmpty
+        ? 'الشريحة ${sim.slotIndex + 1}'
+        : 'الشريحة ${sim.slotIndex + 1} · $name';
+  }
 }
