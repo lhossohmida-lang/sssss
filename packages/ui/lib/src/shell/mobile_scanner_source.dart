@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import 'qr_scanning.dart';
@@ -137,11 +139,13 @@ class _ScannerCameraViewState extends State<ScannerCameraView> {
               MobileScanner(
                 controller: _controller,
                 errorBuilder: (context, error) => ClayEmptyView(
-                  title: 'تعذّر تشغيل الكاميرا',
+                  title: tr('تعذّر تشغيل الكاميرا'),
                   message:
                       error.errorCode == MobileScannerErrorCode.permissionDenied
-                      ? 'اسمح للتطبيق باستعمال الكاميرا من إعدادات الهاتف'
-                      : 'أغلق التطبيقات التي تستعمل الكاميرا ثم أعد المحاولة',
+                      ? tr('اسمح للتطبيق باستعمال الكاميرا من إعدادات الهاتف')
+                      : tr(
+                          'أغلق التطبيقات التي تستعمل الكاميرا ثم أعد المحاولة',
+                        ),
                   icon: ClayIcons.scan,
                 ),
               ),
@@ -181,8 +185,9 @@ class _ScannerCameraViewState extends State<ScannerCameraView> {
                 right: 8,
                 child: IgnorePointer(
                   child: Text(
-                    'يُقرأ الرمز في أي مكان من الصورة ولو كان مقلوباً · المس '
-                    'الشاشة للتركيز · قرّب بإصبعين للرمز الصغير',
+                    tr(
+                      'يُقرأ الرمز في أي مكان من الصورة ولو كان مقلوباً · المس الشاشة للتركيز · قرّب بإصبعين للرمز الصغير',
+                    ),
                     textAlign: TextAlign.center,
                     style: text.bodySmall!.copyWith(
                       color: Colors.white,
@@ -234,7 +239,9 @@ class _ScannerToolbar extends StatelessWidget {
           return Row(
             children: [
               IconButton(
-                tooltip: torch == TorchState.on ? 'إطفاء الفلاش' : 'الفلاش',
+                tooltip: torch == TorchState.on
+                    ? tr('إطفاء الفلاش')
+                    : tr('الفلاش'),
                 color: Colors.white,
                 icon: Icon(
                   torch == TorchState.on ? Icons.flash_on : Icons.flash_off,
@@ -244,7 +251,7 @@ class _ScannerToolbar extends StatelessWidget {
                     : () => unawaited(controller.toggleTorch()),
               ),
               IconButton(
-                tooltip: 'تصغير',
+                tooltip: tr('تصغير'),
                 color: Colors.white,
                 icon: const Icon(Icons.zoom_out),
                 onPressed: () => onZoom(zoom - 0.1),
@@ -253,13 +260,13 @@ class _ScannerToolbar extends StatelessWidget {
                 child: Slider(value: zoom, onChanged: onZoom),
               ),
               IconButton(
-                tooltip: 'تقريب',
+                tooltip: tr('تقريب'),
                 color: Colors.white,
                 icon: const Icon(Icons.zoom_in),
                 onPressed: () => onZoom(zoom + 0.1),
               ),
               IconButton(
-                tooltip: 'تبديل الكاميرا',
+                tooltip: tr('تبديل الكاميرا'),
                 color: Colors.white,
                 icon: const Icon(Icons.cameraswitch_outlined),
                 onPressed: () => unawaited(controller.switchCamera()),

@@ -25,11 +25,11 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       groups: ref.can(PermissionModule.groups, PermissionAction.view),
     );
     if (!scope.hasAny) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'الإحصائيات', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('الإحصائيات'), showBack: true),
         body: ClayEmptyView(
-          title: 'الصلاحية غير متاحة',
-          message: 'تحتاج إلى صلاحية عرض إحدى وحدات المدرسة',
+          title: tr('الصلاحية غير متاحة'),
+          message: tr('تحتاج إلى صلاحية عرض إحدى وحدات المدرسة'),
           icon: Icons.query_stats_rounded,
         ),
       );
@@ -46,7 +46,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       )),
     );
     return Scaffold(
-      appBar: const ClayAppBar(title: 'الإحصائيات', showBack: true),
+      appBar: ClayAppBar(title: tr('الإحصائيات'), showBack: true),
       body: Column(
         children: [
           _YearPicker(
@@ -59,7 +59,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             child: stats.when(
               loading: () => const ClaySkeletonList(count: 3, itemExtent: 280),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة إحصائيات السنة',
+                message: tr('تعذّرت قراءة إحصائيات السنة'),
                 onRetry: () => ref.invalidate(statisticsProvider),
               ),
               data: (data) => _StatisticsBody(snapshot: data),
@@ -97,19 +97,19 @@ class _YearPicker extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'السنة السابقة',
+            tooltip: tr('السنة السابقة'),
             onPressed: year <= 1 ? null : onPrevious,
             icon: const Icon(Icons.chevron_right_rounded),
           ),
           Expanded(
             child: Text(
-              'السنة $year',
+              tr('السنة {0}', [year]),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
           IconButton(
-            tooltip: 'السنة التالية',
+            tooltip: tr('السنة التالية'),
             onPressed: canGoNext ? onNext : null,
             icon: const Icon(Icons.chevron_left_rounded),
           ),
@@ -131,36 +131,36 @@ class _StatisticsBody extends StatelessWidget {
     final financeSeries = <ClayBarSeries>[
       if (snapshot.scope.payments)
         ClayBarSeries(
-          label: 'المقبوضات',
+          label: tr('المقبوضات'),
           color: palette.status.success,
           values: [for (final month in months) month.receipts],
         ),
       if (snapshot.scope.expenses)
         ClayBarSeries(
-          label: 'المصاريف',
+          label: tr('المصاريف'),
           color: palette.status.warning,
           values: [for (final month in months) month.expenses],
         ),
       if (snapshot.scope.payouts)
         ClayBarSeries(
-          label: 'خلاص الأساتذة',
+          label: tr('خلاص الأساتذة'),
           color: palette.status.info,
           values: [for (final month in months) month.payouts],
         ),
     ];
     final attendanceSeries = <ClayBarSeries>[
       ClayBarSeries(
-        label: 'حاضر',
+        label: tr('حاضر'),
         color: palette.status.success,
         values: [for (final month in months) month.present],
       ),
       ClayBarSeries(
-        label: 'غائب',
+        label: tr('غائب'),
         color: palette.status.danger,
         values: [for (final month in months) month.absent],
       ),
       ClayBarSeries(
-        label: 'برخصة',
+        label: tr('برخصة'),
         color: palette.status.excused,
         values: [for (final month in months) month.excused],
       ),
@@ -168,42 +168,43 @@ class _StatisticsBody extends StatelessWidget {
     final enrollmentSeries = <ClayBarSeries>[
       if (snapshot.scope.students)
         ClayBarSeries(
-          label: 'تلاميذ جدد',
+          label: tr('تلاميذ جدد'),
           color: palette.accent,
           values: [for (final month in months) month.newStudents],
         ),
       if (snapshot.scope.groups)
         ClayBarSeries(
-          label: 'أفواج جديدة',
+          label: tr('أفواج جديدة'),
           color: palette.status.info,
           values: [for (final month in months) month.newGroups],
         ),
     ];
-    const monthLabels = [
-      'جانفي',
-      'فيفري',
-      'مارس',
-      'أفريل',
-      'ماي',
-      'جوان',
-      'جويلية',
-      'أوت',
-      'سبتمبر',
-      'أكتوبر',
-      'نوفمبر',
-      'ديسمبر',
+    final monthLabels = [
+      tr('جانفي'),
+      tr('فيفري'),
+      tr('مارس'),
+      tr('أفريل'),
+      tr('ماي'),
+      tr('جوان'),
+      tr('جويلية'),
+      tr('أوت'),
+      tr('سبتمبر'),
+      tr('أكتوبر'),
+      tr('نوفمبر'),
+      tr('ديسمبر'),
     ];
     final financeSummary = [
       if (snapshot.scope.payments)
-        'المقبوضات ${Money.format(snapshot.receivedTotal)}',
+        tr('المقبوضات {0}', [Money.format(snapshot.receivedTotal)]),
       if (snapshot.scope.expenses)
-        'المصاريف ${Money.format(snapshot.expenseTotal)}',
+        tr('المصاريف {0}', [Money.format(snapshot.expenseTotal)]),
       if (snapshot.scope.payouts)
-        'خلاص الأساتذة ${Money.format(snapshot.payoutTotal)}',
+        tr('خلاص الأساتذة {0}', [Money.format(snapshot.payoutTotal)]),
     ].join(' · ');
     final enrollmentSummary = [
-      if (snapshot.scope.students) '${snapshot.activeStudents} تلميذ نشط',
-      if (snapshot.scope.groups) '${snapshot.activeGroups} فوج نشط',
+      if (snapshot.scope.students)
+        tr('{0} تلميذ نشط', [snapshot.activeStudents]),
+      if (snapshot.scope.groups) tr('{0} فوج نشط', [snapshot.activeGroups]),
     ].join(' · ');
 
     return ListView(
@@ -216,12 +217,12 @@ class _StatisticsBody extends StatelessWidget {
             children: [
               if (snapshot.scope.students)
                 _TotalCard(
-                  label: 'التلاميذ النشطون',
+                  label: tr('التلاميذ النشطون'),
                   value: '${snapshot.activeStudents}',
                 ),
               if (snapshot.scope.groups)
                 _TotalCard(
-                  label: 'الأفواج النشطة',
+                  label: tr('الأفواج النشطة'),
                   value: '${snapshot.activeGroups}',
                 ),
             ],
@@ -230,7 +231,7 @@ class _StatisticsBody extends StatelessWidget {
         ],
         if (snapshot.scope.hasFinance) ...[
           ClayChartCard(
-            title: 'الحركة المالية الشهرية',
+            title: tr('الحركة المالية الشهرية'),
             subtitle: financeSummary,
             legend: [
               for (final item in financeSeries)
@@ -249,8 +250,8 @@ class _StatisticsBody extends StatelessWidget {
         ],
         if (snapshot.scope.attendance) ...[
           ClayChartCard(
-            title: 'حضور التلاميذ حسب الشهر',
-            subtitle: 'عدد حالات الحضور والغياب المسجّلة في الحصص',
+            title: tr('حضور التلاميذ حسب الشهر'),
+            subtitle: tr('عدد حالات الحضور والغياب المسجّلة في الحصص'),
             legend: [
               for (final item in attendanceSeries)
                 ClayLegendItem(label: item.label, color: item.color),
@@ -265,7 +266,7 @@ class _StatisticsBody extends StatelessWidget {
         ],
         if (snapshot.scope.hasEnrollment)
           ClayChartCard(
-            title: 'التسجيلات الشهرية',
+            title: tr('التسجيلات الشهرية'),
             subtitle: enrollmentSummary,
             legend: [
               for (final item in enrollmentSeries)

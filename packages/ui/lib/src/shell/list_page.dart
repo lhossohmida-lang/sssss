@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
@@ -9,6 +11,7 @@ import '../clay/clay_inputs.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import '../tutorial/coach_marks.dart';
 
 /// صف في قائمة: عنوان، سطر ثانٍ، وإجراءات في نهايته. الصف كله قابل للنقر
 /// إن مُرّر [onTap].
@@ -41,7 +44,9 @@ class ClayListTile extends StatelessWidget {
       child: ClayCard(
         flat: true,
         onTap: onTap,
-        semanticLabel: subtitle == null ? title : '$title، $subtitle',
+        semanticLabel: subtitle == null
+            ? title
+            : tr('{0}، {1}', [title, subtitle]),
         padding: const EdgeInsets.symmetric(
           horizontal: ClaySpacing.md,
           vertical: ClaySpacing.xs,
@@ -93,6 +98,7 @@ class ClayListPage<T> extends StatefulWidget {
     this.itemExtent = 72,
     this.addLabel,
     this.onAdd,
+    this.addCoachId,
     this.searchHint,
     this.matches,
     this.onRetry,
@@ -115,6 +121,9 @@ class ClayListPage<T> extends StatefulWidget {
   final String? addLabel;
   final VoidCallback? onAdd;
 
+  /// اسم زر الإضافة في الجولة التعليمية ([CoachTarget]).
+  final String? addCoachId;
+
   /// يفعّل البحث: النص التلميحي، ودالة تقرر إن كان العنصر يطابق الاستعلام.
   final String? searchHint;
   final bool Function(T item, String query)? matches;
@@ -132,6 +141,11 @@ class ClayListPage<T> extends StatefulWidget {
 
 class _ClayListPageState<T> extends State<ClayListPage<T>> {
   String _query = '';
+
+  Widget _coach(Widget child) {
+    final id = widget.addCoachId;
+    return id == null ? child : CoachTarget(id: id, child: child);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +170,7 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
           child: widget.data.when(
             loading: () => const ClayLoadingView(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة البيانات من القاعدة المحلية',
+              message: tr('تعذّرت قراءة البيانات من القاعدة المحلية'),
               onRetry: widget.onRetry,
             ),
             data: (items) {
@@ -170,7 +184,7 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
                 return ClayEmptyView(
                   title: items.isEmpty
                       ? widget.emptyTitle
-                      : 'لا نتائج مطابقة للبحث',
+                      : tr('لا نتائج مطابقة للبحث'),
                   message: items.isEmpty ? widget.emptyMessage : null,
                 );
               }
@@ -191,11 +205,13 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-              child: ClayButton(
-                label: widget.addLabel!,
-                icon: ClayIcons.add,
-                expand: true,
-                onPressed: widget.onAdd,
+              child: _coach(
+                ClayButton(
+                  label: widget.addLabel!,
+                  icon: ClayIcons.add,
+                  expand: true,
+                  onPressed: widget.onAdd,
+                ),
               ),
             ),
           ),

@@ -210,13 +210,15 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     final id = await ref.read(developerDeviceIdProvider)();
     if (id == null) {
       _toast(
-        'الإشعارات غير متاحة على هذا الجهاز (تعمل على هاتف Android مع إذن الإشعارات).',
+        tr(
+          'الإشعارات غير متاحة على هذا الجهاز (تعمل على هاتف Android مع إذن الإشعارات).',
+        ),
       );
       return;
     }
     await _run(
       (console, password) => console.registerDevice(password, id),
-      done: 'سُجّل هذا الجهاز: تصله إشعارات طلبات استعادة كلمة السر.',
+      done: tr('سُجّل هذا الجهاز: تصله إشعارات طلبات استعادة كلمة السر.'),
     );
   }
 
@@ -224,8 +226,8 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
   Widget build(BuildContext context) {
     final console = ref.watch(developerConsoleProvider);
     if (console == null) {
-      return const _Message(
-        'دليل المدارس غير مضبوط في هذا البناء، فلا تعمل واجهة المطوّر.',
+      return _Message(
+        tr('دليل المدارس غير مضبوط في هذا البناء، فلا تعمل واجهة المطوّر.'),
       );
     }
     if (_starting) {
@@ -239,29 +241,29 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
       initialIndex: recoveries.isEmpty ? 0 : 1,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('واجهة المطوّر'),
+          title: Text(tr('واجهة المطوّر')),
           actions: [
             IconButton(
-              tooltip: 'تحديث',
+              tooltip: tr('تحديث'),
               icon: const Icon(Icons.refresh_rounded),
               onPressed: _refresh,
             ),
             IconButton(
-              tooltip: 'إشعارات هذا الجهاز',
+              tooltip: tr('إشعارات هذا الجهاز'),
               icon: const Icon(Icons.notifications_active_outlined),
               onPressed: _registerDevice,
             ),
             IconButton(
-              tooltip: 'خروج المطوّر',
+              tooltip: tr('خروج المطوّر'),
               icon: const Icon(Icons.logout_rounded),
               onPressed: _signOut,
             ),
           ],
           bottom: TabBar(
             tabs: [
-              Tab(text: 'المدارس (${overview.schools.length})'),
-              Tab(text: 'كلمات السر (${recoveries.length})'),
-              Tab(text: 'التجارب (${overview.trials.length})'),
+              Tab(text: tr('المدارس ({0})', [overview.schools.length])),
+              Tab(text: tr('كلمات السر ({0})', [recoveries.length])),
+              Tab(text: tr('التجارب ({0})', [overview.trials.length])),
             ],
           ),
         ),
@@ -274,6 +276,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
                 onPayment: _payment,
                 onDeletePayment: _deletePayment,
                 onLicense: _license,
+                onFeatures: _features,
               ),
             ),
             RefreshIndicator(
@@ -284,7 +287,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
                 onDismiss: (r) => _run(
                   (console, password) =>
                       console.resolveRecovery(password, r.id, done: false),
-                  done: 'أُخفي الطلب.',
+                  done: tr('أُخفي الطلب.'),
                 ),
               ),
             ),
@@ -310,7 +313,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
   }
 
   Widget _passwordForm() => Scaffold(
-    appBar: AppBar(title: const Text('واجهة المطوّر')),
+    appBar: AppBar(title: Text(tr('واجهة المطوّر'))),
     body: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(ClaySpacing.xl),
@@ -321,14 +324,15 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'للمطوّر وحده: المدارس المسجلة وما دفعته كل واحدة، وطلبات '
-                  'استعادة كلمة السر.',
+                Text(
+                  tr(
+                    'للمطوّر وحده: المدارس المسجلة وما دفعته كل واحدة، وطلبات استعادة كلمة السر.',
+                  ),
                 ),
                 const SizedBox(height: ClaySpacing.lg),
                 ClayTextField(
                   controller: _passwordField,
-                  label: 'كلمة سر المطوّر',
+                  label: tr('كلمة سر المطوّر'),
                   obscureText: true,
                   textDirection: TextDirection.ltr,
                   textInputAction: TextInputAction.done,
@@ -337,7 +341,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
                 const SizedBox(height: ClaySpacing.lg),
                 if (_error != null) FormErrorText(_error!),
                 ClayButton(
-                  label: 'دخول',
+                  label: tr('دخول'),
                   expand: true,
                   loading: _busy,
                   onPressed: () => _signIn(_passwordField.text, remember: true),
@@ -374,10 +378,14 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
         note: entry.note,
       ),
       done: switch (kind) {
-        PaymentKind.deposit => 'سُجّل العربون: تعمل ${school.name} شهراً.',
-        PaymentKind.remainder =>
-          'سُجّل الباقي: صار البرنامج نهائياً لـ${school.name}.',
-        PaymentKind.other => 'سُجّلت الدفعة.',
+        PaymentKind.deposit => tr('سُجّل العربون: تعمل {0} شهراً.', [
+          school.name,
+        ]),
+        PaymentKind.remainder => tr(
+          'سُجّل الباقي: صار البرنامج نهائياً لـ{0}.',
+          [school.name],
+        ),
+        PaymentKind.other => tr('سُجّلت الدفعة.'),
       },
     );
   }
@@ -385,17 +393,18 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
   Future<void> _deletePayment(SchoolPayment payment) async {
     final sure = await showClayConfirm(
       context,
-      title: 'حذف الدفعة',
-      message:
-          'تُحذف دفعة ${Money.format(payment.amount)} من السجل. لا يتغيّر الترخيص '
-          '(اضبطه يدوياً إن لزم).',
-      confirmLabel: 'احذف',
+      title: tr('حذف الدفعة'),
+      message: tr(
+        'تُحذف دفعة {0} من السجل. لا يتغيّر الترخيص (اضبطه يدوياً إن لزم).',
+        [Money.format(payment.amount)],
+      ),
+      confirmLabel: tr('احذف'),
       danger: true,
     );
     if (!sure) return;
     await _run(
       (console, password) => console.deletePayment(password, payment.id),
-      done: 'حُذفت الدفعة.',
+      done: tr('حُذفت الدفعة.'),
     );
   }
 
@@ -408,7 +417,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     if (days == null || days == lead.trialDays) return;
     await _run(
       (console, password) => console.setTrialDays(password, lead.device, days),
-      done: 'صارت تجربة ${lead.name} $days يوماً.',
+      done: tr('صارت تجربة {0} {1} يوماً.', [lead.name, days]),
     );
   }
 
@@ -416,7 +425,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     final choice = await showDialog<_LicenseChoice>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text('ترخيص ${school.name}'),
+        title: Text(tr('ترخيص {0}', [school.name])),
         children: [
           for (final c in _LicenseChoice.values)
             SimpleDialogOption(
@@ -439,8 +448,27 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
           _LicenseChoice.stop => now.subtract(const Duration(minutes: 1)),
         },
       ),
-      done: 'ضُبط الترخيص.',
+      done: tr('ضُبط الترخيص.'),
     );
+  }
+
+  /// مفاتيح ميزات مدرسة: كل تغيير يصل تطبيقاتها عند فحص ترخيصها التالي (عند فتحها، ثم كل ساعة).
+  Future<void> _features(DeveloperSchool school) async {
+    final changes = await showDialog<Map<SchoolFeatureKey, bool?>>(
+      context: context,
+      builder: (context) => _FeaturesDialog(school: school),
+    );
+    if (changes == null || changes.isEmpty) return;
+    await _run((console, password) async {
+      for (final change in changes.entries) {
+        await console.setFeature(
+          password,
+          slug: school.slug,
+          feature: change.key,
+          value: change.value,
+        );
+      }
+    }, done: tr('حُفظت ميزات المدرسة. تصل تطبيقاتها عند فتحها التالي.'));
   }
 
   Future<void> _complete(RecoveryRequest request) async {
@@ -466,7 +494,7 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('واجهة المطوّر')),
+    appBar: AppBar(title: Text(tr('واجهة المطوّر'))),
     body: Center(
       child: Padding(
         padding: const EdgeInsets.all(ClaySpacing.xl),
@@ -488,12 +516,14 @@ class _SchoolsList extends StatelessWidget {
     required this.onPayment,
     required this.onDeletePayment,
     required this.onLicense,
+    required this.onFeatures,
   });
 
   final DeveloperOverview overview;
   final Future<void> Function(DeveloperSchool, PaymentKind) onPayment;
   final Future<void> Function(SchoolPayment) onDeletePayment;
   final Future<void> Function(DeveloperSchool) onLicense;
+  final Future<void> Function(DeveloperSchool) onFeatures;
 
   @override
   Widget build(BuildContext context) {
@@ -507,18 +537,20 @@ class _SchoolsList extends StatelessWidget {
             spacing: ClaySpacing.xl,
             runSpacing: ClaySpacing.sm,
             children: [
-              Text('المدارس: ${schools.length}'),
-              Text('نهائية: $perpetual'),
-              Text('مجموع المدفوع: ${Money.format(overview.totalPaid)}'),
+              Text(tr('المدارس: {0}', [schools.length])),
+              Text(tr('نهائية: {0}', [perpetual])),
+              Text(
+                tr('مجموع المدفوع: {0}', [Money.format(overview.totalPaid)]),
+              ),
             ],
           ),
         ),
         const SizedBox(height: ClaySpacing.md),
         if (schools.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(ClaySpacing.xl),
+          Padding(
+            padding: const EdgeInsets.all(ClaySpacing.xl),
             child: Text(
-              'لا مدارس مسجلة في الدليل بعد.',
+              tr('لا مدارس مسجلة في الدليل بعد.'),
               textAlign: TextAlign.center,
             ),
           ),
@@ -529,6 +561,7 @@ class _SchoolsList extends StatelessWidget {
             onPayment: onPayment,
             onDeletePayment: onDeletePayment,
             onLicense: onLicense,
+            onFeatures: onFeatures,
           ),
           const SizedBox(height: ClaySpacing.md),
         ],
@@ -544,6 +577,7 @@ class _SchoolCard extends StatelessWidget {
     required this.onPayment,
     required this.onDeletePayment,
     required this.onLicense,
+    required this.onFeatures,
   });
 
   final DeveloperSchool school;
@@ -551,18 +585,19 @@ class _SchoolCard extends StatelessWidget {
   final Future<void> Function(DeveloperSchool, PaymentKind) onPayment;
   final Future<void> Function(SchoolPayment) onDeletePayment;
   final Future<void> Function(DeveloperSchool) onLicense;
+  final Future<void> Function(DeveloperSchool) onFeatures;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final until = school.licenseUntil;
     final (label, tone) = school.perpetual
-        ? ('نهائي', ClayTone.success)
+        ? (tr('نهائي'), ClayTone.success)
         : school.expiredAt(now)
-        ? ('متوقفة منذ ${_day(until!)}', ClayTone.danger)
+        ? (tr('متوقفة منذ {0}', [_day(until!)]), ClayTone.danger)
         : until == null
-        ? ('دون موعد', ClayTone.warning)
-        : ('حتى ${_day(until)}', ClayTone.warning);
+        ? (tr('دون موعد'), ClayTone.warning)
+        : (tr('حتى {0}', [_day(until)]), ClayTone.warning);
     return ClayCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -575,9 +610,23 @@ class _SchoolCard extends StatelessWidget {
           ),
           const SizedBox(height: ClaySpacing.xs),
           Text(
-            'دفعت ${Money.format(school.paid)} من '
-            '${Money.format(LicenseTerms.price)}',
+            tr('دفعت {0} من {1}', [
+              Money.format(school.paid),
+              Money.format(LicenseTerms.price),
+            ]),
           ),
+          if (school.features.overrides.isNotEmpty) ...[
+            const SizedBox(height: ClaySpacing.xs),
+            Text(
+              tr('ميزات خاصة: {0}', [
+                [
+                  for (final key in SchoolFeatureKeys.all)
+                    if (school.features.isOverridden(key))
+                      '${key.label} (${school.features.isOn(key) ? tr('مشغّلة') : tr('موقوفة')})',
+                ].join('، '),
+              ]),
+            ),
+          ],
           if (school.payments.isNotEmpty) ...[
             const SizedBox(height: ClaySpacing.sm),
             for (final payment in school.payments)
@@ -591,7 +640,7 @@ class _SchoolCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'حذف الدفعة',
+                    tooltip: tr('حذف الدفعة'),
                     icon: const Icon(Icons.delete_outline_rounded),
                     onPressed: () => onDeletePayment(payment),
                   ),
@@ -605,23 +654,28 @@ class _SchoolCard extends StatelessWidget {
             children: [
               if (!school.perpetual)
                 ClayButton(
-                  label: 'تسجيل العربون (شهر)',
+                  label: tr('تسجيل العربون (شهر)'),
                   onPressed: () => onPayment(school, PaymentKind.deposit),
                 ),
               if (!school.perpetual)
                 ClayButton(
-                  label: 'تسجيل الباقي (نهائي)',
+                  label: tr('تسجيل الباقي (نهائي)'),
                   onPressed: () => onPayment(school, PaymentKind.remainder),
                 ),
               ClayButton(
-                label: 'دفعة أخرى',
+                label: tr('دفعة أخرى'),
                 kind: ClayButtonKind.secondary,
                 onPressed: () => onPayment(school, PaymentKind.other),
               ),
               ClayButton(
-                label: 'ضبط الترخيص',
+                label: tr('ضبط الترخيص'),
                 kind: ClayButtonKind.secondary,
                 onPressed: () => onLicense(school),
+              ),
+              ClayButton(
+                label: tr('ميزات المدرسة'),
+                kind: ClayButtonKind.secondary,
+                onPressed: () => onFeatures(school),
               ),
             ],
           ),
@@ -647,11 +701,11 @@ class _RecoveriesList extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     if (recoveries.isEmpty) {
       return ListView(
-        children: const [
+        children: [
           Padding(
-            padding: EdgeInsets.all(ClaySpacing.xl),
+            padding: const EdgeInsets.all(ClaySpacing.xl),
             child: Text(
-              'لا طلبات استعادة كلمة سر الآن.',
+              tr('لا طلبات استعادة كلمة سر الآن.'),
               textAlign: TextAlign.center,
             ),
           ),
@@ -679,12 +733,12 @@ class _RecoveriesList extends StatelessWidget {
                   runSpacing: ClaySpacing.sm,
                   children: [
                     ClayButton(
-                      label: 'إنشاء كلمة سر مؤقتة',
+                      label: tr('إنشاء كلمة سر مؤقتة'),
                       icon: Icons.key_rounded,
                       onPressed: () => onComplete(r),
                     ),
                     ClayButton(
-                      label: 'تجاهل',
+                      label: tr('تجاهل'),
                       kind: ClayButtonKind.secondary,
                       onPressed: () => onDismiss(r),
                     ),
@@ -729,27 +783,28 @@ class _TrialsList extends StatelessWidget {
             spacing: ClaySpacing.xl,
             runSpacing: ClaySpacing.sm,
             children: [
-              Text('بأسمائهم: ${trials.length}'),
-              Text('جارية: $active'),
-              Text('لم تُتابَع: $waiting'),
-              Text('بلا اسم: ${overview.anonymousTrials}'),
+              Text(tr('بأسمائهم: {0}', [trials.length])),
+              Text(tr('جارية: {0}', [active])),
+              Text(tr('لم تُتابَع: {0}', [waiting])),
+              Text(tr('بلا اسم: {0}', [overview.anonymousTrials])),
             ],
           ),
         ),
         if (overview.anonymousTrials > 0) ...[
           const SizedBox(height: ClaySpacing.sm),
           Text(
-            '«بلا اسم»: جرّبوا بإصدار سابق ولم يفتحوا التطبيق المحدَّث بعد، فلا '
-            'يُعرف عنهم شيء. يظهرون هنا حين يفتحونه ويكتبون اسمهم ورقمهم.',
+            tr(
+              '«بلا اسم»: جرّبوا بإصدار سابق ولم يفتحوا التطبيق المحدَّث بعد، فلا يُعرف عنهم شيء. يظهرون هنا حين يفتحونه ويكتبون اسمهم ورقمهم.',
+            ),
             style: text.bodySmall,
           ),
         ],
         const SizedBox(height: ClaySpacing.md),
         if (trials.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(ClaySpacing.xl),
+          Padding(
+            padding: const EdgeInsets.all(ClaySpacing.xl),
             child: Text(
-              'لم يترك أحد اسمه ورقمه بعد.',
+              tr('لم يترك أحد اسمه ورقمه بعد.'),
               textAlign: TextAlign.center,
             ),
           ),
@@ -788,8 +843,8 @@ class _TrialCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final whatsapp = lead.whatsapp;
     final (label, tone) = lead.activeAt(now)
-        ? ('جارية حتى ${_day(lead.endsAt)}', ClayTone.success)
-        : ('انتهت ${_day(lead.endsAt)}', ClayTone.warning);
+        ? (tr('جارية حتى {0}', [_day(lead.endsAt)]), ClayTone.success)
+        : (tr('انتهت {0}', [_day(lead.endsAt)]), ClayTone.warning);
     return ClayCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -805,8 +860,8 @@ class _TrialCard extends StatelessWidget {
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.end,
           ),
-          Text('بدأ التجربة ${_moment(lead.startedAt)}'),
-          Text('مدة التجربة: ${lead.trialDays} يوماً'),
+          Text(tr('بدأ التجربة {0}', [_moment(lead.startedAt)])),
+          Text(tr('مدة التجربة: {0} يوماً', [lead.trialDays])),
           const SizedBox(height: ClaySpacing.sm),
           Wrap(
             spacing: ClaySpacing.sm,
@@ -815,12 +870,12 @@ class _TrialCard extends StatelessWidget {
             children: [
               if (whatsapp != null)
                 ClayButton(
-                  label: 'واتساب',
+                  label: tr('واتساب'),
                   icon: Icons.chat_rounded,
                   onPressed: () => unawaited(open(whatsapp)),
                 ),
               ClayButton(
-                label: 'اتصال',
+                label: tr('اتصال'),
                 icon: Icons.call_rounded,
                 kind: ClayButtonKind.secondary,
                 onPressed: () =>
@@ -828,13 +883,13 @@ class _TrialCard extends StatelessWidget {
               ),
               ClayButton(
                 key: ValueKey('trial-days-${lead.device}'),
-                label: 'مدة التجربة',
+                label: tr('مدة التجربة'),
                 icon: Icons.timer_outlined,
                 kind: ClayButtonKind.secondary,
                 onPressed: () => unawaited(onDays(lead)),
               ),
               FilterChip(
-                label: const Text('تمّت المتابعة'),
+                label: Text(tr('تمّت المتابعة')),
                 selected: lead.followed,
                 onSelected: (_) => onFollow(lead),
               ),
@@ -869,7 +924,7 @@ class _TrialDaysDialogState extends State<_TrialDaysDialog> {
   void _save() {
     final days = int.tryParse(_days.text.trim());
     if (days == null || days < 1 || days > 365) {
-      setState(() => _error = 'اكتب عدد الأيام من 1 إلى 365');
+      setState(() => _error = tr('اكتب عدد الأيام من 1 إلى 365'));
       return;
     }
     Navigator.of(context).pop(days);
@@ -879,15 +934,16 @@ class _TrialDaysDialogState extends State<_TrialDaysDialog> {
   Widget build(BuildContext context) {
     final lead = widget.lead;
     return ClayDialog(
-      title: 'مدة تجربة ${lead.name}',
+      title: tr('مدة تجربة {0}', [lead.name]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'تُحسب من بدء تجربته (${_moment(lead.startedAt)})، وتصل جهازه حين '
-            'يفتح التطبيق متصلاً بالإنترنت، ولو كانت تجربته انتهت. الافتراضية '
-            '${LicenseTerms.trialDays} أيام.',
+            tr(
+              'تُحسب من بدء تجربته ({0})، وتصل جهازه حين يفتح التطبيق متصلاً بالإنترنت، ولو كانت تجربته انتهت. الافتراضية {1} أيام.',
+              [_moment(lead.startedAt), LicenseTerms.trialDays],
+            ),
           ),
           const SizedBox(height: ClaySpacing.md),
           Wrap(
@@ -906,7 +962,7 @@ class _TrialDaysDialogState extends State<_TrialDaysDialog> {
           const SizedBox(height: ClaySpacing.sm),
           ClayTextField(
             controller: _days,
-            label: 'عدد الأيام',
+            label: tr('عدد الأيام'),
             error: _error,
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
@@ -915,9 +971,105 @@ class _TrialDaysDialogState extends State<_TrialDaysDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', onPressed: _save),
+        ClayButton(label: tr('حفظ'), onPressed: _save),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// اختيار كل ميزة لمدرسة: كالافتراضي، أو مشغّلة، أو موقوفة. يعيد ما تغيّر فقط (`null` = كالافتراضي).
+class _FeaturesDialog extends StatefulWidget {
+  const _FeaturesDialog({required this.school});
+
+  final DeveloperSchool school;
+
+  @override
+  State<_FeaturesDialog> createState() => _FeaturesDialogState();
+}
+
+enum _FeatureChoice { standard, on, off }
+
+class _FeaturesDialogState extends State<_FeaturesDialog> {
+  late final Map<SchoolFeatureKey, _FeatureChoice> _choices = {
+    for (final key in SchoolFeatureKeys.all) key: _current(key),
+  };
+
+  _FeatureChoice _current(SchoolFeatureKey key) {
+    final features = widget.school.features;
+    if (!features.isOverridden(key)) return _FeatureChoice.standard;
+    return features.isOn(key) ? _FeatureChoice.on : _FeatureChoice.off;
+  }
+
+  void _save() {
+    Navigator.of(context).pop(<SchoolFeatureKey, bool?>{
+      for (final entry in _choices.entries)
+        if (entry.value != _current(entry.key))
+          entry.key: switch (entry.value) {
+            _FeatureChoice.standard => null,
+            _FeatureChoice.on => true,
+            _FeatureChoice.off => false,
+          },
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ClayDialog(
+      title: tr('ميزات {0}', [widget.school.name]),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr(
+                'النسخة واحدة لكل المدارس. ما تغيّره هنا يخصّ هذه المدرسة وحدها، ويصل تطبيقاتها عند فتحها التالي وهي متصلة بالإنترنت.',
+              ),
+            ),
+            for (final key in SchoolFeatureKeys.all) ...[
+              const SizedBox(height: ClaySpacing.md),
+              Text(key.label, style: text.titleSmall),
+              Text(key.description, style: text.bodySmall),
+              const SizedBox(height: ClaySpacing.xs),
+              SegmentedButton<_FeatureChoice>(
+                key: ValueKey('feature:${key.id}'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: _FeatureChoice.standard,
+                    label: Text(
+                      key.defaultOn
+                          ? tr('افتراضي (مشغّلة)')
+                          : tr('افتراضي (موقوفة)'),
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: _FeatureChoice.on,
+                    label: Text(tr('مشغّلة')),
+                  ),
+                  ButtonSegment(
+                    value: _FeatureChoice.off,
+                    label: Text(tr('موقوفة')),
+                  ),
+                ],
+                selected: {_choices[key]!},
+                onSelectionChanged: (value) =>
+                    setState(() => _choices[key] = value.single),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        ClayButton(label: tr('حفظ'), onPressed: _save),
+        ClayButton(
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -936,39 +1088,39 @@ class _RecoveredDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final whatsapp = account.whatsapp;
     return ClayDialog(
-      title: 'كلمة سر مؤقتة لـ${account.name}',
+      title: tr('كلمة سر مؤقتة لـ{0}', [account.name]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('أرسلها لصاحبها الآن، فلن تظهر ثانية:'),
+          Text(tr('أرسلها لصاحبها الآن، فلن تظهر ثانية:')),
           const SizedBox(height: ClaySpacing.sm),
-          SelectableText('الدخول: ${account.login}'),
+          SelectableText(tr('الدخول: {0}', [account.login])),
           SelectableText(
             account.password,
             textDirection: TextDirection.ltr,
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: ClaySpacing.sm),
-          const Text('يُطلب منه اختيار كلمة سر جديدة فور دخوله.'),
+          Text(tr('يُطلب منه اختيار كلمة سر جديدة فور دخوله.')),
         ],
       ),
       actions: [
         if (whatsapp != null)
           ClayButton(
-            label: 'إرسال عبر واتساب',
+            label: tr('إرسال عبر واتساب'),
             icon: Icons.chat_rounded,
             onPressed: () => unawaited(open(whatsapp)),
           ),
         ClayButton(
-          label: 'نسخ الرسالة',
+          label: tr('نسخ الرسالة'),
           icon: Icons.copy_rounded,
           kind: ClayButtonKind.secondary,
           onPressed: () =>
               Clipboard.setData(ClipboardData(text: account.message)),
         ),
         ClayButton(
-          label: 'تم',
+          label: tr('تم'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -982,9 +1134,11 @@ enum _LicenseChoice {
   month('شهر من اليوم'),
   stop('إيقاف الآن');
 
-  const _LicenseChoice(this.label);
+  const _LicenseChoice(this._label);
 
-  final String label;
+  final String _label;
+
+  String get label => tr(_label);
 }
 
 class _PaymentEntry {
@@ -1026,7 +1180,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   void _save() {
     final amount = int.tryParse(_amount.text.replaceAll(RegExp(r'\s'), ''));
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'اكتب المبلغ بالدينار');
+      setState(() => _error = tr('اكتب المبلغ بالدينار'));
       return;
     }
     final note = _note.text.trim();
@@ -1037,10 +1191,11 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   @override
   Widget build(BuildContext context) {
     final effect = switch (widget.kind) {
-      PaymentKind.deposit =>
+      PaymentKind.deposit => tr(
         'يعمل البرنامج شهراً إضافياً من اليوم (أو من نهاية شهره الحالي).',
-      PaymentKind.remainder => 'يصير البرنامج نهائياً لهذه المدرسة.',
-      PaymentKind.other => 'تُسجَّل الدفعة فقط ولا يتغيّر الترخيص.',
+      ),
+      PaymentKind.remainder => tr('يصير البرنامج نهائياً لهذه المدرسة.'),
+      PaymentKind.other => tr('تُسجَّل الدفعة فقط ولا يتغيّر الترخيص.'),
     };
     return ClayDialog(
       title: '${widget.kind.label}: ${widget.school.name}',
@@ -1052,20 +1207,20 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _amount,
-            label: 'المبلغ (دج)',
+            label: tr('المبلغ (دج)'),
             error: _error,
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
           const SizedBox(height: ClaySpacing.md),
-          ClayTextField(controller: _note, label: 'ملاحظة (اختيارية)'),
+          ClayTextField(controller: _note, label: tr('ملاحظة (اختيارية)')),
         ],
       ),
       actions: [
-        ClayButton(label: 'تسجيل', onPressed: _save),
+        ClayButton(label: tr('تسجيل'), onPressed: _save),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

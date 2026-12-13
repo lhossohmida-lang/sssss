@@ -63,10 +63,10 @@ class _PasswordRecoveryDialogState
     if (_busy) return;
     final digits = _phone.text.replaceAll(RegExp(r'[\s\-.()]'), '');
     setState(() {
-      _nameError = _name.text.trim().length < 2 ? 'اكتب اسمك الكامل' : null;
+      _nameError = _name.text.trim().length < 2 ? tr('اكتب اسمك الكامل') : null;
       _phoneError = RegExp(r'^(\+213|00213|0)[567]\d{8}$').hasMatch(digits)
           ? null
-          : 'اكتب رقم هاتفك (مثل 0550123456)';
+          : tr('اكتب رقم هاتفك (مثل 0550123456)');
     });
     if (_nameError != null || _phoneError != null) return;
     setState(() => _busy = true);
@@ -90,38 +90,39 @@ class _PasswordRecoveryDialogState
     final result = _result;
     if (result != null && result.success) {
       return ClayDialog(
-        title: 'وصل طلبك',
+        title: tr('وصل طلبك'),
         message: result.message,
         actions: [
           ClayButton(
-            label: 'حسناً',
+            label: tr('حسناً'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
       );
     }
     return ClayDialog(
-      title: 'نسيت كلمة السر؟',
+      title: tr('نسيت كلمة السر؟'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'اكتب اسمك كما سجّلته المدرسة ورقم هاتفك. إن طابقا حسابك يصل طلبك '
-            'إلى المطوّر فيرسل لك كلمة سر مؤقتة تدخل بها ثم تختار كلمة جديدة.',
+          Text(
+            tr(
+              'اكتب اسمك كما سجّلته المدرسة ورقم هاتفك. إن طابقا حسابك يصل طلبك إلى المطوّر فيرسل لك كلمة سر مؤقتة تدخل بها ثم تختار كلمة جديدة.',
+            ),
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _name,
-            label: 'الاسم',
-            hint: 'اسمك كما سُجّل في المدرسة',
+            label: tr('الاسم'),
+            hint: tr('اسمك كما سُجّل في المدرسة'),
             error: _nameError,
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _phone,
-            label: 'رقم الهاتف',
+            label: tr('رقم الهاتف'),
             hint: '0550123456',
             error: _phoneError,
             keyboardType: TextInputType.phone,
@@ -136,9 +137,9 @@ class _PasswordRecoveryDialogState
         ],
       ),
       actions: [
-        ClayButton(label: 'إرسال الطلب', loading: _busy, onPressed: _send),
+        ClayButton(label: tr('إرسال الطلب'), loading: _busy, onPressed: _send),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
         ),

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../shell/undo_action_scope.dart';
 import '../shell/undo_toolbar_action.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import '../tutorial/coach_marks.dart';
 import 'clay_container.dart';
 
 /// وجهة في شريط التنقل أو القائمة الجانبية.
@@ -13,6 +16,7 @@ class ClayDestination {
     required this.icon,
     this.selectedIcon,
     this.badge = 0,
+    this.coachId,
   });
 
   final String label;
@@ -23,6 +27,9 @@ class ClayDestination {
 
   /// عدد التنبيهات غير المقروءة؛ 0 يعني بلا شارة.
   final int badge;
+
+  /// اسم عنصر الوجهة في الشريط عند الجولة التعليمية ([CoachTarget]).
+  final String? coachId;
 }
 
 /// نقاط التحول بين الهاتف والحاسوب.
@@ -58,7 +65,7 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// الشريط السفلي للهاتف: من 2 إلى 5 وجهات.
+/// الشريط السفلي للهاتف: من 2 إلى 7 وجهات. فوق خمس تصغر الأيقونات والأسماء لتتسع كلها.
 class ClayBottomNav extends StatelessWidget {
   const ClayBottomNav({
     required this.destinations,
@@ -66,9 +73,12 @@ class ClayBottomNav extends StatelessWidget {
     required this.onSelected,
     super.key,
   }) : assert(
-         destinations.length >= 2 && destinations.length <= 5,
-         'الشريط السفلي من 2 إلى 5 وجهات',
+         destinations.length >= 2 && destinations.length <= maxItems,
+         'الشريط السفلي من 2 إلى 7 وجهات',
        );
+
+  /// أكثر عدد للوجهات في الشريط.
+  static const int maxItems = 7;
 
   final List<ClayDestination> destinations;
   final int currentIndex;
@@ -78,13 +88,16 @@ class ClayBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
+    // ست أو سبع وجهات: أيقونات وأسماء أصغر وهامش أضيق لتتسع في عرض الهاتف.
+    final compact = destinations.length > 5;
+    final side = compact ? ClaySpacing.xs : ClaySpacing.md;
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          ClaySpacing.md,
+        padding: EdgeInsets.fromLTRB(
+          side,
           ClaySpacing.xs,
-          ClaySpacing.md,
+          side,
           ClaySpacing.sm,
         ),
         child: ClayContainer(
@@ -96,12 +109,18 @@ class ClayBottomNav extends StatelessWidget {
               children: [
                 for (var i = 0; i < destinations.length; i++)
                   Expanded(
-                    child: _BottomItem(
-                      destination: destinations[i],
-                      selected: i == currentIndex,
-                      onTap: () => onSelected(i),
-                      color: i == currentIndex ? p.accent : p.textMuted,
-                      style: text.labelSmall!,
+                    child: _coach(
+                      destinations[i],
+                      _BottomItem(
+                        destination: destinations[i],
+                        selected: i == currentIndex,
+                        onTap: () => onSelected(i),
+                        color: i == currentIndex ? p.accent : p.textMuted,
+                        style: compact
+                            ? text.labelSmall!.copyWith(fontSize: 10)
+                            : text.labelSmall!,
+                        iconSize: compact ? 22 : 26,
+                      ),
                     ),
                   ),
               ],
@@ -120,6 +139,7 @@ class _BottomItem extends StatelessWidget {
     required this.onTap,
     required this.color,
     required this.style,
+    this.iconSize = 26,
   });
 
   final ClayDestination destination;
@@ -127,6 +147,7 @@ class _BottomItem extends StatelessWidget {
   final VoidCallback onTap;
   final Color color;
   final TextStyle style;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +156,7 @@ class _BottomItem extends StatelessWidget {
           ? (destination.selectedIcon ?? destination.icon)
           : destination.icon,
       color: color,
-      size: 26,
+      size: iconSize,
     );
     return Semantics(
       button: true,
@@ -229,10 +250,13 @@ class ClaySidebar extends StatelessWidget {
                       ),
                       itemCount: destinations.length,
                       itemExtent: 52,
-                      itemBuilder: (context, i) => _SidebarItem(
-                        destination: destinations[i],
-                        selected: i == currentIndex,
-                        onTap: () => onSelected(i),
+                      itemBuilder: (context, i) => _coach(
+                        destinations[i],
+                        _SidebarItem(
+                          destination: destinations[i],
+                          selected: i == currentIndex,
+                          onTap: () => onSelected(i),
+                        ),
                       ),
                     ),
                   ),
@@ -352,7 +376,7 @@ class ClayAppBar extends StatelessWidget implements PreferredSizeWidget {
                     leading ??
                     (canPop
                         ? IconButton(
-                            tooltip: 'رجوع',
+                            tooltip: tr('رجوع'),
                             // Flutter يعكس السهم تلقائياً في RTL فيشير يميناً.
                             icon: Icon(Icons.arrow_back_rounded, color: p.text),
                             onPressed: () => Navigator.of(context).maybePop(),
@@ -452,4 +476,10 @@ class ClayAdaptiveScaffold extends StatelessWidget {
       ),
     );
   }
+}
+
+/// يغلّف عنصر الوجهة بـ [CoachTarget] إن كان له اسم في الجولة التعليمية.
+Widget _coach(ClayDestination destination, Widget child) {
+  final id = destination.coachId;
+  return id == null ? child : CoachTarget(id: id, child: child);
 }

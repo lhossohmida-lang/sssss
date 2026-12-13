@@ -34,7 +34,7 @@ class TeacherBalanceCard extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           ),
           error: (_, _) => Text(
-            'تعذّر حساب ما للأستاذ وما عليه',
+            tr('تعذّر حساب ما للأستاذ وما عليه'),
             style: text.bodyMedium!.copyWith(color: p.textMuted),
           ),
           data: (list) {
@@ -50,27 +50,30 @@ class TeacherBalanceCard extends ConsumerWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('حساب الأستاذ مع المدرسة', style: text.titleMedium),
+                Text(tr('حساب الأستاذ مع المدرسة'), style: text.titleMedium),
                 const SizedBox(height: ClaySpacing.sm),
                 Text(
                   balance == 0
-                      ? 'الحساب متوازن: لا له ولا عليه'
+                      ? tr('الحساب متوازن: لا له ولا عليه')
                       : owes
-                      ? 'عليه للمدرسة ${Money.format(-balance)}'
-                      : 'له على المدرسة ${Money.format(balance)}',
+                      ? tr('عليه للمدرسة {0}', [Money.format(-balance)])
+                      : tr('له على المدرسة {0}', [Money.format(balance)]),
                   key: const Key('teacher-balance'),
                   style: text.headlineSmall!.copyWith(color: color),
                 ),
                 const SizedBox(height: ClaySpacing.xs),
                 Text(
-                  'يستحق ${Money.format(earned)} · دُفع له ${Money.format(paid)}',
+                  tr('يستحق {0} · دُفع له {1}', [
+                    Money.format(earned),
+                    Money.format(paid),
+                  ]),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
                 if (list.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: ClaySpacing.sm),
                     child: Text(
-                      'لا أفواج لهذا الأستاذ',
+                      tr('لا أفواج لهذا الأستاذ'),
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                   ),
@@ -79,10 +82,12 @@ class TeacherBalanceCard extends ConsumerWidget {
                   Text(g.label, style: text.titleSmall),
                   const SizedBox(height: ClaySpacing.xs),
                   Text(
-                    'يستحق ${Money.format(g.account.earned)} · '
-                    'دُفع له ${Money.format(g.account.paid)} · '
-                    '${g.account.balance < 0 ? 'عليه' : 'له'} '
-                    '${Money.format(g.account.balance.abs())}',
+                    tr('يستحق {0} · دُفع له {1} · {2} {3}', [
+                      Money.format(g.account.earned),
+                      Money.format(g.account.paid),
+                      g.account.balance < 0 ? 'عليه' : 'له',
+                      Money.format(g.account.balance.abs()),
+                    ]),
                     style: text.bodySmall!.copyWith(
                       color: g.account.balance < 0
                           ? p.status.danger

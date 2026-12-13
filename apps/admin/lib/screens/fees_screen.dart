@@ -61,11 +61,11 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
           );
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'حقوق التسجيل', showBack: true),
+      appBar: ClayAppBar(title: tr('حقوق التسجيل'), showBack: true),
       body: period == null
-          ? const ClayEmptyView(
-              title: 'لا فترات بعد',
-              message: 'تظهر الفترة بعد تسجيل أول تلميذ',
+          ? ClayEmptyView(
+              title: tr('لا فترات بعد'),
+              message: tr('تظهر الفترة بعد تسجيل أول تلميذ'),
               icon: ClayIcons.payments,
             )
           : Column(
@@ -84,7 +84,9 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                             end: ClaySpacing.sm,
                           ),
                           child: ClayChip(
-                            label: key == current ? '$key (الجارية)' : key,
+                            label: key == current
+                                ? tr('{0} (الجارية)', [key])
+                                : key,
                             selected: key == period,
                             onTap: () => setState(() => _period = key),
                           ),
@@ -103,13 +105,17 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'المطلوب ${Money.format(report!.value!.totalAmount)}'
-                            ' · المحصَّل ${Money.format(report.value!.totalPaid)}',
+                            tr('المطلوب {0} · المحصَّل {1}', [
+                              Money.format(report!.value!.totalAmount),
+                              Money.format(report.value!.totalPaid),
+                            ]),
                             style: text.bodyMedium,
                           ),
                           Text(
-                            'الباقي ${Money.format(report.value!.totalRemaining)}'
-                            ' عند ${report.value!.unpaidCount} تلميذ',
+                            tr('الباقي {0} عند {1} تلميذ', [
+                              Money.format(report.value!.totalRemaining),
+                              report.value!.unpaidCount,
+                            ]),
                             style: text.titleSmall!.copyWith(
                               color: report.value!.totalRemaining > 0
                                   ? p.status.danger
@@ -123,7 +129,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                 Padding(
                   padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                   child: ClayTextField(
-                    hint: 'ابحث باسم التلميذ أو هاتف الوليّ',
+                    hint: tr('ابحث باسم التلميذ أو هاتف الوليّ'),
                     prefixIcon: ClayIcons.search,
                     onChanged: _search,
                   ),
@@ -135,7 +141,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: ClayChip(
-                      label: 'غير المسدَّد فقط',
+                      label: tr('غير المسدَّد فقط'),
                       selected: _unpaidOnly,
                       onTap: () => setState(() => _unpaidOnly = !_unpaidOnly),
                     ),
@@ -145,7 +151,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   child: report!.when(
                     loading: () => const ClaySkeletonList(),
                     error: (_, _) => ClayErrorView(
-                      message: 'تعذّرت قراءة حقوق التسجيل',
+                      message: tr('تعذّرت قراءة حقوق التسجيل'),
                       onRetry: () => ref.invalidate(feeReportProvider),
                     ),
                     data: (data) {
@@ -153,11 +159,11 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                         final filtered = _query.isNotEmpty || _unpaidOnly;
                         return ClayEmptyView(
                           title: filtered
-                              ? 'لا نتائج مطابقة'
-                              : 'لا حقوق في الفترة',
+                              ? tr('لا نتائج مطابقة')
+                              : tr('لا حقوق في الفترة'),
                           message: filtered
-                              ? 'جرّب إلغاء التصفية أو اسماً آخر'
-                              : 'تُسجَّل الحقوق عند تسجيل التلميذ',
+                              ? tr('جرّب إلغاء التصفية أو اسماً آخر')
+                              : tr('تُسجَّل الحقوق عند تسجيل التلميذ'),
                           icon: ClayIcons.payments,
                         );
                       }
@@ -193,20 +199,23 @@ class _FeeTile extends StatelessWidget {
       title: item.name,
       subtitle: item.isSettled
           ? '${Money.format(item.amount)} · ${item.parentPhone}'
-          : 'دُفع ${Money.format(item.paid)} من ${Money.format(item.amount)}'
-                ' · ${item.parentPhone}',
+          : tr('دُفع {0} من {1} · {2}', [
+              Money.format(item.paid),
+              Money.format(item.amount),
+              item.parentPhone,
+            ]),
       onTap: () => context.push('/students/${item.studentId}'),
       trailing: [
         if (item.isSettled)
-          const ClayBadge(label: 'مسدَّد', tone: ClayTone.success)
+          ClayBadge(label: tr('مسدَّد'), tone: ClayTone.success)
         else ...[
           ClayBadge(
-            label: 'الباقي ${Money.format(item.remaining)}',
+            label: tr('الباقي {0}', [Money.format(item.remaining)]),
             tone: ClayTone.danger,
           ),
           if (canReceive)
             IconButton(
-              tooltip: 'تسجيل دفعة لـ ${item.name}',
+              tooltip: tr('تسجيل دفعة لـ {0}', [item.name]),
               icon: const Icon(ClayIcons.payments),
               onPressed: () =>
                   context.push('/payments/new?student=${item.studentId}'),

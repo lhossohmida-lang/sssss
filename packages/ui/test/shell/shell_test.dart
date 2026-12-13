@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
 import 'package:school_ui/school_ui.dart';
@@ -57,6 +60,7 @@ Future<AppRuntime> boot(
   List<TestAccount> accounts = const [owner],
   AppIdentity app = AppIdentity.admin,
   bool signedIn = false,
+  SchoolFeatureSwitches features = SchoolFeatureSwitches.none,
 }) async {
   tester.view.physicalSize = const Size(420, 900);
   tester.view.devicePixelRatio = 1;
@@ -81,7 +85,10 @@ Future<AppRuntime> boot(
   });
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [runtimeProvider.overrideWithValue(runtime)],
+      overrides: [
+        runtimeProvider.overrideWithValue(runtime),
+        schoolFeatureSwitchesProvider.overrideWithValue(features),
+      ],
       child: SchoolApp(tabs: tabs),
     ),
   );
@@ -227,6 +234,26 @@ void main() {
 
       expect(find.byType(AssistantScreen), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
+    });
+
+    shellTest('المطوّر أوقف المساعد لهذه المدرسة: لا زرّ ولا شاشة', (
+      tester,
+    ) async {
+      await boot(
+        tester,
+        signedIn: true,
+        features: const SchoolFeatureSwitches({'assistant': false}),
+      );
+      await passSplash(tester);
+      expect(find.byTooltip('المساعد'), findsNothing);
+      expect(find.byTooltip('الإشعارات'), findsOneWidget);
+
+      unawaited(
+        GoRouter.of(tester.element(find.byType(ShellPage))).push('/assistant'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('المساعد غير مفعّل في هذه المدرسة.'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
     });
 
     shellTest('إظهار كلمة السر وإخفاؤها', (tester) async {

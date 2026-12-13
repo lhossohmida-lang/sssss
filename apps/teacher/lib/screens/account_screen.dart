@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:school_core/school_core.dart' show tr;
 import 'package:school_ui/school_ui.dart';
 
 /// حسابي: بيانات الأستاذ من سجله (الهاتف والصورة)، وتغيير كلمة السر،
@@ -13,7 +14,9 @@ class TeacherAccountScreen extends ConsumerWidget {
     final school = ref.watch(schoolNameProvider).value ?? '';
     return AccountScreen(
       photo: localPhoto(teacher?.photoLocalPath),
-      details: [if (teacher != null) (label: 'الهاتف', value: teacher.phone)],
+      details: [
+        if (teacher != null) (label: tr('الهاتف'), value: teacher.phone),
+      ],
       cards: [
         if (teacher != null)
           IdCardView(

@@ -21,12 +21,12 @@ class StudentProfileScreen extends ConsumerWidget {
   void _showError(BuildContext context, Object error) {
     showClayDialog<void>(
       context,
-      title: 'تعذّرت العملية',
+      title: tr('تعذّرت العملية'),
       message: error.toString(),
       actions: [
         Builder(
           builder: (context) => ClayButton(
-            label: 'حسناً',
+            label: tr('حسناً'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -41,11 +41,12 @@ class StudentProfileScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'مغادرة الفوج',
-      message:
-          'سيغادر التلميذ فوج ${info.subjectName} رقم ${info.groupNumber}. '
-          'تبقى دوراته السابقة ومستحقاتها، ولا تُحسب عليه الدورات القادمة.',
-      confirmLabel: 'مغادرة',
+      title: tr('مغادرة الفوج'),
+      message: tr(
+        'سيغادر التلميذ فوج {0} رقم {1}. تبقى دوراته السابقة ومستحقاتها، ولا تُحسب عليه الدورات القادمة.',
+        [info.subjectName, info.groupNumber],
+      ),
+      confirmLabel: tr('مغادرة'),
       danger: true,
     );
     if (ok) {
@@ -64,25 +65,26 @@ class StudentProfileScreen extends ConsumerWidget {
     if (parent == null) return;
     final ok = await showClayConfirm(
       context,
-      title: 'إعادة كلمة سر الوليّ',
-      message:
-          'ستُولَّد كلمة سر جديدة وتُرسل إلى ${parent.phone}، ولن تعمل كلمة '
-          'السر القديمة.',
-      confirmLabel: 'إعادة التوليد',
+      title: tr('إعادة كلمة سر الوليّ'),
+      message: tr(
+        'ستُولَّد كلمة سر جديدة وتُرسل إلى {0}، ولن تعمل كلمة السر القديمة.',
+        [parent.phone],
+      ),
+      confirmLabel: tr('إعادة التوليد'),
     );
     if (!ok || !context.mounted) return;
     try {
       final accounts = ref.read(accountServiceProvider);
       final account = await accounts.findByEmail(parent.email);
       if (account == null) {
-        throw ValidationException.field('account', 'لا حساب لهذا الوليّ');
+        throw ValidationException.field('account', tr('لا حساب لهذا الوليّ'));
       }
       final result = await accounts.resetPassword(account.id);
       if (!context.mounted) return;
       await showCredentialsDialog(
         context,
         account: result,
-        ownerName: parent.name.isEmpty ? 'الوليّ' : parent.name,
+        ownerName: parent.name.isEmpty ? tr('الوليّ') : parent.name,
         phone: parent.phone,
       );
     } on Object catch (e) {
@@ -97,11 +99,12 @@ class StudentProfileScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف التلميذ',
-      message:
-          'سيختفي ${profile.fullName} من القوائم ويغادر أفواجه، وتبقى '
-          'مدفوعاته وحضوره في السجلات.',
-      confirmLabel: 'حذف',
+      title: tr('حذف التلميذ'),
+      message: tr(
+        'سيختفي {0} من القوائم ويغادر أفواجه، وتبقى مدفوعاته وحضوره في السجلات.',
+        [profile.fullName],
+      ),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -147,16 +150,16 @@ class StudentProfileScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'ملف التلميذ', showBack: true),
+      appBar: ClayAppBar(title: tr('ملف التلميذ'), showBack: true),
       body: state.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة ملف التلميذ',
+          message: tr('تعذّرت قراءة ملف التلميذ'),
           onRetry: () => ref.invalidate(studentProfileProvider(studentId)),
         ),
         data: (profile) {
           if (profile == null) {
-            return const ClayEmptyView(title: 'هذا التلميذ غير موجود');
+            return ClayEmptyView(title: tr('هذا التلميذ غير موجود'));
           }
           final s = profile.student;
           final parent = profile.parent;
@@ -185,8 +188,10 @@ class StudentProfileScreen extends ConsumerWidget {
                             const SizedBox(height: ClaySpacing.md),
                             ClayBadge(
                               label: profile.totalRemaining == 0
-                                  ? 'لا مستحقات'
-                                  : 'عليه ${Money.format(profile.totalRemaining)}',
+                                  ? tr('لا مستحقات')
+                                  : tr('عليه {0}', [
+                                      Money.format(profile.totalRemaining),
+                                    ]),
                               tone: profile.totalRemaining == 0
                                   ? ClayTone.success
                                   : ClayTone.warning,
@@ -196,19 +201,23 @@ class StudentProfileScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  card('الوليّ', [
+                  card(tr('الوليّ'), [
                     _InfoRow(
-                      label: 'الاسم',
+                      label: tr('الاسم'),
                       value: parent == null || parent.name.isEmpty
-                          ? 'غير مسجَّل'
+                          ? tr('غير مسجَّل')
                           : parent.name,
                     ),
-                    _InfoRow(label: 'الهاتف', value: s.parentPhone, ltr: true),
+                    _InfoRow(
+                      label: tr('الهاتف'),
+                      value: s.parentPhone,
+                      ltr: true,
+                    ),
                     if (parent != null)
                       _InfoRow(
                         label: LoginCredentials.isNameEmail(parent.email)
-                            ? 'اسم الدخول'
-                            : 'رقم الدخول',
+                            ? tr('اسم الدخول')
+                            : tr('رقم الدخول'),
                         value: LoginCredentials.displayLogin(
                           parent.email,
                           name: '${s.firstName} ${s.lastName}',
@@ -216,10 +225,10 @@ class StudentProfileScreen extends ConsumerWidget {
                         ltr: !LoginCredentials.isNameEmail(parent.email),
                       ),
                   ]),
-                  card('أفواج الدعم', [
+                  card(tr('أفواج الدعم'), [
                     if (profile.enrolments.isEmpty)
                       Text(
-                        'غير منتسب إلى أي فوج',
+                        tr('غير منتسب إلى أي فوج'),
                         style: text.bodyMedium!.copyWith(color: p.textMuted),
                       ),
                     for (final info in profile.enrolments)
@@ -232,14 +241,14 @@ class StudentProfileScreen extends ConsumerWidget {
                         onTerms: canEdit
                             ? () => showClayDialog<void>(
                                 context,
-                                title: 'يدفع أم يدرس مجاناً؟',
+                                title: tr('يدفع أم يدرس مجاناً؟'),
                                 content: EnrolmentTermsForm(info: info),
                               )
                             : null,
                       ),
                   ]),
                   if (profile.waiting.isNotEmpty)
-                    card('قوائم الانتظار', [
+                    card(tr('قوائم الانتظار'), [
                       for (final w in profile.waiting)
                         Row(
                           children: [
@@ -253,7 +262,9 @@ class StudentProfileScreen extends ConsumerWidget {
                             ),
                             if (canEdit)
                               IconButton(
-                                tooltip: 'إزالة من انتظار ${w.subjectName}',
+                                tooltip: tr('إزالة من انتظار {0}', [
+                                  w.subjectName,
+                                ]),
                                 icon: const Icon(ClayIcons.close),
                                 onPressed: () => ref
                                     .read(studentServiceProvider)
@@ -263,31 +274,33 @@ class StudentProfileScreen extends ConsumerWidget {
                         ),
                     ]),
                   if (canSeeMoney)
-                    card('المستحقات', [
+                    card(tr('المستحقات'), [
                       _InfoRow(
-                        label: 'الدورات',
+                        label: tr('الدورات'),
                         value: Money.format(profile.cyclesRemaining),
                       ),
                       _InfoRow(
-                        label: 'حقوق التسجيل',
+                        label: tr('حقوق التسجيل'),
                         value: Money.format(profile.registrationFeeRemaining),
                       ),
                       if (s.usesTransport)
                         _InfoRow(
-                          label: 'نقل هذا الشهر',
+                          label: tr('نقل هذا الشهر'),
                           value: Money.format(profile.transportRemaining),
                         ),
                       const Divider(),
                       _InfoRow(
-                        label: 'المجموع',
+                        label: tr('المجموع'),
                         value: Money.format(profile.totalRemaining),
                       ),
                     ]),
-                  card('رمز الدخول', [
+                  card(tr('رمز الدخول'), [
                     Center(
                       child: ClayQrCode(
                         data: s.qrCode,
-                        semanticLabel: 'رمز QR للتلميذ ${profile.fullName}',
+                        semanticLabel: tr('رمز QR للتلميذ {0}', [
+                          profile.fullName,
+                        ]),
                       ),
                     ),
                     const SizedBox(height: ClaySpacing.sm),
@@ -299,7 +312,7 @@ class StudentProfileScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: ClaySpacing.md),
                     ClayButton(
-                      label: 'بطاقة التلميذ PDF',
+                      label: tr('بطاقة التلميذ PDF'),
                       icon: ClayIcons.print,
                       kind: ClayButtonKind.secondary,
                       expand: true,
@@ -308,7 +321,7 @@ class StudentProfileScreen extends ConsumerWidget {
                   ]),
                   if (canReceive && canSeeMoney) ...[
                     ClayButton(
-                      label: 'تسجيل دفعة',
+                      label: tr('تسجيل دفعة'),
                       icon: ClayIcons.payments,
                       expand: true,
                       onPressed: () =>
@@ -318,7 +331,7 @@ class StudentProfileScreen extends ConsumerWidget {
                   ],
                   if (canEdit) ...[
                     ClayButton(
-                      label: 'تعديل البيانات',
+                      label: tr('تعديل البيانات'),
                       icon: ClayIcons.edit,
                       expand: true,
                       onPressed: () => showDialog<void>(
@@ -328,7 +341,7 @@ class StudentProfileScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: ClaySpacing.md),
                     ClayButton(
-                      label: 'إضافة مادة',
+                      label: tr('إضافة مادة'),
                       icon: ClayIcons.add,
                       kind: ClayButtonKind.secondary,
                       expand: true,
@@ -340,7 +353,7 @@ class StudentProfileScreen extends ConsumerWidget {
                     if (parent != null) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
-                        label: 'إعادة كلمة سر الوليّ',
+                        label: tr('إعادة كلمة سر الوليّ'),
                         icon: ClayIcons.sms,
                         kind: ClayButtonKind.secondary,
                         expand: true,
@@ -352,7 +365,7 @@ class StudentProfileScreen extends ConsumerWidget {
                   if (canDelete) ...[
                     const SizedBox(height: ClaySpacing.md),
                     ClayButton(
-                      label: 'حذف التلميذ',
+                      label: tr('حذف التلميذ'),
                       icon: ClayIcons.delete,
                       kind: ClayButtonKind.danger,
                       expand: true,
@@ -437,19 +450,19 @@ class _EnrolmentTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${info.subjectName} · الفوج ${info.groupNumber}',
+                    tr('{0} · الفوج {1}', [info.subjectName, info.groupNumber]),
                     style: text.titleSmall,
                   ),
                 ),
                 if (onTerms != null)
                   IconButton(
-                    tooltip: 'يدفع أم مجاني في ${info.subjectName}',
+                    tooltip: tr('يدفع أم مجاني في {0}', [info.subjectName]),
                     icon: const Icon(ClayIcons.edit),
                     onPressed: onTerms,
                   ),
                 if (onLeave != null)
                   IconButton(
-                    tooltip: 'مغادرة فوج ${info.subjectName}',
+                    tooltip: tr('مغادرة فوج {0}', [info.subjectName]),
                     icon: const Icon(ClayIcons.logout),
                     onPressed: onLeave,
                   ),
@@ -457,7 +470,10 @@ class _EnrolmentTile extends StatelessWidget {
             ),
             Text(
               showMoney
-                  ? '${info.teacherName} · ${Money.format(info.netPrice)} للدورة'
+                  ? tr('{0} · {1} للدورة', [
+                      info.teacherName,
+                      Money.format(info.netPrice),
+                    ])
                   : info.teacherName,
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
@@ -467,12 +483,15 @@ class _EnrolmentTile extends StatelessWidget {
               runSpacing: ClaySpacing.xs,
               children: [
                 ClayBadge(
-                  label: 'حاضر ${info.present}',
+                  label: tr('حاضر {0}', [info.present]),
                   tone: ClayTone.success,
                 ),
-                ClayBadge(label: 'غائب ${info.absent}', tone: ClayTone.danger),
                 ClayBadge(
-                  label: 'برخصة ${info.excused}',
+                  label: tr('غائب {0}', [info.absent]),
+                  tone: ClayTone.danger,
+                ),
+                ClayBadge(
+                  label: tr('برخصة {0}', [info.excused]),
                   tone: ClayTone.excused,
                 ),
                 if (info.enrolment.discountType == DiscountType.exempt.code)
@@ -482,7 +501,7 @@ class _EnrolmentTile extends StatelessWidget {
                   ),
                 if (showMoney && info.remaining > 0)
                   ClayBadge(
-                    label: 'الباقي ${Money.format(info.remaining)}',
+                    label: tr('الباقي {0}', [Money.format(info.remaining)]),
                     tone: ClayTone.warning,
                   ),
               ],
@@ -554,7 +573,7 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
               .attach(PhotoOwner.student, widget.student.id, photo);
         } on FormatException catch (e) {
           messenger?.showSnackBar(
-            SnackBar(content: Text('تعذّر حفظ الصورة: ${e.message}')),
+            SnackBar(content: Text(tr('تعذّر حفظ الصورة: {0}', [e.message]))),
           );
         }
       }
@@ -574,7 +593,7 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
     final text = Theme.of(context).textTheme;
     const gap = SizedBox(height: ClaySpacing.md);
     return ClayDialog(
-      title: 'تعديل بيانات التلميذ',
+      title: tr('تعديل بيانات التلميذ'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,21 +608,21 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
           gap,
           ClayTextField(
             controller: _first,
-            label: 'الاسم',
+            label: tr('الاسم'),
             error: _errors[StudentService.fieldFirstName],
           ),
           gap,
           ClayTextField(
             controller: _last,
-            label: 'اللقب',
+            label: tr('اللقب'),
             error: _errors[StudentService.fieldLastName],
           ),
           gap,
           ClayDropdown<String?>(
-            label: 'المستوى',
+            label: tr('المستوى'),
             value: _levelId,
             options: [
-              const ClayOption(value: null, label: 'غير محدد'),
+              ClayOption(value: null, label: tr('غير محدد')),
               for (final level in levels)
                 ClayOption(value: level.id, label: level.name),
             ],
@@ -613,11 +632,11 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
           Row(
             children: [
               Expanded(
-                child: Text('يستعمل نقل المدرسة', style: text.bodyLarge),
+                child: Text(tr('يستعمل نقل المدرسة'), style: text.bodyLarge),
               ),
               ClayToggle(
                 value: _transport,
-                semanticLabel: 'يستعمل نقل المدرسة',
+                semanticLabel: tr('يستعمل نقل المدرسة'),
                 onChanged: (value) => setState(() => _transport = value),
               ),
             ],
@@ -626,7 +645,7 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
             gap,
             ClayTextField(
               controller: _transportPrice,
-              label: 'سعر النقل الشهري (${Money.currency})',
+              label: tr('سعر النقل الشهري ({0})', [Money.currency]),
               keyboardType: TextInputType.number,
               textDirection: TextDirection.ltr,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -635,10 +654,10 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
             if (lines.isNotEmpty) ...[
               gap,
               ClayDropdown<String?>(
-                label: 'خط النقل',
+                label: tr('خط النقل'),
                 value: _lineId,
                 options: [
-                  const ClayOption(value: null, label: 'غير محدد'),
+                  ClayOption(value: null, label: tr('غير محدد')),
                   for (final line in lines)
                     ClayOption(value: line.id, label: line.name),
                 ],
@@ -649,9 +668,9 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -686,7 +705,7 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
     if (_saving) return;
     final subjectId = _draft.subjectId;
     if (subjectId == null) {
-      setState(() => _formError = 'اختر المادة');
+      setState(() => _formError = tr('اختر المادة'));
       return;
     }
     setState(() {
@@ -752,7 +771,7 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
     final offered = SubjectItem.offeredFor(subjects, levelId);
     final p = context.palette;
     return ClayDialog(
-      title: 'إضافة مادة',
+      title: tr('إضافة مادة'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -778,9 +797,9 @@ class _AddSubjectDialogState extends ConsumerState<AddSubjectDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'إضافة', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('إضافة'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -798,10 +817,10 @@ class EnrolmentTermsForm extends ConsumerStatefulWidget {
   /// اسم نوع المجاني من صف الانتساب (نصيب الأستاذ يميّزه).
   static String freeLabel(GroupStudentRow e) {
     final amount = e.teacherAmount;
-    if (amount == null) return 'مجاني على الإدارة';
-    if (amount == 0) return 'مجاني لا يُحسب على أحد';
-    if (amount < 0) return 'مجاني على الأستاذ';
-    return 'مجاني';
+    if (amount == null) return tr('مجاني على الإدارة');
+    if (amount == 0) return tr('مجاني لا يُحسب على أحد');
+    if (amount < 0) return tr('مجاني على الأستاذ');
+    return tr('مجاني');
   }
 
   @override
@@ -866,7 +885,7 @@ class _EnrolmentTermsFormState extends ConsumerState<EnrolmentTermsForm> {
       if (mounted) {
         setState(
           () => _error = e.errors.values.isEmpty
-              ? 'تعذّر الحفظ'
+              ? tr('تعذّر الحفظ')
               : e.errors.values.first,
         );
       }
@@ -883,7 +902,10 @@ class _EnrolmentTermsFormState extends ConsumerState<EnrolmentTermsForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '${widget.info.subjectName} · الفوج ${widget.info.groupNumber}',
+          tr('{0} · الفوج {1}', [
+            widget.info.subjectName,
+            widget.info.groupNumber,
+          ]),
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: ClaySpacing.md),
@@ -898,7 +920,7 @@ class _EnrolmentTermsFormState extends ConsumerState<EnrolmentTermsForm> {
         ],
         const SizedBox(height: ClaySpacing.lg),
         ClayButton(
-          label: 'حفظ',
+          label: tr('حفظ'),
           loading: _saving,
           expand: true,
           onPressed: _save,

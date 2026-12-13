@@ -47,7 +47,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
     );
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'المستحقات', showBack: true),
+      appBar: ClayAppBar(title: tr('المستحقات'), showBack: true),
       body: Column(
         children: [
           Padding(
@@ -64,8 +64,10 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                   Expanded(
                     child: Text(
                       report.value == null
-                          ? 'المستحقات'
-                          : '${report.value!.count} تلميذ عليهم مستحقات',
+                          ? tr('المستحقات')
+                          : tr('{0} تلميذ عليهم مستحقات', [
+                              report.value!.count,
+                            ]),
                       style: text.titleSmall,
                     ),
                   ),
@@ -86,7 +88,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
               horizontal: ClaySpacing.screenPadding,
             ),
             child: ClayTextField(
-              hint: 'ابحث باسم التلميذ أو هاتف الوليّ',
+              hint: tr('ابحث باسم التلميذ أو هاتف الوليّ'),
               prefixIcon: ClayIcons.search,
               onChanged: _search,
             ),
@@ -94,14 +96,14 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
           Padding(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             child: ClayDropdown<String?>(
-              label: 'الفوج',
+              label: tr('الفوج'),
               value: _groupId,
               options: [
-                const ClayOption(value: null, label: 'كل الأفواج'),
+                ClayOption(value: null, label: tr('كل الأفواج')),
                 for (final g in groups)
                   ClayOption(
                     value: g.id,
-                    label: 'الفوج ${g.number} · ${g.subjectName}',
+                    label: tr('الفوج {0} · {1}', [g.number, g.subjectName]),
                   ),
               ],
               onChanged: (value) => setState(() => _groupId = value),
@@ -111,17 +113,17 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
             child: report.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّر حساب المستحقات',
+                message: tr('تعذّر حساب المستحقات'),
                 onRetry: () => ref.invalidate(duesReportProvider),
               ),
               data: (data) {
                 if (data.isEmpty) {
                   final filtered = _query.isNotEmpty || _groupId != null;
                   return ClayEmptyView(
-                    title: filtered ? 'لا نتائج مطابقة' : 'لا مستحقات',
+                    title: filtered ? tr('لا نتائج مطابقة') : tr('لا مستحقات'),
                     message: filtered
-                        ? 'جرّب اسماً آخر أو فوجاً آخر'
-                        : 'كل التلاميذ سدّدوا ما عليهم',
+                        ? tr('جرّب اسماً آخر أو فوجاً آخر')
+                        : tr('كل التلاميذ سدّدوا ما عليهم'),
                     icon: ClayIcons.check,
                   );
                 }
@@ -160,7 +162,7 @@ class _DueTile extends StatelessWidget {
     return ClayListTile(
       title: student.name,
       subtitle:
-          '${first.label}${more > 0 ? ' و$more أخرى' : ''}\n'
+          '${first.label}${more > 0 ? tr(' و{0} أخرى', [more]) : ''}\n'
           '${student.parentPhone}',
       subtitleLines: 2,
       onTap: () => context.push('/students/${student.studentId}'),
@@ -171,7 +173,7 @@ class _DueTile extends StatelessWidget {
         ),
         if (canReceive)
           IconButton(
-            tooltip: 'تسجيل دفعة لـ ${student.name}',
+            tooltip: tr('تسجيل دفعة لـ {0}', [student.name]),
             icon: const Icon(ClayIcons.payments),
             onPressed: () =>
                 context.push('/payments/new?student=${student.studentId}'),

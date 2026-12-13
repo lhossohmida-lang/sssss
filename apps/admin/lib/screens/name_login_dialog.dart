@@ -9,12 +9,11 @@ import 'package:school_ui/school_ui.dart';
 Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
   final sure = await showClayConfirm(
     context,
-    title: 'الدخول بالاسم',
-    message:
-        'يدخل الأساتذة والعمال بأسمائهم بكلمات سرهم نفسها. ويأخذ كل تلميذ حساباً '
-        'باسمه بكلمة سر جديدة تُرسل برسالة وتُطبع، وتتوقف الحسابات المشتركة القديمة. '
-        'بعدها يجب تحديث كل التطبيقات. لا يمكن الرجوع عن هذا.',
-    confirmLabel: 'حوّل الآن',
+    title: tr('الدخول بالاسم'),
+    message: tr(
+      'يدخل الأساتذة والعمال بأسمائهم بكلمات سرهم نفسها. ويأخذ كل تلميذ حساباً باسمه بكلمة سر جديدة تُرسل برسالة وتُطبع، وتتوقف الحسابات المشتركة القديمة. بعدها يجب تحديث كل التطبيقات. لا يمكن الرجوع عن هذا.',
+    ),
+    confirmLabel: tr('حوّل الآن'),
     danger: true,
   );
   if (!sure || !context.mounted) return;
@@ -29,30 +28,32 @@ Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return;
   await showClayDialog<void>(
     context,
-    title: 'تم التحويل',
+    title: tr('تم التحويل'),
     content: SizedBox(
       width: 460,
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('أساتذة وعمال صار دخولهم بالاسم: ${report.staff.length}'),
-            Text('حسابات تلاميذ جديدة: ${report.students.length}'),
+            Text(
+              tr('أساتذة وعمال صار دخولهم بالاسم: {0}', [report.staff.length]),
+            ),
+            Text(tr('حسابات تلاميذ جديدة: {0}', [report.students.length])),
             if (report.students.isNotEmpty) ...[
               const SizedBox(height: ClaySpacing.sm),
-              const Text('اطبع كلمات السر الآن فلن تظهر ثانية:'),
+              Text(tr('اطبع كلمات السر الآن فلن تظهر ثانية:')),
               for (final login in report.students)
                 SelectableText('${login.name}: ${login.password}'),
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
-                label: 'طباعة كلمات السر',
+                label: tr('طباعة كلمات السر'),
                 icon: ClayIcons.print,
                 expand: true,
                 onPressed: () => _print(context, ref, report),
               ),
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
-                label: 'نسخ الكل',
+                label: tr('نسخ الكل'),
                 icon: Icons.copy_rounded,
                 kind: ClayButtonKind.secondary,
                 expand: true,
@@ -68,7 +69,7 @@ Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
             ],
             if (report.skipped.isNotEmpty) ...[
               const SizedBox(height: ClaySpacing.sm),
-              const Text('لم يُحوَّلوا (صحّح ثم أعد التحويل):'),
+              Text(tr('لم يُحوَّلوا (صحّح ثم أعد التحويل):')),
               for (final line in report.skipped) Text(line),
             ],
           ],
@@ -88,7 +89,9 @@ Future<void> _print(
     'packages/school_ui/assets/fonts/Cairo.ttf',
   );
   final bytes = await LoginListPdf.build(
-    schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
+    schoolName: settings.schoolName.isEmpty
+        ? tr('المدرسة')
+        : settings.schoolName,
     logins: report.students,
     fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
   );
@@ -99,6 +102,6 @@ Future<void> _print(
         context,
         bytes: bytes,
         fileName: 'logins.pdf',
-        title: 'أسماء الدخول',
+        title: tr('أسماء الدخول'),
       );
 }

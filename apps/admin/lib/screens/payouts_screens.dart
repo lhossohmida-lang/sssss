@@ -39,13 +39,13 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
               children: [
                 ClayChip(
                   key: const Key('payouts-groups'),
-                  label: 'أفواج الدعم',
+                  label: tr('أفواج الدعم'),
                   selected: !showClasses,
                   onTap: () => setState(() => _classes = false),
                 ),
                 ClayChip(
                   key: const Key('payouts-classes'),
-                  label: 'أقسام المدرسة',
+                  label: tr('أقسام المدرسة'),
                   selected: showClasses,
                   onTap: () => setState(() => _classes = true),
                 ),
@@ -55,7 +55,7 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
         : null;
     if (showClasses) {
       return Scaffold(
-        appBar: const ClayAppBar(title: 'خلاص الأساتذة', showBack: true),
+        appBar: ClayAppBar(title: tr('خلاص الأساتذة'), showBack: true),
         body: Column(
           children: [
             ?sections,
@@ -74,7 +74,7 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
     );
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'خلاص الأساتذة', showBack: true),
+      appBar: ClayAppBar(title: tr('خلاص الأساتذة'), showBack: true),
       body: Column(
         children: [
           ?sections,
@@ -89,20 +89,25 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'يُسلَّم للأساتذة ${Money.format(summary.unpaid)}',
+                      tr('يُسلَّم للأساتذة {0}', [
+                        Money.format(summary.unpaid),
+                      ]),
                       style: text.titleSmall!.copyWith(
                         color: summary.unpaid > 0 ? p.status.warning : p.text,
                       ),
                     ),
                     Text(
-                      'سُلِّم ${Money.format(summary.paid)}'
-                      ' · معلّق ${Money.format(summary.pending)}',
+                      tr('سُلِّم {0} · معلّق {1}', [
+                        Money.format(summary.paid),
+                        Money.format(summary.pending),
+                      ]),
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                     if (summary.pending > 0)
                       Text(
-                        'المعلّق ينتظر تسديد تلاميذ لم يدفعوا، ويُفرج عنه '
-                        'تلقائياً حين يدفعون',
+                        tr(
+                          'المعلّق ينتظر تسديد تلاميذ لم يدفعوا، ويُفرج عنه تلقائياً حين يدفعون',
+                        ),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                   ],
@@ -112,10 +117,10 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
           Padding(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             child: ClayDropdown<String?>(
-              label: 'الأستاذ',
+              label: tr('الأستاذ'),
               value: _teacherId,
               options: [
-                const ClayOption(value: null, label: 'كل الأساتذة'),
+                ClayOption(value: null, label: tr('كل الأساتذة')),
                 for (final t in teachers)
                   ClayOption(value: t.id, label: t.name),
               ],
@@ -142,16 +147,16 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
             child: payouts.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة الخلاصات',
+                message: tr('تعذّرت قراءة الخلاصات'),
                 onRetry: () => ref.invalidate(payoutsProvider),
               ),
               data: (items) {
                 if (items.isEmpty) {
                   return ClayEmptyView(
                     title: _status == PayoutStatus.unpaid
-                        ? 'لا خلاص ينتظر التسليم'
-                        : 'لا خلاصات',
-                    message: 'يظهر خلاص الأستاذ عند اكتمال دورة فوجه',
+                        ? tr('لا خلاص ينتظر التسليم')
+                        : tr('لا خلاصات'),
+                    message: tr('يظهر خلاص الأستاذ عند اكتمال دورة فوجه'),
                     icon: ClayIcons.payments,
                   );
                 }
@@ -192,8 +197,8 @@ class _PayoutTile extends StatelessWidget {
           children: [
             Text(Money.format(item.amount), style: text.titleSmall),
             item.isPaid
-                ? const ClayBadge(label: 'مسلَّم', tone: ClayTone.success)
-                : const ClayBadge(label: 'غير مسلَّم', tone: ClayTone.warning),
+                ? ClayBadge(label: tr('مسلَّم'), tone: ClayTone.success)
+                : ClayBadge(label: tr('غير مسلَّم'), tone: ClayTone.warning),
           ],
         ),
       ],
@@ -219,12 +224,16 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
   Future<void> _deliver(PayoutDetail detail) async {
     final ok = await showClayConfirm(
       context,
-      title: 'تسليم المبلغ للأستاذ',
-      message:
-          'تأكيد تسليم ${Money.format(detail.item.amount)} إلى '
-          '${detail.item.teacherName} عن ${detail.item.groupLabel}؟ '
-          'لا يمكن التراجع عن التسليم.',
-      confirmLabel: 'تسليم',
+      title: tr('تسليم المبلغ للأستاذ'),
+      message: tr(
+        'تأكيد تسليم {0} إلى {1} عن {2}؟ لا يمكن التراجع عن التسليم.',
+        [
+          Money.format(detail.item.amount),
+          detail.item.teacherName,
+          detail.item.groupLabel,
+        ],
+      ),
+      confirmLabel: tr('تسليم'),
     );
     if (!ok || !mounted) return;
     setState(() => _saving = true);
@@ -248,16 +257,16 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
     final detail = ref.watch(payoutDetailProvider(widget.payoutId));
     final canDeliver = ref.can(PermissionModule.payouts, PermissionAction.edit);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'تفصيل الخلاص', showBack: true),
+      appBar: ClayAppBar(title: tr('تفصيل الخلاص'), showBack: true),
       body: detail.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الخلاص',
+          message: tr('تعذّرت قراءة الخلاص'),
           onRetry: () => ref.invalidate(payoutDetailProvider),
         ),
         data: (d) {
           if (d == null) {
-            return const ClayEmptyView(title: 'هذا الخلاص غير موجود');
+            return ClayEmptyView(title: tr('هذا الخلاص غير موجود'));
           }
           final item = d.item;
           return Column(
@@ -277,12 +286,12 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                             ),
                           ),
                           item.isPaid
-                              ? const ClayBadge(
-                                  label: 'مسلَّم',
+                              ? ClayBadge(
+                                  label: tr('مسلَّم'),
                                   tone: ClayTone.success,
                                 )
-                              : const ClayBadge(
-                                  label: 'غير مسلَّم',
+                              : ClayBadge(
+                                  label: tr('غير مسلَّم'),
                                   tone: ClayTone.warning,
                                 ),
                         ],
@@ -298,26 +307,32 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                         style: text.headlineSmall!.copyWith(color: p.accent),
                       ),
                       Text(
-                        'نصيبه من التلميذ الكامل ${Money.format(d.ratePerStudent)}',
+                        tr('نصيبه من التلميذ الكامل {0}', [
+                          Money.format(d.ratePerStudent),
+                        ]),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       if (d.pending > 0)
                         Text(
-                          'معلّق حتى يدفع التلاميذ: ${Money.format(d.pending)}',
+                          tr('معلّق حتى يدفع التلاميذ: {0}', [
+                            Money.format(d.pending),
+                          ]),
                           style: text.bodyMedium!.copyWith(
                             color: p.status.warning,
                           ),
                         ),
                       if (item.isPaid)
                         Text(
-                          'سُلِّم ${paymentDateText(item.payout.paidAt!)}'
-                          ' — ${d.paidByName ?? ''}',
+                          tr('سُلِّم {0} — {1}', [
+                            paymentDateText(item.payout.paidAt!),
+                            d.paidByName ?? '',
+                          ]),
                           style: text.bodyMedium,
                         ),
                       if (!item.isPaid && canDeliver) ...[
                         const SizedBox(height: ClaySpacing.md),
                         ClayButton(
-                          label: 'تسليم المبلغ للأستاذ',
+                          label: tr('تسليم المبلغ للأستاذ'),
                           icon: ClayIcons.check,
                           expand: true,
                           loading: _saving,
@@ -330,8 +345,8 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
               ),
               Expanded(
                 child: d.lines.isEmpty
-                    ? const ClayEmptyView(
-                        title: 'لا تلاميذ في هذا الخلاص',
+                    ? ClayEmptyView(
+                        title: tr('لا تلاميذ في هذا الخلاص'),
                         icon: ClayIcons.students,
                       )
                     : ListView.builder(
@@ -363,7 +378,7 @@ class _LineTile extends StatelessWidget {
     final l = line.line;
     return ClayListTile(
       title: line.name,
-      subtitle: 'حضر ${l.attended} · غطّى دفعه ${l.covered} حصة',
+      subtitle: tr('حضر {0} · غطّى دفعه {1} حصة', [l.attended, l.covered]),
       trailing: [
         Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -372,7 +387,7 @@ class _LineTile extends StatelessWidget {
             Text(Money.format(l.earned), style: text.titleSmall),
             if (l.pending > 0)
               ClayBadge(
-                label: 'معلّق ${Money.format(l.pending)}',
+                label: tr('معلّق {0}', [Money.format(l.pending)]),
                 tone: ClayTone.warning,
               ),
           ],

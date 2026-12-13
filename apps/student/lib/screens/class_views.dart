@@ -60,13 +60,13 @@ class _ClassOrGroupsState extends ConsumerState<ClassOrGroups> {
             children: [
               ClayChip(
                 key: const Key('view-class'),
-                label: 'القسم',
+                label: tr('القسم'),
                 selected: _showClass,
                 onTap: () => setState(() => _showClass = true),
               ),
               ClayChip(
                 key: const Key('view-groups'),
-                label: 'أفواج الدعم',
+                label: tr('أفواج الدعم'),
                 selected: !_showClass,
                 onTap: () => setState(() => _showClass = false),
               ),
@@ -100,14 +100,14 @@ class ClassAttendanceView extends ConsumerWidget {
         .when(
           loading: () => const ClaySkeletonList(),
           error: (_, _) => ClayErrorView(
-            message: 'تعذّرت قراءة حضور القسم',
+            message: tr('تعذّرت قراءة حضور القسم'),
             onRetry: () => ref.invalidate(childClassAttendanceProvider),
           ),
           data: (records) {
             if (records.isEmpty) {
-              return const ClayEmptyView(
-                title: 'لا حضور مسجّل بعد',
-                message: 'يظهر هنا حضوره في حصص القسم',
+              return ClayEmptyView(
+                title: tr('لا حضور مسجّل بعد'),
+                message: tr('يظهر هنا حضوره في حصص القسم'),
                 icon: ClayIcons.attendance,
               );
             }
@@ -120,10 +120,12 @@ class ClassAttendanceView extends ConsumerWidget {
                 ClayCard(
                   flat: true,
                   child: Text(
-                    'حضر ${count(AttendanceStatus.present)} · '
-                    'غاب ${count(AttendanceStatus.absent)} · '
-                    'بعذر ${count(AttendanceStatus.excused)}'
-                    '${late > 0 ? ' · تأخر $late مرة' : ''}',
+                    tr('حضر {0} · غاب {1} · بعذر {2}{3}', [
+                      count(AttendanceStatus.present),
+                      count(AttendanceStatus.absent),
+                      count(AttendanceStatus.excused),
+                      late > 0 ? ' · تأخر $late مرة' : '',
+                    ]),
                     key: const Key('class-attendance-summary'),
                     style: text.titleSmall,
                   ),
@@ -140,7 +142,7 @@ class ClassAttendanceView extends ConsumerWidget {
                       trailing: [
                         if (r.lateMinutes > 0)
                           ClayBadge(
-                            label: 'تأخر ${r.lateMinutes} د',
+                            label: tr('تأخر {0} د', [r.lateMinutes]),
                             tone: ClayTone.warning,
                           ),
                         ClayBadge(
@@ -174,14 +176,14 @@ class ClassFeesView extends ConsumerWidget {
         .when(
           loading: () => const ClaySkeletonList(),
           error: (_, _) => ClayErrorView(
-            message: 'تعذّرت قراءة رسوم القسم',
+            message: tr('تعذّرت قراءة رسوم القسم'),
             onRetry: () => ref.invalidate(childClassFeesProvider),
           ),
           data: (items) {
             if (items.isEmpty) {
-              return const ClayEmptyView(
-                title: 'لا رسوم مسجّلة بعد',
-                message: 'تظهر هنا رسوم القسم ووصولاتها',
+              return ClayEmptyView(
+                title: tr('لا رسوم مسجّلة بعد'),
+                message: tr('تظهر هنا رسوم القسم ووصولاتها'),
                 icon: ClayIcons.receipt,
               );
             }
@@ -202,7 +204,7 @@ class ClassFeesView extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              'المتبقي من رسوم القسم',
+                              tr('المتبقي من رسوم القسم'),
                               style: text.bodyMedium,
                             ),
                           ),
@@ -282,14 +284,20 @@ class _FeeCard extends ConsumerWidget {
             ],
           ),
           Text(
-            'المطلوب ${Money.format(item.due)} · دُفع ${Money.format(item.paid)}'
-            ' · الباقي ${Money.format(item.remaining)}',
+            tr('المطلوب {0} · دُفع {1} · الباقي {2}', [
+              Money.format(item.due),
+              Money.format(item.paid),
+              Money.format(item.remaining),
+            ]),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
           for (final payment in payments)
             Text(
-              'وصل ${payment.receiptNumber} · ${Money.format(payment.amount)} · '
-              '${paymentDateText(payment.paidAt)}',
+              tr('وصل {0} · {1} · {2}', [
+                payment.receiptNumber,
+                Money.format(payment.amount),
+                paymentDateText(payment.paidAt),
+              ]),
               style: text.bodySmall,
             ),
         ],
@@ -337,8 +345,9 @@ class ClassTodayCard extends ConsumerWidget {
                 key: const Key('class-fee-late'),
                 flat: true,
                 child: Text(
-                  'رسوم القسم متأخرة: بقي ${Money.format(status.owed)}. '
-                  'يُرجى تسويتها لدى الإدارة.',
+                  tr('رسوم القسم متأخرة: بقي {0}. يُرجى تسويتها لدى الإدارة.', [
+                    Money.format(status.owed),
+                  ]),
                   style: text.bodyMedium!.copyWith(color: p.status.danger),
                 ),
               ),
@@ -347,11 +356,11 @@ class ClassTodayCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('حصص القسم اليوم', style: text.titleSmall),
+                Text(tr('حصص القسم اليوم'), style: text.titleSmall),
                 const SizedBox(height: ClaySpacing.xs),
                 if (day.isEmpty)
                   Text(
-                    'لا حصص في القسم اليوم',
+                    tr('لا حصص في القسم اليوم'),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 for (final item in day)
@@ -367,10 +376,7 @@ class ClassTodayCard extends ConsumerWidget {
                           ),
                         ),
                         if (item.cancelled)
-                          const ClayBadge(
-                            label: 'أُلغيت',
-                            tone: ClayTone.danger,
-                          )
+                          ClayBadge(label: tr('أُلغيت'), tone: ClayTone.danger)
                         else if (item.myStatus != null)
                           ClayBadge(
                             label: item.myStatus!.label,
@@ -403,10 +409,10 @@ class NotesEntry extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: ClaySpacing.md),
       child: ClayListTile(
         key: const Key('notes-entry'),
-        title: 'ملاحظات الأساتذة',
+        title: tr('ملاحظات الأساتذة'),
         subtitle: unread > 0
-            ? '$unread ملاحظة جديدة'
-            : '${notes.length} ملاحظة',
+            ? tr('{0} ملاحظة جديدة', [unread])
+            : tr('{0} ملاحظة', [notes.length]),
         onTap: () => context.push('/notes'),
         trailing: [
           if (unread > 0) ClayBadge(label: '$unread', tone: ClayTone.danger),
@@ -444,9 +450,9 @@ class _ChildNotesScreenState extends ConsumerState<ChildNotesScreen> {
     final child = ref.watch(selectedChildProvider);
     if (child != null) _markRead(child.id);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'ملاحظات الأساتذة', showBack: true),
+      appBar: ClayAppBar(title: tr('ملاحظات الأساتذة'), showBack: true),
       body: child == null
-          ? const ClayEmptyView(title: 'لا أبناء مرتبطون بحسابك')
+          ? ClayEmptyView(title: tr('لا أبناء مرتبطون بحسابك'))
           : Column(
               children: [
                 const ChildSwitcher(),
@@ -456,14 +462,14 @@ class _ChildNotesScreenState extends ConsumerState<ChildNotesScreen> {
                       .when(
                         loading: () => const ClaySkeletonList(),
                         error: (_, _) => ClayErrorView(
-                          message: 'تعذّرت قراءة الملاحظات',
+                          message: tr('تعذّرت قراءة الملاحظات'),
                           onRetry: () => ref.invalidate(childNotesProvider),
                         ),
                         data: (notes) {
                           if (notes.isEmpty) {
-                            return const ClayEmptyView(
-                              title: 'لا ملاحظات بعد',
-                              message: 'تظهر هنا ملاحظات أساتذة ابنك',
+                            return ClayEmptyView(
+                              title: tr('لا ملاحظات بعد'),
+                              message: tr('تظهر هنا ملاحظات أساتذة ابنك'),
                               icon: Icons.edit_note_rounded,
                             );
                           }
@@ -522,7 +528,7 @@ class _ChildNotesScreenState extends ConsumerState<ChildNotesScreen> {
                                 ),
                               const SizedBox(height: ClaySpacing.sm),
                               ClayButton(
-                                label: 'مراسلة الأستاذ',
+                                label: tr('مراسلة الأستاذ'),
                                 icon: ClayIcons.chat,
                                 kind: ClayButtonKind.secondary,
                                 expand: true,

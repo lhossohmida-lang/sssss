@@ -14,9 +14,11 @@ enum SessionPhase {
   closed('مغلقة', ClayTone.neutral),
   cancelled('ملغاة', ClayTone.danger);
 
-  const SessionPhase(this.label, this.tone);
+  const SessionPhase(this._label, this.tone);
 
-  final String label;
+  final String _label;
+
+  String get label => tr(_label);
   final ClayTone tone;
 
   /// حالة [s] عند [now].
@@ -49,11 +51,14 @@ class TeacherHomeScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(ClaySpacing.screenPadding),
       children: [
-        Text('أهلاً ${session?.displayName ?? ''}', style: text.headlineSmall),
+        Text(
+          tr('أهلاً {0}', [session?.displayName ?? '']),
+          style: text.headlineSmall,
+        ),
         Text(
           [
             if (school.isNotEmpty) school,
-            '${GroupService.weekdayName(now.weekday)} $today',
+            '${trWeekday(now.weekday)} $today',
           ].join(' · '),
           style: text.bodyMedium!.copyWith(color: p.textMuted),
         ),
@@ -62,13 +67,13 @@ class TeacherHomeScreen extends ConsumerWidget {
           spacing: ClaySpacing.sm,
           children: [
             ClayButton(
-              label: 'رمزي',
+              label: tr('رمزي'),
               icon: ClayIcons.scan,
               kind: ClayButtonKind.secondary,
               onPressed: () => context.push('/my-qr'),
             ),
             ClayButton(
-              label: 'حضوري',
+              label: tr('حضوري'),
               icon: ClayIcons.attendance,
               kind: ClayButtonKind.secondary,
               onPressed: () => context.push('/my-attendance'),
@@ -77,7 +82,7 @@ class TeacherHomeScreen extends ConsumerWidget {
             if (flags.privateClasses && flags.supportGroups)
               ClayButton(
                 key: const Key('my-classes'),
-                label: 'أقسامي',
+                label: tr('أقسامي'),
                 icon: Icons.class_outlined,
                 kind: ClayButtonKind.secondary,
                 onPressed: () => context.go('/classes'),
@@ -85,7 +90,7 @@ class TeacherHomeScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: ClaySpacing.lg),
-        Text('حصص اليوم', style: text.titleMedium),
+        Text(tr('حصص اليوم'), style: text.titleMedium),
         const SizedBox(height: ClaySpacing.sm),
         _TodayList(
           groups: sessions,
@@ -123,7 +128,10 @@ class _TodayList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (groups.hasError || classes.hasError) {
-      return ClayErrorView(message: 'تعذّرت قراءة حصص اليوم', onRetry: onRetry);
+      return ClayErrorView(
+        message: tr('تعذّرت قراءة حصص اليوم'),
+        onRetry: onRetry,
+      );
     }
     final g = groups.value;
     final c = classes.value;
@@ -134,9 +142,9 @@ class _TodayList extends StatelessWidget {
       );
     }
     if (g.isEmpty && c.isEmpty) {
-      return const ClayEmptyView(
-        title: 'لا حصص لك اليوم',
-        message: 'تظهر هنا حصصك المبرمجة في هذا اليوم',
+      return ClayEmptyView(
+        title: tr('لا حصص لك اليوم'),
+        message: tr('تظهر هنا حصصك المبرمجة في هذا اليوم'),
         icon: ClayIcons.schedule,
       );
     }
@@ -181,12 +189,17 @@ class _ClassSessionTile extends StatelessWidget {
     final canOpen =
         !item.cancelled && item.periodId != null && item.teacherId == me;
     return ClayListTile(
-      title: 'القسم ${item.className} · ${item.subjectName}',
-      subtitle:
-          '${item.timeText} · ${item.roomName ?? 'بلا قاعة'}'
-          '${item.substituteId == me && item.teacherId != me ? ' · بديلاً عن ${item.teacherName}' : ''}\n'
-          'حاضر ${item.present} · غائب ${item.absent} · '
-          'بلا تسجيل ${item.unmarked}',
+      title: tr('القسم {0} · {1}', [item.className, item.subjectName]),
+      subtitle: tr('{0} · {1}{2}\nحاضر {3} · غائب {4} · بلا تسجيل {5}', [
+        item.timeText,
+        item.roomName ?? 'بلا قاعة',
+        item.substituteId == me && item.teacherId != me
+            ? ' · بديلاً عن ${item.teacherName}'
+            : '',
+        item.present,
+        item.absent,
+        item.unmarked,
+      ]),
       subtitleLines: 2,
       onTap: canOpen
           ? () => context.push(
@@ -213,11 +226,14 @@ class _SessionTile extends StatelessWidget {
         '${DateKey.formatMinutes(s.startMinutes)}–'
         '${DateKey.formatMinutes(s.endMinutes)}';
     return ClayListTile(
-      title: 'الفوج ${item.groupNumber} · ${item.subjectName}',
-      subtitle:
-          '$times · ${item.roomName ?? 'بلا قاعة'}\n'
-          'حاضر ${item.present} · غائب ${item.absent} · '
-          'بلا تسجيل ${item.unmarked < 0 ? 0 : item.unmarked}',
+      title: tr('الفوج {0} · {1}', [item.groupNumber, item.subjectName]),
+      subtitle: tr('{0} · {1}\nحاضر {2} · غائب {3} · بلا تسجيل {4}', [
+        times,
+        item.roomName ?? 'بلا قاعة',
+        item.present,
+        item.absent,
+        item.unmarked < 0 ? 0 : item.unmarked,
+      ]),
       subtitleLines: 2,
       onTap: item.cancelled
           ? () => context.push('/groups/${s.groupId}')
@@ -237,14 +253,14 @@ class TeacherGroupsScreen extends ConsumerWidget {
     return groups.when(
       loading: () => const ClaySkeletonList(),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّرت قراءة أفواجك',
+        message: tr('تعذّرت قراءة أفواجك'),
         onRetry: () => ref.invalidate(groupsProvider),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const ClayEmptyView(
-            title: 'لا أفواج لك بعد',
-            message: 'تُنشئ الإدارة أفواجك وتظهر هنا',
+          return ClayEmptyView(
+            title: tr('لا أفواج لك بعد'),
+            message: tr('تُنشئ الإدارة أفواجك وتظهر هنا'),
             icon: ClayIcons.groups,
           );
         }
@@ -255,10 +271,12 @@ class TeacherGroupsScreen extends ConsumerWidget {
           itemBuilder: (context, i) {
             final g = items[i];
             return ClayListTile(
-              title: 'الفوج ${g.number} · ${g.subjectName}',
-              subtitle:
-                  '${g.roomName ?? 'بلا قاعة'} · ${g.studentCount} تلميذ\n'
-                  '${g.scheduleText}',
+              title: tr('الفوج {0} · {1}', [g.number, g.subjectName]),
+              subtitle: tr('{0} · {1} تلميذ\n{2}', [
+                g.roomName ?? 'بلا قاعة',
+                g.studentCount,
+                g.scheduleText,
+              ]),
               subtitleLines: 2,
               onTap: () => context.push('/groups/${g.id}'),
               trailing: const [Icon(Icons.chevron_left_rounded)],
@@ -283,7 +301,7 @@ class TeacherGroupDetailsScreen extends ConsumerWidget {
     final item = ref.watch(groupItemProvider(groupId));
     return Scaffold(
       appBar: ClayAppBar(
-        title: item == null ? 'الفوج' : 'الفوج ${item.number}',
+        title: item == null ? tr('الفوج') : tr('الفوج {0}', [item.number]),
         showBack: true,
       ),
       body: GroupGridView(
@@ -299,8 +317,10 @@ class TeacherGroupDetailsScreen extends ConsumerWidget {
                     Text(item.subjectName, style: text.titleLarge),
                     const SizedBox(height: ClaySpacing.xs),
                     Text(
-                      '${item.roomName ?? 'بلا قاعة'} · '
-                      '${item.studentCount} تلميذ',
+                      tr('{0} · {1} تلميذ', [
+                        item.roomName ?? 'بلا قاعة',
+                        item.studentCount,
+                      ]),
                       style: text.bodyMedium,
                     ),
                     Text(
@@ -312,7 +332,7 @@ class TeacherGroupDetailsScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: ClayButton(
-                            label: 'النتائج',
+                            label: tr('النتائج'),
                             icon: ClayIcons.attendance,
                             kind: ClayButtonKind.secondary,
                             onPressed: () =>
@@ -322,7 +342,7 @@ class TeacherGroupDetailsScreen extends ConsumerWidget {
                         const SizedBox(width: ClaySpacing.sm),
                         Expanded(
                           child: ClayButton(
-                            label: 'الملفات',
+                            label: tr('الملفات'),
                             icon: ClayIcons.files,
                             kind: ClayButtonKind.secondary,
                             onPressed: () =>
@@ -357,10 +377,10 @@ class TeacherSessionRoster extends ConsumerWidget {
         groups != null &&
         groups.any((g) => g.id == roster.value!.session.groupId);
     if (roster.hasValue && groups != null && !mine) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'ورقة الحضور', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('ورقة الحضور'), showBack: true),
         body: ClayEmptyView(
-          title: 'هذه الحصة ليست من حصصك',
+          title: tr('هذه الحصة ليست من حصصك'),
           icon: ClayIcons.attendance,
         ),
       );
@@ -392,16 +412,16 @@ class MyQrScreen extends ConsumerWidget {
     final p = context.palette;
     final teacher = ref.watch(myTeacherProvider);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'رمزي', showBack: true),
+      appBar: ClayAppBar(title: tr('رمزي'), showBack: true),
       body: teacher.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة بياناتك',
+          message: tr('تعذّرت قراءة بياناتك'),
           onRetry: () => ref.invalidate(myTeacherProvider),
         ),
         data: (t) {
           if (t == null) {
-            return const ClayEmptyView(title: 'لا بيانات لحسابك');
+            return ClayEmptyView(title: tr('لا بيانات لحسابك'));
           }
           return ListView(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
@@ -414,7 +434,7 @@ class MyQrScreen extends ConsumerWidget {
                     ClayQrCode(
                       data: t.qrCode,
                       size: 240,
-                      semanticLabel: 'رمز QR للأستاذ ${t.name}',
+                      semanticLabel: tr('رمز QR للأستاذ {0}', [t.name]),
                     ),
                     const SizedBox(height: ClaySpacing.sm),
                     Directionality(
@@ -426,8 +446,9 @@ class MyQrScreen extends ConsumerWidget {
               ),
               const SizedBox(height: ClaySpacing.md),
               Text(
-                'اعرض هذا الرمز على الماسح عند دخولك قاعة الحصة، وعند خروجك '
-                'منها: المسح الأول دخول والثاني خروج.',
+                tr(
+                  'اعرض هذا الرمز على الماسح عند دخولك قاعة الحصة، وعند خروجك منها: المسح الأول دخول والثاني خروج.',
+                ),
                 style: text.bodyMedium!.copyWith(color: p.textMuted),
               ),
             ],
@@ -446,9 +467,9 @@ class MyAttendanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(myTeacherIdProvider);
     if (me == null) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'حضوري', showBack: true),
-        body: ClayLoadingView(),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('حضوري'), showBack: true),
+        body: const ClayLoadingView(),
       );
     }
     return TeacherMonthScreen(teacherId: me);

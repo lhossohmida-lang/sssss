@@ -20,7 +20,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   Widget build(BuildContext context) {
     final schedule = ref.watch(weeklyScheduleProvider);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'الجدول الأسبوعي', showBack: true),
+      appBar: ClayAppBar(title: tr('الجدول الأسبوعي'), showBack: true),
       body: Column(
         children: [
           Padding(
@@ -43,14 +43,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             child: schedule.when(
               loading: () => const ClayLoadingView(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة الجدول',
+                message: tr('تعذّرت قراءة الجدول'),
                 onRetry: () => ref.invalidate(weeklyScheduleProvider),
               ),
               data: (data) {
                 if (data.isEmpty) {
-                  return const ClayEmptyView(
-                    title: 'لا حصص في الجدول',
-                    message: 'تظهر هنا حصص الأفواج بعد إنشائها',
+                  return ClayEmptyView(
+                    title: tr('لا حصص في الجدول'),
+                    message: tr('تظهر هنا حصص الأفواج بعد إنشائها'),
                     icon: ClayIcons.schedule,
                   );
                 }
@@ -120,7 +120,7 @@ class _ResourceGrid extends StatelessWidget {
               child: Text(
                 axis == ScheduleAxis.room
                     ? resource.name
-                    : 'الأستاذ ${resource.name}',
+                    : tr('الأستاذ {0}', [resource.name]),
                 style: text.titleMedium,
               ),
             ),
@@ -140,7 +140,7 @@ class _ResourceGrid extends StatelessWidget {
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: Text(
-                              GroupService.weekdayName(day),
+                              trWeekday(day),
                               style: text.labelMedium,
                             ),
                           ),
@@ -264,7 +264,7 @@ class _Block extends StatelessWidget {
     // القاعة تظهر في عرض الأستاذ، والأستاذ في عرض القاعة.
     final other = axis == ScheduleAxis.room
         ? entry.teacherName
-        : (entry.roomName ?? 'بلا قاعة');
+        : (entry.roomName ?? tr('بلا قاعة'));
     final label = '${entry.label} · $other';
     return Semantics(
       button: true,
@@ -288,7 +288,7 @@ class _Block extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'م${entry.groupNumber} · ${entry.subjectName}',
+                    tr('م{0} · {1}', [entry.groupNumber, entry.subjectName]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.labelMedium!.copyWith(color: p.onAccent),

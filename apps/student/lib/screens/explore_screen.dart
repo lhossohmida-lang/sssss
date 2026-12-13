@@ -18,10 +18,10 @@ class ExploreScreen extends ConsumerWidget {
         : const <JoinRequestItem>[];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المواد والنشاطات'),
+        title: Text(tr('المواد والنشاطات')),
         actions: [
           IconButton(
-            tooltip: 'تحديث',
+            tooltip: tr('تحديث'),
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(publicCatalogProvider),
           ),
@@ -34,7 +34,7 @@ class ExploreScreen extends ConsumerWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  'طلباتي',
+                  tr('طلباتي'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
@@ -67,7 +67,7 @@ class ExploreScreen extends ConsumerWidget {
     );
     if (sent != true) return;
     messenger.showSnackBar(
-      const SnackBar(content: Text('أُرسل الطلب إلى مدير المدرسة')),
+      SnackBar(content: Text(tr('أُرسل الطلب إلى مدير المدرسة'))),
     );
   }
 }
@@ -81,11 +81,13 @@ class _RequestTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, tone) = switch (item.request.status) {
       JoinStatus.accepted => (
-        item.groupNumber == null ? 'قُبل' : 'قُبل: الفوج ${item.groupNumber}',
+        item.groupNumber == null
+            ? tr('قُبل')
+            : tr('قُبل: الفوج {0}', [item.groupNumber]),
         ClayTone.success,
       ),
-      JoinStatus.rejected => ('لم يُقبل', ClayTone.danger),
-      _ => ('قيد المراجعة', ClayTone.warning),
+      JoinStatus.rejected => (tr('لم يُقبل'), ClayTone.danger),
+      _ => (tr('قيد المراجعة'), ClayTone.warning),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
@@ -140,7 +142,7 @@ class _ChildRequestDialogState extends ConsumerState<_ChildRequestDialog> {
     if (_busy) return;
     final child = _child;
     if (child == null) {
-      setState(() => _error = 'اختر الابن');
+      setState(() => _error = tr('اختر الابن'));
       return;
     }
     setState(() {
@@ -158,7 +160,7 @@ class _ChildRequestDialogState extends ConsumerState<_ChildRequestDialog> {
           );
       if (mounted) Navigator.of(context).pop(true);
     } on ValidationException catch (e) {
-      if (mounted) setState(() => _error = e.errors.values.join('، '));
+      if (mounted) setState(() => _error = e.errors.values.join(tr('، ')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -168,12 +170,12 @@ class _ChildRequestDialogState extends ConsumerState<_ChildRequestDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return ClayDialog(
-      title: 'طلب تسجيل: ${widget.subject.label}',
+      title: tr('طلب تسجيل: {0}', [widget.subject.label]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('لأيّ ابن؟'),
+          Text(tr('لأيّ ابن؟')),
           const SizedBox(height: ClaySpacing.sm),
           Wrap(
             spacing: ClaySpacing.sm,
@@ -193,7 +195,7 @@ class _ChildRequestDialogState extends ConsumerState<_ChildRequestDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _note,
-            label: 'ملاحظة للمدير (اختياري)',
+            label: tr('ملاحظة للمدير (اختياري)'),
             maxLength: 300,
             maxLines: 3,
           ),
@@ -205,9 +207,9 @@ class _ChildRequestDialogState extends ConsumerState<_ChildRequestDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'إرسال الطلب', loading: _busy, onPressed: _send),
+        ClayButton(label: tr('إرسال الطلب'), loading: _busy, onPressed: _send),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
         ),

@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -42,7 +41,6 @@ class DriveAccount {
 /// العقد الذي تستعمله الشاشة، ويمكن استبداله في اختبارات الواجهة.
 abstract interface class DriveController {
   bool get isConfigured;
-  bool get canCreateBackup;
   String get configurationMessage;
 
   /// بريد حساب Google المالك المعتمد لربط Drive على هذا الجهاز (فارغ إن لم يُضبط).
@@ -59,7 +57,6 @@ abstract interface class DriveController {
   Future<int> addFiles(List<PlatformFile> files, DriveUploadKind kind);
   Future<int> uploadPending();
   Future<int> retryFailed();
-  Future<bool> createBackup();
 
   /// أوراق حضور الأفواج PDF في مجلد «أوراق الحضور» (NEXT_PLAN §3): هل الرفع مفعّل على هذا الجهاز؟
   Future<bool> attendanceSheetsEnabled();
@@ -67,8 +64,6 @@ abstract interface class DriveController {
 
   /// يضع في الطابور أوراق الأفواج التي تغيّرت ([force]: كلها) ويعيد عددها.
   Future<int> enqueueAttendanceSheets({bool force = false});
-  Future<List<DriveFileInfo>> listBackups();
-  Future<void> restoreBackup(DriveFileInfo backup);
   Future<void> dispose();
 }
 
@@ -148,13 +143,10 @@ class GoogleDriveController implements DriveController {
     _store = GoogleDriveFileStore(accessToken: _accessToken);
     _worker = UploadWorker(runtime.db, runtime.writer, _store);
     _sheets = DriveSheetsUploader.forRuntime(runtime, _queue);
-    final databaseFile = runtime.databaseFile;
-    _backup = databaseFile == null
+    // النسخة الاحتياطية اليومية: ملف Excel لكل بيانات المدرسة (مع أوراق الحضور PDF)، لا نسخة SQLite.
+    _data = kIsWeb || runtime.databaseFile == null
         ? null
-        : DatabaseBackupService(
-            databaseFile: databaseFile,
-            schemaVersion: runtime.db.schemaVersion,
-          );
+        : SchoolDataWorkbook(db: runtime.db, preferences: _preferences);
   }
 
   final AppRuntime runtime;
@@ -181,7 +173,7 @@ class GoogleDriveController implements DriveController {
   late final DriveSheetsUploader _sheets;
   final StreamController<String?> _backupStatusController =
       StreamController<String?>.broadcast();
-  late final DatabaseBackupService? _backup;
+  late final SchoolDataWorkbook? _data;
   StreamSubscription<GoogleSignInAuthenticationEvent>? _authSubscription;
   Timer? _uploadTimer;
   Timer? _dailyBackupTimer;
@@ -206,26 +198,26 @@ class GoogleDriveController implements DriveController {
               _windowsClientSecret.trim().isNotEmpty));
 
   @override
-  bool get canCreateBackup => _backup != null;
-
-  @override
   String get configurationMessage {
     if (_ownerEmail.trim().isEmpty) {
-      return 'أدخل بريد حساب Google المالك (زر «ضبط البريد») لتفعيل الربط.';
+      return tr('أدخل بريد حساب Google المالك (زر «ضبط البريد») لتفعيل الربط.');
     }
     if (_isWindows &&
         (_windowsClientId.trim().isEmpty ||
             _windowsClientSecret.trim().isEmpty)) {
-      return 'بيانات OAuth لنسخة Windows لم تُضبط بعد.';
+      return tr('بيانات OAuth لنسخة Windows لم تُضبط بعد.');
     }
     if (_isIOS && _iosClientId.trim().isEmpty) {
-      return 'معرّف عميل iOS لـGoogle (GOOGLE_DRIVE_IOS_CLIENT_ID) لم يُضبط في هذا البناء.';
+      return tr(
+        'معرّف عميل iOS لـGoogle (GOOGLE_DRIVE_IOS_CLIENT_ID) لم يُضبط في هذا البناء.',
+      );
     }
     if (!_isWindows && !_isAndroid && !_isIOS) {
-      return 'Google Drive متاح في تطبيق الإدارة المثبّت على Android وiPhone '
-          'وWindows، لا في نسخة المتصفح.';
+      return tr(
+        'Google Drive متاح في تطبيق الإدارة المثبّت على Android وiPhone وWindows، لا في نسخة المتصفح.',
+      );
     }
-    return 'أضف إعداد OAuth الخاص بتطبيق Android إلى بناء الإدارة.';
+    return tr('أضف إعداد OAuth الخاص بتطبيق Android إلى بناء الإدارة.');
   }
 
   @override
@@ -263,6 +255,15 @@ class GoogleDriveController implements DriveController {
   Future<void> _initialize() async {
     if (_initialized) return;
     _ownerEmail = await _preferences.driveOwnerEmail() ?? _buildOwnerEmail;
+    if (_data != null) {
+      try {
+        await AutoBackupFolders.ensure(_preferences);
+      } on Object catch (error) {
+        _setBackupStatus(
+          tr('تعذّر تجهيز مجلدات النسخ على هذا الجهاز: {0}', [error]),
+        );
+      }
+    }
     await _maybeCreateDailyBackup();
     // الأوراق تُبنى في الخلفية كي لا تؤخّر فتح التطبيق.
     unawaited(_maybeEnqueueSheets());
@@ -290,7 +291,7 @@ class GoogleDriveController implements DriveController {
     if (_isWindows) {
       final platform = GoogleSignInPlatform.instance;
       if (platform is! GoogleSignInDesktop) {
-        throw StateError('مكوّن Google Sign-In لنسخة Windows غير مسجّل.');
+        throw StateError(tr('مكوّن Google Sign-In لنسخة Windows غير مسجّل.'));
       }
       platform
         ..clientSecret = _windowsClientSecret
@@ -343,7 +344,7 @@ class GoogleDriveController implements DriveController {
     if (!_matchesOwner(account.email)) {
       await GoogleSignIn.instance.signOut();
       _setAccount(null);
-      throw StateError('استخدم حساب Google المالك: $_ownerEmail');
+      throw StateError(tr('استخدم حساب Google المالك: {0}', [_ownerEmail]));
     }
     await account.authorizationClient.authorizeScopes(_driveScopes);
     _setAccount(account);
@@ -392,86 +393,28 @@ class GoogleDriveController implements DriveController {
     return count;
   }
 
-  @override
-  Future<bool> createBackup() async {
-    if (_backup == null) {
-      throw StateError('لا يتوفر ملف قاعدة بيانات محلي لإنشاء نسخة.');
-    }
-    final created = await _enqueueDailyBackup();
-    _setBackupStatus(
-      created
-          ? 'أُضيفت نسخة اليوم إلى طابور Drive.'
-          : 'نسخة اليوم موجودة مسبقاً.',
-    );
-    if (_account?.isOwner == true) unawaited(uploadPending());
-    return created;
-  }
-
-  @override
-  Future<List<DriveFileInfo>> listBackups() async {
-    _requireOwner();
-    final files = await _store.listDirectory(DriveUploadKind.backup.folder);
-    return files.where(_isDatedBackup).toList()
-      ..sort((a, b) => b.name.compareTo(a.name));
-  }
-
-  @override
-  Future<void> restoreBackup(DriveFileInfo backup) async {
-    _requireOwner();
-    final service = _backup;
-    if (service == null) {
-      throw StateError('لا يتوفر ملف قاعدة بيانات محلي للاستعادة إليه.');
-    }
-    if (!_isDatedBackup(backup)) {
-      throw StateError('ملف النسخة الاحتياطية غير معتمد.');
-    }
-    final available = await listBackups();
-    if (!available.any((file) => file.id == backup.id)) {
-      throw StateError('النسخة لم تعد موجودة في مجلد النسخ الاحتياطية.');
-    }
-    final temporary = File(
-      '${_queue.stagingDirectory.path}$platformPathSeparator'
-      'restore-${runtime.writer.newId()}.sqlite',
-    );
-    try {
-      await _store.downloadFileTo(fileId: backup.id, destination: temporary);
-      await service.restoreFrom(temporary);
-      _setBackupStatus('تمت الاستعادة؛ أغلق التطبيق وأعد فتحه للمتابعة.');
-    } finally {
-      if (await temporary.exists()) await temporary.delete();
-    }
-  }
-
+  /// نسخة اليوم من بيانات المدرسة (Excel) في مجلد Excel على هذا الجهاز، ثم في طابور Drive.
   Future<bool> _enqueueDailyBackup() async {
-    final backup = _backup;
-    if (backup == null || _creatingBackup) return false;
+    final data = _data;
+    if (data == null || _creatingBackup) return false;
     _creatingBackup = true;
-    File? temporary;
     try {
-      final now = DateTime.now();
-      final date =
-          '${now.year.toString().padLeft(4, '0')}-'
-          '${now.month.toString().padLeft(2, '0')}-'
-          '${now.day.toString().padLeft(2, '0')}';
-      final fileName = 'school_admin_$date.sqlite';
+      final folder = await _preferences.read(
+        AttendanceWorkbookService.folderKey,
+      );
+      if (folder == null) return false;
+      final file = await data.runDaily(folder) ?? data.todayFile(folder);
+      if (!await file.exists()) return false;
+      final fileName = file.uri.pathSegments.last;
       final remotePath = '${DriveUploadKind.backup.folder}/$fileName';
       if (await _queue.hasQueuedRemotePath(remotePath)) return false;
-
-      temporary = File(
-        '${_queue.stagingDirectory.path}$platformPathSeparator'
-        'snapshot-${runtime.writer.newId()}.sqlite',
-      );
-      await backup.createSnapshot(temporary);
       return await _queue.enqueueFile(
-        sourcePath: temporary.path,
+        sourcePath: file.path,
         fileName: fileName,
         kind: DriveUploadKind.backup,
       );
     } finally {
       _creatingBackup = false;
-      if (temporary != null && await temporary.exists()) {
-        await temporary.delete();
-      }
     }
   }
 
@@ -507,23 +450,25 @@ class GoogleDriveController implements DriveController {
       final added = await enqueueAttendanceSheets();
       if (added > 0) {
         _setBackupStatus(
-          'جُهّزت $added من أوراق الحضور وتنتظر الرفع إلى Drive.',
+          tr('جُهّزت {0} من أوراق الحضور وتنتظر الرفع إلى Drive.', [added]),
         );
       }
     } on Object catch (error) {
-      _setBackupStatus('تعذّر تجهيز أوراق الحضور: $error');
+      _setBackupStatus(tr('تعذّر تجهيز أوراق الحضور: {0}', [error]));
     }
   }
 
   Future<void> _maybeCreateDailyBackup() async {
-    if (_backup == null || _closed) return;
+    if (_data == null || _closed) return;
     try {
       final created = await _enqueueDailyBackup();
       if (created) {
-        _setBackupStatus('أُنشئت نسخة اليوم وتنتظر الرفع إلى Drive.');
+        _setBackupStatus(
+          tr('جُهّزت نسخة اليوم (Excel) وتنتظر الرفع إلى Drive.'),
+        );
       }
     } on Object catch (error) {
-      _setBackupStatus('تعذّر إنشاء النسخة اليومية: $error');
+      _setBackupStatus(tr('تعذّر إنشاء النسخة اليومية: {0}', [error]));
     }
   }
 
@@ -537,7 +482,9 @@ class GoogleDriveController implements DriveController {
         await _queue.cleanupUploadedSheetFiles();
         if (uploaded > 0) await _pruneBackups();
       } on Object catch (error) {
-        _setBackupStatus('رُفعت الملفات، وتعذّر تطبيق الاحتفاظ: $error');
+        _setBackupStatus(
+          tr('رُفعت الملفات، وتعذّر تطبيق الاحتفاظ: {0}', [error]),
+        );
       }
     }
     return uploaded;
@@ -556,15 +503,9 @@ class GoogleDriveController implements DriveController {
   }
 
   bool _isDatedBackup(DriveFileInfo file) {
-    final match = RegExp(r'^school_admin_(\d{4}-\d{2}-\d{2})\.sqlite$')
+    final match = RegExp(r'^بيانات-(\d{4}-\d{2}-\d{2})\.xlsx$')
         .firstMatch(file.name);
     return match != null && DateTime.tryParse(match.group(1)!) != null;
-  }
-
-  void _requireOwner() {
-    if (_account?.isOwner != true) {
-      throw StateError('سجّل الدخول إلى حساب Google المالك أولاً.');
-    }
   }
 
   void _setBackupStatus(String? value) {
@@ -666,8 +607,6 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
   DriveUploadKind _kind = DriveUploadKind.file;
   bool _busy = false;
   String? _message;
-  List<DriveFileInfo> _backups = const [];
-  bool _loadedBackups = false;
   late final DriveController _controller;
   bool? _sheetsEnabled;
 
@@ -685,7 +624,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
       await _controller.initialize();
     } on Object catch (error) {
       if (mounted) {
-        setState(() => _message = 'تعذّر تهيئة Google Drive: $error');
+        setState(() => _message = tr('تعذّر تهيئة Google Drive: {0}', [error]));
       }
     }
   }
@@ -707,7 +646,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
   String _userMessage(Object error) => switch (error) {
     StateError() => error.message.toString(),
     FormatException() => error.message,
-    _ => 'تعذّرت العملية: $error',
+    _ => tr('تعذّرت العملية: {0}', [error]),
   };
 
   Future<void> _editOwnerEmail() async {
@@ -727,21 +666,8 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
       if (mounted) {
         setState(() {
           _message = added == 0
-              ? 'الملفات موجودة في الطابور من قبل'
-              : 'أُضيف $added ملف إلى طابور الرفع';
-        });
-      }
-    });
-  }
-
-  Future<void> _createBackup() async {
-    await _run(() async {
-      final created = await _controller.createBackup();
-      if (mounted) {
-        setState(() {
-          _message = created
-              ? 'أُنشئت نسخة اليوم وأُضيفت إلى طابور الرفع.'
-              : 'نسخة اليوم موجودة في الطابور مسبقاً.';
+              ? tr('الملفات موجودة في الطابور من قبل')
+              : tr('أُضيف {0} ملف إلى طابور الرفع', [added]);
         });
       }
     });
@@ -760,79 +686,11 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
       if (mounted) {
         setState(() {
           _message = added == 0
-              ? 'أوراق الحضور في الطابور من قبل كما هي'
-              : 'أُضيفت $added من أوراق الحضور إلى طابور الرفع';
+              ? tr('أوراق الحضور في الطابور من قبل كما هي')
+              : tr('أُضيفت {0} من أوراق الحضور إلى طابور الرفع', [added]);
         });
       }
     });
-  }
-
-  Future<void> _loadBackups() async {
-    await _run(() async {
-      final backups = await _controller.listBackups();
-      if (mounted) {
-        setState(() {
-          _backups = backups;
-          _loadedBackups = true;
-          _message = 'عدد النسخ المتاحة: ${backups.length}';
-        });
-      }
-    });
-  }
-
-  Future<void> _restoreBackup(DriveFileInfo backup) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('استعادة نسخة احتياطية'),
-        content: Text(
-          'سيُستبدل محتوى هذا الجهاز بنسخة ${backup.name} '
-          '(${_formatBytes(backup.size)}). يلزم إغلاق التطبيق وإعادة فتحه بعد ذلك.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('استعادة'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    await _run(() async {
-      await _controller.restoreBackup(backup);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Text('اكتملت الاستعادة'),
-          content: const Text('أغلق التطبيق وأعد فتحه قبل استخدام البيانات.'),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('إغلاق التطبيق'),
-            ),
-          ],
-        ),
-      );
-      if (_isAndroid) {
-        await SystemNavigator.pop();
-      } else if (_isWindows || _isIOS) {
-        exit(0);
-      }
-    });
-  }
-
-  String _formatBytes(int? bytes) {
-    if (bytes == null || bytes <= 0) return 'حجم غير معروف';
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(0)} كيلوبايت';
-    }
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميغابايت';
   }
 
   @override
@@ -870,10 +728,10 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                   children: [
                     Text(
                       current == null
-                          ? 'لم يُسجّل الدخول'
+                          ? tr('لم يُسجّل الدخول')
                           : current.isOwner
-                          ? 'حساب المالك: ${current.email}'
-                          : 'الحساب غير مخوّل: ${current.email}',
+                          ? tr('حساب المالك: {0}', [current.email])
+                          : tr('الحساب غير مخوّل: {0}', [current.email]),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
@@ -882,8 +740,10 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                         Expanded(
                           child: Text(
                             _controller.ownerEmail.isEmpty
-                                ? 'بريد المالك غير مضبوط'
-                                : 'بريد المالك المعتمد: ${_controller.ownerEmail}',
+                                ? tr('بريد المالك غير مضبوط')
+                                : tr('بريد المالك المعتمد: {0}', [
+                                    _controller.ownerEmail,
+                                  ]),
                           ),
                         ),
                         TextButton.icon(
@@ -891,8 +751,8 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                           icon: const Icon(Icons.edit_rounded),
                           label: Text(
                             _controller.ownerEmail.isEmpty
-                                ? 'ضبط البريد'
-                                : 'تغيير البريد',
+                                ? tr('ضبط البريد')
+                                : tr('تغيير البريد'),
                           ),
                         ),
                       ],
@@ -922,8 +782,8 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                           icon: const Icon(Icons.login_rounded),
                           label: Text(
                             current?.isOwner == true
-                                ? 'تحديث الاتصال'
-                                : 'تسجيل الدخول',
+                                ? tr('تحديث الاتصال')
+                                : tr('تسجيل الدخول'),
                           ),
                         ),
                         if (current != null)
@@ -932,7 +792,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                                 ? null
                                 : () => _run(_controller.signOut),
                             icon: const Icon(Icons.logout_rounded),
-                            label: const Text('تسجيل الخروج'),
+                            label: Text(tr('تسجيل الخروج')),
                           ),
                         OutlinedButton.icon(
                           onPressed: _busy || current?.isOwner != true
@@ -941,7 +801,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                                   await _controller.uploadPending();
                                 }),
                           icon: const Icon(Icons.cloud_sync_rounded),
-                          label: Text('رفع المنتظر ($pending)'),
+                          label: Text(tr('رفع المنتظر ({0})', [pending])),
                         ),
                       ],
                     ),
@@ -957,7 +817,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'إضافة ملفات إلى Drive',
+                      tr('إضافة ملفات إلى Drive'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
@@ -965,7 +825,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                       initialValue: _kind,
                       // بعرض البطاقة كله: وهي معطّلة أثناء عملية جارية كانت تفيض.
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'المجلد'),
+                      decoration: InputDecoration(labelText: tr('المجلد')),
                       items: [
                         for (final kind in DriveUploadKind.values)
                           DropdownMenuItem(
@@ -981,11 +841,13 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                     FilledButton.icon(
                       onPressed: _busy ? null : _pickFiles,
                       icon: const Icon(Icons.attach_file_rounded),
-                      label: const Text('اختيار ملفات'),
+                      label: Text(tr('اختيار ملفات')),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'تُحفظ الملفات محلياً أولاً، ثم تُرفع عند اتصال حساب المالك بالإنترنت.',
+                      tr(
+                        'تُحفظ الملفات محلياً أولاً، ثم تُرفع عند اتصال حساب المالك بالإنترنت.',
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -1000,56 +862,19 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'النسخ الاحتياطية',
+                      tr('النسخ الاحتياطية'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'تُنشأ نسخة SQLite يومياً، ويحتفظ Drive بآخر 30 نسخة.',
+                    Text(
+                      tr(
+                        'تلقائية بالكامل: كل يوم ملف Excel لكل بيانات المدرسة (ورقة لكل جدول) في مجلد «النسخ الاحتياطية»، مع أوراق الحضور PDF. يحتفظ Drive بآخر 30 يوماً.',
+                      ),
                     ),
                     if (backupStatus.value != null) ...[
                       const SizedBox(height: 6),
                       Text(backupStatus.value!),
                     ],
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _busy || !_controller.canCreateBackup
-                              ? null
-                              : _createBackup,
-                          icon: const Icon(Icons.backup_rounded),
-                          label: const Text('إنشاء نسخة اليوم'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: _busy || current?.isOwner != true
-                              ? null
-                              : _loadBackups,
-                          icon: const Icon(Icons.restore_rounded),
-                          label: const Text('عرض النسخ للاستعادة'),
-                        ),
-                      ],
-                    ),
-                    if (_loadedBackups && _backups.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text('لا توجد نسخ احتياطية في Drive.'),
-                      ),
-                    for (final backup in _backups)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.storage_rounded),
-                        title: Text(backup.name),
-                        subtitle: Text(_formatBytes(backup.size)),
-                        trailing: TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _restoreBackup(backup),
-                          child: const Text('استعادة'),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -1066,12 +891,13 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                       key: const ValueKey('drive-sheets-enabled'),
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        'أوراق الحضور PDF',
+                        tr('أوراق الحضور PDF'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      subtitle: const Text(
-                        'ورقة كل فوج في مجلد «أوراق الحضور»، تُحدَّث كل ساعة إن تغيّرت '
-                        'ويُستبدل الملف القديم بها.',
+                      subtitle: Text(
+                        tr(
+                          'ورقة كل فوج في مجلد «أوراق الحضور»، تُحدَّث كل ساعة إن تغيّرت ويُستبدل الملف القديم بها.',
+                        ),
                       ),
                       value: _sheetsEnabled ?? true,
                       onChanged: _busy || _sheetsEnabled == null
@@ -1079,7 +905,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                           : _setSheetsEnabled,
                     ),
                     Text(
-                      'رُفعت $sheetsDone · تنتظر $sheetsWaiting',
+                      tr('رُفعت {0} · تنتظر {1}', [sheetsDone, sheetsWaiting]),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 10),
@@ -1089,7 +915,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                           ? null
                           : _uploadSheets,
                       icon: const Icon(Icons.picture_as_pdf_rounded),
-                      label: const Text('رفع أوراق الحضور الآن'),
+                      label: Text(tr('رفع أوراق الحضور الآن')),
                     ),
                   ],
                 ),
@@ -1100,7 +926,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'طابور الرفع (${rows.length})',
+                    tr('طابور الرفع ({0})', [rows.length]),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
@@ -1112,7 +938,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                             await _controller.retryFailed();
                           }),
                     icon: const Icon(Icons.refresh_rounded),
-                    label: Text('إعادة المحاولة ($failed)'),
+                    label: Text(tr('إعادة المحاولة ({0})', [failed])),
                   ),
               ],
             ),
@@ -1124,10 +950,10 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                 ),
               ),
             if (rows.isEmpty && !queue.isLoading)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(18),
-                  child: Text('لا توجد ملفات في طابور Google Drive.'),
+                  padding: const EdgeInsets.all(18),
+                  child: Text(tr('لا توجد ملفات في طابور Google Drive.')),
                 ),
               ),
             for (final row in rows)
@@ -1160,12 +986,12 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
   };
 
   String _statusLabel(UploadQueueRow row) => switch (row.status) {
-    UploadWorker.statusDone => 'رُفع بنجاح',
-    UploadWorker.statusFailed => row.lastError ?? 'فشل الرفع',
+    UploadWorker.statusDone => tr('رُفع بنجاح'),
+    UploadWorker.statusFailed => row.lastError ?? tr('فشل الرفع'),
     _ =>
       row.attempts == 0
-          ? 'بانتظار الاتصال'
-          : 'إعادة المحاولة ${row.attempts} — ${row.lastError ?? ''}',
+          ? tr('بانتظار الاتصال')
+          : tr('إعادة المحاولة {0} — {1}', [row.attempts, row.lastError ?? '']),
   };
 }
 
@@ -1201,14 +1027,15 @@ class _OwnerEmailDialogState extends State<_OwnerEmailDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('بريد حساب Google المالك'),
+    title: Text(tr('بريد حساب Google المالك')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'الحساب الذي تُحفظ فيه نسخ المدرسة الاحتياطية. يبقى على هذا الجهاز '
-          'ولا يراه المعلمون ولا الأولياء.',
+        Text(
+          tr(
+            'الحساب الذي تُحفظ فيه نسخ المدرسة الاحتياطية. يبقى على هذا الجهاز ولا يراه المعلمون ولا الأولياء.',
+          ),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -1217,7 +1044,7 @@ class _OwnerEmailDialogState extends State<_OwnerEmailDialog> {
           keyboardType: TextInputType.emailAddress,
           textDirection: TextDirection.ltr,
           decoration: InputDecoration(
-            labelText: 'البريد الإلكتروني',
+            labelText: tr('البريد الإلكتروني'),
             errorText: _error,
           ),
           onSubmitted: (_) => _save(),
@@ -1227,9 +1054,9 @@ class _OwnerEmailDialogState extends State<_OwnerEmailDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('إلغاء'),
+        child: Text(tr('إلغاء')),
       ),
-      FilledButton(onPressed: _save, child: const Text('حفظ')),
+      FilledButton(onPressed: _save, child: Text(tr('حفظ'))),
     ],
   );
 }

@@ -47,13 +47,13 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
             children: [
               ClayChip(
                 key: const Key('payout-groups'),
-                label: 'أفواج الدعم',
+                label: tr('أفواج الدعم'),
                 selected: !classes,
                 onTap: () => setState(() => _classes = false),
               ),
               ClayChip(
                 key: const Key('payout-classes'),
-                label: 'أقسامي',
+                label: tr('أقسامي'),
                 selected: classes,
                 onTap: () => setState(() => _classes = true),
               ),
@@ -83,7 +83,7 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('يُسلَّم لي', style: text.bodyMedium),
+                  Text(tr('يُسلَّم لي'), style: text.bodyMedium),
                   Text(
                     Money.format(summary.unpaid),
                     style: text.headlineSmall!.copyWith(
@@ -92,14 +92,17 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
                   ),
                   const SizedBox(height: ClaySpacing.xs),
                   Text(
-                    'سُلِّم ${Money.format(summary.paid)} · '
-                    'معلّق ${Money.format(summary.pending)}',
+                    tr('سُلِّم {0} · معلّق {1}', [
+                      Money.format(summary.paid),
+                      Money.format(summary.pending),
+                    ]),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                   if (summary.pending > 0)
                     Text(
-                      'المعلّق نصيب تلاميذ لم يسدّدوا بعد؛ يُضاف إلى خلاصك '
-                      'حين يدفعون',
+                      tr(
+                        'المعلّق نصيب تلاميذ لم يسدّدوا بعد؛ يُضاف إلى خلاصك حين يدفعون',
+                      ),
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                 ],
@@ -110,14 +113,14 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
           child: payouts.when(
             loading: () => const ClaySkeletonList(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة خلاصاتك',
+              message: tr('تعذّرت قراءة خلاصاتك'),
               onRetry: () => ref.invalidate(payoutsProvider),
             ),
             data: (items) {
               if (items.isEmpty) {
-                return const ClayEmptyView(
-                  title: 'لا خلاصات بعد',
-                  message: 'يظهر خلاصك عند اكتمال دورة فوج من أفواجك',
+                return ClayEmptyView(
+                  title: tr('لا خلاصات بعد'),
+                  message: tr('يظهر خلاصك عند اكتمال دورة فوج من أفواجك'),
                   icon: ClayIcons.payments,
                 );
               }
@@ -143,12 +146,12 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
                             style: text.titleSmall,
                           ),
                           item.isPaid
-                              ? const ClayBadge(
-                                  label: 'مسلَّم',
+                              ? ClayBadge(
+                                  label: tr('مسلَّم'),
                                   tone: ClayTone.success,
                                 )
-                              : const ClayBadge(
-                                  label: 'غير مسلَّم',
+                              : ClayBadge(
+                                  label: tr('غير مسلَّم'),
                                   tone: ClayTone.warning,
                                 ),
                         ],
@@ -178,16 +181,16 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
     final me = ref.watch(myTeacherIdProvider);
     final detail = ref.watch(payoutDetailProvider(payoutId));
     return Scaffold(
-      appBar: const ClayAppBar(title: 'تفصيل الخلاص', showBack: true),
+      appBar: ClayAppBar(title: tr('تفصيل الخلاص'), showBack: true),
       body: detail.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الخلاص',
+          message: tr('تعذّرت قراءة الخلاص'),
           onRetry: () => ref.invalidate(payoutDetailProvider),
         ),
         data: (d) {
           if (d == null || d.item.payout.teacherId != me) {
-            return const ClayEmptyView(title: 'هذا الخلاص غير موجود');
+            return ClayEmptyView(title: tr('هذا الخلاص غير موجود'));
           }
           final item = d.item;
           return Column(
@@ -209,21 +212,24 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                         style: text.headlineSmall!.copyWith(color: p.accent),
                       ),
                       Text(
-                        'نصيبك من التلميذ الكامل '
-                        '${Money.format(d.ratePerStudent)}',
+                        tr('نصيبك من التلميذ الكامل {0}', [
+                          Money.format(d.ratePerStudent),
+                        ]),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       if (d.pending > 0)
                         Text(
-                          'معلّق حتى يدفع التلاميذ: ${Money.format(d.pending)}',
+                          tr('معلّق حتى يدفع التلاميذ: {0}', [
+                            Money.format(d.pending),
+                          ]),
                           style: text.bodyMedium!.copyWith(
                             color: p.status.warning,
                           ),
                         ),
                       Text(
                         item.isPaid
-                            ? 'سُلِّم ${_dateText(item.payout.paidAt!)}'
-                            : 'لم يُسلَّم بعد',
+                            ? tr('سُلِّم {0}', [_dateText(item.payout.paidAt!)])
+                            : tr('لم يُسلَّم بعد'),
                         style: text.bodyMedium,
                       ),
                     ],
@@ -241,8 +247,10 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                     final l = d.lines[i].line;
                     return ClayListTile(
                       title: d.lines[i].name,
-                      subtitle:
-                          'حضر ${l.attended} · غطّى دفعه ${l.covered} حصة',
+                      subtitle: tr('حضر {0} · غطّى دفعه {1} حصة', [
+                        l.attended,
+                        l.covered,
+                      ]),
                       trailing: [
                         Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -254,7 +262,9 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                             ),
                             if (l.pending > 0)
                               ClayBadge(
-                                label: 'معلّق ${Money.format(l.pending)}',
+                                label: tr('معلّق {0}', [
+                                  Money.format(l.pending),
+                                ]),
                                 tone: ClayTone.warning,
                               ),
                           ],

@@ -28,11 +28,11 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
         ref.can(PermissionModule.expenses, PermissionAction.view) &&
         ref.can(PermissionModule.payouts, PermissionAction.view);
     if (!canView) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'التقرير الشهري', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('التقرير الشهري'), showBack: true),
         body: ClayEmptyView(
-          title: 'الصلاحية غير متاحة',
-          message: 'يتطلب التقرير صلاحية عرض المدفوعات والمصاريف والخلاص',
+          title: tr('الصلاحية غير متاحة'),
+          message: tr('يتطلب التقرير صلاحية عرض المدفوعات والمصاريف والخلاص'),
           icon: Icons.lock_outline,
         ),
       );
@@ -41,11 +41,11 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
     final report = ref.watch(monthlyFinanceReportProvider(_monthKey));
     return Scaffold(
       appBar: ClayAppBar(
-        title: 'التقرير الشهري',
+        title: tr('التقرير الشهري'),
         showBack: true,
         actions: [
           IconButton(
-            tooltip: 'تصدير التقرير PDF',
+            tooltip: tr('تصدير التقرير PDF'),
             onPressed: report.value == null || _exporting
                 ? null
                 : () => _export(report.value!),
@@ -75,7 +75,7 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
             child: report.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة التقرير الشهري',
+                message: tr('تعذّرت قراءة التقرير الشهري'),
                 onRetry: () => ref.invalidate(monthlyFinanceReportProvider),
               ),
               data: (data) => _ReportBody(report: data),
@@ -118,13 +118,13 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
             context,
             bytes: bytes,
             fileName: 'monthly-finance-${report.month}.pdf',
-            title: 'التقرير المالي ${_monthLabel(_month)}',
+            title: tr('التقرير المالي {0}', [_monthLabel(_month)]),
           );
     } on Object catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذّر إنشاء التقرير PDF')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('تعذّر إنشاء التقرير PDF'))));
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -156,7 +156,7 @@ class _MonthPicker extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'الشهر السابق',
+            tooltip: tr('الشهر السابق'),
             onPressed: onPrevious,
             icon: const Icon(Icons.chevron_right),
           ),
@@ -168,7 +168,7 @@ class _MonthPicker extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'الشهر التالي',
+            tooltip: tr('الشهر التالي'),
             onPressed: onNext,
             icon: const Icon(Icons.chevron_left),
           ),
@@ -188,34 +188,38 @@ class _ReportBody extends StatelessWidget {
     padding: const EdgeInsets.all(ClaySpacing.screenPadding),
     children: [
       _SummaryTile(
-        title: 'إجمالي المقبوضات',
+        title: tr('إجمالي المقبوضات'),
         amount: report.receivedAmount,
-        subtitle: '${report.receiptCount} وصل',
+        subtitle: tr('{0} وصل', [report.receiptCount]),
         icon: Icons.south_west,
         tone: ClayTone.success,
       ),
       const SizedBox(height: ClaySpacing.sm),
       _SummaryTile(
-        title: 'إجمالي الخارج',
+        title: tr('إجمالي الخارج'),
         amount: report.outgoingAmount,
-        subtitle:
-            '${report.expenseCount} مصروف · ${report.teacherPayoutCount} خلاص أستاذ'
-            '${report.classTeacherPayCount > 0 ? ' · ${report.classTeacherPayCount} أجر أستاذ قسم' : ''}',
+        subtitle: tr('{0} مصروف · {1} خلاص أستاذ{2}', [
+          report.expenseCount,
+          report.teacherPayoutCount,
+          report.classTeacherPayCount > 0
+              ? ' · ${report.classTeacherPayCount} أجر أستاذ قسم'
+              : '',
+        ]),
         icon: Icons.north_east,
         tone: ClayTone.danger,
       ),
       const SizedBox(height: ClaySpacing.sm),
       _SummaryTile(
-        title: 'الصافي',
+        title: tr('الصافي'),
         amount: report.netAmount,
-        subtitle: 'المقبوضات ناقص الخارج',
+        subtitle: tr('المقبوضات ناقص الخارج'),
         icon: Icons.account_balance_wallet_outlined,
         tone: report.netAmount < 0 ? ClayTone.danger : ClayTone.info,
       ),
       const SizedBox(height: ClaySpacing.md),
       _BreakdownCard(
-        title: 'المقبوضات حسب نوع الدفع',
-        emptyText: 'لا توجد وصولات في هذا الشهر',
+        title: tr('المقبوضات حسب نوع الدفع'),
+        emptyText: tr('لا توجد وصولات في هذا الشهر'),
         rows: [
           for (final item in report.payments)
             _BreakdownRow(
@@ -225,18 +229,18 @@ class _ReportBody extends StatelessWidget {
             ),
           if (report.classFeeCount > 0)
             _BreakdownRow(
-              label: 'رسوم الأقسام المحصَّلة',
+              label: tr('رسوم الأقسام المحصَّلة'),
               amount: report.classFeeAmount,
               count: report.classFeeCount,
             ),
         ],
-        totalLabel: 'المجموع',
+        totalLabel: tr('المجموع'),
         total: report.receivedAmount,
       ),
       const SizedBox(height: ClaySpacing.sm),
       _BreakdownCard(
-        title: 'المصاريف حسب النوع',
-        emptyText: 'لا توجد مصاريف في هذا الشهر',
+        title: tr('المصاريف حسب النوع'),
+        emptyText: tr('لا توجد مصاريف في هذا الشهر'),
         rows: [
           for (final item in report.expenses)
             _BreakdownRow(
@@ -245,34 +249,35 @@ class _ReportBody extends StatelessWidget {
               count: item.count,
             ),
         ],
-        totalLabel: 'المجموع',
+        totalLabel: tr('المجموع'),
         total: report.expenseAmount,
       ),
       const SizedBox(height: ClaySpacing.sm),
       _BreakdownCard(
-        title: 'خلاص الأساتذة المسلّم',
-        emptyText: 'لم يُسلَّم خلاص خلال هذا الشهر',
+        title: tr('خلاص الأساتذة المسلّم'),
+        emptyText: tr('لم يُسلَّم خلاص خلال هذا الشهر'),
         rows: [
           if (report.teacherPayoutCount > 0)
             _BreakdownRow(
-              label: 'عمليات التسليم',
+              label: tr('عمليات التسليم'),
               amount: report.teacherPayoutAmount,
               count: report.teacherPayoutCount,
             ),
           if (report.classTeacherPayCount > 0)
             _BreakdownRow(
-              label: 'أجور أساتذة الأقسام',
+              label: tr('أجور أساتذة الأقسام'),
               amount: report.classTeacherPayAmount,
               count: report.classTeacherPayCount,
             ),
         ],
-        totalLabel: 'المجموع',
+        totalLabel: tr('المجموع'),
         total: report.teacherPayoutAmount + report.classTeacherPayAmount,
       ),
       const SizedBox(height: ClaySpacing.md),
       Text(
-        'يُحتسب الوصل بتاريخ قبضه، والمصروف بتاريخ تسجيله، وخلاص الأستاذ '
-        'وأجر أستاذ القسم بتاريخ تسليم المال.',
+        tr(
+          'يُحتسب الوصل بتاريخ قبضه، والمصروف بتاريخ تسجيله، وخلاص الأستاذ وأجر أستاذ القسم بتاريخ تسليم المال.',
+        ),
         style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: context.palette.textMuted),
       ),
@@ -383,19 +388,19 @@ class _BreakdownCard extends StatelessWidget {
 }
 
 String _monthLabel(DateTime month) {
-  const names = [
-    'يناير',
-    'فبراير',
-    'مارس',
-    'أبريل',
-    'مايو',
-    'يونيو',
-    'يوليو',
-    'أغسطس',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر',
+  final names = [
+    tr('يناير'),
+    tr('فبراير'),
+    tr('مارس'),
+    tr('أبريل'),
+    tr('مايو'),
+    tr('يونيو'),
+    tr('يوليو'),
+    tr('أغسطس'),
+    tr('سبتمبر'),
+    tr('أكتوبر'),
+    tr('نوفمبر'),
+    tr('ديسمبر'),
   ];
   return '${names[month.month - 1]} ${month.year}';
 }

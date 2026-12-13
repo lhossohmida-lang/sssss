@@ -11,8 +11,8 @@ import '../theme/clay_tokens.dart';
 import 'auth_scaffold.dart';
 import 'license_gate.dart';
 
-const String _connectFailure =
-    'تعذّر تشغيل التطبيق على هذه المدرسة، تحقق من الإنترنت ثم أعد المحاولة';
+String get _connectFailure =>
+    tr('تعذّر تشغيل التطبيق على هذه المدرسة، تحقق من الإنترنت ثم أعد المحاولة');
 
 /// تسجيل دخول تطبيق الإدارة قبل أن يعرف الجهاز مدرسته: رقم الهاتف وكلمة السر
 /// فقط. يسأل الدليل أي مدرسة لطاقمها هذا الرقم، فيربط الجهاز بها ويدخل دون أن
@@ -65,19 +65,19 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
 
   String? _phoneProblem() {
     final text = _phone.text.trim();
-    if (text.contains('@')) return 'أدخل اسمك لا بريداً إلكترونياً';
+    if (text.contains('@')) return tr('أدخل اسمك لا بريداً إلكترونياً');
     return LoginCredentials.identifierProblem(text);
   }
 
   Future<DirectorySchool?> _choose(List<DirectorySchool> schools) =>
       showClayDialog<DirectorySchool>(
         context,
-        title: 'اختر المدرسة',
+        title: tr('اختر المدرسة'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('أي مدرسة تريد؟'),
+            Text(tr('أي مدرسة تريد؟')),
             const SizedBox(height: ClaySpacing.md),
             for (final school in schools) ...[
               ClayButton(
@@ -95,7 +95,9 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
   Future<void> _submit() async {
     if (_busy) return;
     final phoneProblem = _phoneProblem();
-    final passwordProblem = _password.text.isEmpty ? 'أدخل كلمة السر' : null;
+    final passwordProblem = _password.text.isEmpty
+        ? tr('أدخل كلمة السر')
+        : null;
     setState(() {
       _phoneError = phoneProblem;
       _passwordError = passwordProblem;
@@ -114,9 +116,10 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
       if (schools.isEmpty) {
         setState(
           () => _formError = byPhone
-              ? 'هذا الرقم غير مسجّل في أي مدرسة. تأكد من الرقم، أو اطلب من '
-                    'مدرستك إضافة حسابك.'
-              : 'لا مدارس في الدليل بعد.',
+              ? tr(
+                  'هذا الرقم غير مسجّل في أي مدرسة. تأكد من الرقم، أو اطلب من مدرستك إضافة حسابك.',
+                )
+              : tr('لا مدارس في الدليل بعد.'),
         );
         return;
       }
@@ -152,27 +155,29 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
     final p = context.palette;
     return AuthScaffold(
       app: widget.app,
-      title: 'تسجيل الدخول',
-      subtitle: 'أدخل اسمك وكلمة السر. صاحب المدرسة يكتب رقم هاتفه.',
+      title: tr('تسجيل الدخول'),
+      subtitle: tr('أدخل اسمك وكلمة السر. صاحب المدرسة يكتب رقم هاتفه.'),
       children: [
         ClayTextField(
           controller: _phone,
-          label: 'الاسم',
-          hint: 'اسمك كما سُجّل في المدرسة',
+          label: tr('الاسم'),
+          hint: tr('اسمك كما سُجّل في المدرسة'),
           error: _phoneError,
           textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _password,
-          label: 'كلمة السر',
+          label: tr('كلمة السر'),
           error: _passwordError,
           obscureText: !_showPassword,
           textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
           suffix: IconButton(
-            tooltip: _showPassword ? 'إخفاء كلمة السر' : 'إظهار كلمة السر',
+            tooltip: _showPassword
+                ? tr('إخفاء كلمة السر')
+                : tr('إظهار كلمة السر'),
             icon: Icon(
               _showPassword
                   ? Icons.visibility_off_rounded
@@ -185,7 +190,7 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
         const SizedBox(height: ClaySpacing.xl),
         if (_formError != null) FormErrorText(_formError!),
         ClayButton(
-          label: 'دخول',
+          label: tr('دخول'),
           expand: true,
           loading: _busy,
           onPressed: _submit,
@@ -265,10 +270,10 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
     final text = Theme.of(context).textTheme;
     return AuthScaffold(
       app: widget.app,
-      title: 'اختر مدرستك',
-      subtitle:
-          'اضغط المدرسة التي تنتسب إليها، ثم سجّل الدخول باسمك '
-          'وكلمة السر.',
+      title: tr('اختر مدرستك'),
+      subtitle: tr(
+        'اضغط المدرسة التي تنتسب إليها، ثم سجّل الدخول باسمك وكلمة السر.',
+      ),
       children: [
         FutureBuilder<List<DirectorySchool>>(
           future: _schools,
@@ -278,7 +283,7 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
                 padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xl),
                 child: Center(
                   child: Semantics(
-                    label: 'جارٍ تحميل المدارس',
+                    label: tr('جارٍ تحميل المدارس'),
                     child: CircularProgressIndicator(
                       strokeWidth: 3,
                       color: p.accent,
@@ -297,7 +302,7 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
                 children: [
                   FormErrorText(message),
                   ClayButton(
-                    label: 'إعادة المحاولة',
+                    label: tr('إعادة المحاولة'),
                     expand: true,
                     onPressed: _retry,
                   ),
@@ -310,13 +315,15 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'لا توجد مدارس في القائمة بعد. اطلب من مدرستك تفعيل التطبيق.',
+                    tr(
+                      'لا توجد مدارس في القائمة بعد. اطلب من مدرستك تفعيل التطبيق.',
+                    ),
                     textAlign: TextAlign.center,
                     style: text.bodyMedium!.copyWith(color: p.textMuted),
                   ),
                   const SizedBox(height: ClaySpacing.md),
                   ClayButton(
-                    label: 'تحديث',
+                    label: tr('تحديث'),
                     kind: ClayButtonKind.secondary,
                     expand: true,
                     onPressed: _retry,
@@ -340,7 +347,7 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
                 if (all.length >= _searchFrom) ...[
                   ClayTextField(
                     controller: _search,
-                    label: 'ابحث عن مدرستك',
+                    label: tr('ابحث عن مدرستك'),
                     onChanged: (value) => setState(() => _query = value),
                   ),
                   const SizedBox(height: ClaySpacing.md),
@@ -352,7 +359,7 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
                       vertical: ClaySpacing.md,
                     ),
                     child: Text(
-                      'لا مدرسة بهذا الاسم',
+                      tr('لا مدرسة بهذا الاسم'),
                       textAlign: TextAlign.center,
                       style: text.bodyMedium!.copyWith(color: p.textMuted),
                     ),

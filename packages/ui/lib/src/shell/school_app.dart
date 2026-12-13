@@ -12,6 +12,7 @@ import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import '../tutorial/coach_marks.dart';
 import '../tutorial/tutorial_screens.dart';
 import 'account_screen.dart';
 import 'app_page.dart';
@@ -71,8 +72,8 @@ GoRouter buildAppRouter({
   final auth = runtime.auth;
   assert(tabs.isNotEmpty, 'تطبيق بلا تبويبات');
   assert(
-    tabs.where((t) => t.onlyWhenOff == null).length <= 5,
-    'الشريط السفلي يتسع لخمسة تبويبات',
+    tabs.where((t) => t.onlyWhenOff == null).length <= ClayBottomNav.maxItems,
+    'الشريط السفلي يتسع لسبعة تبويبات',
   );
 
   AppTab? tabAt(String location) {
@@ -162,9 +163,9 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: AppRoutes.account,
-        builder: (context, state) => const Scaffold(
-          appBar: ClayAppBar(title: 'حسابي', showBack: true),
-          body: AccountScreen(),
+        builder: (context, state) => Scaffold(
+          appBar: ClayAppBar(title: tr('حسابي'), showBack: true),
+          body: const AccountScreen(),
         ),
       ),
       for (final page in pages) GoRoute(path: page.path, builder: page.builder),
@@ -198,10 +199,11 @@ class ShellPage extends ConsumerWidget {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     if (session == null) return const SizedBox.shrink();
     final flags = ref.watch(featureFlagsProvider);
+    final wide = MediaQuery.sizeOf(context).width >= ClayBreakpoints.desktop;
 
     final visible = [
       for (var i = 0; i < tabs.length; i++)
-        if (tabs[i].visibleTo(session.policy, flags: flags)) i,
+        if (tabs[i].visibleTo(session.policy, flags: flags, wide: wide)) i,
     ];
     var current = visible.indexOf(shell.currentIndex);
     // تبويب مفتوح من «المزيد» لا مكان له في الشريط: يُضاء «المزيد».
@@ -216,11 +218,17 @@ class ShellPage extends ConsumerWidget {
     final chatUnread = hasChat
         ? ref.watch(chatUnreadCountProvider).value ?? 0
         : 0;
+    final assistantOn = ref
+        .watch(schoolFeatureSwitchesProvider)
+        .isOn(SchoolFeatureKeys.assistant);
     final p = context.palette;
     final text = Theme.of(context).textTheme;
 
     return ClayAdaptiveScaffold(
-      destinations: [for (final i in visible) tabs[i].destinationFor(flags)],
+      destinations: [
+        for (final i in visible)
+          _withCoachKey(tabs[i].destinationFor(flags), tabs[i].path),
+      ],
       currentIndex: current < 0 ? 0 : current,
       onSelected: (index) => shell.goBranch(
         visible[index],
@@ -232,8 +240,8 @@ class ShellPage extends ConsumerWidget {
           if (hasChat)
             IconButton(
               tooltip: chatUnread > 0
-                  ? 'المحادثات ($chatUnread غير مقروءة)'
-                  : 'المحادثات',
+                  ? tr('المحادثات ({0} غير مقروءة)', [chatUnread])
+                  : tr('المحادثات'),
               icon: Badge(
                 isLabelVisible: chatUnread > 0,
                 label: Text(chatUnread > 99 ? '99+' : '$chatUnread'),
@@ -243,8 +251,8 @@ class ShellPage extends ConsumerWidget {
             ),
           IconButton(
             tooltip: unread > 0
-                ? 'الإشعارات ($unread غير مقروءة)'
-                : 'الإشعارات',
+                ? tr('الإشعارات ({0} غير مقروءة)', [unread])
+                : tr('الإشعارات'),
             icon: Badge(
               isLabelVisible: unread > 0,
               label: Text(unread > 99 ? '99+' : '$unread'),
@@ -252,11 +260,12 @@ class ShellPage extends ConsumerWidget {
             ),
             onPressed: () => context.push(AppRoutes.notifications),
           ),
-          IconButton(
-            tooltip: 'المساعد',
-            icon: Icon(ClayIcons.assistant, color: p.text),
-            onPressed: () => context.push(AppRoutes.assistant),
-          ),
+          if (assistantOn)
+            IconButton(
+              tooltip: tr('المساعد'),
+              icon: Icon(ClayIcons.assistant, color: p.text),
+              onPressed: () => context.push(AppRoutes.assistant),
+            ),
           HelpButton(tabPath: tab.path),
         ],
       ),
@@ -284,7 +293,7 @@ class ShellPage extends ConsumerWidget {
           Text(session.role.label, style: text.bodySmall),
           const SizedBox(height: ClaySpacing.sm),
           ClayButton(
-            label: 'خروج',
+            label: tr('خروج'),
             icon: ClayIcons.logout,
             kind: ClayButtonKind.secondary,
             onPressed: () => ref.read(pushNotificationsProvider).signOut(),
@@ -302,6 +311,16 @@ class ShellPage extends ConsumerWidget {
   }
 }
 
+/// وجهة الشريط بمفتاح تشير إليه الجولة التعليمية (`nav:/groups`).
+ClayDestination _withCoachKey(ClayDestination d, String path) =>
+    ClayDestination(
+      label: d.label,
+      icon: d.icon,
+      selectedIcon: d.selectedIcon,
+      badge: d.badge,
+      coachId: 'nav:$path',
+    );
+
 /// صفحة تبويب لم تُبنَ شاشتها بعد: تُستبدل في مراحل الخطة اللاحقة.
 class TabPlaceholder extends StatelessWidget {
   const TabPlaceholder({required this.title, super.key});
@@ -311,7 +330,7 @@ class TabPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClayEmptyView(
     title: title,
-    message: 'تُبنى هذه الشاشة في مرحلة لاحقة من الخطة',
+    message: tr('تُبنى هذه الشاشة في مرحلة لاحقة من الخطة'),
     icon: Icons.construction_rounded,
   );
 }
@@ -375,6 +394,7 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
     final layers = <Widget>[
       if (!kIsWeb) const UpdateOverlay(),
       if (widget.appOverlay != null) widget.appOverlay!,
+      CoachMarkLayer(router: _router),
     ];
     return ClayApp(
       app: _runtime.app,

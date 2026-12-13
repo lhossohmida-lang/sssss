@@ -10,32 +10,26 @@ import '../theme/clay_tokens.dart';
 import 'providers.dart';
 
 /// العبارة التي يكتبها صاحب المدرسة بنفسه لتأكيد مسح مدرسته كلها.
-const String schoolResetPhrase = 'حذف كل البيانات';
+String get schoolResetPhrase => tr('حذف كل البيانات');
 
-const String _warning =
-    'ستُحذف مدرستك كلها نهائياً وتعود جديدة، من الخادم ومن كل الأجهزة:\n'
-    '• التلاميذ والأولياء، والأساتذة والعمال وحسابات دخولهم.\n'
-    '• الأفواج والجداول والحصص، والحضور، والمدفوعات والوصولات والمصاريف.\n'
-    '• الرسائل والإشعارات، والصور والملفات، والإعدادات.\n\n'
-    'يبقى حسابك (صاحب المدرسة) وحده. لا يمكن التراجع عن هذا، فخذ نسخة احتياطية أولاً '
-    'إن أردت الاحتفاظ بشيء.\n\n'
-    'أغلق تطبيقات الأساتذة والعمال قبل المتابعة؛ تمسح بياناتها عند أول اتصال لها. '
-    'وهذا غير «مسح بيانات هذا الجهاز» الذي لا يمسّ الخادم.';
+String get _warning => tr(
+  'ستُحذف مدرستك كلها نهائياً وتعود جديدة، من الخادم ومن كل الأجهزة:\n• التلاميذ والأولياء، والأساتذة والعمال وحسابات دخولهم.\n• الأفواج والجداول والحصص، والحضور، والمدفوعات والوصولات والمصاريف.\n• الرسائل والإشعارات، والصور والملفات، والإعدادات.\n\nيبقى حسابك (صاحب المدرسة) وحده. لا يمكن التراجع عن هذا، فخذ نسخة احتياطية أولاً إن أردت الاحتفاظ بشيء.\n\nأغلق تطبيقات الأساتذة والعمال قبل المتابعة؛ تمسح بياناتها عند أول اتصال لها. وهذا غير «مسح بيانات هذا الجهاز» الذي لا يمسّ الخادم.',
+);
 
 /// تدفق «إعادة تعيين بيانات المصنع» لصاحب المدرسة: تحذير مفصّل، ثم كلمة السر والعبارة، ثم المسح
 /// على الخادم والجهاز وعرض النتيجة. لا يُنفَّذ إلا بتأكيدين صريحين وكلمة السر.
 Future<void> runSchoolReset(BuildContext context, WidgetRef ref) async {
   final proceed = await showClayConfirm(
     context,
-    title: 'إعادة تعيين بيانات المصنع',
+    title: tr('إعادة تعيين بيانات المصنع'),
     message: _warning,
-    confirmLabel: 'متابعة',
+    confirmLabel: tr('متابعة'),
     danger: true,
   );
   if (!proceed || !context.mounted) return;
   final result = await showClayDialog<SchoolResetResult>(
     context,
-    title: 'تأكيد حذف كل البيانات',
+    title: tr('تأكيد حذف كل البيانات'),
     content: const _ResetForm(),
     barrierDismissible: false,
   );
@@ -43,18 +37,21 @@ Future<void> runSchoolReset(BuildContext context, WidgetRef ref) async {
   await showClayDialog<void>(
     context,
     title: result.complete
-        ? 'تمت إعادة تعيين المدرسة'
-        : 'تمت الإعادة وبقيت بقايا',
+        ? tr('تمت إعادة تعيين المدرسة')
+        : tr('تمت الإعادة وبقيت بقايا'),
     message: result.complete
-        ? 'مُسحت بيانات المدرسة كلها وحُذف ${result.removedAccounts} من حسابات طاقمها '
-              'وأوليائها، فأصبحت جديدة وبقي حسابك. تُبذَر المستويات الدراسية من جديد، '
-              'وتمسح بقية الأجهزة بياناتها عند أول اتصال لها.'
-        : 'مُسحت بيانات المدرسة كلها، لكن تعذّر حذف بعض ما يتبعها: '
-              '${_leftovers(result)}. أعد «إعادة تعيين بيانات المصنع» لإكمال حذفها.',
+        ? tr(
+            'مُسحت بيانات المدرسة كلها وحُذف {0} من حسابات طاقمها وأوليائها، فأصبحت جديدة وبقي حسابك. تُبذَر المستويات الدراسية من جديد، وتمسح بقية الأجهزة بياناتها عند أول اتصال لها.',
+            [result.removedAccounts],
+          )
+        : tr(
+            'مُسحت بيانات المدرسة كلها، لكن تعذّر حذف بعض ما يتبعها: {0}. أعد «إعادة تعيين بيانات المصنع» لإكمال حذفها.',
+            [_leftovers(result)],
+          ),
     actions: [
       Builder(
         builder: (context) => ClayButton(
-          label: 'تم',
+          label: tr('تم'),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -63,11 +60,13 @@ Future<void> runSchoolReset(BuildContext context, WidgetRef ref) async {
 }
 
 String _leftovers(SchoolResetResult result) => [
-  if (result.authFailures > 0) '${result.authFailures} من حسابات الدخول',
+  if (result.authFailures > 0)
+    tr('{0} من حسابات الدخول', [result.authFailures]),
   if (result.directoryFailures > 0)
-    '${result.directoryFailures} من أرقام دليل المدارس',
-  if (result.storageFailures > 0) '${result.storageFailures} من الملفات',
-].join('، ');
+    tr('{0} من أرقام دليل المدارس', [result.directoryFailures]),
+  if (result.storageFailures > 0)
+    tr('{0} من الملفات', [result.storageFailures]),
+].join(tr('، '));
 
 /// نموذج التأكيد: كلمة سر المالك والعبارة، ثم المسح بإظهار تقدمه وأخطائه.
 class _ResetForm extends ConsumerStatefulWidget {
@@ -119,7 +118,9 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
         }
       });
     } on Object {
-      if (mounted) setState(() => _formError = 'تعذّرت الإعادة، حاول مرة أخرى');
+      if (mounted) {
+        setState(() => _formError = tr('تعذّرت الإعادة، حاول مرة أخرى'));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,13 +135,15 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'لا رجعة بعد هذه الخطوة. اكتب كلمة سرّك والعبارة المطلوبة لتأكيد حذف المدرسة كلها.',
+          tr(
+            'لا رجعة بعد هذه الخطوة. اكتب كلمة سرّك والعبارة المطلوبة لتأكيد حذف المدرسة كلها.',
+          ),
           style: text.bodyMedium!.copyWith(color: p.status.danger),
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _password,
-          label: 'كلمة سر صاحب المدرسة',
+          label: tr('كلمة سر صاحب المدرسة'),
           error: _passwordError,
           enabled: !_busy,
           obscureText: !_show,
@@ -148,7 +151,7 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
           textInputAction: TextInputAction.next,
           onChanged: (_) => setState(() {}),
           suffix: IconButton(
-            tooltip: _show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر',
+            tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
             icon: Icon(
               _show ? Icons.visibility_off_rounded : Icons.visibility_rounded,
               color: p.textMuted,
@@ -159,7 +162,7 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _phrase,
-          label: 'اكتب «$schoolResetPhrase» للتأكيد',
+          label: tr('اكتب «{0}» للتأكيد', [schoolResetPhrase]),
           enabled: !_busy,
           textInputAction: TextInputAction.done,
           onChanged: (_) => setState(() {}),
@@ -185,7 +188,7 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
                 const SizedBox(width: ClaySpacing.md),
                 Expanded(
                   child: Text(
-                    'جارٍ مسح المدرسة... لا تُغلق التطبيق.',
+                    tr('جارٍ مسح المدرسة... لا تُغلق التطبيق.'),
                     style: text.bodySmall,
                   ),
                 ),
@@ -194,7 +197,7 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
           ),
         const SizedBox(height: ClaySpacing.lg),
         ClayButton(
-          label: 'حذف كل البيانات',
+          label: tr('حذف كل البيانات'),
           kind: ClayButtonKind.danger,
           expand: true,
           loading: _busy,
@@ -202,7 +205,7 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
         ),
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: _busy ? null : () => Navigator.of(context).pop(),

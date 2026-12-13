@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:school_core/school_core.dart' show tr;
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -106,9 +107,9 @@ class PluginAssistantVoiceEngine extends AssistantVoiceEngine {
     try {
       await _textToSpeechChannel.invokeMethod<void>('speak', {'text': text});
     } on Object {
-      _error = 'تعذّرت قراءة الإجابة صوتياً.';
+      _error = tr('تعذّرت قراءة الإجابة صوتياً.');
       notifyListeners();
-      throw const AssistantVoiceException('تعذّرت قراءة الإجابة صوتياً.');
+      throw AssistantVoiceException(tr('تعذّرت قراءة الإجابة صوتياً.'));
     }
   }
 
@@ -136,5 +137,5 @@ class AssistantVoiceException implements Exception {
   final String message;
 
   @override
-  String toString() => message;
+  String toString() => tr(message);
 }

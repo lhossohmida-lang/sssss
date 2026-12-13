@@ -4,6 +4,7 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_container.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import 'language_choice.dart';
 
 /// هيكل شاشات الدخول: بطاقة في الوسط بعرض أقصى مريح للحاسوب.
 class AuthScaffold extends StatelessWidget {
@@ -29,7 +30,7 @@ class AuthScaffold extends StatelessWidget {
     final p = context.palette;
     final entry = developerEntry;
     final name = Text(
-      app.displayName,
+      tr(app.displayName),
       textAlign: TextAlign.center,
       style: text.bodyMedium!.copyWith(color: p.accent),
     );
@@ -73,6 +74,8 @@ class AuthScaffold extends StatelessWidget {
                     ],
                     const SizedBox(height: ClaySpacing.xl),
                     ...children,
+                    const SizedBox(height: ClaySpacing.lg),
+                    const LanguageChoice(center: true),
                   ],
                 ),
               ),

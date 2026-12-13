@@ -15,7 +15,7 @@ import 'session_closer.dart';
 /// وقت التشغيل (قاعدة، مصادقة، مزامنة). يُمرَّر في `main` عبر
 /// `ProviderScope(overrides: [runtimeProvider.overrideWithValue(runtime)])`.
 final Provider<AppRuntime> runtimeProvider = Provider<AppRuntime>(
-  (ref) => throw StateError('runtimeProvider لم يُمرَّر في ProviderScope'),
+  (ref) => throw StateError(tr('runtimeProvider لم يُمرَّر في ProviderScope')),
 );
 
 /// سبب فشل الدخول التلقائي بعد أن عرف دليل المدارس مدرسة المستخدم (تطبيق
@@ -89,7 +89,7 @@ final Provider<PushNotificationCoordinator> pushNotificationsProvider =
 final Provider<ChatService> chatServiceProvider = Provider.autoDispose((ref) {
   final session = ref.watch(sessionProvider).value;
   if (session == null) {
-    throw StateError('خدمة المحادثات تتطلب جلسة مسجّلة');
+    throw StateError(tr('خدمة المحادثات تتطلب جلسة مسجّلة'));
   }
   final runtime = ref.watch(runtimeProvider);
   return ChatService(
@@ -212,6 +212,11 @@ final StreamProvider<SchoolSettings> schoolSettingsProvider =
       (ref) => ref.watch(settingsServiceProvider).watch(),
     );
 
+/// مفاتيح الميزات التي ضبطها المطوّر لهذه المدرسة من الدليل. دون ترخيص مقروء: كل ميزة على قيمتها الافتراضية.
+/// يستبدلها الإقلاع بما يقرؤه متابع الترخيص ويتابع تغيّرها.
+final Provider<SchoolFeatureSwitches> schoolFeatureSwitchesProvider =
+    Provider<SchoolFeatureSwitches>((ref) => SchoolFeatureSwitches.none);
+
 /// أنواع الدراسة المفعّلة (أفواج الدعم وأقسام المدرسة الخاصة). أثناء التحميل كل شيء ظاهر كي لا تومض
 /// التبويبات.
 final Provider<FeatureFlags> featureFlagsProvider = Provider<FeatureFlags>((
@@ -268,7 +273,7 @@ final Provider<AccountService> accountServiceProvider =
       final runtime = ref.watch(runtimeProvider);
       final provisioner = runtime.provisioner;
       if (provisioner == null) {
-        throw StateError('إنشاء الحسابات غير متاح في هذا التطبيق');
+        throw StateError(tr('إنشاء الحسابات غير متاح في هذا التطبيق'));
       }
       return AccountService(runtime.db, runtime.writer, provisioner);
     });

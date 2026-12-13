@@ -115,7 +115,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
           : await ref.read(logoServiceProvider).resolve();
       final logo = logoFile == null ? null : await logoFile.readAsBytes();
       final school = settings.schoolName.isEmpty
-          ? 'المدرسة'
+          ? tr('المدرسة')
           : settings.schoolName;
       final cards = <PrintableCard>[];
       for (final person in chosen) {
@@ -129,8 +129,8 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
             name: person.name,
             qrCode: person.qrCode,
             caption: _kind == PersonKind.student
-                ? 'يُمسح الرمز عند الدخول'
-                : 'يُمسح الرمز عند الدخول والخروج',
+                ? tr('يُمسح الرمز عند الدخول')
+                : tr('يُمسح الرمز عند الدخول والخروج'),
             subtitle: person.subtitle,
             phone: person.phone,
             logo: logo,
@@ -149,7 +149,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
           font.offsetInBytes,
           font.lengthInBytes,
         ),
-        title: 'بطاقات ${_kind.plural}',
+        title: tr('بطاقات {0}', [_kind.plural]),
         author: school,
       );
       if (!mounted) return;
@@ -159,10 +159,10 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
             context,
             bytes: bytes,
             fileName: 'cards-${_kind.name}-${cards.length}.pdf',
-            title: 'بطاقات ${_kind.plural} (${cards.length})',
+            title: tr('بطاقات {0} ({1})', [_kind.plural, cards.length]),
           );
     } on Object catch (e) {
-      if (mounted) _snack('تعذّر تجهيز البطاقات: $e', error: true);
+      if (mounted) _snack(tr('تعذّر تجهيز البطاقات: {0}', [e]), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -182,19 +182,22 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
       }
     }
     if (accounts.isEmpty) {
-      _snack('لا حساب دخول بين المحدَّدين', error: true);
+      _snack(tr('لا حساب دخول بين المحدَّدين'), error: true);
       return;
     }
-    final owner = _kind == PersonKind.student ? 'وليّ' : 'حساب';
+    final owner = _kind == PersonKind.student ? tr('وليّ') : tr('حساب');
     final ok = await showClayConfirm(
       context,
-      title: 'إرسال بيانات الدخول',
-      message:
-          'ستُولَّد كلمة سر جديدة لـ ${accounts.length} $owner، وتُرسل لكل واحد '
-          'رسالة SMS برقم دخوله وكلمة سره الجديدة. كلمات السر القديمة لن تعمل '
-          'بعد الآن.'
-          '${withoutAccount > 0 ? '\nيُتجاهل $withoutAccount بلا حساب دخول.' : ''}',
-      confirmLabel: 'توليد وإرسال',
+      title: tr('إرسال بيانات الدخول'),
+      message: tr(
+        'ستُولَّد كلمة سر جديدة لـ {0} {1}، وتُرسل لكل واحد رسالة SMS برقم دخوله وكلمة سره الجديدة. كلمات السر القديمة لن تعمل بعد الآن.{2}',
+        [
+          accounts.length,
+          owner,
+          withoutAccount > 0 ? '\nيُتجاهل $withoutAccount بلا حساب دخول.' : '',
+        ],
+      ),
+      confirmLabel: tr('توليد وإرسال'),
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -249,8 +252,10 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
     );
     if (sent == null || !mounted) return;
     _snack(
-      'أُضيفت $sent رسالة إلى طابور الرسائل؛ تُرسل من هاتف الإرسال المعيَّن '
-      '(مركز الرسائل ← الطابور)',
+      tr(
+        'أُضيفت {0} رسالة إلى طابور الرسائل؛ تُرسل من هاتف الإرسال المعيَّن (مركز الرسائل ← الطابور)',
+        [sent],
+      ),
     );
     setState(_selected.clear);
   }
@@ -259,7 +264,10 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
   Widget build(BuildContext context) {
     final data = ref.watch(bulkPeopleProvider(_kind));
     return Scaffold(
-      appBar: ClayAppBar(title: 'تحديد ${_kind.plural}', showBack: true),
+      appBar: ClayAppBar(
+        title: tr('تحديد {0}', [_kind.plural]),
+        showBack: true,
+      ),
       body: Column(
         children: [
           Padding(
@@ -270,7 +278,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
               ClaySpacing.sm,
             ),
             child: ClayTextField(
-              hint: 'ابحث بالاسم أو الهاتف',
+              hint: tr('ابحث بالاسم أو الهاتف'),
               prefixIcon: ClayIcons.search,
               onChanged: (value) => setState(() => _query = value.trim()),
             ),
@@ -279,12 +287,14 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
             child: data.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت القراءة',
+                message: tr('تعذّرت القراءة'),
                 onRetry: () => ref.invalidate(bulkPeopleProvider(_kind)),
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return ClayEmptyView(title: 'لا يوجد ${_kind.plural} بعد');
+                  return ClayEmptyView(
+                    title: tr('لا يوجد {0} بعد', [_kind.plural]),
+                  );
                 }
                 final shown = _shown(items);
                 return Column(
@@ -326,13 +336,13 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
         children: [
           if (_kind == PersonKind.student) ...[
             ClayDropdown<String>(
-              label: 'السنة الدراسية',
+              label: tr('السنة الدراسية'),
               searchable: false,
               value: _year,
               options: [
                 ClayOption(
                   value: _allYears,
-                  label: 'كل السنوات (${items.length})',
+                  label: tr('كل السنوات ({0})', [items.length]),
                 ),
                 for (final level in levels)
                   if (countOf((l) => l == level.id) > 0 || _year == level.id)
@@ -343,7 +353,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
                 if (countOf((l) => l == null) > 0 || _year == _noYear)
                   ClayOption(
                     value: _noYear,
-                    label: 'بلا سنة (${countOf((l) => l == null)})',
+                    label: tr('بلا سنة ({0})', [countOf((l) => l == null)]),
                   ),
               ],
               onChanged: (value) => setState(() => _year = value ?? _allYears),
@@ -351,7 +361,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
             const SizedBox(height: ClaySpacing.sm),
           ],
           Text(
-            'المعروض ${shown.length} · المحدَّد $count',
+            tr('المعروض {0} · المحدَّد {1}', [shown.length, count]),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
           const SizedBox(height: ClaySpacing.sm),
@@ -365,24 +375,24 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
                   icon: allShown
                       ? Icons.remove_done_rounded
                       : Icons.done_all_rounded,
-                  label: allShown ? 'إلغاء الكل' : 'تحديد الكل',
+                  label: allShown ? tr('إلغاء الكل') : tr('تحديد الكل'),
                   onPressed: shown.isEmpty ? null : () => _toggleAll(shown),
                 ),
                 _RoundAction(
                   icon: Icons.format_list_numbered_rounded,
-                  label: 'تحديد عدد',
+                  label: tr('تحديد عدد'),
                   onPressed: shown.isEmpty ? null : () => _pickCount(shown),
                 ),
                 _RoundAction(
                   icon: Icons.clear_all_rounded,
-                  label: 'مسح التحديد',
+                  label: tr('مسح التحديد'),
                   onPressed: _selected.isEmpty
                       ? null
                       : () => setState(_selected.clear),
                 ),
                 _RoundAction(
                   icon: ClayIcons.print,
-                  label: 'طباعة البطاقات',
+                  label: tr('طباعة البطاقات'),
                   primary: true,
                   busy: _busy,
                   onPressed: count == 0 || _busy
@@ -392,7 +402,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
                 if (canReset)
                   _RoundAction(
                     icon: Icons.key_rounded,
-                    label: 'بيانات الدخول',
+                    label: tr('بيانات الدخول'),
                     onPressed: count == 0 || _busy
                         ? null
                         : () => _sendCredentials(chosen),
@@ -400,7 +410,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
                 if (canSms)
                   _RoundAction(
                     icon: ClayIcons.sms,
-                    label: 'رسالة',
+                    label: tr('رسالة'),
                     onPressed: count == 0 || _busy
                         ? null
                         : () => _compose(chosen),
@@ -414,7 +424,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
   }
 
   Widget _list(List<BulkPerson> shown) {
-    if (shown.isEmpty) return const ClayEmptyView(title: 'لا نتائج');
+    if (shown.isEmpty) return ClayEmptyView(title: tr('لا نتائج'));
     return ListView.builder(
       padding: const EdgeInsets.symmetric(
         horizontal: ClaySpacing.screenPadding,
@@ -546,7 +556,7 @@ class _CredentialsListDialog extends StatelessWidget {
   final int failed;
 
   String _owner(BulkPerson person) =>
-      kind == PersonKind.student ? 'وليّ ${person.name}' : person.name;
+      kind == PersonKind.student ? tr('وليّ {0}', [person.name]) : person.name;
 
   @override
   Widget build(BuildContext context) {
@@ -559,7 +569,7 @@ class _CredentialsListDialog extends StatelessWidget {
             ' / ${account.password}',
     ].join('\n');
     return ClayDialog(
-      title: 'بيانات الدخول الجديدة (${results.length})',
+      title: tr('بيانات الدخول الجديدة ({0})', [results.length]),
       content: SizedBox(
         width: 480,
         child: Column(
@@ -567,9 +577,15 @@ class _CredentialsListDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'وُضعت $queued رسالة في طابور الإرسال'
-              '${failed > 0 ? '، وتعذّر $failed حساب (أعد المحاولة لاحقاً)' : ''}. '
-              'احفظ كلمات السر الآن فلن تظهر ثانية.',
+              tr(
+                'وُضعت {0} رسالة في طابور الإرسال{1}. احفظ كلمات السر الآن فلن تظهر ثانية.',
+                [
+                  queued,
+                  failed > 0
+                      ? '، وتعذّر $failed حساب (أعد المحاولة لاحقاً)'
+                      : '',
+                ],
+              ),
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
             const SizedBox(height: ClaySpacing.sm),
@@ -605,14 +621,14 @@ class _CredentialsListDialog extends StatelessWidget {
       ),
       actions: [
         ClayButton(
-          label: 'نسخ الكل',
+          label: tr('نسخ الكل'),
           icon: Icons.copy_rounded,
           kind: ClayButtonKind.secondary,
           onPressed: () => Clipboard.setData(ClipboardData(text: all)),
         ),
         Builder(
           builder: (context) => ClayButton(
-            label: 'تم',
+            label: tr('تم'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),

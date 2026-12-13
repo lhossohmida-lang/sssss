@@ -165,8 +165,8 @@ class ManualIosInstaller implements UpdateInstaller {
     File file,
     UpdateRelease release, {
     bool visible = false,
-  }) async => throw const UpdateException(
-    'ثبّت النسخة الجديدة من الحاسوب ببرنامج Sideloadly',
+  }) async => throw UpdateException(
+    tr('ثبّت النسخة الجديدة من الحاسوب ببرنامج Sideloadly'),
   );
 }
 
@@ -212,7 +212,7 @@ updateControllerProvider = Provider<UpdateController?>((ref) {
 });
 
 String _megabytes(int bytes) =>
-    '${(bytes / (1024 * 1024)).toStringAsFixed(0)} ميغابايت';
+    tr('{0} ميغابايت', [(bytes / (1024 * 1024)).toStringAsFixed(0)]);
 
 /// بطاقة التحديث: تنزيل جارٍ، أو نسخة جاهزة للتثبيت، أو نسخة متاحة (على iPhone تُثبَّت من الحاسوب).
 class UpdateBanner extends ConsumerWidget {
@@ -241,28 +241,29 @@ class UpdateBanner extends ConsumerWidget {
     final update = controller ?? ref.watch(updateControllerProvider);
     if (update == null) return const SizedBox.shrink();
     final target = platform ?? defaultTargetPlatform;
-    final hideLabel = onHide == null ? null : 'لاحقاً';
+    final hideLabel = onHide == null ? null : tr('لاحقاً');
     return ValueListenableBuilder<UpdateState>(
       valueListenable: update.state,
       builder: (context, state, _) => switch (state) {
         UpdateDownloading(:final release, :final fraction) => _Card(
           floating: floating,
           icon: Icons.downloading_rounded,
-          title: 'جارٍ تنزيل النسخة الجديدة ${release.tag}',
+          title: tr('جارٍ تنزيل النسخة الجديدة {0}', [release.tag]),
           progress: fraction,
-          detail:
-              '${(fraction * 100).round()}٪ · ستُعرض عليك للتثبيت عند اكتمالها',
+          detail: tr('{0}٪ · ستُعرض عليك للتثبيت عند اكتمالها', [
+            (fraction * 100).round(),
+          ]),
           dismissLabel: hideLabel,
           onDismiss: onHide,
         ),
         UpdateReady(:final release) => _Card(
           floating: floating,
           icon: Icons.system_update_rounded,
-          title: 'نسخة جديدة (${release.tag}) جاهزة للتثبيت',
+          title: tr('نسخة جديدة ({0}) جاهزة للتثبيت', [release.tag]),
           detail: target == TargetPlatform.windows
-              ? 'نُزِّلت. سيُغلق التطبيق ثم يُفتح من جديد بعد التثبيت'
-              : 'نُزِّلت. ستظهر نافذة تثبيت النظام للموافقة',
-          actionLabel: 'تثبيت الآن',
+              ? tr('نُزِّلت. سيُغلق التطبيق ثم يُفتح من جديد بعد التثبيت')
+              : tr('نُزِّلت. ستظهر نافذة تثبيت النظام للموافقة'),
+          actionLabel: tr('تثبيت الآن'),
           onAction: () => unawaited(update.install()),
           dismissLabel: hideLabel,
           onDismiss: onHide,
@@ -271,11 +272,12 @@ class UpdateBanner extends ConsumerWidget {
           _Card(
             floating: floating,
             icon: Icons.system_update_rounded,
-            title: 'نسخة جديدة (${release.tag}) متاحة',
-            detail:
-                'على iPhone تُثبَّت من الحاسوب ببرنامج Sideloadly فوق النسخة الحالية '
-                '(تبقى بياناتك): نزّل ملف ${release.assetName} من صفحة الإصدار',
-            actionLabel: 'خطوات التحديث',
+            title: tr('نسخة جديدة ({0}) متاحة', [release.tag]),
+            detail: tr(
+              'على iPhone تُثبَّت من الحاسوب ببرنامج Sideloadly فوق النسخة الحالية (تبقى بياناتك): نزّل ملف {0} من صفحة الإصدار',
+              [release.assetName],
+            ),
+            actionLabel: tr('خطوات التحديث'),
             onAction: () => unawaited(
               launchUrl(
                 iosInstallGuide(UpdateBuildConfig.repo),
@@ -288,32 +290,37 @@ class UpdateBanner extends ConsumerWidget {
         UpdateAvailable(:final release) => _Card(
           floating: floating,
           icon: Icons.cloud_download_rounded,
-          title: 'نسخة جديدة (${release.tag}) متاحة',
-          detail: 'حجمها ${_megabytes(release.size)}؛ اضغط «تنزيل» لتنزيلها',
-          actionLabel: 'تنزيل',
+          title: tr('نسخة جديدة ({0}) متاحة', [release.tag]),
+          detail: tr('حجمها {0}؛ اضغط «تنزيل» لتنزيلها', [
+            _megabytes(release.size),
+          ]),
+          actionLabel: tr('تنزيل'),
           onAction: () => unawaited(update.downloadNow()),
-          dismissLabel: 'لاحقاً',
+          dismissLabel: tr('لاحقاً'),
           onDismiss: update.dismiss,
         ),
         UpdateInstalling() => _Card(
           floating: floating,
           icon: Icons.install_mobile_rounded,
-          title: 'جارٍ بدء التثبيت…',
+          title: tr('جارٍ بدء التثبيت…'),
           progress: null,
           busy: true,
         ),
         UpdateNotApplied(:final tag, :final log) => _Card(
           floating: floating,
           icon: Icons.error_outline_rounded,
-          title: 'لم تُثبَّت النسخة $tag',
-          detail:
-              'ما زالت النسخة ${update.currentTag} تعمل بعد التثبيت. اضغط «تثبيت من جديد»: '
-              'سيظهر المثبّت هذه المرة لترى أي رسالة منه'
-              '${log == null ? '' : '. سجلّ المثبّت: ${log.path}'}',
+          title: tr('لم تُثبَّت النسخة {0}', [tag]),
+          detail: tr(
+            'ما زالت النسخة {0} تعمل بعد التثبيت. اضغط «تثبيت من جديد»: سيظهر المثبّت هذه المرة لترى أي رسالة منه{1}',
+            [
+              update.currentTag,
+              log == null ? '' : '. سجلّ المثبّت: ${log.path}',
+            ],
+          ),
           error: true,
-          actionLabel: 'تثبيت من جديد',
+          actionLabel: tr('تثبيت من جديد'),
           onAction: () => unawaited(update.retryInstall()),
-          dismissLabel: 'إخفاء',
+          dismissLabel: tr('إخفاء'),
           onDismiss: update.dismiss,
         ),
         UpdateFailed(:final message, release: != null) => _Card(
@@ -321,10 +328,10 @@ class UpdateBanner extends ConsumerWidget {
           icon: Icons.error_outline_rounded,
           title: message,
           error: true,
-          actionLabel: 'إعادة المحاولة',
+          actionLabel: tr('إعادة المحاولة'),
           // الملف المنزَّل سابقاً يُعاد استعماله فوراً، فالمحاولة الثانية تعيد «تثبيت الآن» عادةً.
           onAction: () => unawaited(update.downloadNow()),
-          dismissLabel: 'إخفاء',
+          dismissLabel: tr('إخفاء'),
           onDismiss: update.dismiss,
         ),
         _ => const SizedBox.shrink(),
@@ -508,8 +515,8 @@ class UpdateSection extends ConsumerWidget {
     if (update == null) {
       return Text(
         tag.isEmpty
-            ? 'التحديث التلقائي غير مفعّل في هذا البناء'
-            : 'الإصدار الحالي: $tag',
+            ? tr('التحديث التلقائي غير مفعّل في هذا البناء')
+            : tr('الإصدار الحالي: {0}', [tag]),
         style: text.bodySmall,
       );
     }
@@ -521,7 +528,7 @@ class UpdateSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'الإصدار الحالي: ${update.currentTag}',
+              tr('الإصدار الحالي: {0}', [update.currentTag]),
               style: text.bodyMedium,
             ),
             const SizedBox(height: ClaySpacing.xs),
@@ -530,7 +537,7 @@ class UpdateSection extends ConsumerWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: ClayButton(
-                label: 'التحقق من وجود تحديث',
+                label: tr('التحقق من وجود تحديث'),
                 icon: Icons.refresh_rounded,
                 kind: ClayButtonKind.secondary,
                 loading: busy,
@@ -544,15 +551,21 @@ class UpdateSection extends ConsumerWidget {
   }
 
   static String _status(UpdateState state) => switch (state) {
-    UpdateChecking() => 'جارٍ البحث عن تحديث…',
-    UpdateUpToDate() => 'أنت على أحدث نسخة',
-    UpdateAvailable(:final release) => 'نسخة جديدة متاحة: ${release.tag}',
-    UpdateDownloading(:final release) => 'جارٍ تنزيل ${release.tag}…',
-    UpdateReady(:final release) => 'نسخة جديدة جاهزة للتثبيت: ${release.tag}',
-    UpdateInstalling() => 'جارٍ بدء التثبيت…',
-    UpdateNotApplied(:final tag) =>
-      'لم تُثبَّت النسخة $tag في المحاولة السابقة',
+    UpdateChecking() => tr('جارٍ البحث عن تحديث…'),
+    UpdateUpToDate() => tr('أنت على أحدث نسخة'),
+    UpdateAvailable(:final release) => tr('نسخة جديدة متاحة: {0}', [
+      release.tag,
+    ]),
+    UpdateDownloading(:final release) => tr('جارٍ تنزيل {0}…', [release.tag]),
+    UpdateReady(:final release) => tr('نسخة جديدة جاهزة للتثبيت: {0}', [
+      release.tag,
+    ]),
+    UpdateInstalling() => tr('جارٍ بدء التثبيت…'),
+    UpdateNotApplied(:final tag) => tr(
+      'لم تُثبَّت النسخة {0} في المحاولة السابقة',
+      [tag],
+    ),
     UpdateFailed(:final message) => message,
-    UpdateIdle() => 'تُفحص النسخ الجديدة تلقائياً وتُنزَّل في الخلفية',
+    UpdateIdle() => tr('تُفحص النسخ الجديدة تلقائياً وتُنزَّل في الخلفية'),
   };
 }

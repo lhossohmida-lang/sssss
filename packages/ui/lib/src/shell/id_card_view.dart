@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_display.dart';
 import '../clay/clay_qr.dart';
 import '../theme/clay_theme.dart';
@@ -35,7 +37,7 @@ class IdCardView extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 85.6 / 54,
           child: Semantics(
-            label: 'بطاقة $name',
+            label: tr('بطاقة {0}', [name]),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -61,7 +63,7 @@ class IdCardView extends StatelessWidget {
                         vertical: ClaySpacing.sm,
                       ),
                       child: Text(
-                        schoolName.isEmpty ? 'المدرسة' : schoolName,
+                        schoolName.isEmpty ? tr('المدرسة') : schoolName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.titleSmall!.copyWith(color: p.onAccent),
@@ -98,7 +100,7 @@ class IdCardView extends StatelessWidget {
                                     ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    caption,
+                                    tr(caption),
                                     style: text.labelSmall!.copyWith(
                                       color: p.accent,
                                     ),
@@ -118,7 +120,7 @@ class IdCardView extends StatelessWidget {
                                 return ClayQrCode(
                                   data: qrCode,
                                   size: size,
-                                  semanticLabel: 'رمز QR لـ $name',
+                                  semanticLabel: tr('رمز QR لـ {0}', [name]),
                                 );
                               },
                             ),

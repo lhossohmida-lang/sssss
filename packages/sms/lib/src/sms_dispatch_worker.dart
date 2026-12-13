@@ -175,6 +175,8 @@ class SmsDispatchWorker {
       for (final sim in sims) {
         if (sim.slotIndex == configuredSlot) return sim;
       }
+      // خانة محفوظة من هاتف آخر أو شريحة نُزعت: في هاتف بشريحة واحدة لا داعي للسؤال.
+      if (sims.length == 1) return sims.single;
       throw const SmsTransportException(
         'الشريحة المختارة غير متاحة؛ اختر شريحة نشطة من الإعدادات',
         retryable: false,
@@ -182,7 +184,7 @@ class SmsDispatchWorker {
     }
     if (sims.length == 1) return sims.single;
     throw const SmsTransportException(
-      'اختر شريحة الإرسال من إعدادات الرسائل',
+      'في الهاتف أكثر من شريحة: اختر شريحة الإرسال من بطاقة الإرسال التلقائي',
       retryable: false,
     );
   }

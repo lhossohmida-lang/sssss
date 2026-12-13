@@ -137,6 +137,10 @@ openScanner(
   List<FakeQrSource>? cameras,
   bool openPhone = false,
 }) async {
+  // شاشة حاسوب: الماسح صفحة من «المزيد» (على الهاتف هو تبويب في الشريط).
+  tester.view.physicalSize = const Size(1280, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   final source = camera ? FakeQrSource(requiresPreview: true) : null;
   final feedback = RecordingScanFeedback();
   final runtime = await bootApp(
@@ -355,6 +359,35 @@ void main() {
     expect(env.fb.events, ['success']);
     // وزر في شريط العنوان يعيد فتحه.
     expect(find.byTooltip('ماسح الهاتف'), findsOneWidget);
+  });
+
+  appTest('الهاتف: الماسح تبويب في الشريط السفلي لا في «المزيد»', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final runtime = await bootApp(
+      tester,
+      adminTabs,
+      app: AppIdentity.admin,
+      accounts: [_owner],
+      qrCamera: () => FakeQrSource(requiresPreview: true),
+      overrides: [
+        systemBarcodeScannerProvider.overrideWithValue(
+          const _NoSystemScanner(),
+        ),
+      ],
+    );
+    await loginWith(tester, _owner.email, _owner.password);
+    await seedScannerData(tester, runtime);
+    expect(find.text('الماسح'), findsOneWidget);
+    await tester.tap(find.text('الماسح'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScannerScreen), findsOneWidget);
+    await tester.tap(find.text('المزيد').last);
+    await tester.pumpAndSettle();
+    expect(find.text('الماسح'), findsOneWidget);
   });
 
   appTest('من لا يملك صلاحية الماسح لا يرى القسم', (tester) async {

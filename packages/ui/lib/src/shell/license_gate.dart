@@ -36,9 +36,11 @@ enum TrialOffer {
   /// انتهت أيامها.
   ended('انتهت أيام التجربة');
 
-  const TrialOffer(this.label);
+  const TrialOffer(this._label);
 
-  final String label;
+  final String _label;
+
+  String get label => tr(_label);
 }
 
 /// ما يخصّ التقييد الآن: لا قيد، أو تجربة محلية، أو عربون مدرسة حقيقية.
@@ -105,6 +107,11 @@ class LicenseController extends ChangeNotifier {
 
   LicenseSnapshot get snapshot => _snapshot;
 
+  SchoolFeatureSwitches _features = SchoolFeatureSwitches.none;
+
+  /// مفاتيح ميزات المدرسة التي ضبطها المطوّر لها (لا استثناء في التجربة المحلية).
+  SchoolFeatureSwitches get features => _features;
+
   /// الدفع من تطبيق الإدارة وحده؛ الأستاذ والوليّ يُحالان إلى الإدارة.
   bool get canPay => app == AppIdentity.admin;
 
@@ -168,8 +175,10 @@ class LicenseController extends ChangeNotifier {
     } else {
       next = LicenseSnapshot.none;
     }
-    if (_disposed || next == _snapshot) return;
+    final features = source?.features ?? SchoolFeatureSwitches.none;
+    if (_disposed || (next == _snapshot && features == _features)) return;
     _snapshot = next;
+    _features = features;
     notifyListeners();
   }
 
@@ -203,13 +212,15 @@ Future<void> sendWhatsAppRequest(
   if (opened || !context.mounted) return;
   await showClayDialog<void>(
     context,
-    title: 'تعذّر فتح واتساب',
+    title: tr('تعذّر فتح واتساب'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'أرسل هذه الرسالة بنفسك إلى الرقم ${LicenseTerms.whatsappDisplay}:',
+        Text(
+          tr('أرسل هذه الرسالة بنفسك إلى الرقم {0}:', [
+            LicenseTerms.whatsappDisplay,
+          ]),
         ),
         const SizedBox(height: ClaySpacing.md),
         SelectableText(message),
@@ -218,7 +229,7 @@ Future<void> sendWhatsAppRequest(
     actions: [
       Builder(
         builder: (context) => ClayButton(
-          label: 'نسخ الرسالة',
+          label: tr('نسخ الرسالة'),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: message));
             if (context.mounted) Navigator.of(context).pop();
@@ -227,7 +238,7 @@ Future<void> sendWhatsAppRequest(
       ),
       Builder(
         builder: (context) => ClayButton(
-          label: 'إغلاق',
+          label: tr('إغلاق'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -240,7 +251,7 @@ Future<void> sendWhatsAppRequest(
 Future<void> requestRealSchool(BuildContext context, UrlOpener opener) async {
   final answer = await showClayDialog<({String name, String phone})>(
     context,
-    title: 'طلب مدرسة حقيقية',
+    title: tr('طلب مدرسة حقيقية'),
     content: const _DepositRequestForm(),
   );
   if (answer == null || !context.mounted) return;
@@ -262,13 +273,17 @@ Future<void> requestRemainder(
 }) async {
   final ok = await showClayConfirm(
     context,
-    title: 'دفع الباقي',
-    message:
-        'الباقي ${LicenseTerms.remainder} دج من ثمن البرنامج ${LicenseTerms.price} دج '
-        '(دُفع منه العربون ${LicenseTerms.deposit} دج). بعد الدفع يصير البرنامج '
-        'لمدرستك للأبد ولا يظهر هذا التنبيه. سيُفتح واتساب برسالة جاهزة تُرسَل '
-        'إلى ${LicenseTerms.whatsappDisplay}.',
-    confirmLabel: 'فتح واتساب',
+    title: tr('دفع الباقي'),
+    message: tr(
+      'الباقي {0} دج من ثمن البرنامج {1} دج (دُفع منه العربون {2} دج). بعد الدفع يصير البرنامج لمدرستك للأبد ولا يظهر هذا التنبيه. سيُفتح واتساب برسالة جاهزة تُرسَل إلى {3}.',
+      [
+        LicenseTerms.remainder,
+        LicenseTerms.price,
+        LicenseTerms.deposit,
+        LicenseTerms.whatsappDisplay,
+      ],
+    ),
+    confirmLabel: tr('فتح واتساب'),
   );
   if (!ok || !context.mounted) return;
   await sendWhatsAppRequest(
@@ -300,10 +315,10 @@ class _DepositRequestFormState extends State<_DepositRequestForm> {
 
   void _submit() {
     final name = _name.text.trim();
-    final nameProblem = name.length < 2 ? 'أدخل اسم مدرستك' : null;
+    final nameProblem = name.length < 2 ? tr('أدخل اسم مدرستك') : null;
     final phoneProblem = PhoneNumbers.isValid(_phone.text)
         ? null
-        : 'أدخل رقم هاتف صحيحاً';
+        : tr('أدخل رقم هاتف صحيحاً');
     setState(() {
       _nameError = nameProblem;
       _phoneError = phoneProblem;
@@ -318,23 +333,28 @@ class _DepositRequestFormState extends State<_DepositRequestForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'ادفع العربون ${LicenseTerms.deposit} دج (${LicenseTerms.depositPercent}% '
-          'من ${LicenseTerms.price} دج) فتُنشأ لك مدرسة حقيقية مربوطة بالتطبيقات '
-          'الثلاثة لمدة شهر، ثم تدفع الباقي ${LicenseTerms.remainder} دج فيصير '
-          'البرنامج لك للأبد. بيانات التجربة لا تنتقل إليها.',
+        Text(
+          tr(
+            'ادفع العربون {0} دج ({1}% من {2} دج) فتُنشأ لك مدرسة حقيقية مربوطة بالتطبيقات الثلاثة لمدة شهر، ثم تدفع الباقي {3} دج فيصير البرنامج لك للأبد. بيانات التجربة لا تنتقل إليها.',
+            [
+              LicenseTerms.deposit,
+              LicenseTerms.depositPercent,
+              LicenseTerms.price,
+              LicenseTerms.remainder,
+            ],
+          ),
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _name,
-          label: 'اسم المدرسة',
+          label: tr('اسم المدرسة'),
           error: _nameError,
           textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _phone,
-          label: 'هاتف المدير',
+          label: tr('هاتف المدير'),
           error: _phoneError,
           keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
@@ -342,10 +362,10 @@ class _DepositRequestFormState extends State<_DepositRequestForm> {
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: ClaySpacing.lg),
-        ClayButton(label: 'فتح واتساب', expand: true, onPressed: _submit),
+        ClayButton(label: tr('فتح واتساب'), expand: true, onPressed: _submit),
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(),
@@ -372,14 +392,12 @@ class TrialEntry extends StatelessWidget {
     if (offer == TrialOffer.start) {
       final ok = await showClayConfirm(
         context,
-        title: 'تجريب البرنامج',
-        message:
-            'تُنشأ مدرسة تجريبية على هذا الجهاز لمدة ${LicenseTerms.trialDays} أيام، '
-            'بتطبيق الإدارة وحده، وكل بياناتها على هذا الجهاز لا تصل إلى أي خادم. '
-            'بعد الأيام الثلاثة تختار: تدفع العربون فتُنشأ لك مدرسة حقيقية '
-            'تنتقل إليها بيانات التجربة تلقائياً، أو يتوقف التطبيق. التجربة مرة '
-            'واحدة فقط لكل جهاز، ولا تتجدد بحذف التطبيق وإعادة تثبيته.',
-        confirmLabel: 'ابدأ التجربة',
+        title: tr('تجريب البرنامج'),
+        message: tr(
+          'تُنشأ مدرسة تجريبية على هذا الجهاز لمدة {0} أيام، بتطبيق الإدارة وحده، وكل بياناتها على هذا الجهاز لا تصل إلى أي خادم. بعد الأيام الثلاثة تختار: تدفع العربون فتُنشأ لك مدرسة حقيقية تنتقل إليها بيانات التجربة تلقائياً، أو يتوقف التطبيق. التجربة مرة واحدة فقط لكل جهاز، ولا تتجدد بحذف التطبيق وإعادة تثبيته.',
+          [LicenseTerms.trialDays],
+        ),
+        confirmLabel: tr('ابدأ التجربة'),
       );
       if (!ok) return;
     }
@@ -395,8 +413,10 @@ class TrialEntry extends StatelessWidget {
         Divider(color: p.textMuted.withValues(alpha: 0.3)),
         const SizedBox(height: ClaySpacing.sm),
         Text(
-          'لم تشترِ البرنامج بعد؟ جرّبه ${LicenseTerms.trialDays} أيام مجاناً على '
-          'هذا الجهاز، بلا خادم وبلا حساب.',
+          tr(
+            'لم تشترِ البرنامج بعد؟ جرّبه {0} أيام مجاناً على هذا الجهاز، بلا خادم وبلا حساب.',
+            [LicenseTerms.trialDays],
+          ),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall!
               .copyWith(color: p.textMuted),
@@ -470,14 +490,14 @@ class _TrialContactFormState extends State<TrialContactForm> {
       children: [
         ClayTextField(
           controller: _name,
-          label: 'اسمك',
+          label: tr('اسمك'),
           error: _nameError,
           textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _phone,
-          label: 'رقم هاتفك',
+          label: tr('رقم هاتفك'),
           error: _phoneError,
           keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
@@ -513,15 +533,15 @@ class TrialContactScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return AuthScaffold(
       app: app,
-      title: 'قبل أن تجرّب',
-      subtitle:
-          'اكتب اسمك ورقم هاتفك مرة واحدة، ليتصل بك صاحب البرنامج إن احتجت '
-          'مساعدة أو شرحاً. لا يظهران لأحد غيره.',
+      title: tr('قبل أن تجرّب'),
+      subtitle: tr(
+        'اكتب اسمك ورقم هاتفك مرة واحدة، ليتصل بك صاحب البرنامج إن احتجت مساعدة أو شرحاً. لا يظهران لأحد غيره.',
+      ),
       children: [
-        TrialContactForm(onSubmit: onSubmit, submitLabel: 'متابعة التجربة'),
+        TrialContactForm(onSubmit: onSubmit, submitLabel: tr('متابعة التجربة')),
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'رجوع',
+          label: tr('رجوع'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: onBack,
@@ -563,34 +583,37 @@ class _TrialEndedScreenState extends State<TrialEndedScreen> {
     final opener = widget.opener;
     return AuthScaffold(
       app: widget.app,
-      title: 'انتهت أيام التجربة',
-      subtitle:
-          'توقّف التطبيق. لمتابعة العمل أنشئ مدرستك الحقيقية بدفع العربون '
-          '${LicenseTerms.deposit} دج (${LicenseTerms.depositPercent}% من '
-          '${LicenseTerms.price} دج): تعمل لك تطبيقات الإدارة والأستاذ والوليّ '
-          'على خادم مدرستك شهراً، ثم تدفع الباقي ${LicenseTerms.remainder} دج '
-          'فيصير البرنامج لك للأبد. بيانات التجربة بقيت على هذا الجهاز، وتنتقل '
-          'تلقائياً إلى مدرستك الحقيقية حين تدخل إليها من هذا الجهاز بعد الدفع.',
+      title: tr('انتهت أيام التجربة'),
+      subtitle: tr(
+        'توقّف التطبيق. لمتابعة العمل أنشئ مدرستك الحقيقية بدفع العربون {0} دج ({1}% من {2} دج): تعمل لك تطبيقات الإدارة والأستاذ والوليّ على خادم مدرستك شهراً، ثم تدفع الباقي {3} دج فيصير البرنامج لك للأبد. بيانات التجربة بقيت على هذا الجهاز، وتنتقل تلقائياً إلى مدرستك الحقيقية حين تدخل إليها من هذا الجهاز بعد الدفع.',
+        [
+          LicenseTerms.deposit,
+          LicenseTerms.depositPercent,
+          LicenseTerms.price,
+          LicenseTerms.remainder,
+        ],
+      ),
       children: [
         if (onContact != null) ...[
           ClayCard(
             flat: true,
             padding: const EdgeInsets.all(ClaySpacing.md),
             child: _contactSaved
-                ? const Text(
-                    'شكراً، وصل اسمك ورقمك. سيتصل بك صاحب البرنامج قريباً.',
-                    key: ValueKey('trial-contact-thanks'),
+                ? Text(
+                    tr('شكراً، وصل اسمك ورقمك. سيتصل بك صاحب البرنامج قريباً.'),
+                    key: const ValueKey('trial-contact-thanks'),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'اترك اسمك ورقم هاتفك ليتصل بك صاحب البرنامج ويجيب عن '
-                        'أسئلتك.',
+                      Text(
+                        tr(
+                          'اترك اسمك ورقم هاتفك ليتصل بك صاحب البرنامج ويجيب عن أسئلتك.',
+                        ),
                       ),
                       const SizedBox(height: ClaySpacing.md),
                       TrialContactForm(
-                        submitLabel: 'أرسل اسمي ورقمي',
+                        submitLabel: tr('أرسل اسمي ورقمي'),
                         onSubmit: (name, phone) async {
                           await onContact(name, phone);
                           if (mounted) setState(() => _contactSaved = true);
@@ -602,13 +625,13 @@ class _TrialEndedScreenState extends State<TrialEndedScreen> {
           const SizedBox(height: ClaySpacing.md),
         ],
         ClayButton(
-          label: 'اطلب مدرستك الحقيقية (واتساب)',
+          label: tr('اطلب مدرستك الحقيقية (واتساب)'),
           expand: true,
           onPressed: () => requestRealSchool(context, opener),
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
-          label: 'لدي مدرسة: تسجيل الدخول',
+          label: tr('لدي مدرسة: تسجيل الدخول'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: widget.onSignIn,
@@ -654,8 +677,8 @@ class _LicenseExpiredScreenState extends State<LicenseExpiredScreen> {
     setState(() {
       _busy = false;
       _message = reached
-          ? 'لم يصل تأكيد الدفع بعد. إن دفعت فانتظر قليلاً ثم أعد التحقق.'
-          : 'تعذّر الاتصال بالإنترنت، تحقق منه ثم أعد المحاولة.';
+          ? tr('لم يصل تأكيد الدفع بعد. إن دفعت فانتظر قليلاً ثم أعد التحقق.')
+          : tr('تعذّر الاتصال بالإنترنت، تحقق منه ثم أعد المحاولة.');
     });
   }
 
@@ -664,18 +687,20 @@ class _LicenseExpiredScreenState extends State<LicenseExpiredScreen> {
     final admin = widget.app == AppIdentity.admin;
     return AuthScaffold(
       app: widget.app,
-      title: 'انتهى شهر العربون',
+      title: tr('انتهى شهر العربون'),
       subtitle: admin
-          ? 'توقّفت التطبيقات الثلاثة. ادفع الباقي ${LicenseTerms.remainder} دج '
-                'من ثمن البرنامج ${LicenseTerms.price} دج فيعود كل شيء ويصير '
-                'البرنامج لمدرستك للأبد. بياناتك كلها محفوظة ولم يُمسّ منها شيء.'
-          : 'توقّف التطبيق مؤقتاً. أبلغ إدارة المدرسة ليجدّدوا الاشتراك، وستعود '
-                'بياناتك كاملة بعد ذلك.',
+          ? tr(
+              'توقّفت التطبيقات الثلاثة. ادفع الباقي {0} دج من ثمن البرنامج {1} دج فيعود كل شيء ويصير البرنامج لمدرستك للأبد. بياناتك كلها محفوظة ولم يُمسّ منها شيء.',
+              [LicenseTerms.remainder, LicenseTerms.price],
+            )
+          : tr(
+              'توقّف التطبيق مؤقتاً. أبلغ إدارة المدرسة ليجدّدوا الاشتراك، وستعود بياناتك كاملة بعد ذلك.',
+            ),
       children: [
         if (_message != null) FormErrorText(_message!),
         if (admin) ...[
           ClayButton(
-            label: 'ادفع الباقي (واتساب)',
+            label: tr('ادفع الباقي (واتساب)'),
             expand: true,
             onPressed: () => requestRemainder(
               context,
@@ -686,7 +711,7 @@ class _LicenseExpiredScreenState extends State<LicenseExpiredScreen> {
           const SizedBox(height: ClaySpacing.md),
         ],
         ClayButton(
-          label: 'تحقق من الدفع',
+          label: tr('تحقق من الدفع'),
           kind: admin ? ClayButtonKind.secondary : ClayButtonKind.primary,
           expand: true,
           loading: _busy,
@@ -742,15 +767,19 @@ class LicenseBanner extends StatelessWidget {
                 children: [
                   Text(
                     trial
-                        ? 'تجربة محلية: بقي $days'
-                        : 'ينتهي شهر العربون بعد $days',
+                        ? tr('تجربة محلية: بقي {0}', [days])
+                        : tr('ينتهي شهر العربون بعد {0}', [days]),
                     style: text.titleSmall,
                   ),
                   Text(
                     trial
-                        ? 'بياناتها على هذا الجهاز وتنتقل تلقائياً إلى مدرستك الحقيقية بعد الدفع.'
-                        : 'ادفع الباقي ${LicenseTerms.remainder} دج ليصير البرنامج '
-                              'لمدرستك للأبد.',
+                        ? tr(
+                            'بياناتها على هذا الجهاز وتنتقل تلقائياً إلى مدرستك الحقيقية بعد الدفع.',
+                          )
+                        : tr(
+                            'ادفع الباقي {0} دج ليصير البرنامج لمدرستك للأبد.',
+                            [LicenseTerms.remainder],
+                          ),
                     style: text.bodySmall,
                   ),
                 ],
@@ -758,7 +787,7 @@ class LicenseBanner extends StatelessWidget {
             ),
             const SizedBox(width: ClaySpacing.sm),
             ClayButton(
-              label: trial ? 'اطلب مدرستك' : 'ادفع الباقي',
+              label: trial ? tr('اطلب مدرستك') : tr('ادفع الباقي'),
               onPressed: () => trial
                   ? requestRealSchool(context, controller.opener)
                   : requestRemainder(
@@ -774,9 +803,9 @@ class LicenseBanner extends StatelessWidget {
   }
 
   static String _days(int days) => switch (days) {
-    <= 1 => 'يوم واحد',
-    2 => 'يومان',
-    <= 10 => '$days أيام',
-    _ => '$days يوماً',
+    <= 1 => tr('يوم واحد'),
+    2 => tr('يومان'),
+    <= 10 => tr('{0} أيام', [days]),
+    _ => tr('{0} يوماً', [days]),
   };
 }

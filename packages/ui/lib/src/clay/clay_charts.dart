@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../theme/clay_colors.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -76,10 +78,10 @@ class ClayBarChart extends StatelessWidget {
     final palette = context.palette;
     final valuesDescription = [
       for (final item in series)
-        '${item.label}: ${item.values.map(valueLabel).join('، ')}',
+        '${item.label}: ${item.values.map(valueLabel).join(tr('، '))}',
     ].join('. ');
     return Semantics(
-      label: 'مخطط بالأعمدة. $valuesDescription',
+      label: tr('مخطط بالأعمدة. {0}', [valuesDescription]),
       child: ExcludeSemantics(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -312,8 +314,8 @@ class ClayChartCard extends StatelessWidget {
     } else if (error != null) {
       body = ClayErrorView(message: error!, onRetry: onRetry);
     } else if (isEmpty) {
-      body = const ClayEmptyView(
-        title: 'لا توجد بيانات للفترة',
+      body = ClayEmptyView(
+        title: tr('لا توجد بيانات للفترة'),
         icon: Icons.bar_chart_rounded,
       );
     } else {

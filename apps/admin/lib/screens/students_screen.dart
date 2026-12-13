@@ -74,16 +74,18 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     if (page == null) {
       body = state.hasError
           ? ClayErrorView(
-              message: 'تعذّرت قراءة التلاميذ من القاعدة المحلية',
+              message: tr('تعذّرت قراءة التلاميذ من القاعدة المحلية'),
               onRetry: () => ref.invalidate(studentPageProvider),
             )
           : const ClaySkeletonList();
     } else if (page.items.isEmpty) {
       body = ClayEmptyView(
-        title: _query.isEmpty ? 'لا يوجد تلاميذ بعد' : 'لا نتائج مطابقة للبحث',
+        title: _query.isEmpty
+            ? tr('لا يوجد تلاميذ بعد')
+            : tr('لا نتائج مطابقة للبحث'),
         message: _query.isEmpty
-            ? 'يُسجَّل التلاميذ من استمارة التسجيل'
-            : 'جرّب جزءاً من الاسم أو أول أرقام هاتف الوليّ',
+            ? tr('يُسجَّل التلاميذ من استمارة التسجيل')
+            : tr('جرّب جزءاً من الاسم أو أول أرقام هاتف الوليّ'),
         icon: ClayIcons.students,
       );
     } else {
@@ -108,7 +110,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             ClaySpacing.xs,
           ),
           child: ClayTextField(
-            hint: 'ابحث بالاسم أو اللقب أو هاتف الوليّ',
+            hint: tr('ابحث بالاسم أو اللقب أو هاتف الوليّ'),
             prefixIcon: ClayIcons.search,
             onChanged: _search,
           ),
@@ -124,15 +126,15 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 Expanded(
                   child: Text(
                     _query.isEmpty
-                        ? '${page.total} تلميذ'
-                        : '${page.total} نتيجة',
+                        ? tr('{0} تلميذ', [page.total])
+                        : tr('{0} نتيجة', [page.total]),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 ),
                 TextButton.icon(
                   onPressed: () => context.push('/bulk/students'),
                   icon: const Icon(Icons.checklist_rounded, size: 18),
-                  label: const Text('تحديد وطباعة'),
+                  label: Text(tr('تحديد وطباعة')),
                 ),
               ],
             ),
@@ -141,11 +143,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         if (ref.can(PermissionModule.students, PermissionAction.add))
           Padding(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            child: ClayButton(
-              label: 'تسجيل تلميذ',
-              icon: ClayIcons.add,
-              expand: true,
-              onPressed: () => context.push('/students/new'),
+            child: CoachTarget(
+              id: 'students.add',
+              child: ClayButton(
+                label: tr('تسجيل تلميذ'),
+                icon: ClayIcons.add,
+                expand: true,
+                onPressed: () => context.push('/students/new'),
+              ),
             ),
           ),
       ],

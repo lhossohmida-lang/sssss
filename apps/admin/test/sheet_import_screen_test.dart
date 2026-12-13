@@ -214,4 +214,77 @@ void main() {
       reason: 'المجانية تُضاف معفاة',
     );
   });
+
+  appTest('المطوّر أوقف الإدخال من الورقة لهذه المدرسة: لا يظهر زرّه', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 2600);
+    final runtime = await bootApp(
+      tester,
+      adminTabs,
+      app: AppIdentity.admin,
+      accounts: const [_owner],
+      pages: adminPages,
+      provisioner: FakeAccountProvisioner(),
+      overrides: [
+        schoolFeatureSwitchesProvider.overrideWithValue(
+          const SchoolFeatureSwitches({'sheet_import': false}),
+        ),
+      ],
+    );
+    await loginWith(tester, _owner.email, _owner.password);
+    final db = runtime.db;
+    await runDb(tester, () async {
+      await db
+          .into(db.subjects)
+          .insert(
+            SubjectsCompanion.insert(
+              id: 'math',
+              createdAt: 1,
+              updatedAt: 1,
+              name: 'رياضيات',
+            ),
+          );
+      await db
+          .into(db.teachers)
+          .insert(
+            TeachersCompanion.insert(
+              id: 't1',
+              createdAt: 1,
+              updatedAt: 1,
+              name: 'كمال',
+              phone: '0660000001',
+              email: 't1@school.local',
+              qrCode: 'T-t1',
+            ),
+          );
+      await db
+          .into(db.teacherSubjects)
+          .insert(
+            TeacherSubjectsCompanion.insert(
+              teacherId: 't1',
+              subjectId: 'math',
+              updatedAt: 1,
+            ),
+          );
+      await GroupService(
+        db,
+        runtime.writer,
+        ScheduleService(db),
+        CycleService(db, runtime.writer),
+      ).create(
+        subjectId: 'math',
+        teacherId: 't1',
+        slots: const [
+          GroupSlotInput(weekday: 6, startMinutes: 600, endMinutes: 690),
+        ],
+        startDate: DateKey.of(DateTime.now()),
+      );
+    });
+    await tester.tap(find.text('أفواج الدعم').last);
+    await tester.pumpAndSettle();
+    await tapGroup(tester);
+    expect(find.text('إضافة تلاميذ مسجَّلين'), findsOneWidget);
+    expect(find.text('إدخال من صورة ورقة الحضور'), findsNothing);
+  });
 }

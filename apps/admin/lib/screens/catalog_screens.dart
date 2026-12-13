@@ -12,13 +12,13 @@ List<Widget> _rowActions({
 }) => [
   if (onEdit != null)
     IconButton(
-      tooltip: 'تعديل $name',
+      tooltip: tr('تعديل {0}', [name]),
       icon: const Icon(ClayIcons.edit),
       onPressed: onEdit,
     ),
   if (onDelete != null)
     IconButton(
-      tooltip: 'حذف $name',
+      tooltip: tr('حذف {0}', [name]),
       icon: const Icon(ClayIcons.delete),
       onPressed: onDelete,
     ),
@@ -64,11 +64,12 @@ class SubjectsScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف المادة',
-      message:
-          'ستختفي «${item.name}» من القوائم، وتبقى في سجلات الأفواج '
-          'والتلاميذ المرتبطين بها.',
-      confirmLabel: 'حذف',
+      title: tr('حذف المادة'),
+      message: tr(
+        'ستختفي «{0}» من القوائم، وتبقى في سجلات الأفواج والتلاميذ المرتبطين بها.',
+        [item.name],
+      ),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (ok) await ref.read(subjectServiceProvider).remove(item.id);
@@ -85,20 +86,20 @@ class SubjectsScreen extends ConsumerWidget {
       PermissionAction.delete,
     );
     return ClayListPage<SubjectItem>(
-      title: 'المواد',
+      title: tr('المواد'),
       data: ref.watch(subjectsProvider),
-      emptyTitle: 'لا توجد مواد بعد',
-      emptyMessage: 'أضف المواد التي تُدرَّس في المدرسة وسعر شهرها',
-      searchHint: 'ابحث عن مادة',
+      emptyTitle: tr('لا توجد مواد بعد'),
+      emptyMessage: tr('أضف المواد التي تُدرَّس في المدرسة وسعر شهرها'),
+      searchHint: tr('ابحث عن مادة'),
       matches: (item, query) =>
           item.name.contains(query) || (item.levelName ?? '').contains(query),
       onRetry: () => ref.invalidate(subjectsProvider),
-      addLabel: 'إضافة مادة',
+      addLabel: tr('إضافة مادة'),
       onAdd: canAdd ? () => _edit(context, ref, levels, null) : null,
       itemBuilder: (context, item) => ClayListTile(
         title: item.name,
         subtitle:
-            '${item.levelName ?? 'كل المستويات'} · ${Money.format(item.monthlyPrice)}',
+            '${item.levelName ?? tr('كل المستويات')} · ${Money.format(item.monthlyPrice)}',
         onTap: canEdit ? () => _edit(context, ref, levels, item) : null,
         trailing: _rowActions(
           name: item.name,
@@ -146,7 +147,9 @@ class _SubjectDialogState extends State<_SubjectDialog> {
     if (_saving) return;
     final price = Num.tryParse(_price.text);
     if (price == null) {
-      setState(() => _errors = {SubjectService.fieldPrice: 'أدخل سعر الشهر'});
+      setState(
+        () => _errors = {SubjectService.fieldPrice: tr('أدخل سعر الشهر')},
+      );
       return;
     }
     setState(() {
@@ -166,22 +169,22 @@ class _SubjectDialogState extends State<_SubjectDialog> {
   @override
   Widget build(BuildContext context) {
     return ClayDialog(
-      title: widget.initial == null ? 'إضافة مادة' : 'تعديل المادة',
+      title: widget.initial == null ? tr('إضافة مادة') : tr('تعديل المادة'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ClayTextField(
             controller: _name,
-            label: 'اسم المادة',
+            label: tr('اسم المادة'),
             autofocus: true,
             error: _errors[SubjectService.fieldName],
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<String?>(
-            label: 'المستوى',
+            label: tr('المستوى'),
             value: _levelId,
             options: [
-              const ClayOption(value: null, label: 'كل المستويات'),
+              ClayOption(value: null, label: tr('كل المستويات')),
               for (final level in widget.levels)
                 ClayOption(value: level.id, label: level.name),
             ],
@@ -190,20 +193,20 @@ class _SubjectDialogState extends State<_SubjectDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _price,
-            label: 'سعر الشهر (${Money.currency})',
+            label: tr('سعر الشهر ({0})', [Money.currency]),
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            helper: 'السعر الافتراضي عند إنشاء فوج',
+            helper: tr('السعر الافتراضي عند إنشاء فوج'),
             error: _errors[SubjectService.fieldPrice],
             onSubmitted: (_) => _submit(),
           ),
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -240,11 +243,12 @@ class RoomsScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف القاعة',
-      message:
-          'ستختفي «${room.name}» من القوائم، وتبقى في الحصص التي استُعملت '
-          'فيها.',
-      confirmLabel: 'حذف',
+      title: tr('حذف القاعة'),
+      message: tr(
+        'ستختفي «{0}» من القوائم، وتبقى في الحصص التي استُعملت فيها.',
+        [room.name],
+      ),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (ok) await ref.read(roomServiceProvider).remove(room.id);
@@ -256,16 +260,16 @@ class RoomsScreen extends ConsumerWidget {
     final canEdit = ref.can(PermissionModule.rooms, PermissionAction.edit);
     final canDelete = ref.can(PermissionModule.rooms, PermissionAction.delete);
     return ClayListPage<RoomRow>(
-      title: 'القاعات',
+      title: tr('القاعات'),
       data: ref.watch(roomsProvider),
-      emptyTitle: 'لا توجد قاعات بعد',
-      emptyMessage: 'أضف قاعات المدرسة وسعة كل منها لتُقترح عند إنشاء فوج',
+      emptyTitle: tr('لا توجد قاعات بعد'),
+      emptyMessage: tr('أضف قاعات المدرسة وسعة كل منها لتُقترح عند إنشاء فوج'),
       onRetry: () => ref.invalidate(roomsProvider),
-      addLabel: 'إضافة قاعة',
+      addLabel: tr('إضافة قاعة'),
       onAdd: canAdd ? () => _edit(context, ref, null) : null,
       itemBuilder: (context, room) => ClayListTile(
         title: room.name,
-        subtitle: 'السعة: ${room.capacity} مقعد',
+        subtitle: tr('السعة: {0} مقعد', [room.capacity]),
         onTap: canEdit ? () => _edit(context, ref, room) : null,
         trailing: _rowActions(
           name: room.name,
@@ -306,7 +310,7 @@ class _RoomDialogState extends State<_RoomDialog> {
     if (_saving) return;
     final capacity = Num.tryParse(_capacity.text);
     if (capacity == null) {
-      setState(() => _errors = {RoomService.fieldCapacity: 'أدخل السعة'});
+      setState(() => _errors = {RoomService.fieldCapacity: tr('أدخل السعة')});
       return;
     }
     setState(() {
@@ -326,21 +330,21 @@ class _RoomDialogState extends State<_RoomDialog> {
   @override
   Widget build(BuildContext context) {
     return ClayDialog(
-      title: widget.initial == null ? 'إضافة قاعة' : 'تعديل القاعة',
+      title: widget.initial == null ? tr('إضافة قاعة') : tr('تعديل القاعة'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ClayTextField(
             controller: _name,
-            label: 'اسم القاعة',
-            hint: 'مثال: القاعة 1',
+            label: tr('اسم القاعة'),
+            hint: tr('مثال: القاعة 1'),
             autofocus: true,
             error: _errors[RoomService.fieldName],
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _capacity,
-            label: 'السعة (عدد المقاعد)',
+            label: tr('السعة (عدد المقاعد)'),
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -350,9 +354,9 @@ class _RoomDialogState extends State<_RoomDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

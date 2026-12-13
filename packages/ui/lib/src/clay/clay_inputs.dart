@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
@@ -381,7 +383,7 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
       children: [
         ClayTextField(
           controller: _controller,
-          hint: 'ابحث بالاسم',
+          hint: tr('ابحث بالاسم'),
           prefixIcon: ClayIcons.search,
           autofocus: desktop,
           textInputAction: TextInputAction.search,
@@ -394,7 +396,7 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
           suffix: _query.isEmpty
               ? null
               : IconButton(
-                  tooltip: 'مسح البحث',
+                  tooltip: tr('مسح البحث'),
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () {
                     _controller.clear();
@@ -409,7 +411,7 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
                   padding: const EdgeInsets.all(ClaySpacing.xl),
                   child: Center(
                     child: Text(
-                      'لا نتائج مطابقة للبحث',
+                      tr('لا نتائج مطابقة للبحث'),
                       style: text.bodyMedium!.copyWith(color: p.textMuted),
                     ),
                   ),

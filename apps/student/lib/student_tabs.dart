@@ -1,3 +1,4 @@
+import 'package:school_core/school_core.dart' show tr;
 import 'package:school_ui/school_ui.dart';
 
 import 'screens/account_screen.dart';
@@ -14,36 +15,33 @@ import 'screens/subject_screen.dart';
 final List<AppTab> studentTabs = [
   AppTab(
     path: '/home',
-    destination: const ClayDestination(label: 'الرئيسية', icon: ClayIcons.home),
+    destination: ClayDestination(label: tr('الرئيسية'), icon: ClayIcons.home),
     builder: (_) => const ParentHomeScreen(),
   ),
   AppTab(
     path: '/attendance',
-    destination: const ClayDestination(
-      label: 'الحضور',
+    destination: ClayDestination(
+      label: tr('الحضور'),
       icon: ClayIcons.attendance,
     ),
     builder: (_) => const ParentAttendanceScreen(),
   ),
   AppTab(
     path: '/schedule',
-    destination: const ClayDestination(
-      label: 'الجدول',
-      icon: ClayIcons.schedule,
-    ),
+    destination: ClayDestination(label: tr('الجدول'), icon: ClayIcons.schedule),
     builder: (_) => const ParentScheduleScreen(),
   ),
   AppTab(
     path: '/payments',
-    destination: const ClayDestination(
-      label: 'المدفوعات',
+    destination: ClayDestination(
+      label: tr('المدفوعات'),
       icon: ClayIcons.payments,
     ),
     builder: (_) => const ParentPaymentsScreen(),
   ),
   AppTab(
     path: '/account',
-    destination: const ClayDestination(label: 'حسابي', icon: ClayIcons.parents),
+    destination: ClayDestination(label: tr('حسابي'), icon: ClayIcons.parents),
     builder: (_) => const ParentAccountScreen(),
   ),
 ];

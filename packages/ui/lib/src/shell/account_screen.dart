@@ -14,6 +14,7 @@ import '../theme/clay_tokens.dart';
 import '../tutorial/tutorial_screens.dart';
 import 'app_updater.dart';
 import 'device_reset.dart';
+import 'language_choice.dart';
 import 'pairing_screens.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
@@ -46,25 +47,25 @@ class AccountScreen extends ConsumerWidget {
   Future<void> _changePassword(BuildContext context, WidgetRef ref) async {
     final changed = await showClayDialog<bool>(
       context,
-      title: 'تغيير كلمة السر',
+      title: tr('تغيير كلمة السر'),
       content: const _PasswordForm(),
     );
     if (changed == true && context.mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('تم تغيير كلمة السر')));
+          .showSnackBar(SnackBar(content: Text(tr('تم تغيير كلمة السر'))));
     }
   }
 
   Future<void> _changeLogin(BuildContext context, WidgetRef ref) async {
     final changed = await showClayDialog<bool>(
       context,
-      title: 'تغيير رقم الدخول',
+      title: tr('تغيير رقم الدخول'),
       content: const _LoginPhoneForm(),
     );
     if (changed == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم تغيير رقم الدخول، استعمله في المرة القادمة'),
+        SnackBar(
+          content: Text(tr('تم تغيير رقم الدخول، استعمله في المرة القادمة')),
         ),
       );
     }
@@ -73,9 +74,11 @@ class AccountScreen extends ConsumerWidget {
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
     final ok = await showClayConfirm(
       context,
-      title: 'الخروج',
-      message: 'سيُطلب منك اسمك (أو رقم هاتفك) وكلمة السر عند الدخول من جديد.',
-      confirmLabel: 'خروج',
+      title: tr('الخروج'),
+      message: tr(
+        'سيُطلب منك اسمك (أو رقم هاتفك) وكلمة السر عند الدخول من جديد.',
+      ),
+      confirmLabel: tr('خروج'),
     );
     if (ok) await ref.read(pushNotificationsProvider).signOut();
   }
@@ -90,15 +93,15 @@ class AccountScreen extends ConsumerWidget {
     final rows = <AccountDetail>[
       (
         label: LoginCredentials.isNameEmail(session.email)
-            ? 'اسم الدخول'
-            : 'رقم الدخول',
+            ? tr('اسم الدخول')
+            : tr('رقم الدخول'),
         value: LoginCredentials.displayLogin(
           session.email,
           name: session.account.displayName,
         ),
       ),
       ...details,
-      if (school.isNotEmpty) (label: 'المدرسة', value: school),
+      if (school.isNotEmpty) (label: tr('المدرسة'), value: school),
     ];
     return ListView(
       padding: const EdgeInsets.all(ClaySpacing.screenPadding),
@@ -110,7 +113,7 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: ClaySpacing.md),
               Text(session.displayName, style: text.titleLarge),
               Text(
-                session.role.label,
+                tr(session.role.label),
                 style: text.bodyMedium!.copyWith(color: p.textMuted),
               ),
             ],
@@ -156,15 +159,27 @@ class AccountScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('التحديث', style: text.titleSmall),
+              Text(tr('التحديث'), style: text.titleSmall),
               const SizedBox(height: ClaySpacing.sm),
               const UpdateSection(),
             ],
           ),
         ),
         const SizedBox(height: ClaySpacing.md),
+        ClayCard(
+          flat: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('اللغة'), style: text.titleSmall),
+              const SizedBox(height: ClaySpacing.sm),
+              const LanguageChoice(),
+            ],
+          ),
+        ),
+        const SizedBox(height: ClaySpacing.md),
         ClayButton(
-          label: 'دليل الاستخدام',
+          label: tr('دليل الاستخدام'),
           icon: ClayIcons.help,
           kind: ClayButtonKind.secondary,
           expand: true,
@@ -172,7 +187,7 @@ class AccountScreen extends ConsumerWidget {
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
-          label: 'تغيير كلمة السر',
+          label: tr('تغيير كلمة السر'),
           icon: ClayIcons.edit,
           kind: ClayButtonKind.secondary,
           expand: true,
@@ -184,7 +199,7 @@ class AccountScreen extends ConsumerWidget {
                 LoginCredentials.phoneOfEmail(session.email) != null)) ...[
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
-            label: 'تغيير رقم الدخول',
+            label: tr('تغيير رقم الدخول'),
             icon: ClayIcons.edit,
             kind: ClayButtonKind.secondary,
             expand: true,
@@ -196,7 +211,7 @@ class AccountScreen extends ConsumerWidget {
             ref.watch(runtimeProvider).schoolReset != null) ...[
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
-            label: 'إعادة تعيين بيانات المصنع',
+            label: tr('إعادة تعيين بيانات المصنع'),
             icon: Icons.delete_forever_rounded,
             kind: ClayButtonKind.danger,
             expand: true,
@@ -207,7 +222,7 @@ class AccountScreen extends ConsumerWidget {
         if (SchoolBootstrap.connectionOf(context) != null) ...[
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
-            label: 'مسح بيانات هذا الجهاز',
+            label: tr('مسح بيانات هذا الجهاز'),
             icon: Icons.restart_alt_rounded,
             kind: ClayButtonKind.secondary,
             expand: true,
@@ -216,7 +231,7 @@ class AccountScreen extends ConsumerWidget {
         ],
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
-          label: 'خروج',
+          label: tr('خروج'),
           icon: ClayIcons.logout,
           kind: ClayButtonKind.danger,
           expand: true,
@@ -258,10 +273,12 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
     if (_busy) return;
     final newProblem = LoginCredentials.passwordProblem(_new.text);
     final confirmProblem = _confirm.text != _new.text
-        ? 'كلمتا السر غير متطابقتين'
+        ? tr('كلمتا السر غير متطابقتين')
         : null;
     setState(() {
-      _currentError = _current.text.isEmpty ? 'أدخل كلمة السر الحالية' : null;
+      _currentError = _current.text.isEmpty
+          ? tr('أدخل كلمة السر الحالية')
+          : null;
       _newError = newProblem;
       _confirmError = confirmProblem;
       _formError = null;
@@ -306,7 +323,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
       children: [
         ClayTextField(
           controller: _current,
-          label: 'كلمة السر الحالية',
+          label: tr('كلمة السر الحالية'),
           error: _currentError,
           obscureText: !_show,
           textDirection: TextDirection.ltr,
@@ -315,13 +332,13 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _new,
-          label: 'كلمة السر الجديدة',
+          label: tr('كلمة السر الجديدة'),
           error: _newError,
           obscureText: !_show,
           textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.next,
           suffix: IconButton(
-            tooltip: _show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر',
+            tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
             icon: Icon(
               _show ? Icons.visibility_off_rounded : Icons.visibility_rounded,
               color: p.textMuted,
@@ -332,7 +349,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _confirm,
-          label: 'تأكيد كلمة السر الجديدة',
+          label: tr('تأكيد كلمة السر الجديدة'),
           error: _confirmError,
           obscureText: !_show,
           textDirection: TextDirection.ltr,
@@ -349,14 +366,14 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
           ),
         const SizedBox(height: ClaySpacing.lg),
         ClayButton(
-          label: 'حفظ',
+          label: tr('حفظ'),
           expand: true,
           loading: _busy,
           onPressed: _submit,
         ),
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
@@ -393,15 +410,17 @@ class _LoginPhoneFormState extends ConsumerState<_LoginPhoneForm> {
   Future<void> _submit() async {
     if (_busy) return;
     final phoneProblem = _phone.text.contains('@')
-        ? 'أدخل رقم هاتف لا بريداً إلكترونياً'
+        ? tr('أدخل رقم هاتف لا بريداً إلكترونياً')
         : PhoneNumbers.isValid(_phone.text)
         ? null
         : _phone.text.trim().isEmpty
-        ? 'أدخل رقم الهاتف'
-        : 'رقم الهاتف غير صحيح: يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';
+        ? tr('أدخل رقم الهاتف')
+        : tr('رقم الهاتف غير صحيح: يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام');
     setState(() {
       _phoneError = phoneProblem;
-      _passwordError = _password.text.isEmpty ? 'أدخل كلمة السر الحالية' : null;
+      _passwordError = _password.text.isEmpty
+          ? tr('أدخل كلمة السر الحالية')
+          : null;
       _formError = null;
     });
     if (_phoneError != null || _passwordError != null) return;
@@ -441,14 +460,15 @@ class _LoginPhoneFormState extends ConsumerState<_LoginPhoneForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'رقم دخولك هو رقم هاتفك. اكتب الرقم الجديد، وسيُطلب منك من الآن في '
-          'تسجيل الدخول.',
+          tr(
+            'رقم دخولك هو رقم هاتفك. اكتب الرقم الجديد، وسيُطلب منك من الآن في تسجيل الدخول.',
+          ),
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _phone,
-          label: 'رقم الهاتف الجديد',
+          label: tr('رقم الهاتف الجديد'),
           hint: '0550123456',
           error: _phoneError,
           keyboardType: TextInputType.phone,
@@ -458,14 +478,14 @@ class _LoginPhoneFormState extends ConsumerState<_LoginPhoneForm> {
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _password,
-          label: 'كلمة السر الحالية',
+          label: tr('كلمة السر الحالية'),
           error: _passwordError,
           obscureText: !_show,
           textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
           suffix: IconButton(
-            tooltip: _show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر',
+            tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
             icon: Icon(
               _show ? Icons.visibility_off_rounded : Icons.visibility_rounded,
               color: p.textMuted,
@@ -483,14 +503,14 @@ class _LoginPhoneFormState extends ConsumerState<_LoginPhoneForm> {
           ),
         const SizedBox(height: ClaySpacing.lg),
         ClayButton(
-          label: 'حفظ',
+          label: tr('حفظ'),
           expand: true,
           loading: _busy,
           onPressed: _submit,
         ),
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),

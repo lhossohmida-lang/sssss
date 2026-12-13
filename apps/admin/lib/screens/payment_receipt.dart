@@ -24,8 +24,14 @@ void announcePayments(
   final text =
       message ??
       (payments.length == 1
-          ? 'سُجّلت الدفعة ${Money.format(total)} (وصل ${payments.single.receiptNumber})'
-          : 'سُجّلت ${payments.length} دفعات بمجموع ${Money.format(total)}');
+          ? tr('سُجّلت الدفعة {0} (وصل {1})', [
+              Money.format(total),
+              payments.single.receiptNumber,
+            ])
+          : tr('سُجّلت {0} دفعات بمجموع {1}', [
+              payments.length,
+              Money.format(total),
+            ]));
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -34,7 +40,7 @@ void announcePayments(
         duration: const Duration(seconds: 12),
         showCloseIcon: true,
         action: SnackBarAction(
-          label: 'طباعة الوصل',
+          label: tr('طباعة الوصل'),
           onPressed: () => unawaited(
             printReceipts(durable, [for (final p in payments) p.id]),
           ),
@@ -97,6 +103,6 @@ Future<void> printReceipts(
         fileName: receipts.length == 1
             ? 'receipt-$first.pdf'
             : 'receipts-$first.pdf',
-        title: receipts.length == 1 ? 'وصل $first' : 'الوصولات',
+        title: receipts.length == 1 ? tr('وصل {0}', [first]) : tr('الوصولات'),
       );
 }

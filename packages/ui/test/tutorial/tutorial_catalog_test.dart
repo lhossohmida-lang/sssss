@@ -51,7 +51,7 @@ void main() {
 
         test('العثور على درس بمعرّفه، والمجهول يعطي null', () {
           for (final lesson in lessons) {
-            expect(TutorialCatalog.find(app, lesson.id), same(lesson));
+            expect(TutorialCatalog.find(app, lesson.id)?.id, lesson.id);
           }
           expect(TutorialCatalog.find(app, 'لا-يوجد'), isNull);
         });

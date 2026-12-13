@@ -48,13 +48,13 @@ import 'screens/workers_screens.dart';
 final List<AppTab> adminTabs = [
   AppTab(
     path: '/dashboard',
-    destination: const ClayDestination(label: 'الرئيسية', icon: ClayIcons.home),
+    destination: ClayDestination(label: tr('الرئيسية'), icon: ClayIcons.home),
     builder: (_) => const DashboardScreen(),
   ),
   AppTab(
     path: '/students',
-    destination: const ClayDestination(
-      label: 'التلاميذ',
+    destination: ClayDestination(
+      label: tr('التلاميذ'),
       icon: ClayIcons.students,
     ),
     requires: PermissionModule.students,
@@ -62,38 +62,45 @@ final List<AppTab> adminTabs = [
   ),
   AppTab(
     path: '/groups',
-    destination: const ClayDestination(
-      label: 'أفواج الدعم',
+    destination: ClayDestination(
+      label: tr('أفواج الدعم'),
       icon: ClayIcons.groups,
     ),
     requires: PermissionModule.groups,
     feature: SchoolFeature.supportGroups,
     builder: (_) => const GroupsScreen(),
   ),
-  // مدرسة خاصة بلا أفواج دعم: الأقسام مكان الأفواج في الشريط. ومع النوعين معاً تُفتح من «المزيد».
+  // تظهر الأقسام في الشريط متى فُعّلت (مع أفواج الدعم أو دونها)، وتصغر البقية لتتسع.
   AppTab(
     path: '/classes',
-    destination: const ClayDestination(
-      label: 'الأقسام',
+    destination: ClayDestination(
+      label: tr('الأقسام'),
       icon: Icons.class_outlined,
     ),
     requires: PermissionModule.classes,
     feature: SchoolFeature.privateClasses,
-    onlyWhenOff: SchoolFeature.supportGroups,
     builder: (_) => const ClassesScreen(),
   ),
   AppTab(
     path: '/payments',
-    destination: const ClayDestination(
-      label: 'المدفوعات',
+    destination: ClayDestination(
+      label: tr('المدفوعات'),
       icon: ClayIcons.payments,
     ),
     requires: PermissionModule.payments,
     builder: (_) => const PaymentsScreen(),
   ),
+  // الماسح في شريط الهاتف (كاميرا الهاتف أو ماسحه)؛ على الحاسوب يُفتح من «المزيد».
+  AppTab(
+    path: '/scan',
+    destination: ClayDestination(label: tr('الماسح'), icon: ClayIcons.scan),
+    requires: PermissionModule.scanner,
+    phoneOnly: true,
+    builder: (_) => const ScannerScreen(embedded: true),
+  ),
   AppTab(
     path: '/more',
-    destination: const ClayDestination(label: 'المزيد', icon: ClayIcons.more),
+    destination: ClayDestination(label: tr('المزيد'), icon: ClayIcons.more),
     builder: (_) => const MorePage(),
   ),
 ];

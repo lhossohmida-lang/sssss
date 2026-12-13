@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../theme/clay_colors.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -82,7 +84,7 @@ class ClayAvatar extends StatelessWidget {
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
         .toList();
-    if (words.isEmpty) return '؟';
+    if (words.isEmpty) return tr('؟');
     final letters = words
         .take(2)
         .map((w) => String.fromCharCode(w.runes.first));
@@ -272,7 +274,7 @@ class ClaySkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'جارٍ التحميل',
+      label: tr('جارٍ التحميل'),
       child: ExcludeSemantics(
         child: ClayPulse(
           child: ListView.builder(
@@ -318,7 +320,7 @@ class ClayLoadingView extends StatelessWidget {
     return Center(
       child: Semantics(
         liveRegion: true,
-        label: message ?? 'جارٍ التحميل',
+        label: message ?? tr('جارٍ التحميل'),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -434,9 +436,9 @@ class ClayErrorView extends StatelessWidget {
   Widget build(BuildContext context) => _MessageView(
     icon: Icons.error_outline_rounded,
     iconColor: context.palette.status.danger,
-    title: title,
+    title: tr(title),
     message: message,
-    actionLabel: onRetry == null ? null : 'إعادة المحاولة',
+    actionLabel: onRetry == null ? null : tr('إعادة المحاولة'),
     onAction: onRetry,
   );
 }

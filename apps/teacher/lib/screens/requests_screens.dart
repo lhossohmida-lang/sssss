@@ -15,7 +15,7 @@ ClayTone statusTone(SessionRequestStatus s) => switch (s) {
 
 /// «السبت 2026-11-14 10:00–11:30».
 String slotText(String date, int start, int end) =>
-    '${GroupService.weekdayName(DateKey.weekday(date))} $date '
+    '${trWeekday(DateKey.weekday(date))} $date '
     '${DateKey.formatMinutes(start)}–${DateKey.formatMinutes(end)}';
 
 /// طلباتي: كل طلبات الأستاذ بحالتها (قيد الانتظار، مقبول، مرفوض)، ومنها إلى
@@ -53,25 +53,25 @@ class TeacherRequestsScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            row('الحالة', item.status.label),
-            row('الفوج', item.groupLabel),
+            row(tr('الحالة'), item.status.label),
+            row(tr('الفوج'), item.groupLabel),
             if (item.sessionDate != null)
               row(
-                'الحصة',
+                tr('الحصة'),
                 '${item.sessionDate} '
-                    '${DateKey.formatMinutes(item.sessionStart ?? 0)}',
+                '${DateKey.formatMinutes(item.sessionStart ?? 0)}',
               ),
             if (r.newDate != null)
               row(
-                'الموعد الجديد',
+                tr('الموعد الجديد'),
                 slotText(
                   r.newDate!,
                   r.newStartMinutes ?? 0,
                   r.newEndMinutes ?? 0,
                 ),
               ),
-            if (r.reason.isNotEmpty) row('السبب', r.reason),
-            if (r.adminNote.isNotEmpty) row('ملاحظة الإدارة', r.adminNote),
+            if (r.reason.isNotEmpty) row(tr('السبب'), r.reason),
+            if (r.adminNote.isNotEmpty) row(tr('ملاحظة الإدارة'), r.adminNote),
           ],
         );
       },
@@ -87,16 +87,16 @@ class TeacherRequestsScreen extends ConsumerWidget {
           child: requests.when(
             loading: () => const ClaySkeletonList(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة طلباتك',
+              message: tr('تعذّرت قراءة طلباتك'),
               onRetry: () => ref.invalidate(myRequestsProvider),
             ),
             data: (items) {
               if (items.isEmpty) {
-                return const ClayEmptyView(
-                  title: 'لا طلبات بعد',
-                  message:
-                      'اطلب تغيير موعد حصة أو إضافتها أو تسبيقها أو '
-                      'إلغاءها؛ تقررها الإدارة',
+                return ClayEmptyView(
+                  title: tr('لا طلبات بعد'),
+                  message: tr(
+                    'اطلب تغيير موعد حصة أو إضافتها أو تسبيقها أو إلغاءها؛ تقررها الإدارة',
+                  ),
                   icon: ClayIcons.schedule,
                 );
               }
@@ -135,7 +135,7 @@ class TeacherRequestsScreen extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.all(ClaySpacing.screenPadding),
           child: ClayButton(
-            label: 'طلب جديد',
+            label: tr('طلب جديد'),
             icon: ClayIcons.add,
             expand: true,
             onPressed: () => context.push('/requests/new'),
@@ -208,7 +208,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
   Future<void> _pickDate() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'التاريخ الجديد',
+      title: tr('التاريخ الجديد'),
       initial: _date == null ? null : DateKey.parse(_date!),
     );
     if (picked != null) _changed(() => _date = DateKey.of(picked));
@@ -217,7 +217,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
   Future<void> _pickTime({required bool start}) async {
     final picked = await showClayTimePicker(
       context,
-      title: start ? 'بداية الحصة' : 'نهاية الحصة',
+      title: start ? tr('بداية الحصة') : tr('نهاية الحصة'),
       initial: start ? _start : _end,
     );
     if (picked == null) return;
@@ -294,17 +294,17 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
     const gap = SizedBox(height: ClaySpacing.md);
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'طلب جديد', showBack: true),
+      appBar: ClayAppBar(title: tr('طلب جديد'), showBack: true),
       body: groups.isEmpty
-          ? const ClayEmptyView(
-              title: 'لا أفواج لك',
-              message: 'لا طلب دون فوج',
+          ? ClayEmptyView(
+              title: tr('لا أفواج لك'),
+              message: tr('لا طلب دون فوج'),
               icon: ClayIcons.groups,
             )
           : ListView(
               padding: const EdgeInsets.all(ClaySpacing.screenPadding),
               children: [
-                Text('نوع الطلب', style: text.titleSmall),
+                Text(tr('نوع الطلب'), style: text.titleSmall),
                 const SizedBox(height: ClaySpacing.xs),
                 Wrap(
                   spacing: ClaySpacing.sm,
@@ -323,13 +323,13 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                 ),
                 gap,
                 ClayDropdown<String>(
-                  label: 'الفوج',
+                  label: tr('الفوج'),
                   value: groupId,
                   options: [
                     for (final g in groups)
                       ClayOption(
                         value: g.id,
-                        label: 'الفوج ${g.number} · ${g.subjectName}',
+                        label: tr('الفوج {0} · {1}', [g.number, g.subjectName]),
                       ),
                   ],
                   onChanged: (v) => _changed(() {
@@ -341,8 +341,10 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                 if (_type.targetsExistingSession) ...[
                   gap,
                   ClayDropdown<String>(
-                    label: 'الحصة',
-                    hint: sessions.isEmpty ? 'لا حصص قادمة' : 'اختر الحصة',
+                    label: tr('الحصة'),
+                    hint: sessions.isEmpty
+                        ? tr('لا حصص قادمة')
+                        : tr('اختر الحصة'),
                     value: _sessionId,
                     options: [
                       for (final s in sessions)
@@ -358,10 +360,12 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                 ],
                 if (_type.needsNewSlot) ...[
                   gap,
-                  Text('الموعد الجديد', style: text.titleSmall),
+                  Text(tr('الموعد الجديد'), style: text.titleSmall),
                   const SizedBox(height: ClaySpacing.xs),
                   ClayButton(
-                    label: _date == null ? 'اختر التاريخ' : 'التاريخ: $_date',
+                    label: _date == null
+                        ? tr('اختر التاريخ')
+                        : tr('التاريخ: {0}', [_date]),
                     icon: ClayIcons.schedule,
                     kind: ClayButtonKind.secondary,
                     expand: true,
@@ -372,7 +376,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                     children: [
                       Expanded(
                         child: ClayButton(
-                          label: 'من ${DateKey.formatMinutes(_start)}',
+                          label: tr('من {0}', [DateKey.formatMinutes(_start)]),
                           kind: ClayButtonKind.secondary,
                           onPressed: () => _pickTime(start: true),
                         ),
@@ -380,7 +384,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                       const SizedBox(width: ClaySpacing.sm),
                       Expanded(
                         child: ClayButton(
-                          label: 'إلى ${DateKey.formatMinutes(_end)}',
+                          label: tr('إلى {0}', [DateKey.formatMinutes(_end)]),
                           kind: ClayButtonKind.secondary,
                           onPressed: () => _pickTime(start: false),
                         ),
@@ -389,12 +393,12 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                   ),
                   gap,
                   ClayDropdown<String?>(
-                    label: 'القاعة',
+                    label: tr('القاعة'),
                     value: _roomId,
                     options: [
-                      const ClayOption(
+                      ClayOption(
                         value: null,
-                        label: 'تلقائي (تُقترح قاعة متاحة)',
+                        label: tr('تلقائي (تُقترح قاعة متاحة)'),
                       ),
                       for (final r in rooms)
                         ClayOption(value: r.id, label: r.name),
@@ -405,7 +409,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                 gap,
                 ClayTextField(
                   controller: _reason,
-                  label: 'سبب الطلب',
+                  label: tr('سبب الطلب'),
                   maxLines: 3,
                 ),
                 gap,
@@ -428,14 +432,17 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                   if (preview.ok && _type.needsNewSlot && _roomId == null)
                     Text(
                       preview.suggestedRoom == null
-                          ? 'لا قاعة متاحة في هذا الوقت؛ تقررها الإدارة'
-                          : 'القاعة المقترحة: ${preview.suggestedRoom!.name}',
+                          ? tr('لا قاعة متاحة في هذا الوقت؛ تقررها الإدارة')
+                          : tr('القاعة المقترحة: {0}', [
+                              preview.suggestedRoom!.name,
+                            ]),
                       style: text.bodyMedium!.copyWith(color: p.status.success),
                     ),
                   if (preview.ok && !_type.needsNewSlot)
                     Text(
-                      'الإلغاء يُخرج الحصة من حساب الدورة وتُبرمج حصة بديلة '
-                      'عند موافقة الإدارة',
+                      tr(
+                        'الإلغاء يُخرج الحصة من حساب الدورة وتُبرمج حصة بديلة عند موافقة الإدارة',
+                      ),
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                 ],
@@ -446,7 +453,7 @@ class _NewRequestScreenState extends ConsumerState<NewRequestScreen> {
                   ),
                 const SizedBox(height: ClaySpacing.lg),
                 ClayButton(
-                  label: 'إرسال الطلب',
+                  label: tr('إرسال الطلب'),
                   icon: ClayIcons.check,
                   expand: true,
                   loading: _saving,

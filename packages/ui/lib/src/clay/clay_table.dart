@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
@@ -107,7 +109,7 @@ class ClayTable<T> extends StatelessWidget {
           ),
           Expanded(
             child: rows.isEmpty
-                ? ClayEmptyView(title: emptyTitle)
+                ? ClayEmptyView(title: tr(emptyTitle))
                 : ListView.builder(
                     itemCount: rows.length,
                     itemExtent: rowHeight,

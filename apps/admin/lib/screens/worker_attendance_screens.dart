@@ -34,8 +34,8 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
           SnackBar(
             content: Text(
               wasRecorded
-                  ? 'حُدّث مصروف أجر العامل'
-                  : 'سُجّل أجر العامل كمصروف',
+                  ? tr('حُدّث مصروف أجر العامل')
+                  : tr('سُجّل أجر العامل كمصروف'),
             ),
           ),
         );
@@ -43,7 +43,7 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
       if (!mounted) return;
       final message = error is StateError
           ? error.message.toString()
-          : 'تعذّر تسجيل الأجر كمصروف: $error';
+          : tr('تعذّر تسجيل الأجر كمصروف: {0}', [error]);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -85,7 +85,10 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('إجمالي أجور الشهر', style: text.titleSmall),
+                    child: Text(
+                      tr('إجمالي أجور الشهر'),
+                      style: text.titleSmall,
+                    ),
                   ),
                   Text(
                     Money.format(
@@ -101,14 +104,14 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
           child: sheet.when(
             loading: () => const ClaySkeletonList(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة كشف العمال',
+              message: tr('تعذّرت قراءة كشف العمال'),
               onRetry: () => ref.invalidate(workerSheetProvider),
             ),
             data: (items) {
               if (items.isEmpty) {
-                return const ClayEmptyView(
-                  title: 'لا يوجد عمال',
-                  message: 'أضف العمال من تبويب «القائمة»',
+                return ClayEmptyView(
+                  title: tr('لا يوجد عمال'),
+                  message: tr('أضف العمال من تبويب «القائمة»'),
                   icon: ClayIcons.workers,
                 );
               }
@@ -124,10 +127,15 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
                   return ClayListTile(
                     leading: ClayAvatar(name: w.name),
                     title: w.name,
-                    subtitle:
-                        '${m.fullDays} يوم كامل · ${m.halfDays} نصف · '
-                        '${m.openDaysBefore(today)} بلا خروج\n'
-                        'عمل ${durationText(m.totalWorkedMinutes)}',
+                    subtitle: tr(
+                      '{0} يوم كامل · {1} نصف · {2} بلا خروج\nعمل {3}',
+                      [
+                        m.fullDays,
+                        m.halfDays,
+                        m.openDaysBefore(today),
+                        durationText(m.totalWorkedMinutes),
+                      ],
+                    ),
                     subtitleLines: 2,
                     onTap: () => context.push(
                       '/worker-attendance/${w.workerId}?month=$_month',
@@ -137,10 +145,10 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
                       if (canRecordExpense)
                         IconButton(
                           tooltip: w.wageExpenseId == null
-                              ? 'تسجيل الأجر كمصروف'
+                              ? tr('تسجيل الأجر كمصروف')
                               : needsUpdate
-                              ? 'تحديث مصروف الأجر'
-                              : 'الأجر مسجّل كمصروف',
+                              ? tr('تحديث مصروف الأجر')
+                              : tr('الأجر مسجّل كمصروف'),
                           onPressed: m.total <= 0 || w.wageExpenseIsCurrent
                               ? null
                               : () => _recordAsExpense(w),
@@ -196,7 +204,7 @@ class _WorkerMonthScreenState extends ConsumerState<WorkerMonthScreen> {
     final choice = await showDialog<OverrideChoice>(
       context: context,
       builder: (context) => ClayDialog(
-        title: 'تعديل يوم ${day.date}',
+        title: tr('تعديل يوم {0}', [day.date]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -210,7 +218,7 @@ class _WorkerMonthScreenState extends ConsumerState<WorkerMonthScreen> {
                 padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                 child: ClayButton(
                   label: kind == WorkDayKind.off
-                      ? 'غائب (بلا أجر)'
+                      ? tr('غائب (بلا أجر)')
                       : kind.label,
                   kind: ClayButtonKind.secondary,
                   expand: true,
@@ -219,7 +227,7 @@ class _WorkerMonthScreenState extends ConsumerState<WorkerMonthScreen> {
               ),
             if (day.overridden)
               ClayButton(
-                label: 'إلغاء التعديل',
+                label: tr('إلغاء التعديل'),
                 kind: ClayButtonKind.danger,
                 expand: true,
                 onPressed: () => Navigator.of(context).pop((kind: null)),
@@ -228,7 +236,7 @@ class _WorkerMonthScreenState extends ConsumerState<WorkerMonthScreen> {
         ),
         actions: [
           ClayButton(
-            label: 'إغلاق',
+            label: tr('إغلاق'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -256,11 +264,14 @@ class _WorkerMonthScreenState extends ConsumerState<WorkerMonthScreen> {
         .firstOrNull;
 
     return Scaffold(
-      appBar: ClayAppBar(title: summary?.name ?? 'كشف العامل', showBack: true),
+      appBar: ClayAppBar(
+        title: summary?.name ?? tr('كشف العامل'),
+        showBack: true,
+      ),
       body: summary == null
           ? (sheet.isLoading
                 ? const ClayLoadingView()
-                : const ClayEmptyView(title: 'هذا العامل غير موجود'))
+                : ClayEmptyView(title: tr('هذا العامل غير موجود')))
           : Column(
               children: [
                 Padding(
@@ -282,14 +293,21 @@ class _WorkerMonthScreenState extends ConsumerState<WorkerMonthScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'أجر الشهر ${Money.format(summary.month.total)}',
+                          tr('أجر الشهر {0}', [
+                            Money.format(summary.month.total),
+                          ]),
                           style: text.titleSmall,
                         ),
                         Text(
-                          '${summary.month.fullDays} يوم كامل · '
-                          '${summary.month.halfDays} نصف · '
-                          '${summary.month.openDaysBefore(today)} بلا خروج · '
-                          'عمل ${durationText(summary.month.totalWorkedMinutes)}',
+                          tr(
+                            '{0} يوم كامل · {1} نصف · {2} بلا خروج · عمل {3}',
+                            [
+                              summary.month.fullDays,
+                              summary.month.halfDays,
+                              summary.month.openDaysBefore(today),
+                              durationText(summary.month.totalWorkedMinutes),
+                            ],
+                          ),
                           style: text.bodySmall!.copyWith(color: p.textMuted),
                         ),
                         const SizedBox(height: ClaySpacing.xs),
@@ -343,9 +361,9 @@ class _Legend extends StatelessWidget {
       spacing: ClaySpacing.md,
       runSpacing: ClaySpacing.xs,
       children: [
-        item(p.status.success, 'أكمل نصف يوم أو يوماً'),
-        item(p.status.warning, 'حضر أقل من ذلك أو بلا خروج'),
-        item(p.status.danger, 'غائب'),
+        item(p.status.success, tr('أكمل نصف يوم أو يوماً')),
+        item(p.status.warning, tr('حضر أقل من ذلك أو بلا خروج')),
+        item(p.status.danger, tr('غائب')),
       ],
     );
   }
@@ -465,7 +483,7 @@ class _DayCell extends StatelessWidget {
     final small = text.bodySmall!.copyWith(fontSize: 11);
     final worked = day.workedMinutes;
     return Semantics(
-      label: 'يوم $dayNumber',
+      label: tr('يوم {0}', [dayNumber]),
       button: onTap != null,
       child: Material(
         color: future ? Colors.transparent : color.withValues(alpha: 0.16),
@@ -508,7 +526,7 @@ class _DayCell extends StatelessWidget {
                   if (worked != null && day.punches.length > 1)
                     Text(durationText(worked), style: small),
                   if (status == WorkDayStatus.absent && !day.overridden)
-                    Text('غائب', style: small),
+                    Text(tr('غائب'), style: small),
                 ],
               ),
             ),

@@ -34,9 +34,9 @@ class ActivitiesScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف النشاط',
-      message: 'لن يظهر «${activity.title}» للأولياء والزوار.',
-      confirmLabel: 'حذف',
+      title: tr('حذف النشاط'),
+      message: tr('لن يظهر «{0}» للأولياء والزوار.', [activity.title]),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (ok) await ref.read(activityServiceProvider).remove(activity.id);
@@ -49,11 +49,11 @@ class ActivitiesScreen extends ConsumerWidget {
     final canDelete = ref.can(PermissionModule.groups, PermissionAction.delete);
     final activities = ref.watch(activitiesProvider);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'النشاطات', showBack: true),
+      appBar: ClayAppBar(title: tr('النشاطات'), showBack: true),
       body: activities.when(
         loading: () => const ClaySkeletonList(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة النشاطات',
+          message: tr('تعذّرت قراءة النشاطات'),
           onRetry: () => ref.invalidate(activitiesProvider),
         ),
         data: (items) => ListView(
@@ -61,7 +61,7 @@ class ActivitiesScreen extends ConsumerWidget {
           children: [
             if (canAdd) ...[
               ClayButton(
-                label: 'إضافة نشاط',
+                label: tr('إضافة نشاط'),
                 icon: ClayIcons.add,
                 expand: true,
                 onPressed: () => _edit(context),
@@ -69,11 +69,11 @@ class ActivitiesScreen extends ConsumerWidget {
               const SizedBox(height: ClaySpacing.md),
             ],
             if (items.isEmpty)
-              const SizedBox(
+              SizedBox(
                 height: 260,
                 child: ClayEmptyView(
-                  title: 'لا نشاطات بعد',
-                  message: 'ما تضيفه هنا يظهر للأولياء والزوار',
+                  title: tr('لا نشاطات بعد'),
+                  message: tr('ما تضيفه هنا يظهر للأولياء والزوار'),
                 ),
               ),
             for (final activity in items)
@@ -87,13 +87,13 @@ class ActivitiesScreen extends ConsumerWidget {
                 actions: [
                   if (canEdit)
                     ClayButton(
-                      label: 'تعديل',
+                      label: tr('تعديل'),
                       kind: ClayButtonKind.secondary,
                       onPressed: () => _edit(context, activity),
                     ),
                   if (canDelete)
                     ClayButton(
-                      label: 'حذف',
+                      label: tr('حذف'),
                       kind: ClayButtonKind.secondary,
                       onPressed: () => _delete(context, ref, activity),
                     ),
@@ -144,9 +144,9 @@ class _ActivityDialogState extends ConsumerState<_ActivityDialog> {
       final image = await ActivityService.encodeImage(file.bytes);
       if (mounted) setState(() => _image = image);
     } on ValidationException catch (e) {
-      if (mounted) setState(() => _error = e.errors.values.join('، '));
+      if (mounted) setState(() => _error = e.errors.values.join(tr('، ')));
     } on FileSystemException {
-      if (mounted) setState(() => _error = 'تعذّرت قراءة الملف');
+      if (mounted) setState(() => _error = tr('تعذّرت قراءة الملف'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -155,7 +155,7 @@ class _ActivityDialogState extends ConsumerState<_ActivityDialog> {
   Future<void> _pickDate() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ النشاط',
+      title: tr('تاريخ النشاط'),
       initial: _date == null ? null : DateTime.tryParse(_date!),
     );
     if (picked != null && mounted) setState(() => _date = DateKey.of(picked));
@@ -192,29 +192,29 @@ class _ActivityDialogState extends ConsumerState<_ActivityDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return ClayDialog(
-      title: widget.activity == null ? 'نشاط جديد' : 'تعديل النشاط',
+      title: widget.activity == null ? tr('نشاط جديد') : tr('تعديل النشاط'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClayTextField(
             controller: _title,
-            label: 'العنوان',
+            label: tr('العنوان'),
             error: _titleError,
             maxLength: 120,
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _body,
-            label: 'الوصف (اختياري)',
+            label: tr('الوصف (اختياري)'),
             maxLines: 4,
             maxLength: 600,
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
             label: _date == null
-                ? 'اختيار التاريخ (اختياري)'
-                : 'التاريخ: $_date',
+                ? tr('اختيار التاريخ (اختياري)')
+                : tr('التاريخ: {0}', [_date]),
             kind: ClayButtonKind.secondary,
             expand: true,
             onPressed: _busy ? null : _pickDate,
@@ -222,7 +222,7 @@ class _ActivityDialogState extends ConsumerState<_ActivityDialog> {
           if (_date != null)
             TextButton(
               onPressed: _busy ? null : () => setState(() => _date = null),
-              child: const Text('بلا تاريخ'),
+              child: Text(tr('بلا تاريخ')),
             ),
           const SizedBox(height: ClaySpacing.sm),
           if (_image != null) ...[
@@ -232,17 +232,19 @@ class _ActivityDialogState extends ConsumerState<_ActivityDialog> {
                 base64Decode(_image!),
                 height: 140,
                 fit: BoxFit.cover,
-                semanticLabel: 'صورة النشاط',
+                semanticLabel: tr('صورة النشاط'),
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
             TextButton(
               onPressed: _busy ? null : () => setState(() => _image = null),
-              child: const Text('إزالة الصورة'),
+              child: Text(tr('إزالة الصورة')),
             ),
           ],
           ClayButton(
-            label: _image == null ? 'إضافة صورة (اختياري)' : 'تغيير الصورة',
+            label: _image == null
+                ? tr('إضافة صورة (اختياري)')
+                : tr('تغيير الصورة'),
             kind: ClayButtonKind.secondary,
             expand: true,
             onPressed: _busy ? null : _pickImage,
@@ -255,9 +257,9 @@ class _ActivityDialogState extends ConsumerState<_ActivityDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _busy, onPressed: _save),
+        ClayButton(label: tr('حفظ'), loading: _busy, onPressed: _save),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
         ),

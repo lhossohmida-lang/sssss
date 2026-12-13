@@ -71,23 +71,23 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
     try {
       final requestedName = await showClayDialog<String>(
         context,
-        title: 'تصدير ورقة الحضور',
+        title: tr('تصدير ورقة الحضور'),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 100,
           textDirection: TextDirection.rtl,
-          decoration: const InputDecoration(labelText: 'اسم الملف'),
+          decoration: InputDecoration(labelText: tr('اسم الملف')),
           onSubmitted: (value) => Navigator.of(context).pop(value),
         ),
         actions: [
           ClayButton(
-            label: 'إلغاء',
+            label: tr('إلغاء'),
             kind: ClayButtonKind.secondary,
             onPressed: () => Navigator.of(context).pop(),
           ),
           ClayButton(
-            label: 'متابعة',
+            label: tr('متابعة'),
             icon: Icons.file_download_outlined,
             onPressed: () => Navigator.of(context).pop(controller.text),
           ),
@@ -102,15 +102,16 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
       );
       if (!mounted) return;
       final savedPath = await FilePicker.saveFile(
-        dialogTitle: 'حفظ كشف الحضور',
+        dialogTitle: tr('حفظ كشف الحضور'),
         fileName: fileName,
         type: FileType.custom,
         allowedExtensions: const ['xlsx'],
         bytes: bytes,
       );
       if (savedPath == null || !mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('حُفظ ملف Excel: $fileName')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('حُفظ ملف Excel: {0}', [fileName]))),
+      );
     } on FormatException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -119,7 +120,7 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذّر إنشاء ملف Excel أو حفظه')),
+          SnackBar(content: Text(tr('تعذّر إنشاء ملف Excel أو حفظه'))),
         );
       }
     } finally {
@@ -139,11 +140,11 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
 
     return Scaffold(
       appBar: ClayAppBar(
-        title: 'ورقة الحضور',
+        title: tr('ورقة الحضور'),
         showBack: true,
         actions: [
           IconButton(
-            tooltip: 'تصدير Excel',
+            tooltip: tr('تصدير Excel'),
             onPressed: _busy || currentRoster == null
                 ? null
                 : () => _export(currentRoster),
@@ -159,12 +160,12 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
       body: roster.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة ورقة الحضور',
+          message: tr('تعذّرت قراءة ورقة الحضور'),
           onRetry: () => ref.invalidate(sessionRosterProvider),
         ),
         data: (r) {
           if (r == null) {
-            return const ClayEmptyView(title: 'هذه الحصة غير موجودة');
+            return ClayEmptyView(title: tr('هذه الحصة غير موجودة'));
           }
           final s = r.session;
           final editable = canWrite && !r.cancelled;
@@ -180,18 +181,18 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'الفوج ${r.groupNumber} · ${r.subjectName}',
+                              tr('الفوج {0} · {1}', [
+                                r.groupNumber,
+                                r.subjectName,
+                              ]),
                               style: text.titleMedium,
                             ),
                           ),
                           if (r.cancelled)
-                            const ClayBadge(
-                              label: 'ملغاة',
-                              tone: ClayTone.danger,
-                            )
+                            ClayBadge(label: tr('ملغاة'), tone: ClayTone.danger)
                           else if (r.closed)
-                            const ClayBadge(
-                              label: 'مغلقة',
+                            ClayBadge(
+                              label: tr('مغلقة'),
                               tone: ClayTone.neutral,
                             ),
                         ],
@@ -208,10 +209,12 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                       Text(r.teacherName, style: text.bodyMedium),
                       const SizedBox(height: ClaySpacing.sm),
                       Text(
-                        'حاضر ${r.count(AttendanceStatus.present)} · '
-                        'غائب ${r.count(AttendanceStatus.absent)} · '
-                        'برخصة ${r.count(AttendanceStatus.excused)} · '
-                        'بلا تسجيل ${r.unmarked}',
+                        tr('حاضر {0} · غائب {1} · برخصة {2} · بلا تسجيل {3}', [
+                          r.count(AttendanceStatus.present),
+                          r.count(AttendanceStatus.absent),
+                          r.count(AttendanceStatus.excused),
+                          r.unmarked,
+                        ]),
                         style: text.bodySmall,
                       ),
                       if (editable &&
@@ -219,7 +222,7 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                           r.unmarked > 0) ...[
                         const SizedBox(height: ClaySpacing.md),
                         ClayButton(
-                          label: 'تسجيل الكل حاضراً',
+                          label: tr('تسجيل الكل حاضراً'),
                           icon: ClayIcons.check,
                           loading: _busy,
                           onPressed: () =>
@@ -233,9 +236,9 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
               ?widget.belowHeader?.call(r),
               Expanded(
                 child: r.students.isEmpty
-                    ? const ClayEmptyView(
-                        title: 'لا تلاميذ في هذه الحصة',
-                        message: 'يُنسب التلاميذ إلى الفوج من ملفهم',
+                    ? ClayEmptyView(
+                        title: tr('لا تلاميذ في هذه الحصة'),
+                        message: tr('يُنسب التلاميذ إلى الفوج من ملفهم'),
                         icon: ClayIcons.students,
                       )
                     : ListView.builder(
@@ -262,10 +265,12 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                           onClear: () async {
                             final sure = await showClayConfirm(
                               context,
-                              title: 'حذف الحضور',
-                              message:
-                                  'يُمحى تسجيل ${r.students[i].name} في هذه الحصة نهائياً.',
-                              confirmLabel: 'حذف نهائي',
+                              title: tr('حذف الحضور'),
+                              message: tr(
+                                'يُمحى تسجيل {0} في هذه الحصة نهائياً.',
+                                [r.students[i].name],
+                              ),
+                              confirmLabel: tr('حذف نهائي'),
                               danger: true,
                             );
                             if (!sure || !mounted) return;
@@ -346,12 +351,12 @@ class _StudentRow extends StatelessWidget {
                         (!canExcuse && current == AttendanceStatus.excused)))
                   ClayBadge(label: current.label, tone: _tones[current]!),
                 if (student.guest)
-                  const ClayBadge(label: 'ضيف', tone: ClayTone.info),
+                  ClayBadge(label: tr('ضيف'), tone: ClayTone.info),
                 ?action,
                 if (current != null &&
                     student.method == AttendanceMethod.qr &&
                     editable)
-                  const ClayBadge(label: 'مسح الرمز', tone: ClayTone.info),
+                  ClayBadge(label: tr('مسح الرمز'), tone: ClayTone.info),
               ],
             ),
             // من منحته الإدارة رخصة لا يغيّرها من لا يملكها.

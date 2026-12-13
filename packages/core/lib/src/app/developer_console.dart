@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../auth/credentials.dart';
 import '../domain/phone.dart';
 import 'school_directory.dart';
+import 'school_feature_keys.dart';
 import 'school_license.dart';
 
 /// سبب رفض طلب من واجهة المطوّر.
@@ -90,6 +91,7 @@ class DeveloperSchool {
     required this.payments,
     this.licenseUntil,
     this.createdAt,
+    this.features = SchoolFeatureSwitches.none,
   });
 
   final String slug;
@@ -105,6 +107,9 @@ class DeveloperSchool {
   /// مجموع ما دفعته (دج).
   final int paid;
   final List<SchoolPayment> payments;
+
+  /// ما غيّره المطوّر لهذه المدرسة من الميزات.
+  final SchoolFeatureSwitches features;
 
   /// هل انتهى شهر العربون (التطبيقات متوقفة)؟
   bool expiredAt(DateTime now) =>
@@ -132,6 +137,7 @@ class DeveloperSchool {
       licenseUntil: _time(row['license_until']),
       createdAt: _time(row['created_at']),
       paid: (row['paid'] as num?)?.toInt() ?? 0,
+      features: SchoolFeatureSwitches.parse(row['features']),
       payments: [
         if (payments is List)
           for (final p in payments)
@@ -410,6 +416,21 @@ class DeveloperConsole {
       _school(
         await _call('dev_delete_payment', {'p_key': password, 'p_id': id}),
       );
+
+  /// يشغّل ميزة لمدرسة أو يوقفها؛ `null` يعيدها إلى قيمتها الافتراضية. تصل التطبيقات عند فحص ترخيصها التالي.
+  Future<DeveloperSchool> setFeature(
+    String password, {
+    required String slug,
+    required SchoolFeatureKey feature,
+    required bool? value,
+  }) async => _school(
+    await _call('dev_set_feature', {
+      'p_key': password,
+      'p_slug': slug,
+      'p_feature': feature.id,
+      'p_value': value,
+    }),
+  );
 
   /// يضبط الترخيص يدوياً: نهائي، أو حتى [until] (موعد مضى يوقف المدرسة الآن).
   Future<DeveloperSchool> setLicense(

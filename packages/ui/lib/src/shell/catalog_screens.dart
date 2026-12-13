@@ -31,14 +31,16 @@ final publicCatalogProvider = FutureProvider.autoDispose<PublicCatalog>(
 String? catalogPrice(CatalogSubject subject) {
   if (subject.priceMax <= 0) return null;
   if (subject.priceMin == subject.priceMax) {
-    return '${Money.format(subject.priceMax)} في الشهر';
+    return tr('{0} في الشهر', [Money.format(subject.priceMax)]);
   }
-  return 'من ${Money.format(subject.priceMin)} إلى '
-      '${Money.format(subject.priceMax)} في الشهر';
+  return tr('من {0} إلى {1} في الشهر', [
+    Money.format(subject.priceMin),
+    Money.format(subject.priceMax),
+  ]);
 }
 
 String _slotText(CatalogSlot slot) =>
-    '${GroupService.weekdayName(slot.weekday)} '
+    '${trWeekday(slot.weekday)} '
     '${DateKey.formatMinutes(slot.start)}–${DateKey.formatMinutes(slot.end)}';
 
 /// المحتوى العام: نشاطات المدرسة بصورها، ثم المواد بأسعارها وأفواجها الجارية، وزر طلب التسجيل في كل
@@ -73,13 +75,13 @@ class CatalogView extends ConsumerWidget {
         ClayErrorView(
           message: error is CatalogException
               ? error.message
-              : 'تعذّر تحميل بيانات المدرسة',
+              : tr('تعذّر تحميل بيانات المدرسة'),
           onRetry: () => ref.invalidate(publicCatalogProvider),
         ),
       ],
       data: (data) => <Widget>[
         if (data.activities.isNotEmpty) ...[
-          title('النشاطات'),
+          title(tr('النشاطات')),
           for (final activity in data.activities)
             ActivityCard(
               title: activity.title,
@@ -90,12 +92,12 @@ class CatalogView extends ConsumerWidget {
                   : MemoryImage(activity.image!),
             ),
         ],
-        title('المواد'),
+        title(tr('المواد')),
         if (data.subjects.isEmpty)
-          const SizedBox(
+          SizedBox(
             height: 220,
             child: ClayEmptyView(
-              title: 'لا مواد معروضة بعد',
+              title: tr('لا مواد معروضة بعد'),
               icon: ClayIcons.subjects,
             ),
           )
@@ -153,7 +155,7 @@ class ActivityCard extends StatelessWidget {
                   child: Image(
                     image: image!,
                     fit: BoxFit.cover,
-                    semanticLabel: 'صورة $title',
+                    semanticLabel: tr('صورة {0}', [title]),
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
@@ -210,13 +212,16 @@ class _SubjectTile extends StatelessWidget {
             if (price != null) Text(price, style: text.bodyMedium),
             for (final group in groups)
               Text(
-                'الفوج ${group.number}: ${group.slots.map(_slotText).join('، ')}',
+                tr('الفوج {0}: {1}', [
+                  group.number,
+                  group.slots.map(_slotText).join('، '),
+                ]),
                 style: text.bodySmall!.copyWith(color: p.textMuted),
               ),
             if (onRequest != null) ...[
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
-                label: 'طلب تسجيل',
+                label: tr('طلب تسجيل'),
                 kind: ClayButtonKind.secondary,
                 expand: true,
                 onPressed: () => onRequest!(subject),
@@ -238,10 +243,10 @@ class VisitorScreen extends ConsumerWidget {
     final school = ref.watch(publicCatalogProvider).value?.schoolName ?? '';
     return Scaffold(
       appBar: AppBar(
-        title: Text(school.isEmpty ? 'تصفّح المدرسة' : school),
+        title: Text(school.isEmpty ? tr('تصفّح المدرسة') : school),
         actions: [
           IconButton(
-            tooltip: 'تحديث',
+            tooltip: tr('تحديث'),
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(publicCatalogProvider),
           ),
@@ -261,12 +266,12 @@ class VisitorScreen extends ConsumerWidget {
     if (sent != true || !context.mounted) return;
     await showClayDialog<void>(
       context,
-      title: 'وصل طلبك',
-      message: 'ستتصل بك المدرسة على الهاتف الذي كتبته.',
+      title: tr('وصل طلبك'),
+      message: tr('ستتصل بك المدرسة على الهاتف الذي كتبته.'),
       actions: [
         Builder(
           builder: (context) => ClayButton(
-            label: 'حسناً',
+            label: tr('حسناً'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -293,8 +298,8 @@ class _VisitRequestDialogState extends ConsumerState<_VisitRequestDialog> {
   String? _phoneError;
   String? _error;
 
-  static const String _badPhone =
-      'اكتب رقم هاتف يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';
+  static String get _badPhone =>
+      tr('اكتب رقم هاتف يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام');
 
   @override
   void dispose() {
@@ -332,8 +337,8 @@ class _VisitRequestDialogState extends ConsumerState<_VisitRequestDialog> {
           _phoneError = _badPhone;
         } else {
           _error = result == VisitRequestResult.busy
-              ? 'وصلت طلبات كثيرة. حاول بعد ساعة أو اتصل بالمدرسة'
-              : 'لم تعد هذه المادة متاحة';
+              ? tr('وصلت طلبات كثيرة. حاول بعد ساعة أو اتصل بالمدرسة')
+              : tr('لم تعد هذه المادة متاحة');
         }
       });
     } on CatalogException catch (e) {
@@ -347,14 +352,14 @@ class _VisitRequestDialogState extends ConsumerState<_VisitRequestDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return ClayDialog(
-      title: 'طلب تسجيل: ${widget.subject.label}',
+      title: tr('طلب تسجيل: {0}', [widget.subject.label]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClayTextField(
             controller: _phone,
-            label: 'رقم هاتفك',
+            label: tr('رقم هاتفك'),
             hint: '0550123456',
             error: _phoneError,
             keyboardType: TextInputType.phone,
@@ -363,13 +368,13 @@ class _VisitRequestDialogState extends ConsumerState<_VisitRequestDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _name,
-            label: 'اسم التلميذ (اختياري)',
+            label: tr('اسم التلميذ (اختياري)'),
             maxLength: 80,
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _note,
-            label: 'ملاحظة (اختياري)',
+            label: tr('ملاحظة (اختياري)'),
             maxLength: 300,
             maxLines: 3,
           ),
@@ -381,9 +386,9 @@ class _VisitRequestDialogState extends ConsumerState<_VisitRequestDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'إرسال الطلب', loading: _busy, onPressed: _send),
+        ClayButton(label: tr('إرسال الطلب'), loading: _busy, onPressed: _send),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
         ),

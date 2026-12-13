@@ -89,7 +89,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref.read(logoServiceProvider).set(bytes);
       await _loadLogo();
     } on FormatException catch (e) {
-      if (mounted) setState(() => _message = 'تعذّر حفظ الشعار: ${e.message}');
+      if (mounted) {
+        setState(() => _message = tr('تعذّر حفظ الشعار: {0}', [e.message]));
+      }
     }
   }
 
@@ -135,7 +137,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final text = c.text.trim();
       if (text.isEmpty && allowEmpty) return 0;
       final value = Num.tryParse(text);
-      if (value == null) errors[key] = 'أدخل رقماً صحيحاً';
+      if (value == null) errors[key] = tr('أدخل رقماً صحيحاً');
       return value;
     }
 
@@ -182,7 +184,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _saving = true);
     try {
       await ref.read(settingsServiceProvider).save(settings);
-      if (mounted) setState(() => _message = 'تم حفظ الإعدادات');
+      if (mounted) setState(() => _message = tr('تم حفظ الإعدادات'));
     } on SettingsValidationException catch (e) {
       if (mounted) setState(() => _errors = e.errors);
     } finally {
@@ -194,14 +196,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _setFeature({bool? support, bool? classes}) async {
     final turningOff = support == false || classes == false;
     if (turningOff) {
-      final name = support == false ? 'أفواج الدعم' : 'أقسام المدرسة الخاصة';
+      final name = support == false
+          ? tr('أفواج الدعم')
+          : tr('أقسام المدرسة الخاصة');
       final ok = await showClayConfirm(
         context,
-        title: 'إيقاف $name',
-        message:
-            'ستختفي شاشات $name بعد الحفظ، وتبقى بياناتها كلها محفوظة. '
-            'يمكنك تفعيلها مرة أخرى متى شئت.',
-        confirmLabel: 'إيقاف',
+        title: tr('إيقاف {0}', [name]),
+        message: tr(
+          'ستختفي شاشات {0} بعد الحفظ، وتبقى بياناتها كلها محفوظة. يمكنك تفعيلها مرة أخرى متى شئت.',
+          [name],
+        ),
+        confirmLabel: tr('إيقاف'),
       );
       if (!ok || !mounted) return;
     }
@@ -250,11 +255,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _removeLevel(LevelRow level) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف المستوى',
-      message:
-          'سيختفي «${level.name}» من القوائم، ويبقى اسمه في سجلات التلاميذ '
-          'المرتبطين به.',
-      confirmLabel: 'حذف',
+      title: tr('حذف المستوى'),
+      message: tr(
+        'سيختفي «{0}» من القوائم، ويبقى اسمه في سجلات التلاميذ المرتبطين به.',
+        [level.name],
+      ),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (ok) await ref.read(levelServiceProvider).remove(level.id);
@@ -287,7 +293,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     Widget gap() => const SizedBox(height: ClaySpacing.md);
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'الإعدادات', showBack: true),
+      appBar: ClayAppBar(title: tr('الإعدادات'), showBack: true),
       body: _loaded == null
           ? const ClayLoadingView()
           : Align(
@@ -303,8 +309,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         Icons.account_circle_outlined,
                         color: p.accent,
                       ),
-                      title: 'حسابي',
-                      subtitle: 'رقم الدخول وكلمة السر والخروج',
+                      title: tr('حسابي'),
+                      subtitle: tr('رقم الدخول وكلمة السر والخروج'),
                       onTap: () => context.push(AppRoutes.account),
                       trailing: const [Icon(Icons.chevron_left_rounded)],
                     ),
@@ -313,8 +319,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const SizedBox(height: ClaySpacing.sm),
                       ClayListTile(
                         leading: Icon(Icons.badge_outlined, color: p.accent),
-                        title: 'الدخول بالاسم',
-                        subtitle: 'تحويل الحسابات القائمة (مرة واحدة)',
+                        title: tr('الدخول بالاسم'),
+                        subtitle: tr('تحويل الحسابات القائمة (مرة واحدة)'),
                         onTap: () =>
                             unawaited(convertToNameLogin(context, ref)),
                         trailing: const [Icon(Icons.chevron_left_rounded)],
@@ -322,14 +328,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                     const SizedBox(height: ClaySpacing.lg),
                     if (!canEdit)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: ClaySpacing.lg),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: ClaySpacing.lg),
                         child: ClayBadge(
-                          label: 'عرض فقط: ليست لديك صلاحية تعديل الإعدادات',
+                          label: tr(
+                            'عرض فقط: ليست لديك صلاحية تعديل الإعدادات',
+                          ),
                           tone: ClayTone.info,
                         ),
                       ),
-                    section('بيانات المدرسة', [
+                    section(tr('بيانات المدرسة'), [
                       Row(
                         children: [
                           Expanded(
@@ -342,7 +350,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                           if (_logo != null && canEdit)
                             IconButton(
-                              tooltip: 'إزالة الشعار',
+                              tooltip: tr('إزالة الشعار'),
                               icon: const Icon(ClayIcons.delete),
                               onPressed: _removeLogo,
                             ),
@@ -351,44 +359,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       gap(),
                       ClayTextField(
                         controller: _name,
-                        label: 'اسم المدرسة',
+                        label: tr('اسم المدرسة'),
                         enabled: canEdit,
                         error: _errors[SettingKeys.schoolName],
                       ),
                       gap(),
                       ClayTextField(
                         controller: _address,
-                        label: 'العنوان',
+                        label: tr('العنوان'),
                         enabled: canEdit,
                         maxLines: 2,
                       ),
                       gap(),
                       ClayTextField(
                         controller: _phone,
-                        label: 'هاتف المدرسة',
-                        helper: 'يظهر في الوصولات والرسائل؛ لا يغيّر رقم دخول المدير',
+                        label: tr('هاتف المدرسة'),
+                        helper: tr(
+                          'يظهر في الوصولات والرسائل؛ لا يغيّر رقم دخول المدير',
+                        ),
                         enabled: canEdit,
                         keyboardType: TextInputType.phone,
                         textDirection: TextDirection.ltr,
                         error: _errors[SettingKeys.schoolPhone],
                       ),
                     ]),
-                    section('حقوق التسجيل', [
+                    section(tr('حقوق التسجيل'), [
                       ClayTextField(
                         controller: _fee,
-                        label: 'المبلغ (${Money.currency})',
+                        label: tr('المبلغ ({0})', [Money.currency]),
                         enabled: canEdit,
                         keyboardType: TextInputType.number,
                         textDirection: TextDirection.ltr,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        helper: '0 يعني بلا حقوق تسجيل',
+                        helper: tr('0 يعني بلا حقوق تسجيل'),
                         error: _errors[SettingKeys.registrationFee],
                       ),
                       gap(),
                       ClayDropdown<FeePeriod>(
-                        label: 'مدتها',
+                        label: tr('مدتها'),
                         searchable: false,
                         value: _period,
                         options: [
@@ -401,10 +411,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             : null,
                       ),
                     ]),
-                    section('الفصول الدراسية', [
+                    section(tr('الفصول الدراسية'), [
                       if (_semesters.isEmpty)
                         Text(
-                          'لم تُضف فصول بعد',
+                          tr('لم تُضف فصول بعد'),
                           style: text.bodyMedium!.copyWith(color: p.textMuted),
                         ),
                       for (var i = 0; i < _semesters.length; i++)
@@ -432,16 +442,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       gap(),
                       ClayButton(
-                        label: 'إضافة فصل',
+                        label: tr('إضافة فصل'),
                         icon: ClayIcons.add,
                         kind: ClayButtonKind.secondary,
                         onPressed: canEdit ? () => _editSemester(null) : null,
                       ),
                     ]),
-                    section('المستويات الدراسية', [
+                    section(tr('المستويات الدراسية'), [
                       Text(
-                        'للدورات والمواد التي لا ترتبط بسنة دراسية ولا بعمر (لغات، حاسوب...) '
-                        'اختر الطور «أخرى» عند إضافة مستوى واكتب له اسماً خاصاً.',
+                        tr(
+                          'للدورات والمواد التي لا ترتبط بسنة دراسية ولا بعمر (لغات، حاسوب...) اختر الطور «أخرى» عند إضافة مستوى واكتب له اسماً خاصاً.',
+                        ),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       gap(),
@@ -470,65 +481,67 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         gap(),
                       ],
                       ClayButton(
-                        label: 'إضافة مستوى',
+                        label: tr('إضافة مستوى'),
                         icon: ClayIcons.add,
                         kind: ClayButtonKind.secondary,
                         onPressed: canEdit ? () => _editLevel(null) : null,
                       ),
                     ]),
-                    section('الحضور والمسح', [
+                    section(tr('الحضور والمسح'), [
                       ClayTextField(
                         controller: _margin,
-                        label: 'هامش المسح قبل الحصة (دقيقة)',
+                        label: tr('هامش المسح قبل الحصة (دقيقة)'),
                         enabled: canEdit,
                         keyboardType: TextInputType.number,
                         textDirection: TextDirection.ltr,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        helper: 'يُقبل مسح التلميذ قبل بداية حصته بهذه المدة',
+                        helper: tr(
+                          'يُقبل مسح التلميذ قبل بداية حصته بهذه المدة',
+                        ),
                         error: _errors[SettingKeys.scanMarginMinutes],
                       ),
                       gap(),
                       ClayTextField(
                         controller: _grace,
-                        label: 'مهلة السماح للتأخر (دقيقة)',
+                        label: tr('مهلة السماح للتأخر (دقيقة)'),
                         enabled: canEdit,
                         keyboardType: TextInputType.number,
                         textDirection: TextDirection.ltr,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        helper: 'للعرض فقط عند العمال، بلا أثر مالي',
+                        helper: tr('للعرض فقط عند العمال، بلا أثر مالي'),
                         error: _errors[SettingKeys.graceMinutes],
                       ),
                       gap(),
                       ClayTextField(
                         controller: _threshold,
-                        label: 'مستحقات الدورة الحالية بعد حصة رقم',
+                        label: tr('مستحقات الدورة الحالية بعد حصة رقم'),
                         enabled: canEdit,
                         keyboardType: TextInputType.number,
                         textDirection: TextDirection.ltr,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        helper:
-                            'يُنبَّه إلى «عليه مستحقات» إن لم يدفع التلميذ دورته '
-                            'الحالية بعد هذا العدد من الحصص',
+                        helper: tr(
+                          'يُنبَّه إلى «عليه مستحقات» إن لم يدفع التلميذ دورته الحالية بعد هذا العدد من الحصص',
+                        ),
                         error: _errors[SettingKeys.duesSessionThreshold],
                       ),
                     ]),
-                    section('العمال', [
+                    section(tr('العمال'), [
                       Text(
-                        'العمال بلا أيام محددة: يأتي العامل يوماً نصف يوم وبعد أسبوع '
-                        'يوماً كاملاً. يُمسح دخوله وخروجه بالماسح، ويُحسب يومه من مدة '
-                        'بقائه: نصف يوم أو يوم كامل حسب المدتين أدناه.',
+                        tr(
+                          'العمال بلا أيام محددة: يأتي العامل يوماً نصف يوم وبعد أسبوع يوماً كاملاً. يُمسح دخوله وخروجه بالماسح، ويُحسب يومه من مدة بقائه: نصف يوم أو يوم كامل حسب المدتين أدناه.',
+                        ),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       gap(),
                       ClayTextField(
                         controller: _workerHalf,
-                        label: 'مدة نصف اليوم (دقيقة)',
+                        label: tr('مدة نصف اليوم (دقيقة)'),
                         enabled: canEdit,
                         keyboardType: TextInputType.number,
                         textDirection: TextDirection.ltr,
@@ -538,14 +551,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onChanged: (_) => setState(() {}),
                         helper: _minutesHelper(
                           _workerHalf.text,
-                          'من أمضى هذه المدة على الأقل حُسب له نصف يوم',
+                          tr('من أمضى هذه المدة على الأقل حُسب له نصف يوم'),
                         ),
                         error: _errors[SettingKeys.workerHalfDayMinutes],
                       ),
                       gap(),
                       ClayTextField(
                         controller: _workerFull,
-                        label: 'مدة اليوم الكامل (دقيقة)',
+                        label: tr('مدة اليوم الكامل (دقيقة)'),
                         enabled: canEdit,
                         keyboardType: TextInputType.number,
                         textDirection: TextDirection.ltr,
@@ -555,22 +568,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onChanged: (_) => setState(() {}),
                         helper: _minutesHelper(
                           _workerFull.text,
-                          'من أمضى هذه المدة على الأقل حُسب له يوم كامل',
+                          tr('من أمضى هذه المدة على الأقل حُسب له يوم كامل'),
                         ),
                         error: _errors[SettingKeys.workerFullDayMinutes],
                       ),
                     ]),
-                    section('أنواع الدراسة في المدرسة', [
+                    section(tr('أنواع الدراسة في المدرسة'), [
                       Text(
-                        'فعّل ما تقدّمه المدرسة. إيقاف نوع يخفي شاشاته فقط، '
-                        'وتبقى كل بياناته محفوظة وتعود عند تفعيله.',
+                        tr(
+                          'فعّل ما تقدّمه المدرسة. إيقاف نوع يخفي شاشاته فقط، وتبقى كل بياناته محفوظة وتعود عند تفعيله.',
+                        ),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       gap(),
                       _FeatureSwitch(
                         key: const Key('feature-support-groups'),
-                        title: 'أفواج الدعم',
-                        subtitle: 'دروس دعم بأفواج ودورات وحضور بالحصة',
+                        title: tr('أفواج الدعم'),
+                        subtitle: tr('دروس دعم بأفواج ودورات وحضور بالحصة'),
                         value: _supportGroups,
                         onChanged: canEdit
                             ? (value) => _setFeature(support: value)
@@ -578,8 +592,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       _FeatureSwitch(
                         key: const Key('feature-private-classes'),
-                        title: 'أقسام المدرسة الخاصة',
-                        subtitle: 'سنوات دراسية وأقسام ببرنامج أسبوعي من الأحد إلى الخميس',
+                        title: tr('أقسام المدرسة الخاصة'),
+                        subtitle: tr(
+                          'سنوات دراسية وأقسام ببرنامج أسبوعي من الأحد إلى الخميس',
+                        ),
                         value: _privateClasses,
                         onChanged: canEdit
                             ? (value) => _setFeature(classes: value)
@@ -596,23 +612,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         gap(),
                         ClayTextField(
                           controller: _classGrace,
-                          label: 'مهلة دفع رسوم الأقسام (يوم)',
+                          label: tr('مهلة دفع رسوم الأقسام (يوم)'),
                           enabled: canEdit,
                           keyboardType: TextInputType.number,
                           textDirection: TextDirection.ltr,
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
                           ],
-                          helper: 'بعد هذه المدة من بداية فترة الرسوم يظهر التلميذ في قائمة المتأخرين',
+                          helper: tr(
+                            'بعد هذه المدة من بداية فترة الرسوم يظهر التلميذ في قائمة المتأخرين',
+                          ),
                           error: _errors[SettingKeys.classFeeGraceDays],
                         ),
                         gap(),
                         _FeatureSwitch(
                           key: const Key('class-fee-auto-reminder'),
-                          title: 'تذكير أسبوعي برسوم الأقسام',
-                          subtitle:
-                              'كل يوم أحد تُرسل رسالة تذكير لأولياء '
-                              'المتأخرين في دفع رسوم الأقسام',
+                          title: tr('تذكير أسبوعي برسوم الأقسام'),
+                          subtitle: tr(
+                            'كل يوم أحد تُرسل رسالة تذكير لأولياء المتأخرين في دفع رسوم الأقسام',
+                          ),
                           value: _classFeeAutoReminder,
                           onChanged: canEdit
                               ? (value) => setState(
@@ -622,10 +640,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ],
                     ]),
-                    section('أرشيف سجل الحضور (PDF)', [
+                    section(tr('النسخ الاحتياطي التلقائي: PDF'), [
                       _AttendanceArchiveField(canEdit: canEdit),
                     ]),
-                    section('نسخة إكسل لأوراق الحضور', [
+                    section(tr('النسخ الاحتياطي التلقائي: Excel'), [
                       _AttendanceWorkbookField(canEdit: canEdit),
                     ]),
                     if (_message != null)
@@ -645,7 +663,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                     ClayButton(
-                      label: 'حفظ الإعدادات',
+                      label: tr('حفظ الإعدادات'),
                       expand: true,
                       loading: _saving,
                       onPressed: canEdit ? _save : null,
@@ -730,7 +748,7 @@ class _AttendanceArchiveFieldState
   Future<void> _choose() async {
     final path = await ref
         .read(directorySourceProvider)
-        .pick(context, title: 'اختر مجلد أرشيف سجل الحضور');
+        .pick(context, title: tr('اختر مجلد أرشيف سجل الحضور'));
     if (path == null || !mounted) return;
     await _set(path);
   }
@@ -745,13 +763,15 @@ class _AttendanceArchiveFieldState
       if (mounted) {
         setState(
           () => _message = path == null
-              ? 'أُوقفت الأرشفة'
-              : 'تم ضبط المجلد؛ تُنسخ الحصص التي تنتهي من الآن',
+              ? tr('أُوقفت الأرشفة')
+              : tr('تم ضبط المجلد؛ تُنسخ الحصص التي تنتهي من الآن'),
         );
       }
     } on FileSystemException catch (e) {
       if (mounted) {
-        setState(() => _message = 'تعذّرت الكتابة في المجلد: ${e.message}');
+        setState(
+          () => _message = tr('تعذّرت الكتابة في المجلد: {0}', [e.message]),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -767,15 +787,16 @@ class _AttendanceArchiveFieldState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'تُنتَج نسخة PDF جديدة من سجل حضور كل حصة بعد انتهائها، لكل الأفواج، في هذا '
-          'المجلد. لا تُحدَّث نسخة سابقة: كل حصة جديدة ملف جديد. المجلد خاص بهذا الجهاز.',
+          tr(
+            'تلقائي دائماً: نسخة PDF جديدة من سجل حضور كل حصة بعد انتهائها، لكل الأفواج، في هذا المجلد، وترفع أوراق الأفواج إلى Drive. يمكنك تغيير مكان المجلد فقط.',
+          ),
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.md),
         Directionality(
           textDirection: TextDirection.ltr,
           child: SelectableText(
-            folder ?? 'لم يُحدَّد مجلد: الأرشفة متوقفة على هذا الجهاز',
+            folder ?? tr('يُجهَّز المجلد تلقائياً عند تشغيل التطبيق'),
             style: text.bodyMedium,
           ),
         ),
@@ -785,18 +806,12 @@ class _AttendanceArchiveFieldState
           runSpacing: ClaySpacing.sm,
           children: [
             ClayButton(
-              label: folder == null ? 'اختيار المجلد' : 'تغيير المجلد',
+              label: folder == null ? tr('اختيار المجلد') : tr('تغيير المجلد'),
               icon: Icons.folder_open_rounded,
               kind: ClayButtonKind.secondary,
               loading: _busy,
               onPressed: widget.canEdit && !_busy ? _choose : null,
             ),
-            if (folder != null)
-              ClayButton(
-                label: 'إيقاف الأرشفة',
-                kind: ClayButtonKind.secondary,
-                onPressed: widget.canEdit && !_busy ? () => _set(null) : null,
-              ),
           ],
         ),
         if (_message != null)
@@ -832,7 +847,7 @@ class _AttendanceWorkbookFieldState
   Future<void> _choose() async {
     final path = await ref
         .read(directorySourceProvider)
-        .pick(context, title: 'اختر مجلد نسخ إكسل لأوراق الحضور');
+        .pick(context, title: tr('اختر مجلد نسخ إكسل لأوراق الحضور'));
     if (path == null || !mounted) return;
     await _set(path);
   }
@@ -847,13 +862,17 @@ class _AttendanceWorkbookFieldState
       if (mounted) {
         setState(
           () => _message = path == null
-              ? 'أُوقفت نسخ الإكسل'
-              : 'تم ضبط المجلد؛ تُكتب أوراق كل الأفواج وتُحدَّث مع كل تغيير',
+              ? tr('أُوقفت نسخ الإكسل')
+              : tr(
+                  'تم ضبط المجلد؛ تُكتب أوراق كل الأفواج وتُحدَّث مع كل تغيير',
+                ),
         );
       }
     } on FileSystemException catch (e) {
       if (mounted) {
-        setState(() => _message = 'تعذّرت الكتابة في المجلد: ${e.message}');
+        setState(
+          () => _message = tr('تعذّرت الكتابة في المجلد: {0}', [e.message]),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -869,17 +888,16 @@ class _AttendanceWorkbookFieldState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'يُحفظ في هذا المجلد ملف إكسل لورقة حضور كل فوج وكل شهر منه '
-          '(مجلد لكل فوج، وملف لكل شهر)، ويُحدَّث خلال ثوانٍ من أي تغيير في الحضور أو '
-          'التلاميذ أو الحصص. اغلق الملف في إكسل قبل التغيير وإلا أُعيدت كتابته لاحقاً. '
-          'المجلد خاص بهذا الجهاز.',
+          tr(
+            'يُحفظ في هذا المجلد ملف إكسل لورقة حضور كل فوج وكل شهر منه (مجلد لكل فوج، وملف لكل شهر)، ويُحدَّث خلال ثوانٍ من أي تغيير في الحضور أو التلاميذ أو الحصص. اغلق الملف في إكسل قبل التغيير وإلا أُعيدت كتابته لاحقاً. وفيه مجلد «بيانات المدرسة» بملف Excel يومي لكل بيانات المدرسة يُرفع إلى Drive. تلقائي دائماً؛ يمكنك تغيير مكان المجلد فقط.',
+          ),
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.md),
         Directionality(
           textDirection: TextDirection.ltr,
           child: SelectableText(
-            folder ?? 'لم يُحدَّد مجلد: نسخ الإكسل متوقفة على هذا الجهاز',
+            folder ?? tr('يُجهَّز المجلد تلقائياً عند تشغيل التطبيق'),
             style: text.bodyMedium,
           ),
         ),
@@ -890,19 +908,13 @@ class _AttendanceWorkbookFieldState
           children: [
             ClayButton(
               label: folder == null
-                  ? 'اختيار مجلد الإكسل'
-                  : 'تغيير مجلد الإكسل',
+                  ? tr('اختيار مجلد الإكسل')
+                  : tr('تغيير مجلد الإكسل'),
               icon: Icons.table_chart_rounded,
               kind: ClayButtonKind.secondary,
               loading: _busy,
               onPressed: widget.canEdit && !_busy ? _choose : null,
             ),
-            if (folder != null)
-              ClayButton(
-                label: 'إيقاف نسخ الإكسل',
-                kind: ClayButtonKind.secondary,
-                onPressed: widget.canEdit && !_busy ? () => _set(null) : null,
-              ),
           ],
         ),
         if (_message != null)
@@ -948,12 +960,12 @@ class _SemesterRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'تعديل ${semester.name}',
+            tooltip: tr('تعديل {0}', [semester.name]),
             icon: const Icon(ClayIcons.edit),
             onPressed: onEdit,
           ),
           IconButton(
-            tooltip: 'حذف ${semester.name}',
+            tooltip: tr('حذف {0}', [semester.name]),
             icon: const Icon(ClayIcons.delete),
             onPressed: onRemove,
           ),
@@ -987,13 +999,13 @@ class _LevelChip extends StatelessWidget {
           children: [
             Text(level.name, style: text.labelMedium),
             IconButton(
-              tooltip: 'تعديل ${level.name}',
+              tooltip: tr('تعديل {0}', [level.name]),
               visualDensity: VisualDensity.compact,
               icon: Icon(ClayIcons.edit, size: 18, color: p.textMuted),
               onPressed: onEdit,
             ),
             IconButton(
-              tooltip: 'حذف ${level.name}',
+              tooltip: tr('حذف {0}', [level.name]),
               visualDensity: VisualDensity.compact,
               icon: Icon(ClayIcons.close, size: 18, color: p.textMuted),
               onPressed: onRemove,
@@ -1038,7 +1050,7 @@ class _LevelDialogState extends State<_LevelDialog> {
 
   void _submit() {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = 'أدخل اسم المستوى');
+      setState(() => _error = tr('أدخل اسم المستوى'));
       return;
     }
     Navigator.of(context).pop(_LevelInput(_name.text.trim(), _stage));
@@ -1048,21 +1060,21 @@ class _LevelDialogState extends State<_LevelDialog> {
   Widget build(BuildContext context) {
     final editing = widget.initial != null;
     return ClayDialog(
-      title: editing ? 'تعديل المستوى' : 'إضافة مستوى',
+      title: editing ? tr('تعديل المستوى') : tr('إضافة مستوى'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ClayTextField(
             controller: _name,
-            label: 'الاسم',
-            hint: 'مثال: 5 متوسط',
+            label: tr('الاسم'),
+            hint: tr('مثال: 5 متوسط'),
             error: _error,
             autofocus: true,
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<EducationStage>(
-            label: 'الطور',
+            label: tr('الطور'),
             searchable: false,
             value: _stage,
             options: [
@@ -1077,9 +1089,9 @@ class _LevelDialogState extends State<_LevelDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', onPressed: _submit),
+        ClayButton(label: tr('حفظ'), onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -1115,7 +1127,7 @@ class _SemesterDialogState extends State<_SemesterDialog> {
     final current = start ? _start : _end;
     final picked = await showClayDatePicker(
       context,
-      title: start ? 'بداية الفصل' : 'نهاية الفصل',
+      title: start ? tr('بداية الفصل') : tr('نهاية الفصل'),
       initial: current == null ? null : DateKey.parse(current),
     );
     if (picked == null) return;
@@ -1131,11 +1143,11 @@ class _SemesterDialogState extends State<_SemesterDialog> {
 
   void _submit() {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = 'أدخل اسم الفصل');
+      setState(() => _error = tr('أدخل اسم الفصل'));
     } else if (_start == null || _end == null) {
-      setState(() => _error = 'اختر تاريخي البداية والنهاية');
+      setState(() => _error = tr('اختر تاريخي البداية والنهاية'));
     } else if (_start!.compareTo(_end!) > 0) {
-      setState(() => _error = 'بداية الفصل بعد نهايته');
+      setState(() => _error = tr('بداية الفصل بعد نهايته'));
     } else {
       Navigator.of(context)
           .pop(Semester(name: _name.text.trim(), start: _start!, end: _end!));
@@ -1146,22 +1158,22 @@ class _SemesterDialogState extends State<_SemesterDialog> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return ClayDialog(
-      title: widget.initial == null ? 'إضافة فصل' : 'تعديل الفصل',
+      title: widget.initial == null ? tr('إضافة فصل') : tr('تعديل الفصل'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClayTextField(
             controller: _name,
-            label: 'الاسم',
-            hint: 'مثال: الفصل الأول',
+            label: tr('الاسم'),
+            hint: tr('مثال: الفصل الأول'),
             autofocus: true,
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
             label: _start == null
-                ? 'تاريخ البداية'
-                : 'البداية: ${displayDate(_start!)}',
+                ? tr('تاريخ البداية')
+                : tr('البداية: {0}', [displayDate(_start!)]),
             icon: ClayIcons.schedule,
             kind: ClayButtonKind.secondary,
             onPressed: () => _pick(start: true),
@@ -1169,8 +1181,8 @@ class _SemesterDialogState extends State<_SemesterDialog> {
           const SizedBox(height: ClaySpacing.sm),
           ClayButton(
             label: _end == null
-                ? 'تاريخ النهاية'
-                : 'النهاية: ${displayDate(_end!)}',
+                ? tr('تاريخ النهاية')
+                : tr('النهاية: {0}', [displayDate(_end!)]),
             icon: ClayIcons.schedule,
             kind: ClayButtonKind.secondary,
             onPressed: () => _pick(start: false),
@@ -1187,9 +1199,9 @@ class _SemesterDialogState extends State<_SemesterDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', onPressed: _submit),
+        ClayButton(label: tr('حفظ'), onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

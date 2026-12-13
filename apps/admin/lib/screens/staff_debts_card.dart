@@ -43,12 +43,16 @@ class StaffDebtsCard extends ConsumerWidget {
     final isPayment = entry.kind == StaffDebtKind.payment.code;
     final ok = await showClayConfirm(
       context,
-      title: isPayment ? 'حذف التسديد' : 'حذف الدين',
+      title: isPayment ? tr('حذف التسديد') : tr('حذف الدين'),
       message: isPayment
-          ? 'سيُحذف تسديد ${Money.format(entry.amount)} ومصروفه من تقرير '
-                'الشهر، ويعود المبلغ ديناً قائماً.'
-          : 'سيُحذف هذا الدين (${Money.format(entry.amount)}) من الدفتر.',
-      confirmLabel: 'حذف',
+          ? tr(
+              'سيُحذف تسديد {0} ومصروفه من تقرير الشهر، ويعود المبلغ ديناً قائماً.',
+              [Money.format(entry.amount)],
+            )
+          : tr('سيُحذف هذا الدين ({0}) من الدفتر.', [
+              Money.format(entry.amount),
+            ]),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -58,12 +62,12 @@ class StaffDebtsCard extends ConsumerWidget {
       if (!context.mounted) return;
       await showClayDialog<void>(
         context,
-        title: 'تعذّر الحذف',
+        title: tr('تعذّر الحذف'),
         message: e.toString(),
         actions: [
           Builder(
             builder: (context) => ClayButton(
-              label: 'حسناً',
+              label: tr('حسناً'),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ),
@@ -89,7 +93,7 @@ class StaffDebtsCard extends ConsumerWidget {
           padding: EdgeInsets.all(ClaySpacing.lg),
           child: Center(child: CircularProgressIndicator()),
         ),
-        error: (_, _) => const Text('تعذّرت قراءة دفتر الديون'),
+        error: (_, _) => Text(tr('تعذّرت قراءة دفتر الديون')),
         data: (data) {
           final balance = data.balance;
           return Column(
@@ -98,25 +102,30 @@ class StaffDebtsCard extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text('الديون على المدرسة', style: text.titleMedium),
+                    child: Text(
+                      tr('الديون على المدرسة'),
+                      style: text.titleMedium,
+                    ),
                   ),
                   ClayBadge(
-                    label: balance > 0 ? 'دين قائم' : 'لا دين',
+                    label: balance > 0 ? tr('دين قائم') : tr('لا دين'),
                     tone: balance > 0 ? ClayTone.warning : ClayTone.success,
                   ),
                 ],
               ),
               const SizedBox(height: ClaySpacing.xs),
               Text(
-                'مبالغ مستحقة لـ$staffName على المدرسة لم تُسلَّم بعد، كأجر '
-                'سابق. تدخل تسديداتها في مصاريف شهر التسديد.',
+                tr(
+                  'مبالغ مستحقة لـ{0} على المدرسة لم تُسلَّم بعد، كأجر سابق. تدخل تسديداتها في مصاريف شهر التسديد.',
+                  [staffName],
+                ),
                 style: text.bodySmall!.copyWith(color: p.textMuted),
               ),
               const SizedBox(height: ClaySpacing.md),
               Row(
                 children: [
                   Text(
-                    'المتبقي',
+                    tr('المتبقي'),
                     style: text.bodyMedium!.copyWith(color: p.textMuted),
                   ),
                   const SizedBox(width: ClaySpacing.md),
@@ -137,14 +146,14 @@ class StaffDebtsCard extends ConsumerWidget {
                 runSpacing: ClaySpacing.sm,
                 children: [
                   ClayButton(
-                    label: 'إضافة دين',
+                    label: tr('إضافة دين'),
                     icon: ClayIcons.add,
                     kind: ClayButtonKind.secondary,
                     onPressed: () =>
                         _open(context, payment: false, balance: balance),
                   ),
                   ClayButton(
-                    label: 'تسديد',
+                    label: tr('تسديد'),
                     icon: ClayIcons.payments,
                     onPressed: balance > 0
                         ? () => _open(context, payment: true, balance: balance)
@@ -154,7 +163,7 @@ class StaffDebtsCard extends ConsumerWidget {
               ),
               if (data.entries.isNotEmpty) ...[
                 const SizedBox(height: ClaySpacing.lg),
-                Text('السجل', style: text.titleSmall),
+                Text(tr('السجل'), style: text.titleSmall),
                 for (final entry in data.entries)
                   _EntryRow(
                     entry: entry,
@@ -210,7 +219,7 @@ class _EntryRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: isPayment ? 'حذف التسديد' : 'حذف الدين',
+            tooltip: isPayment ? tr('حذف التسديد') : tr('حذف الدين'),
             icon: const Icon(ClayIcons.delete),
             onPressed: onDelete,
           ),
@@ -266,7 +275,7 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
     final current = DateTime.tryParse(_date.text) ?? DateTime.now();
     final picked = await showClayDatePicker(
       context,
-      title: widget.payment ? 'تاريخ التسديد' : 'تاريخ استحقاق الدين',
+      title: widget.payment ? tr('تاريخ التسديد') : tr('تاريخ استحقاق الدين'),
       initial: current,
     );
     if (picked != null) setState(() => _date.text = DateKey.of(picked));
@@ -276,7 +285,7 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
     if (_saving) return;
     final amount = Num.tryParse(_amount.text);
     if (amount == null) {
-      setState(() => _errors = {'amount': 'اكتب المبلغ بالأرقام'});
+      setState(() => _errors = {'amount': tr('اكتب المبلغ بالأرقام')});
       return;
     }
     setState(() {
@@ -307,7 +316,7 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
       if (mounted) setState(() => _errors = e.errors);
     } on Object {
       if (mounted) {
-        setState(() => _errors = {'form': 'تعذّر الحفظ، حاول مرة أخرى'});
+        setState(() => _errors = {'form': tr('تعذّر الحفظ، حاول مرة أخرى')});
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -320,18 +329,18 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
     final text = Theme.of(context).textTheme;
     return ClayDialog(
       title: widget.payment
-          ? 'تسديد دين لـ${widget.staffName}'
-          : 'إضافة دين لـ${widget.staffName}',
+          ? tr('تسديد دين لـ{0}', [widget.staffName])
+          : tr('إضافة دين لـ{0}', [widget.staffName]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClayTextField(
             controller: _amount,
-            label: 'المبلغ (${Money.currency})',
+            label: tr('المبلغ ({0})', [Money.currency]),
             helper: widget.payment
-                ? 'المتبقي ${Money.format(widget.balance)}'
-                : 'مبلغ مستحق له على المدرسة',
+                ? tr('المتبقي {0}', [Money.format(widget.balance)])
+                : tr('مبلغ مستحق له على المدرسة'),
             error: _errors['amount'],
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
@@ -342,7 +351,7 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _date,
-            label: widget.payment ? 'تاريخ التسديد' : 'تاريخ الاستحقاق',
+            label: widget.payment ? tr('تاريخ التسديد') : tr('تاريخ الاستحقاق'),
             error: _errors['date'],
             textDirection: TextDirection.ltr,
             readOnly: true,
@@ -353,8 +362,10 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _note,
-            label: 'ملاحظة (اختياري)',
-            hint: widget.payment ? 'مثل: دفعة أولى' : 'مثل: أجر شهر أكتوبر',
+            label: tr('ملاحظة (اختياري)'),
+            hint: widget.payment
+                ? tr('مثل: دفعة أولى')
+                : tr('مثل: أجر شهر أكتوبر'),
             error: _errors['note'],
             maxLength: 200,
             enabled: !_saving,
@@ -370,12 +381,12 @@ class _StaffDebtDialogState extends ConsumerState<StaffDebtDialog> {
       ),
       actions: [
         ClayButton(
-          label: widget.payment ? 'تسجيل التسديد' : 'إضافة الدين',
+          label: widget.payment ? tr('تسجيل التسديد') : tr('إضافة الدين'),
           loading: _saving,
           onPressed: _submit,
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
@@ -394,20 +405,20 @@ class StaffDebtsScreen extends ConsumerWidget {
     final p = context.palette;
     final list = ref.watch(staffOutstandingProvider);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'ديون الأساتذة والعمال', showBack: true),
+      appBar: ClayAppBar(title: tr('ديون الأساتذة والعمال'), showBack: true),
       body: list.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الديون',
+          message: tr('تعذّرت قراءة الديون'),
           onRetry: () => ref.invalidate(staffOutstandingProvider),
         ),
         data: (items) {
           if (items.isEmpty) {
-            return const ClayEmptyView(
-              title: 'لا ديون على المدرسة',
-              message:
-                  'تُضاف الديون من ملف الأستاذ أو العامل (السائق عامل) كأجر '
-                  'سابق لم يُسلَّم.',
+            return ClayEmptyView(
+              title: tr('لا ديون على المدرسة'),
+              message: tr(
+                'تُضاف الديون من ملف الأستاذ أو العامل (السائق عامل) كأجر سابق لم يُسلَّم.',
+              ),
               icon: ClayIcons.dues,
             );
           }
@@ -419,7 +430,7 @@ class StaffDebtsScreen extends ConsumerWidget {
                 child: Row(
                   children: [
                     Text(
-                      'مجموع المتبقي',
+                      tr('مجموع المتبقي'),
                       style: text.bodyMedium!.copyWith(color: p.textMuted),
                     ),
                     const SizedBox(width: ClaySpacing.md),

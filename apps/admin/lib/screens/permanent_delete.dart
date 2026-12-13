@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:school_core/school_core.dart' show tr;
 import 'package:school_ui/school_ui.dart';
 
 /// تأكيد الحذف النهائي (R27): لا يُنفَّذ شيء قبل «حذف نهائي».
@@ -9,8 +10,10 @@ Future<bool> confirmPermanentDelete(
 }) => showClayConfirm(
   context,
   title: title,
-  message:
-      '$message\nيُمحى السجل نهائياً. يمكن التراجع عنه من زر التراجع مباشرة بعد الحذف.',
-  confirmLabel: 'حذف نهائي',
+  message: tr(
+    '{0}\nيُمحى السجل نهائياً. يمكن التراجع عنه من زر التراجع مباشرة بعد الحذف.',
+    [message],
+  ),
+  confirmLabel: tr('حذف نهائي'),
   danger: true,
 );

@@ -191,7 +191,7 @@ class ClayApp extends StatelessWidget {
       theme: ClayThemeData.light(app),
       darkTheme: ClayThemeData.dark(app),
       themeMode: themeMode,
-      locale: AppIdentity.locale,
+      locale: AppLanguage.current.locale,
     );
     final top = overlay;
     final bottom = footer;
@@ -208,7 +208,10 @@ class ClayApp extends StatelessWidget {
       if (top != null) {
         body = Stack(fit: StackFit.expand, children: [body, top]);
       }
-      return Directionality(textDirection: TextDirection.rtl, child: body);
+      return Directionality(
+        textDirection: AppLanguage.current.direction,
+        child: body,
+      );
     }
 
     if (routerConfig != null) {
@@ -218,7 +221,7 @@ class ClayApp extends StatelessWidget {
         darkTheme: common.darkTheme,
         themeMode: common.themeMode,
         locale: common.locale,
-        supportedLocales: const [AppIdentity.locale],
+        supportedLocales: [for (final l in AppLanguage.values) l.locale],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: rtl,
         routerConfig: routerConfig,
@@ -231,7 +234,7 @@ class ClayApp extends StatelessWidget {
       darkTheme: common.darkTheme,
       themeMode: common.themeMode,
       locale: common.locale,
-      supportedLocales: const [AppIdentity.locale],
+      supportedLocales: [for (final l in AppLanguage.values) l.locale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: rtl,
       home: home,

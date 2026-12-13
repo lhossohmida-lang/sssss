@@ -31,7 +31,7 @@ class TeacherPayButton extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: ClaySpacing.md),
       child: ClayButton(
-        label: 'دفع الأستاذ',
+        label: tr('دفع الأستاذ'),
         icon: ClayIcons.payments,
         kind: ClayButtonKind.secondary,
         onPressed: () => showDialog<void>(
@@ -81,10 +81,11 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
     final service = ref.read(payoutServiceProvider);
     final sure = await confirmPermanentDelete(
       context,
-      title: 'حذف دفعة الأستاذ',
-      message:
-          'دفعة ${Money.format(payment.amount)} (وصل ${payment.receiptNumber}). '
-          'يعود المبلغ مستحقاً للأستاذ.',
+      title: tr('حذف دفعة الأستاذ'),
+      message: tr('دفعة {0} (وصل {1}). يعود المبلغ مستحقاً للأستاذ.', [
+        Money.format(payment.amount),
+        payment.receiptNumber,
+      ]),
     );
     if (!sure) return;
     await service.deleteTeacherPayment(payment.id);
@@ -102,7 +103,9 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
     final account = ref.watch(teacherAccountProvider(_groupId));
     return AlertDialog(
       title: Text(
-        item == null ? 'دفع الأستاذ' : 'دفع الأستاذ — ${item.teacherName}',
+        item == null
+            ? tr('دفع الأستاذ')
+            : tr('دفع الأستاذ — {0}', [item.teacherName]),
       ),
       content: SizedBox(
         width: 420,
@@ -111,7 +114,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
             height: 120,
             child: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, _) => const Text('تعذّر حساب ما يستحقه الأستاذ'),
+          error: (_, _) => Text(tr('تعذّر حساب ما يستحقه الأستاذ')),
           data: (a) {
             return SingleChildScrollView(
               child: Column(
@@ -120,23 +123,26 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                 children: [
                   Text(
                     item == null
-                        ? 'عن هذا الفوج'
-                        : 'عن ${item.subjectName} · الفوج ${item.number}',
+                        ? tr('عن هذا الفوج')
+                        : tr('عن {0} · الفوج {1}', [
+                            item.subjectName,
+                            item.number,
+                          ]),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                   const SizedBox(height: ClaySpacing.sm),
                   Text(
-                    'يستحق حتى الآن: ${Money.format(a.earned)}',
+                    tr('يستحق حتى الآن: {0}', [Money.format(a.earned)]),
                     key: const ValueKey('teacher-earned'),
                     style: text.bodyMedium,
                   ),
                   Text(
-                    'دُفع له: ${Money.format(a.paid)}',
+                    tr('دُفع له: {0}', [Money.format(a.paid)]),
                     key: const ValueKey('teacher-paid'),
                     style: text.bodyMedium,
                   ),
                   Text(
-                    'الباقي له: ${Money.format(a.remaining)}',
+                    tr('الباقي له: {0}', [Money.format(a.remaining)]),
                     key: const ValueKey('teacher-remaining'),
                     style: text.titleMedium,
                   ),
@@ -145,13 +151,15 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                     Text(
                       [
                         for (final e in a.earnedByCycle.entries)
-                          'الدورة ${e.key}: ${Money.format(e.value)}',
+                          tr('الدورة {0}: {1}', [e.key, Money.format(e.value)]),
                       ].join(' · '),
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                   ],
                   Text(
-                    'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
+                    tr(
+                      'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
+                    ),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                   FutureBuilder<GroupSheetData>(
@@ -168,8 +176,9 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'حق الأستاذ عن كل تلميذ · الدورة '
-                              '${widget.grid.cycleNumber}',
+                              tr('حق الأستاذ عن كل تلميذ · الدورة {0}', [
+                                widget.grid.cycleNumber,
+                              ]),
                               style: text.titleSmall,
                             ),
                             for (final row in sheet.rows)
@@ -179,8 +188,9 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                                 style: text.bodySmall,
                               ),
                             Text(
-                              'يأخذ الأستاذ: '
-                              '${Money.format(sheet.teacherTotal)}',
+                              tr('يأخذ الأستاذ: {0}', [
+                                Money.format(sheet.teacherTotal),
+                              ]),
                               key: const ValueKey('group-teacher-share'),
                               style: text.bodyMedium,
                             ),
@@ -199,7 +209,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                   ),
                   const SizedBox(height: ClaySpacing.sm),
                   ClayButton(
-                    label: 'ورقة الفوج (طباعة)',
+                    label: tr('ورقة الفوج (طباعة)'),
                     icon: ClayIcons.print,
                     kind: ClayButtonKind.secondary,
                     expand: true,
@@ -214,17 +224,18 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                   ),
                   if (a.payments.isNotEmpty) ...[
                     const SizedBox(height: ClaySpacing.md),
-                    Text('دفعاته عن الفوج', style: text.titleSmall),
+                    Text(tr('دفعاته عن الفوج'), style: text.titleSmall),
                     for (final payment in a.payments)
                       ClayListTile(
                         key: ValueKey('teacher-payment-${payment.id}'),
                         title: Money.format(payment.amount),
-                        subtitle:
-                            '${paymentDateText(payment.paidAt)} · '
-                            'وصل ${payment.receiptNumber}',
+                        subtitle: tr('{0} · وصل {1}', [
+                          paymentDateText(payment.paidAt),
+                          payment.receiptNumber,
+                        ]),
                         trailing: [
                           IconButton(
-                            tooltip: 'طباعة الوصل',
+                            tooltip: tr('طباعة الوصل'),
                             icon: const Icon(Icons.print_outlined),
                             onPressed: () => unawaited(
                               printTeacherReceipt(
@@ -244,7 +255,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                                 PermissionAction.edit,
                               ))
                             IconButton(
-                              tooltip: 'حذف دفعة الأستاذ نهائياً',
+                              tooltip: tr('حذف دفعة الأستاذ نهائياً'),
                               icon: const Icon(Icons.delete_outline_rounded),
                               onPressed: () => unawaited(_delete(payment)),
                             ),
@@ -260,7 +271,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('إغلاق'),
+          child: Text(tr('إغلاق')),
         ),
       ],
     );
@@ -327,11 +338,13 @@ class _TeacherPayFormState extends ConsumerState<TeacherPayForm> {
       final after = account.remaining - amount;
       final sure = await showClayConfirm(
         context,
-        title: 'تأكيد الدفع للأستاذ',
-        message:
-            'سيُدفع للأستاذ${name == null || name.isEmpty ? '' : ' $name'} '
-            'مبلغ ${Money.format(amount)}، ويصير الباقي له ${Money.format(after)}. تأكيد؟',
-        confirmLabel: 'تأكيد الدفع',
+        title: tr('تأكيد الدفع للأستاذ'),
+        message: tr('سيُدفع للأستاذ{0} مبلغ {1}، ويصير الباقي له {2}. تأكيد؟', [
+          name == null || name.isEmpty ? '' : ' $name',
+          Money.format(amount),
+          Money.format(after),
+        ]),
+        confirmLabel: tr('تأكيد الدفع'),
       );
       if (!sure || !mounted) return;
     }
@@ -356,13 +369,17 @@ class _TeacherPayFormState extends ConsumerState<TeacherPayForm> {
       if (!mounted) return;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
-          content: Text('سُجّل دفع ${Money.format(payment.amount)} للأستاذ'),
+          content: Text(
+            tr('سُجّل دفع {0} للأستاذ', [Money.format(payment.amount)]),
+          ),
         ),
       );
       widget.onPaid(payment);
     } on ValidationException catch (e) {
       if (mounted) {
-        setState(() => _error = e.errors.values.firstOrNull ?? 'تعذّر الدفع');
+        setState(
+          () => _error = e.errors.values.firstOrNull ?? tr('تعذّر الدفع'),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -375,14 +392,14 @@ class _TeacherPayFormState extends ConsumerState<TeacherPayForm> {
     final p = context.palette;
     if (!canPayTeachers(ref)) {
       return Text(
-        'لا تملك صلاحية دفع الأساتذة (خلاص الأساتذة: إضافة + تعديل)',
+        tr('لا تملك صلاحية دفع الأساتذة (خلاص الأساتذة: إضافة + تعديل)'),
         key: const ValueKey('teacher-pay-not-allowed'),
         style: text.bodySmall!.copyWith(color: p.textMuted),
       );
     }
     if (widget.account.remaining <= 0) {
       return Text(
-        'دُفع للأستاذ كل ما يستحقه حتى الآن',
+        tr('دُفع للأستاذ كل ما يستحقه حتى الآن'),
         key: const ValueKey('teacher-pay-nothing-left'),
         style: text.bodySmall!.copyWith(color: p.textMuted),
       );
@@ -393,18 +410,18 @@ class _TeacherPayFormState extends ConsumerState<TeacherPayForm> {
       children: [
         ClayTextField(
           controller: _amount,
-          label: 'المبلغ المدفوع الآن (دج)',
+          label: tr('المبلغ المدفوع الآن (دج)'),
           keyboardType: TextInputType.number,
           textDirection: TextDirection.ltr,
           error: _error,
-          helper: 'الباقي يبقى مستحقاً له',
+          helper: tr('الباقي يبقى مستحقاً له'),
         ),
         const SizedBox(height: ClaySpacing.sm),
-        ClayTextField(controller: _note, label: 'ملاحظة (اختياري)'),
+        ClayTextField(controller: _note, label: tr('ملاحظة (اختياري)')),
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
           key: const ValueKey('teacher-pay-confirm'),
-          label: 'تأكيد الدفع للأستاذ وطباعة الوصل',
+          label: tr('تأكيد الدفع للأستاذ وطباعة الوصل'),
           icon: ClayIcons.payments,
           expand: true,
           loading: _busy,
@@ -462,7 +479,7 @@ Future<void> printTeacherReceipt(
         context,
         bytes: bytes,
         fileName: 'teacher-receipt-${payment.receiptNumber}.pdf',
-        title: 'وصل ${payment.receiptNumber}',
+        title: tr('وصل {0}', [payment.receiptNumber]),
       );
 }
 
@@ -490,7 +507,7 @@ Future<void> printGroupSheet(
         context,
         bytes: bytes,
         fileName: 'group-${grid.group.number}-cycle-${grid.cycleNumber}.pdf',
-        title: 'ورقة ${data.title}',
+        title: tr('ورقة {0}', [data.title]),
       );
 }
 
@@ -512,7 +529,7 @@ class PrintAttendanceButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Padding(
     padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
     child: ClayButton(
-      label: 'طباعة الحضور',
+      label: tr('طباعة الحضور'),
       icon: ClayIcons.print,
       kind: ClayButtonKind.secondary,
       expand: true,

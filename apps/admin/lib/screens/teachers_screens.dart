@@ -61,7 +61,7 @@ class _CredentialsDialog extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'نسخ $label',
+            tooltip: tr('نسخ {0}', [label]),
             icon: const Icon(Icons.copy_rounded),
             onPressed: () => Clipboard.setData(ClipboardData(text: value)),
           ),
@@ -70,27 +70,31 @@ class _CredentialsDialog extends StatelessWidget {
     );
 
     return ClayDialog(
-      title: 'بيانات دخول $ownerName',
+      title: tr('بيانات دخول {0}', [ownerName]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           row(
             LoginCredentials.isNameEmail(account.email)
-                ? 'اسم الدخول'
-                : 'رقم الدخول',
+                ? tr('اسم الدخول')
+                : tr('رقم الدخول'),
             LoginCredentials.displayLogin(account.email, name: account.name),
           ),
-          if (account.password.isNotEmpty) row('كلمة السر', account.password),
+          if (account.password.isNotEmpty)
+            row(tr('كلمة السر'), account.password),
           Text(
             account.pending
-                ? 'لا إنترنت الآن: حُفظ كل شيء على هذا الجهاز، ويُنشأ الحساب على الخادم '
-                      'وتُرسل الرسالة إلى $phone وحدها عند عودة الاتصال. '
-                      'احفظ كلمة السر الآن فلن تظهر ثانية.'
+                ? tr(
+                    'لا إنترنت الآن: حُفظ كل شيء على هذا الجهاز، ويُنشأ الحساب على الخادم وتُرسل الرسالة إلى {0} وحدها عند عودة الاتصال. احفظ كلمة السر الآن فلن تظهر ثانية.',
+                    [phone],
+                  )
                 : account.smsQueued
-                ? 'وُضعت رسالة بهذه البيانات في طابور الإرسال إلى $phone. '
-                      'احفظ كلمة السر الآن فلن تظهر ثانية.'
-                : 'الحساب موجود من قبل ولم تُنشأ كلمة سر جديدة.',
+                ? tr(
+                    'وُضعت رسالة بهذه البيانات في طابور الإرسال إلى {0}. احفظ كلمة السر الآن فلن تظهر ثانية.',
+                    [phone],
+                  )
+                : tr('الحساب موجود من قبل ولم تُنشأ كلمة سر جديدة.'),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
         ],
@@ -98,7 +102,7 @@ class _CredentialsDialog extends StatelessWidget {
       actions: [
         Builder(
           builder: (context) => ClayButton(
-            label: 'تم',
+            label: tr('تم'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -129,11 +133,11 @@ class TeachersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final canAdd = ref.can(PermissionModule.teachers, PermissionAction.add);
     return ClayListPage<TeacherItem>(
-      title: 'الأساتذة',
+      title: tr('الأساتذة'),
       data: ref.watch(teachersProvider),
-      emptyTitle: 'لا يوجد أساتذة بعد',
-      emptyMessage: 'أضف الأساتذة لتُنشأ حساباتهم ورموزهم وتصلهم بياناتهم',
-      searchHint: 'ابحث بالاسم أو الهاتف أو المادة',
+      emptyTitle: tr('لا يوجد أساتذة بعد'),
+      emptyMessage: tr('أضف الأساتذة لتُنشأ حساباتهم ورموزهم وتصلهم بياناتهم'),
+      searchHint: tr('ابحث بالاسم أو الهاتف أو المادة'),
       matches: (item, query) =>
           item.name.contains(query) ||
           item.teacher.phone.contains(query) ||
@@ -141,12 +145,12 @@ class TeachersScreen extends ConsumerWidget {
       onRetry: () => ref.invalidate(teachersProvider),
       actions: [
         IconButton(
-          tooltip: 'تحديد للطباعة والرسائل',
+          tooltip: tr('تحديد للطباعة والرسائل'),
           icon: const Icon(Icons.checklist_rounded),
           onPressed: () => context.push('/bulk/teachers'),
         ),
       ],
-      addLabel: 'إضافة أستاذ',
+      addLabel: tr('إضافة أستاذ'),
       onAdd: canAdd ? () => _add(context, ref) : null,
       itemExtent: 76,
       itemBuilder: (context, item) => ClayListTile(
@@ -157,7 +161,7 @@ class TeachersScreen extends ConsumerWidget {
         title: item.name,
         subtitle: item.subjectNames.isEmpty
             ? item.teacher.phone
-            : '${item.subjectNames.join('، ')} · ${item.teacher.phone}',
+            : '${item.subjectNames.join(tr('، '))} · ${item.teacher.phone}',
         onTap: () => context.push('/teachers/${item.id}'),
         trailing: const [Icon(Icons.chevron_left_rounded)],
       ),
@@ -249,7 +253,9 @@ class _TeacherFormDialogState extends ConsumerState<TeacherFormDialog> {
     } on FormatException catch (e) {
       messenger?.showSnackBar(
         SnackBar(
-          content: Text('حُفظ الأستاذ لكن تعذّر حفظ الصورة: ${e.message}'),
+          content: Text(
+            tr('حُفظ الأستاذ لكن تعذّر حفظ الصورة: {0}', [e.message]),
+          ),
         ),
       );
     }
@@ -261,7 +267,7 @@ class _TeacherFormDialogState extends ConsumerState<TeacherFormDialog> {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     return ClayDialog(
-      title: widget.initial == null ? 'إضافة أستاذ' : 'تعديل الأستاذ',
+      title: widget.initial == null ? tr('إضافة أستاذ') : tr('تعديل الأستاذ'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -279,32 +285,32 @@ class _TeacherFormDialogState extends ConsumerState<TeacherFormDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _name,
-            label: 'الاسم الكامل',
+            label: tr('الاسم الكامل'),
             autofocus: true,
             error: _errors[TeacherService.fieldName],
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _phone,
-            label: 'الهاتف',
+            label: tr('الهاتف'),
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
             helper: widget.initial == null
-                ? 'يُبنى منه بريد الدخول وتصله عليه كلمة السر'
-                : 'بريد الدخول لا يتغير بتغيير الهاتف',
+                ? tr('يُبنى منه بريد الدخول وتصله عليه كلمة السر')
+                : tr('بريد الدخول لا يتغير بتغيير الهاتف'),
             error: _errors[TeacherService.fieldPhone],
           ),
           const SizedBox(height: ClaySpacing.md),
-          Text('المواد التي يدرّسها', style: text.labelMedium),
+          Text(tr('المواد التي يدرّسها'), style: text.labelMedium),
           const SizedBox(height: ClaySpacing.xs),
           if (subjects.isEmpty)
             Text(
-              'لا توجد مواد بعد؛ أضفها من «المزيد ← المواد».',
+              tr('لا توجد مواد بعد؛ أضفها من «المزيد ← المواد».'),
               style: text.bodySmall!.copyWith(color: p.textMuted),
             )
           else ...[
             ClayTextField(
-              hint: 'ابحث عن مادة',
+              hint: tr('ابحث عن مادة'),
               prefixIcon: ClayIcons.search,
               onChanged: (value) => setState(() => _subjectQuery = value),
             ),
@@ -322,7 +328,7 @@ class _TeacherFormDialogState extends ConsumerState<TeacherFormDialog> {
                 ];
                 if (shown.isEmpty) {
                   return Text(
-                    'لا مادة بهذا الاسم',
+                    tr('لا مادة بهذا الاسم'),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   );
                 }
@@ -355,9 +361,9 @@ class _TeacherFormDialogState extends ConsumerState<TeacherFormDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -385,11 +391,12 @@ class TeacherProfileScreen extends ConsumerWidget {
   Future<void> _reset(BuildContext context, WidgetRef ref, TeacherRow t) async {
     final ok = await showClayConfirm(
       context,
-      title: 'إعادة كلمة السر',
-      message:
-          'ستُولَّد كلمة سر جديدة وتُرسل لـ ${t.name}، ولن تعمل كلمة السر '
-          'القديمة.',
-      confirmLabel: 'إعادة التوليد',
+      title: tr('إعادة كلمة السر'),
+      message: tr(
+        'ستُولَّد كلمة سر جديدة وتُرسل لـ {0}، ولن تعمل كلمة السر القديمة.',
+        [t.name],
+      ),
+      confirmLabel: tr('إعادة التوليد'),
     );
     if (!ok || !context.mounted) return;
     try {
@@ -415,11 +422,12 @@ class TeacherProfileScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف الأستاذ',
-      message:
-          'سيُعطَّل حساب ${t.name} ويختفي من القوائم، وتبقى سجلاته المالية '
-          'وحضوره.',
-      confirmLabel: 'حذف',
+      title: tr('حذف الأستاذ'),
+      message: tr(
+        'سيُعطَّل حساب {0} ويختفي من القوائم، وتبقى سجلاته المالية وحضوره.',
+        [t.name],
+      ),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -434,12 +442,12 @@ class TeacherProfileScreen extends ConsumerWidget {
   void _showError(BuildContext context, Object error) {
     showClayDialog<void>(
       context,
-      title: 'تعذّرت العملية',
+      title: tr('تعذّرت العملية'),
       message: error.toString(),
       actions: [
         Builder(
           builder: (context) => ClayButton(
-            label: 'حسناً',
+            label: tr('حسناً'),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -458,17 +466,17 @@ class TeacherProfileScreen extends ConsumerWidget {
     );
     final items = ref.watch(teachersProvider);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'ملف الأستاذ', showBack: true),
+      appBar: ClayAppBar(title: tr('ملف الأستاذ'), showBack: true),
       body: items.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة بيانات الأستاذ',
+          message: tr('تعذّرت قراءة بيانات الأستاذ'),
           onRetry: () => ref.invalidate(teachersProvider),
         ),
         data: (list) {
           final matches = list.where((i) => i.id == teacherId);
           if (matches.isEmpty) {
-            return const ClayEmptyView(title: 'هذا الأستاذ غير موجود');
+            return ClayEmptyView(title: tr('هذا الأستاذ غير موجود'));
           }
           final item = matches.first;
           final t = item.teacher;
@@ -504,7 +512,7 @@ class TeacherProfileScreen extends ConsumerWidget {
                               ClayChip(label: subject),
                             if (item.subjectNames.isEmpty)
                               Text(
-                                'لم تُحدَّد مواد',
+                                tr('لم تُحدَّد مواد'),
                                 style: text.bodySmall!.copyWith(
                                   color: p.textMuted,
                                 ),
@@ -521,8 +529,8 @@ class TeacherProfileScreen extends ConsumerWidget {
                       children: [
                         _InfoRow(
                           label: LoginCredentials.isNameEmail(t.email)
-                              ? 'اسم الدخول'
-                              : 'رقم الدخول',
+                              ? tr('اسم الدخول')
+                              : tr('رقم الدخول'),
                           value: LoginCredentials.displayLogin(
                             t.email,
                             name: t.name,
@@ -545,11 +553,11 @@ class TeacherProfileScreen extends ConsumerWidget {
                   ClayCard(
                     child: Column(
                       children: [
-                        Text('رمز حضور الأستاذ', style: text.titleMedium),
+                        Text(tr('رمز حضور الأستاذ'), style: text.titleMedium),
                         const SizedBox(height: ClaySpacing.md),
                         ClayQrCode(
                           data: t.qrCode,
-                          semanticLabel: 'رمز QR للأستاذ ${t.name}',
+                          semanticLabel: tr('رمز QR للأستاذ {0}', [t.name]),
                         ),
                         const SizedBox(height: ClaySpacing.sm),
                         Directionality(
@@ -561,7 +569,7 @@ class TeacherProfileScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: ClaySpacing.md),
                         ClayButton(
-                          label: 'طباعة بطاقة الأستاذ',
+                          label: tr('طباعة بطاقة الأستاذ'),
                           icon: ClayIcons.print,
                           kind: ClayButtonKind.secondary,
                           expand: true,
@@ -584,14 +592,14 @@ class TeacherProfileScreen extends ConsumerWidget {
                   const SizedBox(height: ClaySpacing.xl),
                   if (canEdit) ...[
                     ClayButton(
-                      label: 'تعديل البيانات',
+                      label: tr('تعديل البيانات'),
                       icon: ClayIcons.edit,
                       expand: true,
                       onPressed: () => _edit(context, ref, t),
                     ),
                     const SizedBox(height: ClaySpacing.md),
                     ClayButton(
-                      label: 'إعادة توليد كلمة السر',
+                      label: tr('إعادة توليد كلمة السر'),
                       icon: ClayIcons.sms,
                       kind: ClayButtonKind.secondary,
                       expand: true,
@@ -601,7 +609,7 @@ class TeacherProfileScreen extends ConsumerWidget {
                   if (canDelete) ...[
                     const SizedBox(height: ClaySpacing.md),
                     ClayButton(
-                      label: 'حذف الأستاذ',
+                      label: tr('حذف الأستاذ'),
                       icon: ClayIcons.delete,
                       kind: ClayButtonKind.danger,
                       expand: true,

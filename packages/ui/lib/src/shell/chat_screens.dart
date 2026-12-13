@@ -38,11 +38,11 @@ class _ChatInboxScreenState extends ConsumerState<ChatInboxScreen> {
     final canStart = session != null && _canStartChat(session);
     return Scaffold(
       appBar: ClayAppBar(
-        title: 'المحادثات',
+        title: tr('المحادثات'),
         actions: [
           if (canStart)
             IconButton(
-              tooltip: 'محادثة جديدة',
+              tooltip: tr('محادثة جديدة'),
               onPressed: () => context.push('/chat/new'),
               icon: const Icon(Icons.add_comment_outlined),
             ),
@@ -58,7 +58,7 @@ class _ChatInboxScreenState extends ConsumerState<ChatInboxScreen> {
               ClaySpacing.sm,
             ),
             child: ClayTextField(
-              hint: 'ابحث في المحادثات',
+              hint: tr('ابحث في المحادثات'),
               prefixIcon: Icons.search_rounded,
               onChanged: (value) => setState(() => _query = value.trim()),
             ),
@@ -67,7 +67,7 @@ class _ChatInboxScreenState extends ConsumerState<ChatInboxScreen> {
             child: rooms.when(
               loading: () => const ClayLoadingView(),
               error: (error, _) => ClayErrorView(
-                message: 'تعذّر تحميل المحادثات',
+                message: tr('تعذّر تحميل المحادثات'),
                 onRetry: () =>
                     ref.invalidate(chatRoomsProvider(ChatService.pageSize)),
               ),
@@ -86,13 +86,13 @@ class _ChatInboxScreenState extends ConsumerState<ChatInboxScreen> {
                 if (filtered.isEmpty) {
                   return ClayEmptyView(
                     title: query.isEmpty
-                        ? 'لا توجد محادثات بعد'
-                        : 'لا توجد نتائج لهذا البحث',
+                        ? tr('لا توجد محادثات بعد')
+                        : tr('لا توجد نتائج لهذا البحث'),
                     message: query.isEmpty
-                        ? 'ابدأ محادثة مع وليّ أو أستاذ، أو افتح غرفة فوجك'
-                        : 'جرّب اسماً أو كلمة من آخر رسالة',
+                        ? tr('ابدأ محادثة مع وليّ أو أستاذ، أو افتح غرفة فوجك')
+                        : tr('جرّب اسماً أو كلمة من آخر رسالة'),
                     icon: ClayIcons.chat,
-                    actionLabel: canStart ? 'بدء محادثة' : null,
+                    actionLabel: canStart ? tr('بدء محادثة') : null,
                     onAction: canStart ? () => context.push('/chat/new') : null,
                   );
                 }
@@ -129,9 +129,9 @@ class _ChatRoomTile extends StatelessWidget {
     final isGroup = room.type == ChatRoomType.group;
     final subtitle = room.latestMessage?.trim().isNotEmpty == true
         ? room.latestMessage!
-        : (isGroup ? 'غرفة جماعية' : 'ابدأ المحادثة');
+        : (isGroup ? tr('غرفة جماعية') : tr('ابدأ المحادثة'));
     return ClayListTile(
-      title: room.title.isEmpty ? 'محادثة خاصة' : room.title,
+      title: room.title.isEmpty ? tr('محادثة خاصة') : room.title,
       subtitle: subtitle,
       leading: ClayAvatar(name: room.title, size: 48),
       trailing: [
@@ -210,7 +210,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
     if (!mounted) return;
     final message = error is ChatAccessException
         ? error.message
-        : 'تعذّر إنشاء المحادثة';
+        : tr('تعذّر إنشاء المحادثة');
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
@@ -219,11 +219,11 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider).value;
     if (session == null || !_canStartChat(session)) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'محادثة جديدة', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('محادثة جديدة'), showBack: true),
         body: ClayEmptyView(
-          title: 'لا توجد صلاحية لبدء محادثة',
-          message: 'تواصل مع الإدارة لتفعيل صلاحية المحادثات',
+          title: tr('لا توجد صلاحية لبدء محادثة'),
+          message: tr('تواصل مع الإدارة لتفعيل صلاحية المحادثات'),
         ),
       );
     }
@@ -234,7 +234,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
     return DefaultTabController(
       length: tabs,
       child: Scaffold(
-        appBar: const ClayAppBar(title: 'محادثة جديدة', showBack: true),
+        appBar: ClayAppBar(title: tr('محادثة جديدة'), showBack: true),
         body: Column(
           children: [
             Padding(
@@ -245,15 +245,15 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
                 ClaySpacing.sm,
               ),
               child: ClayTextField(
-                hint: 'ابحث بالاسم',
+                hint: tr('ابحث بالاسم'),
                 prefixIcon: Icons.search_rounded,
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
             ),
             TabBar(
               tabs: [
-                const Tab(text: 'محادثة خاصة'),
-                if (canCreateGroups) const Tab(text: 'غرفة فوج'),
+                Tab(text: tr('محادثة خاصة')),
+                if (canCreateGroups) Tab(text: tr('غرفة فوج')),
               ],
             ),
             Expanded(
@@ -277,16 +277,16 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
     return contacts.when(
       loading: () => const ClayLoadingView(),
       error: (error, _) => ClayErrorView(
-        message: 'تعذّر تحميل جهات الاتصال',
+        message: tr('تعذّر تحميل جهات الاتصال'),
         onRetry: () => ref.invalidate(
           chatContactsProvider((query: _query, limit: ChatService.pageSize)),
         ),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const ClayEmptyView(
-            title: 'لا توجد جهات اتصال مطابقة',
-            message: 'تظهر هنا حسابات الأولياء والأساتذة المرتبطة بأفواجك',
+          return ClayEmptyView(
+            title: tr('لا توجد جهات اتصال مطابقة'),
+            message: tr('تظهر هنا حسابات الأولياء والأساتذة المرتبطة بأفواجك'),
             icon: Icons.person_search_outlined,
           );
         }
@@ -324,7 +324,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
     return groups.when(
       loading: () => const ClayLoadingView(),
       error: (error, _) => ClayErrorView(
-        message: 'تعذّر تحميل الأفواج',
+        message: tr('تعذّر تحميل الأفواج'),
         onRetry: () => ref.invalidate(groupsProvider),
       ),
       data: (items) {
@@ -338,9 +338,9 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
             )
             .toList(growable: false);
         if (filtered.isEmpty) {
-          return const ClayEmptyView(
-            title: 'لا توجد أفواج نشطة',
-            message: 'ستظهر هنا أفواجك التي يمكن فتح غرفة محادثة لها',
+          return ClayEmptyView(
+            title: tr('لا توجد أفواج نشطة'),
+            message: tr('ستظهر هنا أفواجك التي يمكن فتح غرفة محادثة لها'),
             icon: ClayIcons.groups,
           );
         }
@@ -354,7 +354,10 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
             final group = filtered[index];
             return ClayListTile(
               title: _groupTitle(group),
-              subtitle: '${group.teacherName} · ${group.studentCount} تلاميذ',
+              subtitle: tr('{0} · {1} تلاميذ', [
+                group.teacherName,
+                group.studentCount,
+              ]),
               leading: const Icon(ClayIcons.groups),
               trailing: [
                 if (_openingId == group.id)
@@ -526,7 +529,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           );
       if (picked == null || !mounted) return;
       if (picked.bytes.length > ChatService.maximumAttachmentBytes) {
-        _showMessage('الحد الأقصى لحجم المرفق 10 ميغابايت');
+        _showMessage(tr('الحد الأقصى لحجم المرفق 10 ميغابايت'));
         return;
       }
       final runtime = ref.read(runtimeProvider);
@@ -594,16 +597,16 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('إغلاق المحادثة؟'),
-        content: const Text('سيتمكن الأعضاء من قراءة الرسائل السابقة فقط.'),
+        title: Text(tr('إغلاق المحادثة؟')),
+        content: Text(tr('سيتمكن الأعضاء من قراءة الرسائل السابقة فقط.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
+            child: Text(tr('إلغاء')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('إغلاق المحادثة'),
+            child: Text(tr('إغلاق المحادثة')),
           ),
         ],
       ),
@@ -620,16 +623,16 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف الرسالة؟'),
-        content: const Text('ستُحذف الرسالة من المحادثة لجميع الأعضاء.'),
+        title: Text(tr('حذف الرسالة؟')),
+        content: Text(tr('ستُحذف الرسالة من المحادثة لجميع الأعضاء.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
+            child: Text(tr('إلغاء')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف'),
+            child: Text(tr('حذف')),
           ),
         ],
       ),
@@ -658,12 +661,12 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, updateDialog) => AlertDialog(
-            title: const Text('أعضاء المحادثة'),
+            title: Text(tr('أعضاء المحادثة')),
             content: SizedBox(
               width: 420,
               height: 320,
               child: active.isEmpty
-                  ? const Center(child: Text('لا يوجد أعضاء نشطون'))
+                  ? Center(child: Text(tr('لا يوجد أعضاء نشطون')))
                   : ListView.builder(
                       itemCount: active.length,
                       itemExtent: 72,
@@ -679,14 +682,19 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                           subtitle: Text(member.role.label),
                           trailing: mayRemove
                               ? IconButton(
-                                  tooltip: 'إزالة ${member.displayName}',
+                                  tooltip: tr('إزالة {0}', [
+                                    member.displayName,
+                                  ]),
                                   onPressed: () async {
                                     final confirmed = await showDialog<bool>(
                                       context: context,
                                       builder: (confirmContext) => AlertDialog(
-                                        title: const Text('إزالة العضو؟'),
+                                        title: Text(tr('إزالة العضو؟')),
                                         content: Text(
-                                          'لن يتمكن ${member.displayName} من متابعة هذه المحادثة.',
+                                          tr(
+                                            'لن يتمكن {0} من متابعة هذه المحادثة.',
+                                            [member.displayName],
+                                          ),
                                         ),
                                         actions: [
                                           TextButton(
@@ -694,14 +702,14 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                                               confirmContext,
                                               false,
                                             ),
-                                            child: const Text('إلغاء'),
+                                            child: Text(tr('إلغاء')),
                                           ),
                                           TextButton(
                                             onPressed: () => Navigator.pop(
                                               confirmContext,
                                               true,
                                             ),
-                                            child: const Text('إزالة'),
+                                            child: Text(tr('إزالة')),
                                           ),
                                         ],
                                       ),
@@ -738,7 +746,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('إغلاق'),
+                child: Text(tr('إغلاق')),
               ),
             ],
           ),
@@ -776,10 +784,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     }
     if (!mounted) return;
     if (bytes == null) {
-      _showMessage('تعذّر فتح المرفق؛ تحقّق من الاتصال ثم أعد المحاولة');
+      _showMessage(tr('تعذّر فتح المرفق؛ تحقّق من الاتصال ثم أعد المحاولة'));
       return;
     }
-    final name = message.attachmentName ?? 'مرفق';
+    final name = message.attachmentName ?? tr('مرفق');
     final extension = _safeExtension(name);
     if (extension == 'pdf') {
       await ref
@@ -797,7 +805,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   void _showError(Object error) {
     final message = error is ChatAccessException
         ? error.message
-        : 'تعذّر تنفيذ العملية؛ حاول مرة أخرى';
+        : tr('تعذّر تنفيذ العملية؛ حاول مرة أخرى');
     _showMessage(message);
   }
 
@@ -826,21 +834,21 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       });
     }
     return roomState.when(
-      loading: () => const Scaffold(
-        appBar: ClayAppBar(title: 'المحادثة', showBack: true),
-        body: ClayLoadingView(),
+      loading: () => Scaffold(
+        appBar: ClayAppBar(title: tr('المحادثة'), showBack: true),
+        body: const ClayLoadingView(),
       ),
       error: (error, _) => Scaffold(
-        appBar: const ClayAppBar(title: 'المحادثة', showBack: true),
+        appBar: ClayAppBar(title: tr('المحادثة'), showBack: true),
         body: _accessError(error),
       ),
       data: (room) {
         if (room == null) {
-          return const Scaffold(
-            appBar: ClayAppBar(title: 'المحادثة', showBack: true),
+          return Scaffold(
+            appBar: ClayAppBar(title: tr('المحادثة'), showBack: true),
             body: ClayEmptyView(
-              title: 'الغرفة غير موجودة',
-              message: 'ربما أُغلقت أو لم تعد متاحة لحسابك',
+              title: tr('الغرفة غير موجودة'),
+              message: tr('ربما أُغلقت أو لم تعد متاحة لحسابك'),
             ),
           );
         }
@@ -862,11 +870,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         }
         return Scaffold(
           appBar: ClayAppBar(
-            title: room.title.isEmpty ? 'محادثة خاصة' : room.title,
+            title: room.title.isEmpty ? tr('محادثة خاصة') : room.title,
             showBack: true,
             actions: [
               IconButton(
-                tooltip: muted ? 'إلغاء كتم المحادثة' : 'كتم المحادثة',
+                tooltip: muted ? tr('إلغاء كتم المحادثة') : tr('كتم المحادثة'),
                 onPressed: membership.value == null
                     ? null
                     : () => _toggleMuted(muted),
@@ -878,20 +886,20 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
               ),
               if (canManage)
                 PopupMenuButton<String>(
-                  tooltip: 'إدارة المحادثة',
+                  tooltip: tr('إدارة المحادثة'),
                   onSelected: (action) {
                     if (action == 'members') unawaited(_showMembers());
                     if (action == 'close') unawaited(_closeRoom());
                   },
                   itemBuilder: (context) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'members',
-                      child: Text('أعضاء المحادثة'),
+                      child: Text(tr('أعضاء المحادثة')),
                     ),
                     if (!room.isClosed)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'close',
-                        child: Text('إغلاق المحادثة'),
+                        child: Text(tr('إغلاق المحادثة')),
                       ),
                   ],
                 ),
@@ -918,9 +926,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   data: (live) {
                     final messages = _mergeMessages(live);
                     if (messages.isEmpty) {
-                      return const ClayEmptyView(
-                        title: 'ابدأ الحديث',
-                        message: 'ستظهر الرسائل هنا فور إرسالها',
+                      return ClayEmptyView(
+                        title: tr('ابدأ الحديث'),
+                        message: tr('ستظهر الرسائل هنا فور إرسالها'),
                         icon: ClayIcons.chat,
                       );
                     }
@@ -975,7 +983,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.history_rounded),
-              label: Text(_hasMore ? 'تحميل الأقدم' : 'بداية المحادثة'),
+              label: Text(_hasMore ? tr('تحميل الأقدم') : tr('بداية المحادثة')),
             ),
           ),
         );
@@ -986,7 +994,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         own: message.senderId == accountId,
         showSender: showSender,
         senderLabel: message.senderId == accountId
-            ? 'أنت'
+            ? tr('أنت')
             : senderNames[message.senderId] ??
                   _roleName(_roleFromCode(message.senderRole)),
         canDelete: canDeleteAny,
@@ -1009,7 +1017,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           IconButton(
-            tooltip: 'إرفاق صورة أو PDF',
+            tooltip: tr('إرفاق صورة أو PDF'),
             onPressed: enabled && !_sending ? _pickAttachment : null,
             icon: _loadingAttachment
                 ? const SizedBox.square(
@@ -1021,7 +1029,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           Expanded(
             child: ClayTextField(
               controller: _composer,
-              hint: 'اكتب رسالة…',
+              hint: tr('اكتب رسالة…'),
               maxLines: 4,
               maxLength: 10000,
               enabled: enabled && !_sending,
@@ -1031,7 +1039,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           ),
           const SizedBox(width: ClaySpacing.xs),
           IconButton.filled(
-            tooltip: 'إرسال',
+            tooltip: tr('إرسال'),
             onPressed: enabled && !_sending && _composer.text.trim().isNotEmpty
                 ? _sendText
                 : null,
@@ -1072,12 +1080,12 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     if (error is ChatAccessException) {
       return ClayEmptyView(
         title: error.message,
-        message: 'ارجع إلى قائمة المحادثات لتحديث الغرف المتاحة',
+        message: tr('ارجع إلى قائمة المحادثات لتحديث الغرف المتاحة'),
         icon: Icons.lock_outline_rounded,
       );
     }
     return ClayErrorView(
-      message: 'تعذّر تحميل رسائل المحادثة',
+      message: tr('تعذّر تحميل رسائل المحادثة'),
       onRetry: () {
         ref.invalidate(chatRoomProvider(widget.roomId));
         ref.invalidate(
@@ -1187,15 +1195,15 @@ class _ChatMessageBubble extends StatelessWidget {
                         ),
                         if (canDelete)
                           PopupMenuButton<String>(
-                            tooltip: 'إجراءات الرسالة',
+                            tooltip: tr('إجراءات الرسالة'),
                             padding: EdgeInsets.zero,
                             onSelected: (action) {
                               if (action == 'delete') onDelete();
                             },
-                            itemBuilder: (context) => const [
+                            itemBuilder: (context) => [
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text('حذف الرسالة'),
+                                child: Text(tr('حذف الرسالة')),
                               ),
                             ],
                             icon: const Icon(
@@ -1259,10 +1267,10 @@ class _ClosedRoomNotice extends StatelessWidget {
   const _ClosedRoomNotice();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(ClaySpacing.sm),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(ClaySpacing.sm),
     child: ClayBadge(
-      label: 'أُغلقت هذه المحادثة؛ يمكنك قراءة الرسائل السابقة فقط',
+      label: tr('أُغلقت هذه المحادثة؛ يمكنك قراءة الرسائل السابقة فقط'),
       tone: ClayTone.warning,
       icon: Icons.lock_outline_rounded,
     ),
@@ -1277,10 +1285,10 @@ bool _canStartChat(AuthSession session) =>
     session.can(PermissionModule.chat, PermissionAction.edit);
 
 String _roleName(UserRole role) => switch (role) {
-  UserRole.owner => 'الإدارة',
-  UserRole.worker => 'عامل الإدارة',
-  UserRole.teacher => 'أستاذ',
-  UserRole.parent => 'وليّ',
+  UserRole.owner => tr('الإدارة'),
+  UserRole.worker => tr('عامل الإدارة'),
+  UserRole.teacher => tr('أستاذ'),
+  UserRole.parent => tr('وليّ'),
 };
 
 UserRole _roleFromCode(String code) => UserRole.values.firstWhere(
@@ -1289,7 +1297,7 @@ UserRole _roleFromCode(String code) => UserRole.values.firstWhere(
 );
 
 String _groupTitle(GroupItem group) =>
-    '${group.subjectName} · الفوج ${group.number}';
+    tr('{0} · الفوج {1}', [group.subjectName, group.number]);
 
 String _safeExtension(String name) {
   final last = name.split('.').last.toLowerCase();

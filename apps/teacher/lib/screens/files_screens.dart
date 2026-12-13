@@ -20,7 +20,7 @@ class GroupFilesScreen extends ConsumerWidget {
     if (me == null) return;
     final title = await showClayDialog<String>(
       context,
-      title: 'تعديل العنوان',
+      title: tr('تعديل العنوان'),
       content: _TitleField(initial: item.title),
     );
     if (title == null) return;
@@ -44,9 +44,9 @@ class GroupFilesScreen extends ConsumerWidget {
     final me = ref.read(myTeacherIdProvider);
     final ok = await showClayConfirm(
       context,
-      title: 'حذف الملف',
-      message: 'سيُحذف «${item.title}» من الفوج ولن يراه التلاميذ.',
-      confirmLabel: 'حذف',
+      title: tr('حذف الملف'),
+      message: tr('سيُحذف «{0}» من الفوج ولن يراه التلاميذ.', [item.title]),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (!ok || me == null) return;
@@ -61,7 +61,9 @@ class GroupFilesScreen extends ConsumerWidget {
     final files = ref.watch(groupFilesProvider(groupId));
     return Scaffold(
       appBar: ClayAppBar(
-        title: group == null ? 'الملفات' : 'ملفات الفوج ${group.number}',
+        title: group == null
+            ? tr('الملفات')
+            : tr('ملفات الفوج {0}', [group.number]),
         showBack: true,
       ),
       body: Column(
@@ -70,14 +72,14 @@ class GroupFilesScreen extends ConsumerWidget {
             child: files.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة الملفات',
+                message: tr('تعذّرت قراءة الملفات'),
                 onRetry: () => ref.invalidate(groupFilesProvider),
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return const ClayEmptyView(
-                    title: 'لا ملفات بعد',
-                    message: 'ارفع دروساً أو تمارين PDF لتلاميذ فوجك',
+                  return ClayEmptyView(
+                    title: tr('لا ملفات بعد'),
+                    message: tr('ارفع دروساً أو تمارين PDF لتلاميذ فوجك'),
                     icon: ClayIcons.files,
                   );
                 }
@@ -102,25 +104,25 @@ class GroupFilesScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             item.uploaded
-                                ? const ClayBadge(
-                                    label: 'مرفوع',
+                                ? ClayBadge(
+                                    label: tr('مرفوع'),
                                     tone: ClayTone.success,
                                   )
-                                : const ClayBadge(
-                                    label: 'في الانتظار',
+                                : ClayBadge(
+                                    label: tr('في الانتظار'),
                                     tone: ClayTone.warning,
                                   ),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  tooltip: 'تعديل العنوان',
+                                  tooltip: tr('تعديل العنوان'),
                                   visualDensity: VisualDensity.compact,
                                   icon: const Icon(ClayIcons.edit, size: 20),
                                   onPressed: () => _rename(context, ref, item),
                                 ),
                                 IconButton(
-                                  tooltip: 'حذف الملف',
+                                  tooltip: tr('حذف الملف'),
                                   visualDensity: VisualDensity.compact,
                                   icon: Icon(
                                     ClayIcons.delete,
@@ -146,12 +148,12 @@ class GroupFilesScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'ملفات PDF أو صور، حتى 10 م.ب للملف',
+                  tr('ملفات PDF أو صور، حتى 10 م.ب للملف'),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
                 const SizedBox(height: ClaySpacing.sm),
                 ClayButton(
-                  label: 'إضافة ملف',
+                  label: tr('إضافة ملف'),
                   icon: ClayIcons.add,
                   expand: true,
                   onPressed: () => context.push('/groups/$groupId/files/new'),
@@ -189,16 +191,16 @@ class _TitleFieldState extends State<_TitleField> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ClayTextField(controller: _controller, label: 'عنوان الملف'),
+        ClayTextField(controller: _controller, label: tr('عنوان الملف')),
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
-          label: 'حفظ',
+          label: tr('حفظ'),
           expand: true,
           onPressed: () => Navigator.of(context).pop(_controller.text),
         ),
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(),
@@ -243,7 +245,8 @@ class _AddGroupFileScreenState extends ConsumerState<AddGroupFileScreen> {
     } on Exception {
       if (mounted) {
         setState(
-          () => _errors = {GroupFileService.fieldFile: 'تعذّرت قراءة الملف'},
+          () =>
+              _errors = {GroupFileService.fieldFile: tr('تعذّرت قراءة الملف')},
         );
       }
       return;
@@ -266,7 +269,7 @@ class _AddGroupFileScreenState extends ConsumerState<AddGroupFileScreen> {
     if (me == null || _saving) return;
     if (file == null) {
       setState(
-        () => _errors = {GroupFileService.fieldFile: 'اختر الملف أولاً'},
+        () => _errors = {GroupFileService.fieldFile: tr('اختر الملف أولاً')},
       );
       return;
     }
@@ -298,12 +301,12 @@ class _AddGroupFileScreenState extends ConsumerState<AddGroupFileScreen> {
     final p = context.palette;
     final file = _file;
     return Scaffold(
-      appBar: const ClayAppBar(title: 'إضافة ملف', showBack: true),
+      appBar: ClayAppBar(title: tr('إضافة ملف'), showBack: true),
       body: ListView(
         padding: const EdgeInsets.all(ClaySpacing.screenPadding),
         children: [
           ClayButton(
-            label: file == null ? 'اختيار ملف' : 'تغيير الملف',
+            label: file == null ? tr('اختيار ملف') : tr('تغيير الملف'),
             icon: ClayIcons.files,
             kind: ClayButtonKind.secondary,
             expand: true,
@@ -333,13 +336,13 @@ class _AddGroupFileScreenState extends ConsumerState<AddGroupFileScreen> {
           const SizedBox(height: ClaySpacing.lg),
           ClayTextField(
             controller: _title,
-            label: 'عنوان الملف',
-            hint: 'مثال: تمارين الفصل الأول',
+            label: tr('عنوان الملف'),
+            hint: tr('مثال: تمارين الفصل الأول'),
             error: _errors[GroupFileService.fieldTitle],
           ),
           const SizedBox(height: ClaySpacing.xl),
           ClayButton(
-            label: 'حفظ ورفع',
+            label: tr('حفظ ورفع'),
             icon: ClayIcons.check,
             expand: true,
             loading: _saving,

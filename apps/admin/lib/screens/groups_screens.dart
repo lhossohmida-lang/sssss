@@ -17,12 +17,12 @@ Future<bool> _deleteGroup(
 }) async {
   final ok = await showClayConfirm(
     context,
-    title: 'حذف الفوج',
-    message:
-        'سيُحذف الفوج $number بجدوله وحصصه المبرمجة وانتساب تلاميذه إليه، '
-        'ويبقى التلاميذ أنفسهم. لا يُحذف فوج له مدفوعات أو حضور مسجَّل: '
-        'أرشفه بدل ذلك.',
-    confirmLabel: 'حذف',
+    title: tr('حذف الفوج'),
+    message: tr(
+      'سيُحذف الفوج {0} بجدوله وحصصه المبرمجة وانتساب تلاميذه إليه، ويبقى التلاميذ أنفسهم. لا يُحذف فوج له مدفوعات أو حضور مسجَّل: أرشفه بدل ذلك.',
+      [number],
+    ),
+    confirmLabel: tr('حذف'),
     danger: true,
   );
   if (!ok || !context.mounted) return false;
@@ -74,18 +74,19 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   Future<void> _archive(GroupItem item) async {
     final ok = await showClayConfirm(
       context,
-      title: 'أرشفة الفوج',
-      message:
-          'سيخرج الفوج ${item.number} (${item.subjectName}) من القوائم '
-          'النشطة وتبقى سجلاته وحضوره ومدفوعاته.',
-      confirmLabel: 'أرشفة',
+      title: tr('أرشفة الفوج'),
+      message: tr(
+        'سيخرج الفوج {0} ({1}) من القوائم النشطة وتبقى سجلاته وحضوره ومدفوعاته.',
+        [item.number, item.subjectName],
+      ),
+      confirmLabel: tr('أرشفة'),
       danger: true,
     );
     if (ok) await ref.read(groupServiceProvider).archive(item.id);
   }
 
   static String _countText(int groups, int students) =>
-      '$groups فوج · $students تلميذ';
+      tr('{0} فوج · {1} تلميذ', [groups, students]);
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +104,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       child: state.when(
         loading: () => const ClaySkeletonList(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الأفواج',
+          message: tr('تعذّرت قراءة الأفواج'),
           onRetry: () => ref.invalidate(groupsProvider),
         ),
         data: (items) {
@@ -127,9 +128,9 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             });
           }
           final body = items.isEmpty
-              ? const ClayEmptyView(
-                  title: 'لا توجد أفواج بعد',
-                  message: 'أنشئ فوجاً بجدوله الأسبوعي لتُولَّد حصصه',
+              ? ClayEmptyView(
+                  title: tr('لا توجد أفواج بعد'),
+                  message: tr('أنشئ فوجاً بجدوله الأسبوعي لتُولَّد حصصه'),
                   icon: ClayIcons.groups,
                 )
               : _subject == null
@@ -152,19 +153,22 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClayButton(
-                        label: 'إنشاء فوج',
-                        icon: ClayIcons.add,
-                        expand: true,
-                        onPressed: () => context.push(
-                          newSubject == null
-                              ? '/groups/new'
-                              : '/groups/new?subject=$newSubject',
+                      CoachTarget(
+                        id: 'groups.add',
+                        child: ClayButton(
+                          label: tr('إنشاء فوج'),
+                          icon: ClayIcons.add,
+                          expand: true,
+                          onPressed: () => context.push(
+                            newSubject == null
+                                ? '/groups/new'
+                                : '/groups/new?subject=$newSubject',
+                          ),
                         ),
                       ),
                       const SizedBox(height: ClaySpacing.sm),
                       ClayButton(
-                        label: 'حصة مراجعة (حصة واحدة)',
+                        label: tr('حصة مراجعة (حصة واحدة)'),
                         icon: ClayIcons.schedule,
                         kind: ClayButtonKind.secondary,
                         expand: true,
@@ -202,7 +206,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           crumb(
-            'أفواج الدعم',
+            tr('أفواج الدعم'),
             () => setState(() {
               _subject = null;
               _level = null;
@@ -215,7 +219,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           ),
           if (_level != null && inLevel.isNotEmpty) ...[
             chevron,
-            crumb(inLevel.first.levelName ?? 'كل المستويات', null),
+            crumb(inLevel.first.levelName ?? tr('كل المستويات'), null),
           ],
         ],
       ),
@@ -248,7 +252,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           title: group.first.baseSubjectName,
           subtitle: [
             if (years.length > 1 || !years.contains(_noLevel))
-              '${years.length} سنة',
+              tr('{0} سنة', [years.length]),
             _countText(group.length, students),
           ].join(' · '),
           trailing: const [Icon(Icons.chevron_left_rounded)],
@@ -283,7 +287,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         final group = byLevel[keys[i]]!;
         final students = group.fold(0, (sum, item) => sum + item.studentCount);
         return ClayListTile(
-          title: group.first.levelName ?? 'كل المستويات',
+          title: group.first.levelName ?? tr('كل المستويات'),
           subtitle: _countText(group.length, students),
           trailing: const [Icon(Icons.chevron_left_rounded)],
           onTap: () => setState(() => _level = keys[i]),
@@ -311,34 +315,36 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         final waiting = target != null && item.slots.isEmpty;
         return ClayListTile(
           title: item.group.isReview
-              ? 'فوج ${item.number} · حصة مراجعة'
-              : 'فوج ${item.number}',
-          subtitle:
-              '${item.teacherName} · ${item.roomName ?? 'بلا قاعة'} '
-              '· ${item.studentCount} تلميذ\n'
-              '${waiting
-                  ? 'منتظِر ${item.studentCount} من $target — بلا موعد لأول حصة بعد'
-                  : item.group.isReview
-                  ? 'حصة واحدة · ${Money.format(item.group.monthlyPrice)}'
-                  : item.scheduleText}',
+              ? tr('فوج {0} · حصة مراجعة', [item.number])
+              : tr('فوج {0}', [item.number]),
+          subtitle: tr('{0} · {1} · {2} تلميذ\n{3}', [
+            item.teacherName,
+            item.roomName ?? 'بلا قاعة',
+            item.studentCount,
+            waiting
+                ? 'منتظِر ${item.studentCount} من $target — بلا موعد لأول حصة بعد'
+                : item.group.isReview
+                ? 'حصة واحدة · ${Money.format(item.group.monthlyPrice)}'
+                : item.scheduleText,
+          ]),
           subtitleLines: 2,
           onTap: () => context.push('/groups/${item.id}'),
           trailing: [
             if (canEdit)
               IconButton(
-                tooltip: 'تعديل الفوج ${item.number}',
+                tooltip: tr('تعديل الفوج {0}', [item.number]),
                 icon: const Icon(ClayIcons.edit),
                 onPressed: () => context.push('/groups/${item.id}/edit'),
               ),
             if (canEdit)
               IconButton(
-                tooltip: 'أرشفة الفوج ${item.number}',
+                tooltip: tr('أرشفة الفوج {0}', [item.number]),
                 icon: const Icon(ClayIcons.backup),
                 onPressed: () => _archive(item),
               ),
             if (canDelete)
               IconButton(
-                tooltip: 'حذف الفوج ${item.number}',
+                tooltip: tr('حذف الفوج {0}', [item.number]),
                 icon: const Icon(ClayIcons.delete),
                 onPressed: () => _deleteGroup(
                   context,
@@ -584,7 +590,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   Future<void> _pickTime(_SlotDraft slot, {required bool start}) async {
     final picked = await showClayTimePicker(
       context,
-      title: start ? 'بداية الحصة' : 'نهاية الحصة',
+      title: start ? tr('بداية الحصة') : tr('نهاية الحصة'),
       initial: start ? slot.start : slot.end,
     );
     if (picked == null) return;
@@ -613,7 +619,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     if (!mounted) return;
     if (free.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد قاعة متاحة في هذا الوقت')),
+        SnackBar(content: Text(tr('لا توجد قاعة متاحة في هذا الوقت'))),
       );
       return;
     }
@@ -635,7 +641,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   Future<void> _pickFirstDate() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ أول حصة',
+      title: tr('تاريخ أول حصة'),
       initial: _firstDate,
     );
     if (picked == null || !mounted) return;
@@ -649,10 +655,12 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   String? _firstDateError(DateTime today) {
     final days = _firstDate.difference(today).inDays;
     if (days < -_maxDaysBack) {
-      return 'تاريخ بعيد في الماضي: اختر تاريخاً خلال آخر $_maxDaysBack يوماً';
+      return tr('تاريخ بعيد في الماضي: اختر تاريخاً خلال آخر {0} يوماً', [
+        _maxDaysBack,
+      ]);
     }
     if (days > _maxDaysAhead) {
-      return 'تاريخ بعيد: اختر تاريخاً خلال سنة من اليوم';
+      return tr('تاريخ بعيد: اختر تاريخاً خلال سنة من اليوم');
     }
     return null;
   }
@@ -664,8 +672,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     if (subjectId == null || teacherId == null) {
       setState(() {
         _errors = {
-          if (subjectId == null) GroupService.fieldSubject: 'اختر المادة',
-          if (teacherId == null) GroupService.fieldTeacher: 'اختر الأستاذ',
+          if (subjectId == null) GroupService.fieldSubject: tr('اختر المادة'),
+          if (teacherId == null) GroupService.fieldTeacher: tr('اختر الأستاذ'),
         };
       });
       return;
@@ -674,11 +682,11 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     if (!_editing) {
       final missing = {
         if (_needsLevel(subjectId) && _levelId == null)
-          SubjectService.fieldLevel: 'اختر السنة الدراسية لهذا الفوج',
+          SubjectService.fieldLevel: tr('اختر السنة الدراسية لهذا الفوج'),
         if (_priceValue == null)
-          GroupService.fieldPrice: 'أدخل سعر الشهر للتلميذ',
+          GroupService.fieldPrice: tr('أدخل سعر الشهر للتلميذ'),
         if (_rateValue == null)
-          GroupService.fieldRate: 'أدخل ما يأخذه الأستاذ عن كل تلميذ',
+          GroupService.fieldRate: tr('أدخل ما يأخذه الأستاذ عن كل تلميذ'),
       };
       if (missing.isNotEmpty) {
         setState(() => _errors = missing);
@@ -782,7 +790,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('تاريخ أول حصة', style: text.labelLarge),
+        Text(tr('تاريخ أول حصة'), style: text.labelLarge),
         const SizedBox(height: ClaySpacing.xs),
         Row(
           children: [
@@ -796,7 +804,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
               ),
             ),
             ClayButton(
-              label: 'تغيير التاريخ',
+              label: tr('تغيير التاريخ'),
               kind: ClayButtonKind.secondary,
               onPressed: _saving ? null : _pickFirstDate,
             ),
@@ -805,10 +813,12 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
         const SizedBox(height: ClaySpacing.xs),
         Text(
           past
-              ? 'التاريخ قبل اليوم: يُنشأ الفوج وتُبرمج حصصه القادمة من اليوم، ثم '
-                    'تُبنى «الحصص المقررة» من هذا التاريخ وتُسجَّل حصصه الماضية '
-                    'بحضورها من صفحة الفوج بعد إضافة التلاميذ.'
-              : 'تُولَّد حصص الدورة بعددها من هذا التاريخ بحسب الجدول الأسبوعي.',
+              ? tr(
+                  'التاريخ قبل اليوم: يُنشأ الفوج وتُبرمج حصصه القادمة من اليوم، ثم تُبنى «الحصص المقررة» من هذا التاريخ وتُسجَّل حصصه الماضية بحضورها من صفحة الفوج بعد إضافة التلاميذ.',
+                )
+              : tr(
+                  'تُولَّد حصص الدورة بعددها من هذا التاريخ بحسب الجدول الأسبوعي.',
+                ),
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         if (error != null)
@@ -860,7 +870,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     final body = !_loaded
         ? const ClayLoadingView()
         : _editing && _existing == null
-        ? const ClayEmptyView(title: 'هذا الفوج غير موجود')
+        ? ClayEmptyView(title: tr('هذا الفوج غير موجود'))
         : Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -868,39 +878,47 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                 children: [
-                  card('الفوج', [
-                    ClayDropdown<String>(
-                      label: 'المادة',
-                      hint: 'اختر المادة',
-                      value: _subjectId,
-                      error: _errors[GroupService.fieldSubject],
-                      options: [
-                        for (final s in subjects)
-                          ClayOption(
-                            value: s.id,
-                            label: s.levelName == null
-                                ? s.name
-                                : '${s.name} (${s.levelName})',
-                          ),
-                      ],
-                      // المادة لا تتغير بعد الإنشاء: عليها مستحقات التلاميذ.
-                      onChanged: _editing
-                          ? null
-                          : (value) => _changed(() {
-                              _subjectId = value;
-                              _teacherId = null;
-                              // سعر المادة مقترح لسعر الفوج (سنة المادة تحدد سعرها).
-                              _price.text = _subjectPriceText(subjects, value);
-                            }),
+                  card(tr('الفوج'), [
+                    CoachTarget(
+                      id: 'group.subject',
+                      child: ClayDropdown<String>(
+                        label: tr('المادة'),
+                        hint: tr('اختر المادة'),
+                        value: _subjectId,
+                        error: _errors[GroupService.fieldSubject],
+                        options: [
+                          for (final s in subjects)
+                            ClayOption(
+                              value: s.id,
+                              label: s.levelName == null
+                                  ? s.name
+                                  : '${s.name} (${s.levelName})',
+                            ),
+                        ],
+                        // المادة لا تتغير بعد الإنشاء: عليها مستحقات التلاميذ.
+                        onChanged: _editing
+                            ? null
+                            : (value) => _changed(() {
+                                _subjectId = value;
+                                _teacherId = null;
+                                // سعر المادة مقترح لسعر الفوج (سنة المادة تحدد سعرها).
+                                _price.text = _subjectPriceText(
+                                  subjects,
+                                  value,
+                                );
+                              }),
+                      ),
                     ),
                     if (_needsLevel(_subjectId)) ...[
                       gap,
                       ClayDropdown<String>(
-                        label: 'السنة الدراسية',
-                        hint: 'اختر سنة هذا الفوج',
+                        label: tr('السنة الدراسية'),
+                        hint: tr('اختر سنة هذا الفوج'),
                         value: _levelId,
                         error: _errors[SubjectService.fieldLevel],
-                        helper: 'لا يوجد فوج لكل المستويات: لكل فوج مادته وسنته الدراسية',
+                        helper: tr(
+                          'لا يوجد فوج لكل المستويات: لكل فوج مادته وسنته الدراسية',
+                        ),
                         options: [
                           for (final l in levels)
                             ClayOption(value: l.id, label: l.name),
@@ -913,39 +931,42 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       ),
                     ],
                     gap,
-                    ClayDropdown<String>(
-                      label: 'الأستاذ',
-                      hint: _subjectId == null
-                          ? 'اختر المادة أولاً'
-                          : teachers.isEmpty
-                          ? 'لا أستاذ يدرّس هذه المادة'
-                          : 'اختر الأستاذ',
-                      value: _teacherId,
-                      error: _errors[GroupService.fieldTeacher],
-                      options: [
-                        for (final t in teachers)
-                          ClayOption(value: t.id, label: t.name),
-                      ],
-                      onChanged: (value) => _changed(() {
-                        _teacherId = value;
-                        // مبلغ الأستاذ الافتراضي من ملفه إن لم يُحدَّد.
-                        final teacher = teachers
-                            .where((t) => t.id == value)
-                            .firstOrNull;
-                        if (!_editing &&
-                            _rate.text.isEmpty &&
-                            teacher != null &&
-                            teacher.ratePerStudent > 0) {
-                          _rate.text = '${teacher.ratePerStudent}';
-                        }
-                      }),
+                    CoachTarget(
+                      id: 'group.teacher',
+                      child: ClayDropdown<String>(
+                        label: tr('الأستاذ'),
+                        hint: _subjectId == null
+                            ? tr('اختر المادة أولاً')
+                            : teachers.isEmpty
+                            ? tr('لا أستاذ يدرّس هذه المادة')
+                            : tr('اختر الأستاذ'),
+                        value: _teacherId,
+                        error: _errors[GroupService.fieldTeacher],
+                        options: [
+                          for (final t in teachers)
+                            ClayOption(value: t.id, label: t.name),
+                        ],
+                        onChanged: (value) => _changed(() {
+                          _teacherId = value;
+                          // مبلغ الأستاذ الافتراضي من ملفه إن لم يُحدَّد.
+                          final teacher = teachers
+                              .where((t) => t.id == value)
+                              .firstOrNull;
+                          if (!_editing &&
+                              _rate.text.isEmpty &&
+                              teacher != null &&
+                              teacher.ratePerStudent > 0) {
+                            _rate.text = '${teacher.ratePerStudent}';
+                          }
+                        }),
+                      ),
                     ),
                     gap,
                     ClayDropdown<String?>(
-                      label: 'القاعة الافتراضية',
+                      label: tr('القاعة الافتراضية'),
                       value: _roomId,
                       options: [
-                        const ClayOption(value: null, label: 'بلا قاعة'),
+                        ClayOption(value: null, label: tr('بلا قاعة')),
                         for (final r in rooms)
                           ClayOption(
                             value: r.id,
@@ -957,13 +978,13 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                     gap,
                     ClayTextField(
                       controller: _cycle,
-                      label: 'عدد حصص الدورة (الشهر)',
+                      label: tr('عدد حصص الدورة (الشهر)'),
                       enabled: !_editing,
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       helper: _editing
-                          ? 'لا يتغير بعد الإنشاء لأنه أساس المستحقات'
+                          ? tr('لا يتغير بعد الإنشاء لأنه أساس المستحقات')
                           : null,
                       error: _errors[GroupService.fieldCycleSize],
                       onChanged: (_) => _scheduleCheck(),
@@ -974,13 +995,13 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'فوج منتظِر (بلا موعد لأول حصة بعد)',
+                              tr('فوج منتظِر (بلا موعد لأول حصة بعد)'),
                               style: text.bodyLarge,
                             ),
                           ),
                           ClayToggle(
                             value: _waiting,
-                            semanticLabel: 'فوج منتظِر',
+                            semanticLabel: tr('فوج منتظِر'),
                             onChanged: (value) => _changed(() {
                               _waiting = value;
                             }),
@@ -991,15 +1012,15 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                         gap,
                         ClayTextField(
                           controller: _target,
-                          label: 'عدد التلاميذ المطلوب لبدء الفوج',
+                          label: tr('عدد التلاميذ المطلوب لبدء الفوج'),
                           keyboardType: TextInputType.number,
                           textDirection: TextDirection.ltr,
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
                           ],
-                          helper:
-                              'ينسب المدير تلاميذه إليه، وعند بلوغ هذا العدد يصله إشعار في '
-                              'التطبيق ورسالة SMS ليحدد تاريخ أول حصة. يُحدَّد هنا فقط.',
+                          helper: tr(
+                            'ينسب المدير تلاميذه إليه، وعند بلوغ هذا العدد يصله إشعار في التطبيق ورسالة SMS ليحدد تاريخ أول حصة. يُحدَّد هنا فقط.',
+                          ),
                           error: _errors[GroupService.fieldWaitingTarget],
                         ),
                       ] else ...[
@@ -1010,45 +1031,50 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                     gap,
                     ClayTextField(
                       controller: _price,
-                      label: 'سعر الشهر للتلميذ (${Money.currency})',
+                      label: tr('سعر الشهر للتلميذ ({0})', [Money.currency]),
                       enabled: !valuesLocked,
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       helper: valuesLocked
-                          ? 'لا يتغيّر بعد ربط التلاميذ بالفوج'
-                          : 'يدفعه كل تلميذ عن الدورة في هذا الفوج؛ يُعيَّن عند '
-                                'إنشائه فقط، ويظهر كما كُتب عند ربط التلاميذ به',
+                          ? tr('لا يتغيّر بعد ربط التلاميذ بالفوج')
+                          : tr(
+                              'يدفعه كل تلميذ عن الدورة في هذا الفوج؛ يُعيَّن عند إنشائه فقط، ويظهر كما كُتب عند ربط التلاميذ به',
+                            ),
                       error: _errors[GroupService.fieldPrice],
                       onChanged: (_) => _scheduleCheck(),
                     ),
                     gap,
                     ClayTextField(
                       controller: _rate,
-                      label: 'نصيب الأستاذ لكل تلميذ (${Money.currency})',
+                      label: tr('نصيب الأستاذ لكل تلميذ ({0})', [
+                        Money.currency,
+                      ]),
                       enabled: !valuesLocked,
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       helper: valuesLocked
-                          ? 'لا يتغيّر بعد ربط التلاميذ بالفوج'
-                          : 'يأخذه الأستاذ عن كل تلميذ في هذا الفوج؛ يُعيَّن عند '
-                                'إنشائه فقط',
+                          ? tr('لا يتغيّر بعد ربط التلاميذ بالفوج')
+                          : tr(
+                              'يأخذه الأستاذ عن كل تلميذ في هذا الفوج؛ يُعيَّن عند إنشائه فقط',
+                            ),
                       error: _errors[GroupService.fieldRate],
                       onChanged: (_) => _scheduleCheck(),
                     ),
                   ]),
                   if (_noSchedule)
-                    card('الجدول الأسبوعي', [
+                    card(tr('الجدول الأسبوعي'), [
                       Text(
-                        'لا جدول لفوج منتظِر قبل تحديد تاريخ أول حصة: عند اكتمال العدد '
-                        'تحدد التاريخ وأيام الحصص من صفحة الفوج.',
+                        tr(
+                          'لا جدول لفوج منتظِر قبل تحديد تاريخ أول حصة: عند اكتمال العدد تحدد التاريخ وأيام الحصص من صفحة الفوج.',
+                        ),
                         style: text.bodyMedium!.copyWith(color: p.textMuted),
                       ),
                       if (_editing) ...[
                         gap,
                         ClayButton(
-                          label: 'تحديد تاريخ أول حصة',
+                          label: tr('تحديد تاريخ أول حصة'),
                           icon: ClayIcons.schedule,
                           kind: ClayButtonKind.secondary,
                           onPressed: () =>
@@ -1057,7 +1083,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       ],
                     ])
                   else
-                    card('الجدول الأسبوعي', [
+                    card(tr('الجدول الأسبوعي'), [
                       for (var i = 0; i < _slots.length; i++)
                         _SlotCard(
                           index: i,
@@ -1088,7 +1114,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                           ),
                         ),
                       ClayButton(
-                        label: 'إضافة خانة',
+                        label: tr('إضافة خانة'),
                         icon: ClayIcons.add,
                         kind: ClayButtonKind.secondary,
                         onPressed: () =>
@@ -1096,7 +1122,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       ),
                     ]),
                   ClayButton(
-                    label: _editing ? 'حفظ التعديلات' : 'إنشاء الفوج',
+                    label: _editing ? tr('حفظ التعديلات') : tr('إنشاء الفوج'),
                     expand: true,
                     loading: _saving,
                     onPressed: _submit,
@@ -1108,7 +1134,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       )) ...[
                     gap,
                     ClayButton(
-                      label: 'حذف الفوج',
+                      label: tr('حذف الفوج'),
                       icon: ClayIcons.delete,
                       kind: ClayButtonKind.danger,
                       expand: true,
@@ -1123,7 +1149,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
 
     return Scaffold(
       appBar: ClayAppBar(
-        title: _editing ? 'تعديل الفوج' : 'إنشاء فوج',
+        title: _editing ? tr('تعديل الفوج') : tr('إنشاء فوج'),
         showBack: true,
       ),
       body: body,
@@ -1171,23 +1197,26 @@ class _SlotCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('الخانة ${index + 1}', style: text.titleSmall),
+                  child: Text(
+                    tr('الخانة {0}', [index + 1]),
+                    style: text.titleSmall,
+                  ),
                 ),
                 if (onRemove != null)
                   IconButton(
-                    tooltip: 'حذف الخانة ${index + 1}',
+                    tooltip: tr('حذف الخانة {0}', [index + 1]),
                     icon: const Icon(ClayIcons.close),
                     onPressed: onRemove,
                   ),
               ],
             ),
             ClayDropdown<int>(
-              label: 'اليوم',
+              label: tr('اليوم'),
               searchable: false,
               value: slot.weekday,
               options: [
                 for (final day in GroupService.displayWeekdays)
-                  ClayOption(value: day, label: GroupService.weekdayName(day)),
+                  ClayOption(value: day, label: trWeekday(day)),
               ],
               onChanged: (day) => onWeekday(day ?? slot.weekday),
             ),
@@ -1196,7 +1225,7 @@ class _SlotCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: ClayButton(
-                    label: 'من ${DateKey.formatMinutes(slot.start)}',
+                    label: tr('من {0}', [DateKey.formatMinutes(slot.start)]),
                     icon: ClayIcons.schedule,
                     kind: ClayButtonKind.secondary,
                     onPressed: onPickStart,
@@ -1205,7 +1234,7 @@ class _SlotCard extends StatelessWidget {
                 const SizedBox(width: ClaySpacing.md),
                 Expanded(
                   child: ClayButton(
-                    label: 'إلى ${DateKey.formatMinutes(slot.end)}',
+                    label: tr('إلى {0}', [DateKey.formatMinutes(slot.end)]),
                     icon: ClayIcons.schedule,
                     kind: ClayButtonKind.secondary,
                     onPressed: onPickEnd,
@@ -1215,10 +1244,10 @@ class _SlotCard extends StatelessWidget {
             ),
             const SizedBox(height: ClaySpacing.md),
             ClayDropdown<String?>(
-              label: 'قاعة هذه الخانة',
+              label: tr('قاعة هذه الخانة'),
               value: slot.roomId,
               options: [
-                const ClayOption(value: null, label: 'قاعة الفوج'),
+                ClayOption(value: null, label: tr('قاعة الفوج')),
                 for (final r in rooms)
                   ClayOption(value: r.id, label: '${r.name} (${r.capacity})'),
               ],
@@ -1228,7 +1257,7 @@ class _SlotCard extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 onPressed: onSuggest,
-                child: Text('اقتراح قاعة متاحة ${index + 1}'),
+                child: Text(tr('اقتراح قاعة متاحة {0}', [index + 1])),
               ),
             ),
             if (error != null)
@@ -1321,7 +1350,7 @@ class _WaitingGroupStartScreenState
   Future<void> _pickTime(_SlotDraft slot, {required bool start}) async {
     final picked = await showClayTimePicker(
       context,
-      title: start ? 'بداية الحصة' : 'نهاية الحصة',
+      title: start ? tr('بداية الحصة') : tr('نهاية الحصة'),
       initial: start ? slot.start : slot.end,
     );
     if (picked == null) return;
@@ -1339,7 +1368,7 @@ class _WaitingGroupStartScreenState
   Future<void> _pickDate() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ أول حصة',
+      title: tr('تاريخ أول حصة'),
       initial: _startDate,
     );
     if (picked == null || !mounted) return;
@@ -1384,13 +1413,13 @@ class _WaitingGroupStartScreenState
         .firstOrNull;
     final loading = ref.watch(waitingGroupsProvider).isLoading;
     return Scaffold(
-      appBar: const ClayAppBar(title: 'تحديد تاريخ أول حصة', showBack: true),
+      appBar: ClayAppBar(title: tr('تحديد تاريخ أول حصة'), showBack: true),
       body: waiting == null
           ? (loading
                 ? const ClayLoadingView()
-                : const ClayEmptyView(
-                    title: 'هذا الفوج ليس منتظِراً',
-                    message: 'بدأ فوجه أو حُذف',
+                : ClayEmptyView(
+                    title: tr('هذا الفوج ليس منتظِراً'),
+                    message: tr('بدأ فوجه أو حُذف'),
                   ))
           : Align(
               alignment: Alignment.topCenter,
@@ -1404,18 +1433,24 @@ class _WaitingGroupStartScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${waiting.subjectName} · الفوج ${waiting.number}',
+                            tr('{0} · الفوج {1}', [
+                              waiting.subjectName,
+                              waiting.number,
+                            ]),
                             style: text.titleMedium,
                           ),
                           const SizedBox(height: ClaySpacing.xs),
                           Text(
-                            '${waiting.teacherName} · ${waiting.studentCount} '
-                            'من ${waiting.target} تلميذاً'
-                            '${waiting.isReady ? ' — اكتمل العدد' : ''}',
+                            tr('{0} · {1} من {2} تلميذاً{3}', [
+                              waiting.teacherName,
+                              waiting.studentCount,
+                              waiting.target,
+                              waiting.isReady ? ' — اكتمل العدد' : '',
+                            ]),
                             style: text.bodyMedium,
                           ),
                           const SizedBox(height: ClaySpacing.md),
-                          Text('تاريخ أول حصة', style: text.labelLarge),
+                          Text(tr('تاريخ أول حصة'), style: text.labelLarge),
                           const SizedBox(height: ClaySpacing.xs),
                           Row(
                             children: [
@@ -1432,7 +1467,7 @@ class _WaitingGroupStartScreenState
                                 ),
                               ),
                               ClayButton(
-                                label: 'تغيير التاريخ',
+                                label: tr('تغيير التاريخ'),
                                 kind: ClayButtonKind.secondary,
                                 onPressed: _saving ? null : _pickDate,
                               ),
@@ -1447,8 +1482,9 @@ class _WaitingGroupStartScreenState
                             ),
                           const SizedBox(height: ClaySpacing.xs),
                           Text(
-                            'تُولَّد حصص الدورة من هذا التاريخ بحسب أيام الحصص أدناه، ويصل '
-                            'أولياء التلاميذ رسالة بالموعد.',
+                            tr(
+                              'تُولَّد حصص الدورة من هذا التاريخ بحسب أيام الحصص أدناه، ويصل أولياء التلاميذ رسالة بالموعد.',
+                            ),
                             style: text.bodySmall!.copyWith(color: p.textMuted),
                           ),
                         ],
@@ -1505,14 +1541,14 @@ class _WaitingGroupStartScreenState
                         ),
                       ),
                     ClayButton(
-                      label: 'إضافة خانة',
+                      label: tr('إضافة خانة'),
                       icon: ClayIcons.add,
                       kind: ClayButtonKind.secondary,
                       onPressed: () => _changed(() => _slots.add(_SlotDraft())),
                     ),
                     const SizedBox(height: ClaySpacing.lg),
                     ClayButton(
-                      label: 'بدء الفوج',
+                      label: tr('بدء الفوج'),
                       expand: true,
                       loading: _saving,
                       onPressed: _submit,
@@ -1577,7 +1613,7 @@ class _ReviewSessionFormScreenState
   Future<void> _pickDate() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ الحصة',
+      title: tr('تاريخ الحصة'),
       initial: _date,
     );
     if (picked == null || !mounted) return;
@@ -1587,7 +1623,7 @@ class _ReviewSessionFormScreenState
   Future<void> _pickTime({required bool start}) async {
     final picked = await showClayTimePicker(
       context,
-      title: start ? 'بداية الحصة' : 'نهاية الحصة',
+      title: start ? tr('بداية الحصة') : tr('نهاية الحصة'),
       initial: start ? _start : _end,
     );
     if (picked == null) return;
@@ -1609,13 +1645,13 @@ class _ReviewSessionFormScreenState
     final fee = Num.tryParse(_fee.text);
     final rate = Num.tryParse(_rate.text);
     final missing = {
-      if (subjectId == null) GroupService.fieldSubject: 'اختر المادة',
+      if (subjectId == null) GroupService.fieldSubject: tr('اختر المادة'),
       if (_needsLevel(subjectId) && _levelId == null)
-        SubjectService.fieldLevel: 'اختر السنة الدراسية لحصة المراجعة',
-      if (teacherId == null) GroupService.fieldTeacher: 'اختر الأستاذ',
-      if (fee == null) GroupService.fieldPrice: 'أدخل ثمن الحصة',
+        SubjectService.fieldLevel: tr('اختر السنة الدراسية لحصة المراجعة'),
+      if (teacherId == null) GroupService.fieldTeacher: tr('اختر الأستاذ'),
+      if (fee == null) GroupService.fieldPrice: tr('أدخل ثمن الحصة'),
       if (rate == null)
-        GroupService.fieldRate: 'أدخل ما يأخذه الأستاذ عن كل حاضر',
+        GroupService.fieldRate: tr('أدخل ما يأخذه الأستاذ عن كل حاضر'),
     };
     if (missing.isNotEmpty) {
       setState(() => _errors = missing);
@@ -1677,7 +1713,7 @@ class _ReviewSessionFormScreenState
               const <TeacherRow>[];
     const gap = SizedBox(height: ClaySpacing.md);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'حصة مراجعة', showBack: true),
+      appBar: ClayAppBar(title: tr('حصة مراجعة'), showBack: true),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -1686,8 +1722,9 @@ class _ReviewSessionFormScreenState
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             children: [
               Text(
-                'فوج من حصة واحدة. يحضرها تلاميذ لمرة واحدة (يدفعون ثمنها فقط ويأخذون تذكرة '
-                'QR تُستعمل مرة واحدة)، ويمكن لتلميذ مسجَّل في فوج آخر أن يحضرها فتظهر في ملفه.',
+                tr(
+                  'فوج من حصة واحدة. يحضرها تلاميذ لمرة واحدة (يدفعون ثمنها فقط ويأخذون تذكرة QR تُستعمل مرة واحدة)، ويمكن لتلميذ مسجَّل في فوج آخر أن يحضرها فتظهر في ملفه.',
+                ),
                 style: text.bodyMedium!.copyWith(color: p.textMuted),
               ),
               gap,
@@ -1696,8 +1733,8 @@ class _ReviewSessionFormScreenState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ClayDropdown<String>(
-                      label: 'المادة',
-                      hint: 'اختر المادة',
+                      label: tr('المادة'),
+                      hint: tr('اختر المادة'),
                       value: _subjectId,
                       error: _errors[GroupService.fieldSubject],
                       options: [
@@ -1717,11 +1754,13 @@ class _ReviewSessionFormScreenState
                     if (_needsLevel(_subjectId)) ...[
                       gap,
                       ClayDropdown<String>(
-                        label: 'السنة الدراسية',
-                        hint: 'اختر سنة حصة المراجعة',
+                        label: tr('السنة الدراسية'),
+                        hint: tr('اختر سنة حصة المراجعة'),
                         value: _levelId,
                         error: _errors[SubjectService.fieldLevel],
-                        helper: 'لا يوجد حصة مراجعة لكل المستويات: لكل حصة مادته وسنته الدراسية',
+                        helper: tr(
+                          'لا يوجد حصة مراجعة لكل المستويات: لكل حصة مادته وسنته الدراسية',
+                        ),
                         options: [
                           for (final l in levels)
                             ClayOption(value: l.id, label: l.name),
@@ -1735,12 +1774,12 @@ class _ReviewSessionFormScreenState
                     ],
                     gap,
                     ClayDropdown<String>(
-                      label: 'الأستاذ',
+                      label: tr('الأستاذ'),
                       hint: _subjectId == null
-                          ? 'اختر المادة أولاً'
+                          ? tr('اختر المادة أولاً')
                           : teachers.isEmpty
-                          ? 'لا أستاذ يدرّس هذه المادة'
-                          : 'اختر الأستاذ',
+                          ? tr('لا أستاذ يدرّس هذه المادة')
+                          : tr('اختر الأستاذ'),
                       value: _teacherId,
                       error: _errors[GroupService.fieldTeacher],
                       options: [
@@ -1761,10 +1800,10 @@ class _ReviewSessionFormScreenState
                     ),
                     gap,
                     ClayDropdown<String?>(
-                      label: 'القاعة',
+                      label: tr('القاعة'),
                       value: _roomId,
                       options: [
-                        const ClayOption(value: null, label: 'بلا قاعة'),
+                        ClayOption(value: null, label: tr('بلا قاعة')),
                         for (final r in rooms)
                           ClayOption(
                             value: r.id,
@@ -1774,7 +1813,7 @@ class _ReviewSessionFormScreenState
                       onChanged: (value) => setState(() => _roomId = value),
                     ),
                     gap,
-                    Text('تاريخ الحصة', style: text.labelLarge),
+                    Text(tr('تاريخ الحصة'), style: text.labelLarge),
                     Row(
                       children: [
                         Expanded(
@@ -1790,7 +1829,7 @@ class _ReviewSessionFormScreenState
                           ),
                         ),
                         ClayButton(
-                          label: 'تغيير التاريخ',
+                          label: tr('تغيير التاريخ'),
                           kind: ClayButtonKind.secondary,
                           onPressed: _saving ? null : _pickDate,
                         ),
@@ -1806,7 +1845,9 @@ class _ReviewSessionFormScreenState
                       children: [
                         Expanded(
                           child: ClayButton(
-                            label: 'من ${DateKey.formatMinutes(_start)}',
+                            label: tr('من {0}', [
+                              DateKey.formatMinutes(_start),
+                            ]),
                             kind: ClayButtonKind.secondary,
                             onPressed: () => _pickTime(start: true),
                           ),
@@ -1814,7 +1855,7 @@ class _ReviewSessionFormScreenState
                         const SizedBox(width: ClaySpacing.sm),
                         Expanded(
                           child: ClayButton(
-                            label: 'إلى ${DateKey.formatMinutes(_end)}',
+                            label: tr('إلى {0}', [DateKey.formatMinutes(_end)]),
                             kind: ClayButtonKind.secondary,
                             onPressed: () => _pickTime(start: false),
                           ),
@@ -1829,17 +1870,19 @@ class _ReviewSessionFormScreenState
                     gap,
                     ClayTextField(
                       controller: _fee,
-                      label: 'ثمن الحصة (${Money.currency})',
+                      label: tr('ثمن الحصة ({0})', [Money.currency]),
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      helper: 'يدفعه كل من يحضرها؛ ويمكن تغييره لضيف بعينه',
+                      helper: tr('يدفعه كل من يحضرها؛ ويمكن تغييره لضيف بعينه'),
                       error: _errors[GroupService.fieldPrice],
                     ),
                     gap,
                     ClayTextField(
                       controller: _rate,
-                      label: 'نصيب الأستاذ عن كل حاضر (${Money.currency})',
+                      label: tr('نصيب الأستاذ عن كل حاضر ({0})', [
+                        Money.currency,
+                      ]),
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -1850,7 +1893,7 @@ class _ReviewSessionFormScreenState
               ),
               const SizedBox(height: ClaySpacing.lg),
               ClayButton(
-                label: 'إنشاء حصة المراجعة',
+                label: tr('إنشاء حصة المراجعة'),
                 expand: true,
                 loading: _saving,
                 onPressed: _submit,

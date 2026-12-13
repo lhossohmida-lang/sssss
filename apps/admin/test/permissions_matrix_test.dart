@@ -156,7 +156,7 @@ void main() {
       }
     });
 
-    test('الأقسام في الشريط بلا أفواج، وفي «المزيد» مع الأفواج، ومخفية حين لا تُفعَّل', () {
+    test('الأقسام في الشريط متى فُعّلت (مع الأفواج أو دونها)، ومخفية حين لا تُفعَّل', () {
       final tab = adminTabs.singleWhere((t) => t.path == '/classes');
       final groups = adminTabs.singleWhere((t) => t.path == '/groups');
       const classesOnly = FeatureFlags(
@@ -165,15 +165,20 @@ void main() {
       );
       expect(tab.visibleTo(owner, flags: classesOnly), isTrue);
       expect(groups.visibleTo(owner, flags: classesOnly), isFalse);
-      expect(tab.visibleTo(owner, flags: FeatureFlags.all), isFalse);
+      expect(tab.visibleTo(owner, flags: FeatureFlags.all), isTrue);
+      expect(groups.visibleTo(owner, flags: FeatureFlags.all), isTrue);
       expect(tab.visibleTo(owner, flags: FeatureFlags.supportOnly), isFalse);
       expect(groups.visibleTo(owner, flags: FeatureFlags.supportOnly), isTrue);
-      final entry = moreEntries.singleWhere((e) => e.path == '/classes');
-      expect(entry.isTab, isTrue);
-      expect(entry.features, {
-        SchoolFeature.privateClasses,
-        SchoolFeature.supportGroups,
-      });
+      expect(moreEntries.where((e) => e.path == '/classes'), isEmpty);
+    });
+
+    test('الماسح تبويب على الهاتف فقط، وفي «المزيد» على الحاسوب فقط', () {
+      final tab = adminTabs.singleWhere((t) => t.path == '/scan');
+      expect(tab.phoneOnly, isTrue);
+      expect(tab.visibleTo(owner), isTrue);
+      expect(tab.visibleTo(owner, wide: true), isFalse);
+      final entry = moreEntries.singleWhere((e) => e.path == '/scanner');
+      expect(entry.wideOnly, isTrue);
     });
 
     test('كل قسم في «المزيد» له صفحة بالشرط نفسه', () {

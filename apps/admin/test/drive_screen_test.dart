@@ -22,9 +22,6 @@ class _FakeDriveController implements DriveController {
   }
 
   @override
-  bool get canCreateBackup => false;
-
-  @override
   String get configurationMessage => 'تُضبط بيانات الحساب لاحقاً';
 
   @override
@@ -54,15 +51,6 @@ class _FakeDriveController implements DriveController {
 
   @override
   Future<int> retryFailed() async => 0;
-
-  @override
-  Future<bool> createBackup() async => false;
-
-  @override
-  Future<List<DriveFileInfo>> listBackups() async => const [];
-
-  @override
-  Future<void> restoreBackup(DriveFileInfo backup) async {}
 
   bool sheetsEnabled = true;
   final List<bool> sheetRuns = [];
@@ -106,8 +94,8 @@ void main() {
     expect(find.text('تسجيل الدخول'), findsOneWidget);
     expect(find.text('اختيار ملفات'), findsOneWidget);
     expect(find.text('النسخ الاحتياطية'), findsOneWidget);
-    expect(find.text('عرض النسخ للاستعادة'), findsOneWidget);
-    expect(find.text('إنشاء نسخة اليوم'), findsOneWidget);
+    expect(find.text('عرض النسخ للاستعادة'), findsNothing);
+    expect(find.text('إنشاء نسخة اليوم'), findsNothing);
     final signIn = tester.widget<FilledButton>(
       find.ancestor(
         of: find.text('تسجيل الدخول'),

@@ -124,7 +124,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       }
     } on Exception {
       raw = null;
-      if (mounted) setState(() => _error = 'تعذّرت قراءة الصورة من الجهاز');
+      if (mounted) setState(() => _error = tr('تعذّرت قراءة الصورة من الجهاز'));
       return;
     }
     if (raw == null || !mounted) return;
@@ -191,10 +191,14 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       setState(() {
         _rowErrors = errors;
         // ظاهرة قرب الزر: الأخطاء على البطاقات وحدها قد تكون خارج الشاشة فيبدو أن الزر لا يعمل.
-        _saveError =
-            'لم يُدخل أحد بعد: صحّح ${errors.length} من التلاميذ المعلَّمين بالأحمر '
-            'أو احذفهم. أولهم ${name.isEmpty ? 'السطر ${first + 1}' : name}: '
-            '${errors[first]}';
+        _saveError = tr(
+          'لم يُدخل أحد بعد: صحّح {0} من التلاميذ المعلَّمين بالأحمر أو احذفهم. أولهم {1}: {2}',
+          [
+            errors.length,
+            name.isEmpty ? 'السطر ${first + 1}' : name,
+            errors[first],
+          ],
+        );
       });
       // انتقال إلى أول بطاقة فيها خطأ.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -248,7 +252,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       if (mounted) {
         setState(() {
           _stage = _Stage.review;
-          _saveError = 'تعذّر الإدخال: $e';
+          _saveError = tr('تعذّر الإدخال: {0}', [e]);
         });
       }
     }
@@ -257,19 +261,19 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const ClayAppBar(
-        title: 'إدخال من صورة ورقة الحضور',
+      appBar: ClayAppBar(
+        title: tr('إدخال من صورة ورقة الحضور'),
         showBack: true,
       ),
       body: SafeArea(
         child: switch (_stage) {
           _Stage.pick => _pick(context),
-          _Stage.reading => const ClayLoadingView(
-            message: 'جارٍ قراءة الورقة… قد يستغرق ذلك دقيقة',
+          _Stage.reading => ClayLoadingView(
+            message: tr('جارٍ قراءة الورقة… قد يستغرق ذلك دقيقة'),
           ),
           _Stage.review => _review(context),
-          _Stage.saving => const ClayLoadingView(
-            message: 'جارٍ إدخال التلاميذ والحضور…',
+          _Stage.saving => ClayLoadingView(
+            message: tr('جارٍ إدخال التلاميذ والحضور…'),
           ),
           _Stage.done => _done(context),
         },
@@ -283,10 +287,9 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       padding: const EdgeInsets.all(ClaySpacing.lg),
       children: [
         Text(
-          'صوّر ورقة حضور هذا الفوج مستقيمة وفي ضوء جيد بحيث تظهر كل الأعمدة. '
-          'يُقرأ منها كل تلميذ وهاتفه، وحضوره (✓ حضر، وغ أو أي رمز آخر غاب)، وحقوق '
-          'التسجيل (الخانة الخضراء)، والنقل، والحصص المدفوعة (المظللة بالأزرق). '
-          'تراجع كل شيء وتصحّحه قبل الإدخال.',
+          tr(
+            'صوّر ورقة حضور هذا الفوج مستقيمة وفي ضوء جيد بحيث تظهر كل الأعمدة. يُقرأ منها كل تلميذ وهاتفه، وحضوره (✓ حضر، وغ أو أي رمز آخر غاب)، وحقوق التسجيل (الخانة الخضراء)، والنقل، والحصص المدفوعة (المظللة بالأزرق). تراجع كل شيء وتصحّحه قبل الإدخال.',
+          ),
           style: text.bodyLarge,
         ),
         if (_error != null) ...[
@@ -295,14 +298,14 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
         ],
         const SizedBox(height: ClaySpacing.xl),
         ClayButton(
-          label: 'تصوير الورقة',
+          label: tr('تصوير الورقة'),
           icon: ClayIcons.camera,
           expand: true,
           onPressed: () => _take(camera: true),
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
-          label: 'اختيار صورة من الجهاز',
+          label: tr('اختيار صورة من الجهاز'),
           icon: Icons.image_rounded,
           kind: ClayButtonKind.secondary,
           expand: true,
@@ -317,8 +320,8 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
     final text = Theme.of(context).textTheme;
     final header = [
       if (reading.subject.isNotEmpty) reading.subject,
-      if (reading.teacher.isNotEmpty) 'الأستاذ ${reading.teacher}',
-      if (reading.group.isNotEmpty) 'الفوج ${reading.group}',
+      if (reading.teacher.isNotEmpty) tr('الأستاذ {0}', [reading.teacher]),
+      if (reading.group.isNotEmpty) tr('الفوج {0}', [reading.group]),
       if (reading.time.isNotEmpty) reading.time,
     ].join(' · ');
     return Column(
@@ -333,9 +336,10 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
                 if (header.isNotEmpty) Text(header, style: text.titleMedium),
                 const SizedBox(height: ClaySpacing.sm),
                 Text(
-                  'قُرئ ${_rows.length} تلميذاً و$_sessionCount حصة. انقر خانة '
-                  'الحصة لتغييرها (✓ حضر ← غ غاب ← — لم يكن منتسباً). الحصص قبل اليوم '
-                  'تُسجَّل منعقدة بحضورها، والعمود الفارغ يُترك.',
+                  tr(
+                    'قُرئ {0} تلميذاً و{1} حصة. انقر خانة الحصة لتغييرها (✓ حضر ← غ غاب ← — لم يكن منتسباً). الحصص قبل اليوم تُسجَّل منعقدة بحضورها، والعمود الفارغ يُترك.',
+                    [_rows.length, _sessionCount],
+                  ),
                   style: text.bodyMedium,
                 ),
                 if (_error != null) ...[
@@ -388,7 +392,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
             children: [
               Expanded(
                 child: ClayButton(
-                  label: 'صورة أخرى',
+                  label: tr('صورة أخرى'),
                   kind: ClayButtonKind.secondary,
                   expand: true,
                   onPressed: () => setState(() {
@@ -400,7 +404,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
               const SizedBox(width: ClaySpacing.md),
               Expanded(
                 child: ClayButton(
-                  label: 'إدخال ${_rows.length} تلميذ',
+                  label: tr('إدخال {0} تلميذ', [_rows.length]),
                   icon: ClayIcons.add,
                   expand: true,
                   onPressed: _rows.isEmpty ? null : _save,
@@ -420,13 +424,20 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       padding: const EdgeInsets.all(ClaySpacing.lg),
       children: [
         Text(
-          'أُضيف ${result.added.length} تلميذاً، وسُجِّلت ${result.sessions} حصة '
-          'ماضية بحضورها${result.payments.isEmpty ? '' : '، و${result.payments.length} دفعة بوصولها'}.',
+          tr('أُضيف {0} تلميذاً، وسُجِّلت {1} حصة ماضية بحضورها{2}.', [
+            result.added.length,
+            result.sessions,
+            result.payments.isEmpty
+                ? ''
+                : '، و${result.payments.length} دفعة بوصولها',
+          ]),
           style: text.titleMedium,
         ),
         if (result.sessionsError != null) ...[
           const SizedBox(height: ClaySpacing.md),
-          FormErrorText('لم تُسجَّل الحصص الماضية: ${result.sessionsError}'),
+          FormErrorText(
+            tr('لم تُسجَّل الحصص الماضية: {0}', [result.sessionsError]),
+          ),
         ],
         for (final entry in result.failed.entries) ...[
           const SizedBox(height: ClaySpacing.sm),
@@ -435,27 +446,27 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
         for (final entry in result.skippedDates.entries) ...[
           const SizedBox(height: ClaySpacing.sm),
           Text(
-            'حصة ${_short(entry.key)} لم تُسجَّل: ${entry.value}',
+            tr('حصة {0} لم تُسجَّل: {1}', [_short(entry.key), entry.value]),
             style: text.bodyMedium,
           ),
         ],
         const SizedBox(height: ClaySpacing.xl),
         if (result.payments.isNotEmpty) ...[
           ClayButton(
-            label: 'وصولات الدفعات',
+            label: tr('وصولات الدفعات'),
             icon: Icons.receipt_long_rounded,
             kind: ClayButtonKind.secondary,
             expand: true,
             onPressed: () => announcePayments(
               context,
               result.payments,
-              message: 'دفعات ورقة الحضور',
+              message: tr('دفعات ورقة الحضور'),
             ),
           ),
           const SizedBox(height: ClaySpacing.md),
         ],
         ClayButton(
-          label: 'تم',
+          label: tr('تم'),
           expand: true,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -543,7 +554,7 @@ class _StudentCard extends StatelessWidget {
 
   static String _symbol(SheetMark mark) => switch (mark) {
     SheetMark.present => '✓',
-    SheetMark.absent => 'غ',
+    SheetMark.absent => tr('غ'),
     SheetMark.none => '—',
   };
 
@@ -557,14 +568,14 @@ class _StudentCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: ClayTextField(controller: row.first, label: 'الاسم'),
+                child: ClayTextField(controller: row.first, label: tr('الاسم')),
               ),
               const SizedBox(width: ClaySpacing.sm),
               Expanded(
-                child: ClayTextField(controller: row.last, label: 'اللقب'),
+                child: ClayTextField(controller: row.last, label: tr('اللقب')),
               ),
               IconButton(
-                tooltip: 'حذف من الإدخال',
+                tooltip: tr('حذف من الإدخال'),
                 icon: const Icon(ClayIcons.delete),
                 onPressed: onRemove,
               ),
@@ -573,13 +584,13 @@ class _StudentCard extends StatelessWidget {
           const SizedBox(height: ClaySpacing.sm),
           ClayTextField(
             controller: row.phone,
-            label: 'هاتف الوليّ',
+            label: tr('هاتف الوليّ'),
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
           ),
           const SizedBox(height: ClaySpacing.sm),
           _Switch(
-            label: 'دفع حقوق التسجيل',
+            label: tr('دفع حقوق التسجيل'),
             value: row.registrationPaid,
             onChanged: (v) {
               row.registrationPaid = v;
@@ -587,7 +598,7 @@ class _StudentCard extends StatelessWidget {
             },
           ),
           _Switch(
-            label: 'يستعمل النقل',
+            label: tr('يستعمل النقل'),
             value: row.transport,
             onChanged: (v) {
               row.transport = v;
@@ -597,7 +608,7 @@ class _StudentCard extends StatelessWidget {
           if (row.transport)
             ClayTextField(
               controller: row.transportPrice,
-              label: 'سعر النقل الشهري (دج)',
+              label: tr('سعر النقل الشهري (دج)'),
               keyboardType: TextInputType.number,
             ),
           if (row.freeSessions > 0 || row.paymentDate.isNotEmpty)
@@ -605,9 +616,10 @@ class _StudentCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
               child: Text(
                 [
-                  if (row.freeSessions > 0) 'حصص مجانية: ${row.freeSessions}',
+                  if (row.freeSessions > 0)
+                    tr('حصص مجانية: {0}', [row.freeSessions]),
                   if (row.paymentDate.isNotEmpty)
-                    'تاريخ الدفع: ${row.paymentDate}',
+                    tr('تاريخ الدفع: {0}', [row.paymentDate]),
                 ].join('   ·   '),
                 style: TextStyle(color: p.textMuted),
               ),
@@ -617,13 +629,14 @@ class _StudentCard extends StatelessWidget {
               key: const ValueKey('sheet-mixed-shading'),
               padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
               child: Text(
-                'في هذا الصف خانات زرقاء وبرتقالية معاً: تحقّق في الورقة من '
-                'الحصص المدفوعة والمجانية.',
+                tr(
+                  'في هذا الصف خانات زرقاء وبرتقالية معاً: تحقّق في الورقة من الحصص المدفوعة والمجانية.',
+                ),
                 style: TextStyle(color: p.status.warning),
               ),
             ),
           _Switch(
-            label: 'مجاني',
+            label: tr('مجاني'),
             value: row.free,
             onChanged: (v) {
               row.free = v;
@@ -633,9 +646,9 @@ class _StudentCard extends StatelessWidget {
           if (!row.free)
             Row(
               children: [
-                const Expanded(child: Text('حصص مدفوعة (المظللة بالأزرق)')),
+                Expanded(child: Text(tr('حصص مدفوعة (المظللة بالأزرق)'))),
                 IconButton(
-                  tooltip: 'أقل',
+                  tooltip: tr('أقل'),
                   icon: const Icon(Icons.remove_rounded),
                   onPressed: row.paidSessions == 0
                       ? null
@@ -647,7 +660,7 @@ class _StudentCard extends StatelessWidget {
                 Text('${row.paidSessions}'),
                 IconButton(
                   key: const ValueKey('sheet-paid-more'),
-                  tooltip: 'أكثر',
+                  tooltip: tr('أكثر'),
                   icon: const Icon(Icons.add_rounded),
                   onPressed: row.paidSessions >= maxPaid
                       ? null
@@ -677,7 +690,7 @@ class _StudentCard extends StatelessWidget {
                   ),
                 // حصص الدورة التي لم تحن بعد (عمود بلا تاريخ): تُعدّ في المدفوعة ولا حضور لها.
                 for (var i = dates.length; i < maxPaid; i++)
-                  ClayChip(label: 'الحصة ${i + 1} · لم تحن'),
+                  ClayChip(label: tr('الحصة {0} · لم تحن', [i + 1])),
               ],
             ),
           if (error != null) ...[

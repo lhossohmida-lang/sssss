@@ -45,7 +45,7 @@ class HelpScreen extends ConsumerWidget {
         ref.watch(tutorialStateProvider).value ?? const TutorialState({});
     final done = state.doneCount(lessons);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'دليل الاستخدام', showBack: true),
+      appBar: ClayAppBar(title: tr('دليل الاستخدام'), showBack: true),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -57,16 +57,17 @@ class HelpScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('تعلّم استعمال التطبيق', style: text.titleLarge),
+                    Text(tr('تعلّم استعمال التطبيق'), style: text.titleLarge),
                     const SizedBox(height: ClaySpacing.xs),
                     Text(
-                      'دروس قصيرة، كل درس بضع خطوات بلغة بسيطة. ابدأ بالجولة '
-                      'السريعة ثم افتح ما يهمّك.',
+                      tr(
+                        'دروس قصيرة، كل درس بضع خطوات بلغة بسيطة. ابدأ بالجولة السريعة ثم افتح ما يهمّك.',
+                      ),
                       style: text.bodyMedium!.copyWith(color: p.textMuted),
                     ),
                     const SizedBox(height: ClaySpacing.md),
                     Text(
-                      'أنهيت $done من ${lessons.length}',
+                      tr('أنهيت {0} من {1}', [done, lessons.length]),
                       style: text.titleSmall,
                     ),
                     const SizedBox(height: ClaySpacing.xs),
@@ -84,7 +85,7 @@ class HelpScreen extends ConsumerWidget {
                   leading: Icon(lesson.icon, color: p.accent),
                   trailing: [
                     if (state.isDone(lesson.id))
-                      const ClayBadge(label: 'تم', tone: ClayTone.success),
+                      ClayBadge(label: tr('تم'), tone: ClayTone.success),
                   ],
                   onTap: () => context.push(HelpRoutes.lesson(lesson.id)),
                 ),
@@ -129,11 +130,11 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
     final app = ref.watch(_appProvider);
     final lesson = TutorialCatalog.find(app, widget.lessonId);
     if (lesson == null) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'دليل الاستخدام', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('دليل الاستخدام'), showBack: true),
         body: ClayEmptyView(
-          title: 'هذا الدرس غير موجود',
-          message: 'افتح دليل الاستخدام واختر درساً من القائمة',
+          title: tr('هذا الدرس غير موجود'),
+          message: tr('افتح دليل الاستخدام واختر درساً من القائمة'),
         ),
       );
     }
@@ -153,14 +154,14 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Semantics(
-                  label: 'الخطوة ${index + 1} من ${steps.length}',
+                  label: tr('الخطوة {0} من {1}', [index + 1, steps.length]),
                   child: LinearProgressIndicator(
                     value: (index + 1) / steps.length,
                   ),
                 ),
                 const SizedBox(height: ClaySpacing.sm),
                 Text(
-                  'الخطوة ${index + 1} من ${steps.length}',
+                  tr('الخطوة {0} من {1}', [index + 1, steps.length]),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
                 const SizedBox(height: ClaySpacing.md),
@@ -200,7 +201,7 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
                   children: [
                     Expanded(
                       child: ClayButton(
-                        label: 'السابق',
+                        label: tr('السابق'),
                         kind: ClayButtonKind.secondary,
                         expand: true,
                         onPressed: index == 0
@@ -211,7 +212,7 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
                     const SizedBox(width: ClaySpacing.md),
                     Expanded(
                       child: ClayButton(
-                        label: last ? 'تم' : 'التالي',
+                        label: last ? tr('تم') : tr('التالي'),
                         icon: last ? ClayIcons.check : null,
                         expand: true,
                         loading: _finishing,
@@ -270,9 +271,9 @@ class TutorialWelcomeBanner extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('جديد في التطبيق؟', style: text.titleSmall),
+                      Text(tr('جديد في التطبيق؟'), style: text.titleSmall),
                       Text(
-                        'جولة قصيرة (دقيقتان) تعرّفك على أقسامه.',
+                        tr('جولة قصيرة (دقيقتان) تعرّفك على أقسامه.'),
                         style: text.bodySmall,
                       ),
                     ],
@@ -285,7 +286,7 @@ class TutorialWelcomeBanner extends ConsumerWidget {
               children: [
                 Expanded(
                   child: ClayButton(
-                    label: 'ليس الآن',
+                    label: tr('ليس الآن'),
                     kind: ClayButtonKind.secondary,
                     expand: true,
                     onPressed: progress.markPrompted,
@@ -294,7 +295,7 @@ class TutorialWelcomeBanner extends ConsumerWidget {
                 const SizedBox(width: ClaySpacing.sm),
                 Expanded(
                   child: ClayButton(
-                    label: 'ابدأ الجولة',
+                    label: tr('ابدأ الجولة'),
                     expand: true,
                     onPressed: () async {
                       await progress.markPrompted();
@@ -326,7 +327,7 @@ class HelpButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     return IconButton(
-      tooltip: 'شرح هذه الشاشة',
+      tooltip: tr('شرح هذه الشاشة'),
       icon: Icon(ClayIcons.help, color: p.text),
       onPressed: () {
         final lesson = TutorialCatalog.forTab(ref.read(_appProvider), tabPath);

@@ -137,7 +137,7 @@ Future<void> _printClassReceipt(
         context,
         bytes: bytes,
         fileName: 'class-receipt-${payment.receiptNumber}.pdf',
-        title: 'وصل ${payment.receiptNumber}',
+        title: tr('وصل {0}', [payment.receiptNumber]),
       );
 }
 
@@ -158,7 +158,9 @@ Future<void> _printStatement(
       f.fee.id: '${f.fee.fromDate} ← ${f.fee.toDate}',
   };
   final bytes = await ClassFeeStatementPdf.build(
-    schoolName: settings.schoolName.isEmpty ? 'المدرسة' : settings.schoolName,
+    schoolName: settings.schoolName.isEmpty
+        ? tr('المدرسة')
+        : settings.schoolName,
     studentName: studentName,
     className: item.fullName,
     dateText: service.today,
@@ -191,7 +193,7 @@ Future<void> _printStatement(
         context,
         bytes: bytes,
         fileName: 'class-statement-$studentId.pdf',
-        title: 'كشف حساب $studentName',
+        title: tr('كشف حساب {0}', [studentName]),
       );
 }
 
@@ -219,7 +221,7 @@ class _DiscountFields extends StatelessWidget {
       children: [
         ClayDropdown<DiscountType>(
           key: const Key('class-fee-discount'),
-          label: 'التخفيض (إخوة، يتيم، إعفاء)',
+          label: tr('التخفيض (إخوة، يتيم، إعفاء)'),
           value: type,
           searchable: false,
           error: needsValue ? null : error,
@@ -235,8 +237,8 @@ class _DiscountFields extends StatelessWidget {
             key: const Key('class-fee-discount-value'),
             controller: value,
             label: type == DiscountType.percent
-                ? 'النسبة (%)'
-                : 'مبلغ التخفيض (${Money.currency})',
+                ? tr('النسبة (%)')
+                : tr('مبلغ التخفيض ({0})', [Money.currency]),
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -250,9 +252,9 @@ class _DiscountFields extends StatelessWidget {
 
 /// عنوان مبلغ الفترة بحسب جدول الرسوم.
 String _feeLabel(ClassFeeSchedule schedule) => switch (schedule) {
-  ClassFeeSchedule.monthly => 'رسوم الشهر',
-  ClassFeeSchedule.trimester => 'رسوم الأشهر الثلاثة',
-  ClassFeeSchedule.yearly => 'رسوم السنة',
+  ClassFeeSchedule.monthly => tr('رسوم الشهر'),
+  ClassFeeSchedule.trimester => tr('رسوم الأشهر الثلاثة'),
+  ClassFeeSchedule.yearly => tr('رسوم السنة'),
 };
 
 ClayTone _feeTone(ClassFeeState state) => switch (state) {
@@ -280,7 +282,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
 
   Future<void> _add(List<LevelRow> levels) async {
     if (levels.isEmpty) {
-      _say(context, 'أضف السنوات الدراسية أولاً من الإعدادات');
+      _say(context, tr('أضف السنوات الدراسية أولاً من الإعدادات'));
       return;
     }
     final id = await showDialog<String>(
@@ -306,14 +308,14 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
         );
     return Scaffold(
       appBar: ClayAppBar(
-        title: 'أقسام المدرسة',
+        title: tr('أقسام المدرسة'),
         showBack: true,
         actions: [
           if (canPay)
             IconButton(
               tooltip: late == 0
-                  ? 'المتأخرون في الرسوم'
-                  : 'المتأخرون في الرسوم ($late)',
+                  ? tr('المتأخرون في الرسوم')
+                  : tr('المتأخرون في الرسوم ({0})', [late]),
               icon: Badge(
                 isLabelVisible: late > 0,
                 label: Text('$late'),
@@ -336,7 +338,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                 ),
                 children: [
                   ClayChip(
-                    label: 'كل السنوات',
+                    label: tr('كل السنوات'),
                     selected: _levelId == null,
                     onTap: () => setState(() => _levelId = null),
                   ),
@@ -353,23 +355,27 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
             ),
           Expanded(
             child: ClayListPage<ClassItem>(
-              title: 'أقسام المدرسة',
+              title: tr('أقسام المدرسة'),
               embedded: true,
               data: data,
-              emptyTitle: 'لا توجد أقسام بعد',
-              emptyMessage: 'أنشئ أقسام كل سنة دراسية، ثم برنامج دراستها الأسبوعي وتلاميذها',
-              searchHint: 'ابحث عن قسم',
+              emptyTitle: tr('لا توجد أقسام بعد'),
+              emptyMessage: tr(
+                'أنشئ أقسام كل سنة دراسية، ثم برنامج دراستها الأسبوعي وتلاميذها',
+              ),
+              searchHint: tr('ابحث عن قسم'),
               matches: (item, query) => item.fullName.contains(query),
               onRetry: () => ref.invalidate(classesProvider),
-              addLabel: 'إضافة قسم',
+              addLabel: tr('إضافة قسم'),
+              addCoachId: 'classes.add',
               onAdd: canAdd ? () => _add(levels) : null,
               itemBuilder: (context, item) => ClayListTile(
                 leading: const Icon(Icons.class_outlined),
                 title: item.fullName,
-                subtitle:
-                    '${item.studentCount} تلميذ · '
-                    '${item.periodCount} حصة في الأسبوع'
-                    '${item.roomName == null ? '' : ' · ${item.roomName}'}',
+                subtitle: tr('{0} تلميذ · {1} حصة في الأسبوع{2}', [
+                  item.studentCount,
+                  item.periodCount,
+                  item.roomName == null ? '' : ' · ${item.roomName}',
+                ]),
                 onTap: () => context.push('/classes/${item.id}'),
                 trailing: const [Icon(Icons.chevron_left_rounded)],
               ),
@@ -424,7 +430,7 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
     if (_saving) return;
     final fee = _fee.text.trim().isEmpty ? 0 : Num.tryParse(_fee.text);
     if (fee == null) {
-      setState(() => _errors = {'monthlyFee': 'أدخل رقماً صحيحاً'});
+      setState(() => _errors = {'monthlyFee': tr('أدخل رقماً صحيحاً')});
       return;
     }
     final registrationText = _registration.text.trim();
@@ -432,11 +438,11 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
         ? null
         : Num.tryParse(registrationText);
     if (registrationText.isNotEmpty && registration == null) {
-      setState(() => _errors = {'registrationFee': 'أدخل رقماً صحيحاً'});
+      setState(() => _errors = {'registrationFee': tr('أدخل رقماً صحيحاً')});
       return;
     }
     if (_levelId == null) {
-      setState(() => _errors = {'level': 'اختر السنة الدراسية'});
+      setState(() => _errors = {'level': tr('اختر السنة الدراسية')});
       return;
     }
     setState(() {
@@ -477,13 +483,13 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
   Widget build(BuildContext context) {
     final rooms = ref.watch(roomsProvider).value ?? const <RoomRow>[];
     return ClayDialog(
-      title: widget.initial == null ? 'إضافة قسم' : 'تعديل القسم',
+      title: widget.initial == null ? tr('إضافة قسم') : tr('تعديل القسم'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.initial == null) ...[
             ClayDropdown<String>(
-              label: 'السنة الدراسية',
+              label: tr('السنة الدراسية'),
               value: _levelId,
               searchable: false,
               error: _errors['level'],
@@ -498,17 +504,17 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
           ClayTextField(
             key: const Key('class-name'),
             controller: _name,
-            label: 'اسم القسم',
-            hint: 'مثل: أ، ب، 1',
+            label: tr('اسم القسم'),
+            hint: tr('مثل: أ، ب، 1'),
             autofocus: true,
             error: _errors['name'],
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<String?>(
-            label: 'قاعة القسم',
+            label: tr('قاعة القسم'),
             value: _roomId,
             options: [
-              const ClayOption(value: null, label: 'بلا قاعة ثابتة'),
+              ClayOption(value: null, label: tr('بلا قاعة ثابتة')),
               for (final room in rooms)
                 ClayOption(value: room.id, label: room.name),
             ],
@@ -517,7 +523,7 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<ClassFeeSchedule>(
             key: const Key('class-fee-schedule'),
-            label: 'جدول الرسوم',
+            label: tr('جدول الرسوم'),
             value: _schedule,
             searchable: false,
             options: [
@@ -535,27 +541,27 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            helper: 'المبلغ المقترح عند تسجيل رسوم تلميذ أو توليدها',
+            helper: tr('المبلغ المقترح عند تسجيل رسوم تلميذ أو توليدها'),
             error: _errors['monthlyFee'],
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             key: const Key('class-registration-fee'),
             controller: _registration,
-            label: 'حقوق التسجيل (${Money.currency})',
+            label: tr('حقوق التسجيل ({0})', [Money.currency]),
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            helper: 'فارغ: مبلغ إعدادات المدرسة. صفر: بلا حقوق تسجيل',
+            helper: tr('فارغ: مبلغ إعدادات المدرسة. صفر: بلا حقوق تسجيل'),
             error: _errors['registrationFee'],
             onSubmitted: (_) => _submit(),
           ),
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -589,11 +595,12 @@ class ClassDetailsScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف القسم',
-      message:
-          'سيختفي القسم «${item.fullName}» وبرنامجه. يبقى حضور تلاميذه '
-          'ورسومهم في السجل.',
-      confirmLabel: 'حذف',
+      title: tr('حذف القسم'),
+      message: tr(
+        'سيختفي القسم «{0}» وبرنامجه. يبقى حضور تلاميذه ورسومهم في السجل.',
+        [item.fullName],
+      ),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -615,17 +622,17 @@ class ClassDetailsScreen extends ConsumerWidget {
     return item.when(
       loading: () => const Scaffold(body: ClayLoadingView()),
       error: (_, _) => Scaffold(
-        appBar: const ClayAppBar(title: 'القسم', showBack: true),
+        appBar: ClayAppBar(title: tr('القسم'), showBack: true),
         body: ClayErrorView(
-          message: 'تعذّرت قراءة القسم',
+          message: tr('تعذّرت قراءة القسم'),
           onRetry: () => ref.invalidate(_classProvider(classId)),
         ),
       ),
       data: (item) {
         if (item == null) {
-          return const Scaffold(
-            appBar: ClayAppBar(title: 'القسم', showBack: true),
-            body: ClayEmptyView(title: 'القسم غير موجود'),
+          return Scaffold(
+            appBar: ClayAppBar(title: tr('القسم'), showBack: true),
+            body: ClayEmptyView(title: tr('القسم غير موجود')),
           );
         }
         return DefaultTabController(
@@ -637,13 +644,13 @@ class ClassDetailsScreen extends ConsumerWidget {
               actions: [
                 if (canEdit)
                   IconButton(
-                    tooltip: 'تعديل القسم',
+                    tooltip: tr('تعديل القسم'),
                     icon: const Icon(ClayIcons.edit),
                     onPressed: () => _edit(context, ref, item),
                   ),
                 if (canDelete)
                   IconButton(
-                    tooltip: 'حذف القسم',
+                    tooltip: tr('حذف القسم'),
                     icon: const Icon(ClayIcons.delete),
                     onPressed: () => _delete(context, ref, item),
                   ),
@@ -651,10 +658,10 @@ class ClassDetailsScreen extends ConsumerWidget {
             ),
             body: Column(
               children: [
-                const TabBar(
+                TabBar(
                   tabs: [
-                    Tab(text: 'برنامج الدراسة'),
-                    Tab(text: 'التلاميذ'),
+                    Tab(text: tr('برنامج الدراسة')),
+                    Tab(text: tr('التلاميذ')),
                   ],
                 ),
                 Expanded(
@@ -698,12 +705,13 @@ class _TimetableTab extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف الحصة',
-      message:
-          'حذف حصة ${period.subjectName} يوم '
-          '${GroupService.weekdayName(period.weekday)} ${period.timeText}؟ '
-          'يبقى الحضور المسجل فيها.',
-      confirmLabel: 'حذف',
+      title: tr('حذف الحصة'),
+      message: tr('حذف حصة {0} يوم {1} {2}؟ يبقى الحضور المسجل فيها.', [
+        period.subjectName,
+        trWeekday(period.weekday),
+        period.timeText,
+      ]),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (ok && context.mounted) {
@@ -711,6 +719,63 @@ class _TimetableTab extends ConsumerWidget {
         context,
         () => ref.read(classServiceProvider).removePeriod(period.id),
       );
+    }
+  }
+
+  /// ما يُفعل بحصة ضُغط عليها في الرزنامة: الحضور، التعديل، الحذف.
+  Future<void> _periodActions(
+    BuildContext context,
+    WidgetRef ref,
+    ClassPeriodItem period, {
+    required bool canEdit,
+    required bool canAttend,
+  }) async {
+    final action = await showClayBottomSheet<String>(
+      context,
+      title:
+          '${period.subjectName} · ${trWeekday(period.weekday)} '
+          '${period.timeText}',
+      builder: (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            [
+              period.teacherName,
+              period.roomName ?? item.roomName,
+            ].whereType<String>().join(' · '),
+            style: Theme.of(sheet).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: ClaySpacing.md),
+          if (canAttend)
+            ClayListTile(
+              title: tr('الحضور'),
+              leading: const Icon(Icons.fact_check_outlined),
+              onTap: () => Navigator.of(sheet).pop('attend'),
+            ),
+          if (canEdit)
+            ClayListTile(
+              title: tr('تعديل الحصة'),
+              leading: const Icon(ClayIcons.edit),
+              onTap: () => Navigator.of(sheet).pop('edit'),
+            ),
+          if (canEdit)
+            ClayListTile(
+              title: tr('حذف الحصة'),
+              leading: const Icon(ClayIcons.delete),
+              onTap: () => Navigator.of(sheet).pop('delete'),
+            ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    switch (action) {
+      case 'attend':
+        await context.push('/classes/${item.id}/period/${period.id}');
+      case 'edit':
+        await _editPeriod(context, ref, period: period);
+      case 'delete':
+        await _remove(context, ref, period);
     }
   }
 
@@ -725,80 +790,308 @@ class _TimetableTab extends ConsumerWidget {
     return periods.when(
       loading: () => const ClayLoadingView(),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّرت قراءة برنامج الدراسة',
+        message: tr('تعذّرت قراءة برنامج الدراسة'),
         onRetry: () => ref.invalidate(_periodsProvider(item.id)),
       ),
       data: (periods) => ListView(
         padding: const EdgeInsets.all(ClaySpacing.screenPadding),
         children: [
           Text(
-            'أيام الدراسة من الأحد إلى الخميس، وعطلة: الجمعة والسبت.',
+            tr('أيام الدراسة من الأحد إلى الخميس، وعطلة: الجمعة والسبت.'),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
           const SizedBox(height: ClaySpacing.md),
-          for (final day in ClassService.studyWeekdays) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      GroupService.weekdayName(day),
-                      style: text.titleSmall,
-                    ),
-                  ),
-                ),
-                if (canEdit)
-                  IconButton(
-                    tooltip: 'إضافة حصة يوم ${GroupService.weekdayName(day)}',
-                    icon: const Icon(ClayIcons.add),
-                    onPressed: () => _editPeriod(context, ref, weekday: day),
-                  ),
-              ],
+          _TimetableCalendar(
+            item: item,
+            periods: periods,
+            canEdit: canEdit,
+            onAdd: (day, start, end) => showDialog<void>(
+              context: context,
+              builder: (_) => _PeriodDialog(
+                item: item,
+                weekday: day,
+                startMinutes: start,
+                endMinutes: end,
+              ),
             ),
-            if (!periods.any((period) => period.weekday == day))
-              Padding(
-                padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
-                child: Text(
-                  'لا حصص',
-                  style: text.bodySmall!.copyWith(color: p.textMuted),
-                ),
-              ),
-            for (final period in periods.where((p) => p.weekday == day))
-              Padding(
-                padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
-                child: ClayListTile(
-                  title: '${period.timeText}  ${period.subjectName}',
-                  subtitle: [
-                    period.teacherName,
-                    period.roomName ?? item.roomName,
-                  ].whereType<String>().join(' · '),
-                  onTap: canEdit
-                      ? () => _editPeriod(context, ref, period: period)
-                      : null,
-                  trailing: [
-                    if (canAttend)
-                      IconButton(
-                        tooltip: 'الحضور',
-                        icon: const Icon(Icons.fact_check_outlined),
-                        onPressed: () => context.push(
-                          '/classes/${item.id}/period/${period.id}',
-                        ),
-                      ),
-                    if (canEdit)
-                      IconButton(
-                        tooltip: 'حذف الحصة',
-                        icon: const Icon(ClayIcons.delete),
-                        onPressed: () => _remove(context, ref, period),
-                      ),
-                  ],
-                ),
-              ),
-            const Divider(),
-          ],
+            onOpen: (period) => _periodActions(
+              context,
+              ref,
+              period,
+              canEdit: canEdit,
+              canAttend: canAttend,
+            ),
+          ),
+          const SizedBox(height: ClaySpacing.lg),
           _SessionChanges(item: item, canEdit: canEdit),
         ],
       ),
+    );
+  }
+}
+
+/// برنامج القسم كرزنامة أسبوعية: صف لكل يوم (الأحد…الخميس) وعمود لكل توقيت حصة، وفي الخانة
+/// المادة والأستاذ بلون المادة. خانة فارغة تضيف حصة في ذلك اليوم والتوقيت، وخانة حصة تفتح أفعالها.
+/// (شكل الرزنامة قابل للتعديل حين تصل صورة النموذج من صاحب المشروع.)
+class _TimetableCalendar extends StatelessWidget {
+  const _TimetableCalendar({
+    required this.item,
+    required this.periods,
+    required this.canEdit,
+    required this.onAdd,
+    required this.onOpen,
+  });
+
+  final ClassItem item;
+  final List<ClassPeriodItem> periods;
+  final bool canEdit;
+  final void Function(int weekday, int start, int end) onAdd;
+  final ValueChanged<ClassPeriodItem> onOpen;
+
+  static const double _dayWidth = 64;
+  static const double _rowHeight = 90;
+
+  /// عرض دقيقة واحدة: الحصة ذات الساعة مربع عرضه 90، وذات الساعتين ضعفه.
+  static const double pxPerMinute = 1.5;
+  static const double _gap = 6;
+
+  /// ألوان المواد: لون ثابت لكل مادة بترتيبها في البرنامج.
+  static const List<Color> _subjectColors = [
+    Color(0xFF12B981),
+    Color(0xFFEF4444),
+    Color(0xFF3B82F6),
+    Color(0xFFF59E0B),
+    Color(0xFF8B5CF6),
+    Color(0xFF0EA5A4),
+    Color(0xFFEC4899),
+    Color(0xFF64748B),
+    Color(0xFFD97706),
+    Color(0xFF1D4ED8),
+  ];
+
+  /// بداية اليوم ونهايته في الرزنامة بساعات كاملة: من أول حصة إلى آخرها، أو 08:00–15:00 إن خلا البرنامج.
+  static (int, int) rangeOf(List<ClassPeriodItem> periods) {
+    if (periods.isEmpty) return (480, 900);
+    var first = periods.first.startMinutes;
+    var last = periods.first.endMinutes;
+    for (final period in periods) {
+      if (period.startMinutes < first) first = period.startMinutes;
+      if (period.endMinutes > last) last = period.endMinutes;
+    }
+    final from = (first ~/ 60) * 60;
+    final to = ((last + 59) ~/ 60) * 60;
+    return (from, to < from + 60 ? from + 60 : to);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final (from, to) = rangeOf(periods);
+    final width = (to - from) * pxPerMinute;
+    double x(int minutes) => (minutes - from) * pxPerMinute;
+    final colorOf = <String, Color>{};
+    for (final period in periods) {
+      colorOf.putIfAbsent(
+        period.row.subjectId,
+        () => _subjectColors[colorOf.length % _subjectColors.length],
+      );
+    }
+
+    Widget square({
+      required Key key,
+      required double left,
+      required double length,
+      required Color color,
+      required Widget child,
+      VoidCallback? onTap,
+    }) => PositionedDirectional(
+      key: key,
+      start: left + _gap / 2,
+      top: _gap / 2,
+      width: length - _gap,
+      height: _rowHeight - _gap,
+      child: Material(
+        color: color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ClayRadius.lg),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(ClaySpacing.xs),
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+
+    final header = Row(
+      children: [
+        const SizedBox(width: _dayWidth),
+        SizedBox(
+          width: width,
+          height: 18,
+          child: Stack(
+            children: [
+              for (var hour = from; hour < to; hour += 60)
+                PositionedDirectional(
+                  start: x(hour),
+                  width: 60 * pxPerMinute,
+                  child: Text(
+                    DateKey.formatMinutes(hour),
+                    textAlign: TextAlign.center,
+                    style: text.labelSmall!.copyWith(color: p.textMuted),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final rows = [
+      for (final day in ClassService.studyWeekdays)
+        Builder(
+          builder: (context) {
+            final ofDay = periods.where((x) => x.weekday == day).toList()
+              ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+            final free = [
+              for (var hour = from; hour < to; hour += 60)
+                if (!ofDay.any(
+                  (x) => x.startMinutes < hour + 60 && x.endMinutes > hour,
+                ))
+                  hour,
+            ];
+            return Row(
+              children: [
+                SizedBox(
+                  width: _dayWidth,
+                  height: _rowHeight,
+                  child: Center(
+                    child: Semantics(
+                      header: true,
+                      child: Text(trWeekday(day), style: text.titleSmall),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  height: _rowHeight,
+                  child: Stack(
+                    children: [
+                      for (final hour in free)
+                        square(
+                          key: Key('timetable-empty-$day-$hour'),
+                          left: x(hour),
+                          length: 60 * pxPerMinute,
+                          color: p.textMuted.withValues(alpha: 0.08),
+                          onTap: canEdit
+                              ? () => onAdd(day, hour, hour + 60)
+                              : null,
+                          child: canEdit
+                              ? Icon(
+                                  ClayIcons.add,
+                                  size: 18,
+                                  color: p.textMuted.withValues(alpha: 0.45),
+                                  semanticLabel: tr('إضافة حصة يوم {0} {1}', [
+                                    trWeekday(day),
+                                    DateKey.formatMinutes(hour),
+                                  ]),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      for (final period in ofDay)
+                        square(
+                          key: Key('timetable-period-${period.id}'),
+                          left: x(period.startMinutes),
+                          length:
+                              (period.endMinutes - period.startMinutes) *
+                              pxPerMinute,
+                          color: colorOf[period.row.subjectId]!,
+                          onTap: () => onOpen(period),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                period.subjectName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: text.labelLarge!.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                period.teacherName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall!.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                              Text(
+                                '${DateKey.formatMinutes(period.startMinutes)}–'
+                                '${DateKey.formatMinutes(period.endMinutes)}'
+                                '${period.roomName == null ? '' : ' · ${period.roomName}'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall!.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(tr('رزنامة الأسبوع'), style: text.titleSmall),
+              ),
+            ),
+            if (canEdit)
+              TextButton.icon(
+                key: const Key('timetable-add'),
+                icon: const Icon(ClayIcons.add),
+                label: Text(tr('إضافة حصة')),
+                onPressed: () =>
+                    onAdd(ClassService.studyWeekdays.first, 480, 540),
+              ),
+          ],
+        ),
+        const SizedBox(height: ClaySpacing.sm),
+        ClayCard(
+          flat: true,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(ClaySpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                const SizedBox(height: ClaySpacing.xs),
+                ...rows,
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -831,14 +1124,14 @@ class _SessionChanges extends ConsumerWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text('حصص تعويضية وملغاة', style: text.titleSmall),
+                child: Text(tr('حصص تعويضية وملغاة'), style: text.titleSmall),
               ),
             ),
             if (canEdit)
               TextButton.icon(
                 key: const Key('class-add-makeup'),
                 icon: const Icon(ClayIcons.add),
-                label: const Text('حصة تعويضية'),
+                label: Text(tr('حصة تعويضية')),
                 onPressed: () => showDialog<void>(
                   context: context,
                   builder: (_) =>
@@ -849,7 +1142,7 @@ class _SessionChanges extends ConsumerWidget {
         ),
         if (changes.isEmpty)
           Text(
-            'إلغاء حصة يكون من شاشة حضورها، ويُخبَر الأولياء برسالة.',
+            tr('إلغاء حصة يكون من شاشة حضورها، ويُخبَر الأولياء برسالة.'),
             style: text.bodySmall,
           ),
         for (final session in changes)
@@ -864,7 +1157,9 @@ class _SessionChanges extends ConsumerWidget {
                   context.push('/classes/${item.id}/session/${session.id}'),
               trailing: [
                 ClayBadge(
-                  label: session.status == 'cancelled' ? 'ملغاة' : 'تعويضية',
+                  label: session.status == 'cancelled'
+                      ? tr('ملغاة')
+                      : tr('تعويضية'),
                   tone: session.status == 'cancelled'
                       ? ClayTone.danger
                       : ClayTone.info,
@@ -895,10 +1190,16 @@ class _PeriodDialog extends ConsumerStatefulWidget {
     required this.weekday,
     this.initial,
     this.makeup = false,
+    this.startMinutes = 480,
+    this.endMinutes = 540,
   });
 
   final ClassItem item;
   final int weekday;
+
+  /// وقت حصة جديدة (من خانة فارغة في الرزنامة)؛ الافتراضي 08:00–09:00.
+  final int startMinutes;
+  final int endMinutes;
   final ClassPeriodItem? initial;
 
   /// حصة تعويضية بتاريخ (لا خانة أسبوعية).
@@ -910,8 +1211,8 @@ class _PeriodDialog extends ConsumerStatefulWidget {
 
 class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
   late int _weekday = widget.initial?.weekday ?? widget.weekday;
-  late int _start = widget.initial?.startMinutes ?? 480;
-  late int _end = widget.initial?.endMinutes ?? 540;
+  late int _start = widget.initial?.startMinutes ?? widget.startMinutes;
+  late int _end = widget.initial?.endMinutes ?? widget.endMinutes;
   late String? _subjectId = widget.initial?.row.subjectId;
   late String? _teacherId = widget.initial?.row.teacherId;
   late String? _roomId = widget.initial?.row.roomId;
@@ -932,7 +1233,7 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
   Future<void> _pickDate() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ الحصة التعويضية',
+      title: tr('تاريخ الحصة التعويضية'),
       initial: DateKey.parse(_date),
     );
     if (picked != null) setState(() => _date = DateKey.of(picked));
@@ -941,7 +1242,7 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
   Future<void> _pickTime({required bool start}) async {
     final picked = await showClayTimePicker(
       context,
-      title: start ? 'بداية الحصة' : 'نهاية الحصة',
+      title: start ? tr('بداية الحصة') : tr('نهاية الحصة'),
       initial: start ? _start : _end,
     );
     if (picked == null) return;
@@ -1016,15 +1317,29 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
             subject.subject.levelId == widget.item.row.levelId)
           subject,
     ];
-    final teachers = ref.watch(teachersProvider).value ?? const <TeacherItem>[];
+    // الأستاذ يُختار من أساتذة المادة المختارة فقط (ويبقى أستاذ الحصة المحفوظ ظاهراً عند تعديلها).
+    final subjectId = _subjectId;
+    final subjectTeachers = subjectId == null
+        ? const <TeacherRow>[]
+        : ref.watch(subjectTeachersProvider(subjectId)).value ??
+              const <TeacherRow>[];
+    final allTeachers =
+        ref.watch(teachersProvider).value ?? const <TeacherItem>[];
+    final teachers = [
+      ...subjectTeachers,
+      for (final teacher in allTeachers)
+        if (teacher.id == _teacherId &&
+            !subjectTeachers.any((t) => t.id == teacher.id))
+          teacher.teacher,
+    ];
     final rooms = ref.watch(roomsProvider).value ?? const <RoomRow>[];
     final timeError = _errors['time'];
     return ClayDialog(
       title: widget.makeup
-          ? 'حصة تعويضية'
+          ? tr('حصة تعويضية')
           : widget.initial == null
-          ? 'إضافة حصة'
-          : 'تعديل الحصة',
+          ? tr('إضافة حصة')
+          : tr('تعديل الحصة'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1032,8 +1347,7 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
           if (widget.makeup) ...[
             ClayButton(
               key: const Key('makeup-date'),
-              label:
-                  '${GroupService.weekdayName(DateKey.weekday(_date))} $_date',
+              label: '${trWeekday(DateKey.weekday(_date))} $_date',
               kind: ClayButtonKind.secondary,
               onPressed: _pickDate,
             ),
@@ -1045,13 +1359,13 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
               ),
           ] else
             ClayDropdown<int>(
-              label: 'اليوم',
+              label: tr('اليوم'),
               value: _weekday,
               searchable: false,
               error: _errors['weekday'],
               options: [
                 for (final day in ClassService.studyWeekdays)
-                  ClayOption(value: day, label: GroupService.weekdayName(day)),
+                  ClayOption(value: day, label: trWeekday(day)),
               ],
               onChanged: (value) =>
                   setState(() => _weekday = value ?? _weekday),
@@ -1062,7 +1376,7 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
               Expanded(
                 child: ClayButton(
                   key: const Key('period-start'),
-                  label: 'من ${DateKey.formatMinutes(_start)}',
+                  label: tr('من {0}', [DateKey.formatMinutes(_start)]),
                   kind: ClayButtonKind.secondary,
                   onPressed: () => _pickTime(start: true),
                 ),
@@ -1071,7 +1385,7 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
               Expanded(
                 child: ClayButton(
                   key: const Key('period-end'),
-                  label: 'إلى ${DateKey.formatMinutes(_end)}',
+                  label: tr('إلى {0}', [DateKey.formatMinutes(_end)]),
                   kind: ClayButtonKind.secondary,
                   onPressed: () => _pickTime(start: false),
                 ),
@@ -1091,18 +1405,27 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
             ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<String>(
-            label: 'المادة',
+            label: tr('المادة'),
             value: _subjectId,
             error: _errors['subject'],
             options: [
               for (final subject in subjects)
                 ClayOption(value: subject.id, label: subject.name),
             ],
-            onChanged: (value) => setState(() => _subjectId = value),
+            onChanged: (value) => setState(() {
+              if (value != _subjectId) _teacherId = null;
+              _subjectId = value;
+            }),
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<String>(
-            label: 'الأستاذ',
+            key: const Key('period-teacher'),
+            label: tr('الأستاذ'),
+            hint: subjectId == null
+                ? tr('اختر المادة أولاً')
+                : teachers.isEmpty
+                ? tr('لا أستاذ يدرّس هذه المادة')
+                : tr('اختر الأستاذ'),
             value: _teacherId,
             error: _errors['teacher'],
             options: [
@@ -1114,14 +1437,14 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
           if (!widget.makeup) ...[
             const SizedBox(height: ClaySpacing.md),
             ClayDropdown<String?>(
-              label: 'القاعة',
+              label: tr('القاعة'),
               value: _roomId,
               options: [
                 ClayOption(
                   value: null,
                   label: widget.item.roomName == null
-                      ? 'بلا قاعة'
-                      : 'قاعة القسم (${widget.item.roomName})',
+                      ? tr('بلا قاعة')
+                      : tr('قاعة القسم ({0})', [widget.item.roomName]),
                 ),
                 for (final room in rooms)
                   ClayOption(value: room.id, label: room.name),
@@ -1132,9 +1455,9 @@ class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -1152,7 +1475,7 @@ class _StudentsTab extends ConsumerWidget {
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final student = await showClayBottomSheet<StudentListItem>(
       context,
-      title: 'إضافة تلميذ إلى ${item.fullName}',
+      title: tr('إضافة تلميذ إلى {0}', [item.fullName]),
       builder: (_) => const SizedBox(height: 480, child: _StudentPicker()),
     );
     if (student == null || !context.mounted) return;
@@ -1161,7 +1484,7 @@ class _StudentsTab extends ConsumerWidget {
       () => ref.read(classServiceProvider).addStudent(item.id, student.id),
     );
     if (done && context.mounted) {
-      _say(context, 'أُضيف ${student.fullName} إلى القسم');
+      _say(context, tr('أُضيف {0} إلى القسم', [student.fullName]));
     }
   }
 
@@ -1172,16 +1495,16 @@ class _StudentsTab extends ConsumerWidget {
     final fees = ref.watch(_feeStatusProvider(item.id)).value ?? const {};
     final students = ref.watch(_studentsProvider(item.id));
     final list = ClayListPage<ClassStudentItem>(
-      title: 'التلاميذ',
+      title: tr('التلاميذ'),
       embedded: true,
       data: students,
-      emptyTitle: 'لا تلاميذ في القسم بعد',
-      emptyMessage: 'أضف تلاميذ القسم ليظهروا في الحضور والرسوم',
-      searchHint: 'ابحث عن تلميذ',
+      emptyTitle: tr('لا تلاميذ في القسم بعد'),
+      emptyMessage: tr('أضف تلاميذ القسم ليظهروا في الحضور والرسوم'),
+      searchHint: tr('ابحث عن تلميذ'),
       matches: (student, query) =>
           student.name.contains(query) || student.parentPhone.contains(query),
       onRetry: () => ref.invalidate(_studentsProvider(item.id)),
-      addLabel: 'إضافة تلميذ',
+      addLabel: tr('إضافة تلميذ'),
       onAdd: canAdd ? () => _add(context, ref) : null,
       itemBuilder: (context, student) {
         final status = fees[student.studentId];
@@ -1189,7 +1512,9 @@ class _StudentsTab extends ConsumerWidget {
         return ClayListTile(
           leading: ClayAvatar(name: student.name),
           title: student.name,
-          subtitle: absent == 0 ? 'لا غيابات' : 'الغيابات: $absent',
+          subtitle: absent == 0
+              ? tr('لا غيابات')
+              : tr('الغيابات: {0}', [absent]),
           onTap: () => showClayBottomSheet<void>(
             context,
             title: student.name,
@@ -1218,7 +1543,7 @@ class _StudentsTab extends ConsumerWidget {
           ),
           child: ClayButton(
             key: const Key('class-generate-fees'),
-            label: 'توليد رسوم القسم',
+            label: tr('توليد رسوم القسم'),
             icon: ClayIcons.payments,
             kind: ClayButtonKind.secondary,
             onPressed: () => showDialog<void>(
@@ -1286,7 +1611,7 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
   Future<void> _pick({required bool from}) async {
     final picked = await showClayDatePicker(
       context,
-      title: from ? 'بداية السنة' : 'نهاية السنة',
+      title: from ? tr('بداية السنة') : tr('نهاية السنة'),
       initial: DateKey.parse(from ? _from : _to),
     );
     if (picked == null) return;
@@ -1320,11 +1645,13 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
   Future<void> _preview() async {
     final amount = Num.tryParse(_amount.text);
     if (amount == null) {
-      setState(() => _errors = {'amount': 'أدخل المبلغ'});
+      setState(() => _errors = {'amount': tr('أدخل المبلغ')});
       return;
     }
     if (_selected.isEmpty) {
-      setState(() => _errors = {'students': 'اختر تلميذاً واحداً على الأقل'});
+      setState(
+        () => _errors = {'students': tr('اختر تلميذاً واحداً على الأقل')},
+      );
       return;
     }
     setState(() {
@@ -1371,7 +1698,9 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
       Navigator.of(context).pop();
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('سُجّلت $created فترة رسوم')));
+        ..showSnackBar(
+          SnackBar(content: Text(tr('سُجّلت {0} فترة رسوم', [created]))),
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1390,12 +1719,15 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'ستُسجَّل ${created.length} فترة بمجموع ${Money.format(total)}',
+          tr('ستُسجَّل {0} فترة بمجموع {1}', [
+            created.length,
+            Money.format(total),
+          ]),
           style: text.titleSmall,
         ),
         if (skipped > 0)
           Text(
-            'تُتخطى $skipped فترة مسجلة من قبل',
+            tr('تُتخطى {0} فترة مسجلة من قبل', [skipped]),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
         const SizedBox(height: ClaySpacing.sm),
@@ -1425,7 +1757,7 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
     final plan = _plan;
     final dateError = _errors['fromDate'] ?? _errors['toDate'];
     return ClayDialog(
-      title: 'توليد رسوم ${widget.item.fullName}',
+      title: tr('توليد رسوم {0}', [widget.item.fullName]),
       content: plan != null
           ? _previewView(context, plan)
           : Column(
@@ -1433,7 +1765,7 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ClayDropdown<ClassFeeSchedule>(
-                  label: 'جدول الرسوم',
+                  label: tr('جدول الرسوم'),
                   value: _schedule,
                   searchable: false,
                   options: [
@@ -1449,7 +1781,7 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
                   children: [
                     Expanded(
                       child: ClayButton(
-                        label: 'من $_from',
+                        label: tr('من {0}', [_from]),
                         kind: ClayButtonKind.secondary,
                         onPressed: () => _pick(from: true),
                       ),
@@ -1457,7 +1789,7 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
                     const SizedBox(width: ClaySpacing.sm),
                     Expanded(
                       child: ClayButton(
-                        label: 'إلى $_to',
+                        label: tr('إلى {0}', [_to]),
                         kind: ClayButtonKind.secondary,
                         onPressed: () => _pick(from: false),
                       ),
@@ -1486,14 +1818,14 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
                   const SizedBox(height: ClaySpacing.md),
                   ClayTextField(
                     controller: _installments,
-                    label: 'عدد الأقساط',
+                    label: tr('عدد الأقساط'),
                     keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   ),
                 ],
                 const SizedBox(height: ClaySpacing.md),
-                Text('التلاميذ', style: text.titleSmall),
+                Text(tr('التلاميذ'), style: text.titleSmall),
                 if (_errors['students'] != null)
                   Text(
                     _errors['students']!,
@@ -1517,7 +1849,7 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
                       TextButton(
                         onPressed: () => _editDiscount(student),
                         child: Text(
-                          _discounts[student.studentId]?.label ?? 'تخفيض',
+                          _discounts[student.studentId]?.label ?? tr('تخفيض'),
                         ),
                       ),
                     ],
@@ -1528,25 +1860,25 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
         if (plan == null)
           ClayButton(
             key: const Key('class-generate-preview'),
-            label: 'معاينة',
+            label: tr('معاينة'),
             loading: _busy,
             onPressed: _preview,
           )
         else ...[
           ClayButton(
             key: const Key('class-generate-save'),
-            label: 'حفظ',
+            label: tr('حفظ'),
             loading: _busy,
             onPressed: plan.any((r) => !r.skipped) ? _save : null,
           ),
           ClayButton(
-            label: 'رجوع',
+            label: tr('رجوع'),
             kind: ClayButtonKind.secondary,
             onPressed: () => setState(() => _plan = null),
           ),
         ],
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -1592,7 +1924,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
   @override
   Widget build(BuildContext context) {
     return ClayDialog(
-      title: 'تخفيض ${widget.name}',
+      title: tr('تخفيض {0}', [widget.name]),
       content: _DiscountFields(
         type: _type,
         value: _value,
@@ -1600,9 +1932,9 @@ class _DiscountDialogState extends State<_DiscountDialog> {
         onType: (type) => setState(() => _type = type),
       ),
       actions: [
-        ClayButton(label: 'حفظ', onPressed: _submit),
+        ClayButton(label: tr('حفظ'), onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -1628,7 +1960,7 @@ class _StudentPickerState extends ConsumerState<_StudentPicker> {
     return Column(
       children: [
         ClayTextField(
-          hint: 'ابحث عن التلميذ بالاسم أو هاتف الوليّ',
+          hint: tr('ابحث عن التلميذ بالاسم أو هاتف الوليّ'),
           prefixIcon: ClayIcons.search,
           autofocus: true,
           onChanged: (value) => setState(() => _query = value.trim()),
@@ -1638,14 +1970,14 @@ class _StudentPickerState extends ConsumerState<_StudentPicker> {
           child: page.when(
             loading: () => const ClayLoadingView(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة التلاميذ',
+              message: tr('تعذّرت قراءة التلاميذ'),
               onRetry: () => ref.invalidate(studentPageProvider),
             ),
             data: (data) => data.items.isEmpty
                 ? ClayEmptyView(
                     title: _query.isEmpty
-                        ? 'لا يوجد تلاميذ بعد'
-                        : 'لا نتائج مطابقة للبحث',
+                        ? tr('لا يوجد تلاميذ بعد')
+                        : tr('لا نتائج مطابقة للبحث'),
                     icon: ClayIcons.students,
                   )
                 : ListView.builder(
@@ -1702,7 +2034,7 @@ class _StudentAccount extends ConsumerWidget {
       return receipt;
     });
     if (!done || !context.mounted) return;
-    _say(context, 'سُجّل الدفع بالوصل $receipt');
+    _say(context, tr('سُجّل الدفع بالوصل {0}', [receipt]));
     final payments = await service.watchPayments(fee.fee.id).first;
     final payment = payments.where((p) => p.receiptNumber == receipt);
     if (payment.isEmpty || !context.mounted) return;
@@ -1729,12 +2061,12 @@ class _StudentAccount extends ConsumerWidget {
     if (!context.mounted) return;
     await showClayBottomSheet<void>(
       context,
-      title: 'وصولات ${fee.fee.fromDate} ← ${fee.fee.toDate}',
+      title: tr('وصولات {0} ← {1}', [fee.fee.fromDate, fee.fee.toDate]),
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (payments.isEmpty) const Text('لا دفعات بعد'),
+          if (payments.isEmpty) Text(tr('لا دفعات بعد')),
           for (final payment in payments)
             ClayListTile(
               title: payment.receiptNumber,
@@ -1743,7 +2075,7 @@ class _StudentAccount extends ConsumerWidget {
                   '${paymentDateText(payment.paidAt)}',
               trailing: [
                 IconButton(
-                  tooltip: 'طباعة الوصل',
+                  tooltip: tr('طباعة الوصل'),
                   icon: const Icon(ClayIcons.print),
                   onPressed: () => _printClassReceipt(
                     sheetContext,
@@ -1765,10 +2097,12 @@ class _StudentAccount extends ConsumerWidget {
   Future<void> _removeFromClass(BuildContext context, WidgetRef ref) async {
     final ok = await showClayConfirm(
       context,
-      title: 'إخراج التلميذ من القسم',
-      message:
-          'سيخرج ${student.name} من ${item.fullName}، ويبقى حضوره ورسومه في السجل.',
-      confirmLabel: 'إخراج',
+      title: tr('إخراج التلميذ من القسم'),
+      message: tr('سيخرج {0} من {1}، ويبقى حضوره ورسومه في السجل.', [
+        student.name,
+        item.fullName,
+      ]),
+      confirmLabel: tr('إخراج'),
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -1791,11 +2125,11 @@ class _StudentAccount extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('الرسوم', style: text.titleSmall),
+        Text(tr('الرسوم'), style: text.titleSmall),
         const SizedBox(height: ClaySpacing.sm),
         if (fees.isEmpty)
           Text(
-            'لا رسوم مسجلة بعد',
+            tr('لا رسوم مسجلة بعد'),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
         for (final fee in fees)
@@ -1805,7 +2139,7 @@ class _StudentAccount extends ConsumerWidget {
               Money.format(fee.due),
               if (_discountOf(fee.fee).label.isNotEmpty)
                 _discountOf(fee.fee).label,
-              'دُفع ${Money.format(fee.paid)}',
+              tr('دُفع {0}', [Money.format(fee.paid)]),
             ].join(' · '),
             onTap: fee.paid > 0 ? () => _showPayments(context, ref, fee) : null,
             trailing: [
@@ -1815,7 +2149,7 @@ class _StudentAccount extends ConsumerWidget {
               ),
               if (canAdd && fee.remaining > 0)
                 IconButton(
-                  tooltip: 'دفع',
+                  tooltip: tr('دفع'),
                   icon: const Icon(ClayIcons.payments),
                   onPressed: () => _pay(context, ref, fee),
                 ),
@@ -1825,7 +2159,7 @@ class _StudentAccount extends ConsumerWidget {
         if (fees.isNotEmpty) ...[
           ClayButton(
             key: const Key('class-fee-statement'),
-            label: 'طباعة كشف الحساب',
+            label: tr('طباعة كشف الحساب'),
             icon: ClayIcons.print,
             kind: ClayButtonKind.secondary,
             onPressed: () => _printStatement(
@@ -1840,7 +2174,7 @@ class _StudentAccount extends ConsumerWidget {
         ],
         if (canAdd)
           ClayButton(
-            label: 'تسجيل رسوم',
+            label: tr('تسجيل رسوم'),
             icon: ClayIcons.add,
             kind: ClayButtonKind.secondary,
             onPressed: () => _addFee(context),
@@ -1848,7 +2182,7 @@ class _StudentAccount extends ConsumerWidget {
         if (canEdit) ...[
           const SizedBox(height: ClaySpacing.sm),
           ClayButton(
-            label: 'إخراج من القسم',
+            label: tr('إخراج من القسم'),
             kind: ClayButtonKind.secondary,
             onPressed: () => _removeFromClass(context, ref),
           ),
@@ -1880,12 +2214,12 @@ class _PayDialogState extends State<_PayDialog> {
   @override
   Widget build(BuildContext context) {
     return ClayDialog(
-      title: 'دفع الرسوم',
+      title: tr('دفع الرسوم'),
       content: ClayTextField(
         key: const Key('class-fee-amount'),
         controller: _controller,
-        label: 'المبلغ (${Money.currency})',
-        helper: 'الباقي ${Money.format(widget.remaining)}',
+        label: tr('المبلغ ({0})', [Money.currency]),
+        helper: tr('الباقي {0}', [Money.format(widget.remaining)]),
         autofocus: true,
         keyboardType: TextInputType.number,
         textDirection: TextDirection.ltr,
@@ -1893,12 +2227,12 @@ class _PayDialogState extends State<_PayDialog> {
       ),
       actions: [
         ClayButton(
-          label: 'تسجيل الدفع وطباعة الوصل',
+          label: tr('تسجيل الدفع وطباعة الوصل'),
           onPressed: () =>
               Navigator.of(context).pop(Num.tryParse(_controller.text) ?? 0),
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -1946,7 +2280,7 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
   Future<void> _pick({required bool from}) async {
     final picked = await showClayDatePicker(
       context,
-      title: from ? 'بداية الفترة' : 'نهاية الفترة',
+      title: from ? tr('بداية الفترة') : tr('نهاية الفترة'),
       initial: DateKey.parse(from ? _from : _to),
     );
     if (picked == null) return;
@@ -1964,7 +2298,7 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
     if (_saving) return;
     final amount = Num.tryParse(_amount.text);
     if (amount == null) {
-      setState(() => _errors = {'amount': 'أدخل المبلغ'});
+      setState(() => _errors = {'amount': tr('أدخل المبلغ')});
       return;
     }
     setState(() {
@@ -1999,7 +2333,7 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
     final p = context.palette;
     final dateError = _errors['fromDate'] ?? _errors['toDate'];
     return ClayDialog(
-      title: 'تسجيل رسوم',
+      title: tr('تسجيل رسوم'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2008,7 +2342,7 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
             children: [
               Expanded(
                 child: ClayButton(
-                  label: 'من $_from',
+                  label: tr('من {0}', [_from]),
                   kind: ClayButtonKind.secondary,
                   onPressed: () => _pick(from: true),
                 ),
@@ -2016,7 +2350,7 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
               const SizedBox(width: ClaySpacing.sm),
               Expanded(
                 child: ClayButton(
-                  label: 'إلى $_to',
+                  label: tr('إلى {0}', [_to]),
                   kind: ClayButtonKind.secondary,
                   onPressed: () => _pick(from: false),
                 ),
@@ -2034,7 +2368,7 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _amount,
-            label: 'المبلغ (${Money.currency})',
+            label: tr('المبلغ ({0})', [Money.currency]),
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -2050,9 +2384,9 @@ class _FeeDialogState extends ConsumerState<_FeeDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -2127,11 +2461,12 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
     }
     final ok = await showClayConfirm(
       context,
-      title: 'إلغاء الحصة',
-      message:
-          'إلغاء حصة يوم ${session.date}؟ لا تُحسب في الحضور ولا في أجر '
-          'الأستاذ، ويُخبَر أولياء تلاميذ القسم برسالة.',
-      confirmLabel: 'إلغاء الحصة',
+      title: tr('إلغاء الحصة'),
+      message: tr(
+        'إلغاء حصة يوم {0}؟ لا تُحسب في الحضور ولا في أجر الأستاذ، ويُخبَر أولياء تلاميذ القسم برسالة.',
+        [session.date],
+      ),
+      confirmLabel: tr('إلغاء الحصة'),
       danger: true,
     );
     if (ok && mounted) {
@@ -2153,8 +2488,8 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
             child: ClayButton(
               key: const Key('class-session-cancel'),
               label: session.status == 'cancelled'
-                  ? 'استعادة الحصة'
-                  : 'إلغاء الحصة',
+                  ? tr('استعادة الحصة')
+                  : tr('إلغاء الحصة'),
               kind: ClayButtonKind.secondary,
               expand: true,
               onPressed: () => _toggleCancel(session),
@@ -2165,9 +2500,9 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
         const SizedBox(height: ClaySpacing.sm),
         Expanded(
           child: session.status == 'cancelled'
-              ? const ClayEmptyView(
-                  title: 'الحصة ملغاة',
-                  message: 'لا يُسجَّل فيها حضور',
+              ? ClayEmptyView(
+                  title: tr('الحصة ملغاة'),
+                  message: tr('لا يُسجَّل فيها حضور'),
                   icon: ClayIcons.close,
                 )
               : _Roster(sessionId: _sessionId!),
@@ -2191,9 +2526,11 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
       return Scaffold(
         appBar: ClayAppBar(
           title: session == null
-              ? 'الحضور'
-              : 'حضور ${subjects[session.subjectId] ?? ''}'
-                    '${item == null ? '' : ' · ${item.fullName}'}',
+              ? tr('الحضور')
+              : tr('حضور {0}{1}', [
+                  subjects[session.subjectId] ?? '',
+                  item == null ? '' : ' · ${item.fullName}',
+                ]),
           showBack: true,
         ),
         body: Column(
@@ -2202,9 +2539,11 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
               Padding(
                 padding: const EdgeInsets.all(ClaySpacing.sm),
                 child: Text(
-                  'حصة تعويضية ${session.date} · '
-                  '${DateKey.formatMinutes(session.startMinutes)}'
-                  '–${DateKey.formatMinutes(session.endMinutes)}',
+                  tr('حصة تعويضية {0} · {1}–{2}', [
+                    session.date,
+                    DateKey.formatMinutes(session.startMinutes),
+                    DateKey.formatMinutes(session.endMinutes),
+                  ]),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
@@ -2226,8 +2565,11 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
     return Scaffold(
       appBar: ClayAppBar(
         title: period == null
-            ? 'الحضور'
-            : 'حضور ${period.subjectName}${item == null ? '' : ' · ${item.fullName}'}',
+            ? tr('الحضور')
+            : tr('حضور {0}{1}', [
+                period.subjectName,
+                item == null ? '' : ' · ${item.fullName}',
+              ]),
         showBack: true,
       ),
       body: period == null
@@ -2239,7 +2581,7 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: 'الأسبوع السابق',
+                        tooltip: tr('الأسبوع السابق'),
                         icon: const Icon(Icons.chevron_right_rounded),
                         onPressed: _date == null ? null : () => _shift(-7),
                       ),
@@ -2247,14 +2589,14 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
                         child: Text(
                           _date == null
                               ? ''
-                              : '${GroupService.weekdayName(period.weekday)} '
+                              : '${trWeekday(period.weekday)} '
                                     '$_date · ${period.timeText}',
                           textAlign: TextAlign.center,
                           style: text.titleSmall,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'الأسبوع التالي',
+                        tooltip: tr('الأسبوع التالي'),
                         icon: const Icon(Icons.chevron_left_rounded),
                         onPressed: _date == null ? null : () => _shift(7),
                       ),
@@ -2324,8 +2666,12 @@ class _TeacherStatusBar extends ConsumerWidget {
         .firstOrNull
         ?.name;
     final detail = switch (status) {
-      ClassTeacherStatus.late => 'تأخر ${session.teacherLateMinutes} دقيقة',
-      ClassTeacherStatus.substitute => 'استخلفه ${substitute ?? 'أستاذ'}',
+      ClassTeacherStatus.late => tr('تأخر {0} دقيقة', [
+        session.teacherLateMinutes,
+      ]),
+      ClassTeacherStatus.substitute => tr('استخلفه {0}', [
+        substitute ?? 'أستاذ',
+      ]),
       _ => null,
     };
     final editable = canEdit && session.closedAt == null;
@@ -2343,7 +2689,7 @@ class _TeacherStatusBar extends ConsumerWidget {
           children: [
             ClayDropdown<ClassTeacherStatus>(
               key: const Key('class-teacher-status'),
-              label: 'الأستاذ في هذه الحصة',
+              label: tr('الأستاذ في هذه الحصة'),
               value: status,
               searchable: false,
               options: [
@@ -2372,7 +2718,7 @@ class _TeacherStatusBar extends ConsumerWidget {
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
                 key: const Key('class-session-held'),
-                label: 'انعقدت الحصة',
+                label: tr('انعقدت الحصة'),
                 kind: ClayButtonKind.secondary,
                 expand: true,
                 onPressed: () => _run(
@@ -2410,11 +2756,11 @@ class _LateMinutesDialogState extends State<_LateMinutesDialog> {
   @override
   Widget build(BuildContext context) {
     return ClayDialog(
-      title: 'تأخر الأستاذ',
+      title: tr('تأخر الأستاذ'),
       content: ClayTextField(
         key: const Key('class-teacher-late'),
         controller: _minutes,
-        label: 'دقائق التأخر',
+        label: tr('دقائق التأخر'),
         error: _error,
         keyboardType: TextInputType.number,
         textDirection: TextDirection.ltr,
@@ -2422,18 +2768,18 @@ class _LateMinutesDialogState extends State<_LateMinutesDialog> {
       ),
       actions: [
         ClayButton(
-          label: 'حفظ',
+          label: tr('حفظ'),
           onPressed: () {
             final value = Num.tryParse(_minutes.text) ?? 0;
             if (value <= 0) {
-              setState(() => _error = 'اكتب دقائق التأخر');
+              setState(() => _error = tr('اكتب دقائق التأخر'));
               return;
             }
             Navigator.of(context).pop(value);
           },
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -2459,10 +2805,10 @@ class _SubstituteDialogState extends ConsumerState<_SubstituteDialog> {
     final teachers =
         ref.watch(teacherOptionsProvider).value ?? const <TeacherRow>[];
     return ClayDialog(
-      title: 'الأستاذ المستخلف',
+      title: tr('الأستاذ المستخلف'),
       content: ClayDropdown<String?>(
         key: const Key('class-substitute'),
-        label: 'من درّس الحصة؟',
+        label: tr('من درّس الحصة؟'),
         value: _teacherId,
         options: [
           for (final teacher in teachers)
@@ -2473,13 +2819,13 @@ class _SubstituteDialogState extends ConsumerState<_SubstituteDialog> {
       ),
       actions: [
         ClayButton(
-          label: 'حفظ',
+          label: tr('حفظ'),
           onPressed: _teacherId == null
               ? null
               : () => Navigator.of(context).pop(_teacherId),
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -2500,13 +2846,13 @@ class _Roster extends ConsumerWidget {
     return roster.when(
       loading: () => const ClayLoadingView(),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّرت قراءة قائمة الحضور',
+        message: tr('تعذّرت قراءة قائمة الحضور'),
         onRetry: () => ref.invalidate(_rosterProvider(sessionId)),
       ),
       data: (items) {
         if (items.isEmpty) {
-          return const ClayEmptyView(
-            title: 'لا تلاميذ في القسم في هذا اليوم',
+          return ClayEmptyView(
+            title: tr('لا تلاميذ في القسم في هذا اليوم'),
             icon: ClayIcons.students,
           );
         }
@@ -2559,7 +2905,7 @@ class _Roster extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                 child: ClayButton(
-                  label: 'الباقون ($rest) حاضرون',
+                  label: tr('الباقون ({0}) حاضرون', [rest]),
                   expand: true,
                   onPressed: () =>
                       service.markRest(sessionId, AttendanceStatus.present),
@@ -2587,11 +2933,15 @@ class LateClassFeesScreen extends ConsumerWidget {
       if (items.isEmpty) return;
       final ok = await showClayConfirm(
         context,
-        title: 'تذكير الأولياء',
+        title: tr('تذكير الأولياء'),
         message: items.length == 1
-            ? 'تُرسل رسالة تذكير بالمستحقات إلى وليّ ${items.single.studentName}.'
-            : 'تُرسل رسالة تذكير بالمستحقات إلى أولياء ${items.length} تلميذاً.',
-        confirmLabel: 'إرسال التذكير',
+            ? tr('تُرسل رسالة تذكير بالمستحقات إلى وليّ {0}.', [
+                items.single.studentName,
+              ])
+            : tr('تُرسل رسالة تذكير بالمستحقات إلى أولياء {0} تلميذاً.', [
+                items.length,
+              ]),
+        confirmLabel: tr('إرسال التذكير'),
       );
       if (!ok || !context.mounted) return;
       final runtime = ref.read(runtimeProvider);
@@ -2604,8 +2954,10 @@ class LateClassFeesScreen extends ConsumerWidget {
           SnackBar(
             content: Text(
               queued == 0
-                  ? 'لم تُضف رسائل: ذُكّروا اليوم أو أرقامهم غير صالحة أو التذكير موقوف'
-                  : 'أُضيفت $queued رسالة إلى طابور الإرسال',
+                  ? tr(
+                      'لم تُضف رسائل: ذُكّروا اليوم أو أرقامهم غير صالحة أو التذكير موقوف',
+                    )
+                  : tr('أُضيفت {0} رسالة إلى طابور الإرسال', [queued]),
             ),
           ),
         );
@@ -2614,39 +2966,41 @@ class LateClassFeesScreen extends ConsumerWidget {
 
     final all = ref.watch(lateClassFeesProvider).value ?? const [];
     return ClayListPage<LateClassFee>(
-      title: 'المتأخرون في رسوم الأقسام',
+      title: tr('المتأخرون في رسوم الأقسام'),
       actions: [
         if (canSms && all.isNotEmpty)
           IconButton(
             key: const Key('class-late-remind-all'),
-            tooltip: 'تذكير الكل',
+            tooltip: tr('تذكير الكل'),
             icon: const Icon(ClayIcons.sms),
             onPressed: () => remind(all),
           ),
       ],
       data: ref.watch(lateClassFeesProvider),
-      emptyTitle: 'لا متأخرين',
-      emptyMessage: 'يظهر هنا من مضت $grace أيام على بداية رسومه ولم يدفعها',
-      searchHint: 'ابحث عن تلميذ أو قسم',
+      emptyTitle: tr('لا متأخرين'),
+      emptyMessage: tr('يظهر هنا من مضت {0} أيام على بداية رسومه ولم يدفعها', [
+        grace,
+      ]),
+      searchHint: tr('ابحث عن تلميذ أو قسم'),
       matches: (item, query) =>
           item.studentName.contains(query) || item.className.contains(query),
       onRetry: () => ref.invalidate(lateClassFeesProvider),
       itemBuilder: (context, item) => ClayListTile(
         leading: ClayAvatar(name: item.studentName),
         title: item.studentName,
-        subtitle: '${item.className} · منذ ${item.since}',
+        subtitle: tr('{0} · منذ {1}', [item.className, item.since]),
         onTap: () => context.push('/classes/${item.classId}'),
         trailing: [
           ClayBadge(label: Money.format(item.owed), tone: ClayTone.danger),
           if (canSms)
             IconButton(
-              tooltip: 'تذكير الولي',
+              tooltip: tr('تذكير الولي'),
               icon: const Icon(ClayIcons.sms),
               onPressed: () => remind([item]),
             ),
           if (item.parentPhone.trim().isNotEmpty)
             IconButton(
-              tooltip: 'اتصال بالولي',
+              tooltip: tr('اتصال بالولي'),
               icon: const Icon(Icons.call_rounded),
               onPressed: () => unawaited(
                 launchExternal(

@@ -9,9 +9,9 @@ const int missedAlertDays = 7;
 
 /// «14 نوفمبر · السبت».
 String _dayLabel(String date) {
-  final month = DateKey.monthName(int.parse(date.substring(5, 7)));
+  final month = trMonthName(int.parse(date.substring(5, 7)));
   return '${int.parse(date.substring(8))} $month · '
-      '${GroupService.weekdayName(DateKey.weekday(date))}';
+      '${trWeekday(DateKey.weekday(date))}';
 }
 
 /// كشف حضور الأساتذة الشهري: لكل أستاذ ما حضره من حصصه وما غاب عنه وتأخره،
@@ -37,7 +37,7 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
     final sheet = ref.watch(teacherSheetProvider(_month));
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'حضور الأساتذة', showBack: true),
+      appBar: ClayAppBar(title: tr('حضور الأساتذة'), showBack: true),
       body: Column(
         children: [
           Padding(
@@ -66,8 +66,10 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
                         const SizedBox(width: ClaySpacing.sm),
                         Expanded(
                           child: Text(
-                            'حصص لم يحضرها أستاذها في آخر $missedAlertDays '
-                            'أيام: ${missed.length}',
+                            tr('حصص لم يحضرها أستاذها في آخر {0} أيام: {1}', [
+                              missedAlertDays,
+                              missed.length,
+                            ]),
                             style: text.titleSmall!.copyWith(
                               color: p.status.danger,
                             ),
@@ -86,8 +88,12 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
                             vertical: ClaySpacing.xs,
                           ),
                           child: Text(
-                            '${m.teacherName} — الفوج ${m.groupNumber} '
-                            '(${m.subjectName}) ${_dayLabel(m.date)}',
+                            tr('{0} — الفوج {1} ({2}) {3}', [
+                              m.teacherName,
+                              m.groupNumber,
+                              m.subjectName,
+                              _dayLabel(m.date),
+                            ]),
                             style: text.bodySmall,
                           ),
                         ),
@@ -100,14 +106,14 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
             child: sheet.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة كشف الأساتذة',
+                message: tr('تعذّرت قراءة كشف الأساتذة'),
                 onRetry: () => ref.invalidate(teacherSheetProvider),
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return const ClayEmptyView(
-                    title: 'لا حصص في هذا الشهر',
-                    message: 'تظهر هنا حصص الأساتذة بحضورها',
+                  return ClayEmptyView(
+                    title: tr('لا حصص في هذا الشهر'),
+                    message: tr('تظهر هنا حصص الأساتذة بحضورها'),
                     icon: ClayIcons.teachers,
                   );
                 }
@@ -120,9 +126,10 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
                     return ClayListTile(
                       leading: ClayAvatar(name: t.name),
                       title: t.name,
-                      subtitle:
-                          'حضر ${t.attended} من ${t.held} حصة منتهية · '
-                          'غاب ${t.missed}\nتأخر ${t.totalLateMinutes} د',
+                      subtitle: tr(
+                        'حضر {0} من {1} حصة منتهية · غاب {2}\nتأخر {3} د',
+                        [t.attended, t.held, t.missed, t.totalLateMinutes],
+                      ),
                       subtitleLines: 2,
                       onTap: () => context.push(
                         '/teacher-attendance/${t.teacherId}?month=$_month',
@@ -130,7 +137,7 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
                       trailing: [
                         if (t.missed > 0)
                           ClayBadge(
-                            label: 'غاب ${t.missed}',
+                            label: tr('غاب {0}', [t.missed]),
                             tone: ClayTone.danger,
                           ),
                       ],

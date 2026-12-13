@@ -56,6 +56,6 @@ Future<void> showStudentCard(
         context,
         bytes: bytes,
         fileName: 'student-card-${profile.student.id}.pdf',
-        title: 'بطاقة ${profile.fullName}',
+        title: tr('بطاقة {0}', [profile.fullName]),
       );
 }

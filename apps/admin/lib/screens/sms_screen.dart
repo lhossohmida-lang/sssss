@@ -51,26 +51,26 @@ class SmsCenterScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tabs = <({String title, Widget page})>[];
     if (ref.can(PermissionModule.sms, PermissionAction.view)) {
-      tabs.add((title: 'الطابور', page: const _SmsQueueTab()));
+      tabs.add((title: tr('الطابور'), page: const _SmsQueueTab()));
     }
     if (ref.can(PermissionModule.sms, PermissionAction.add)) {
-      tabs.add((title: 'رسالة جماعية', page: const _SmsBroadcastTab()));
+      tabs.add((title: tr('رسالة جماعية'), page: const _SmsBroadcastTab()));
     }
     if (ref.can(PermissionModule.sms, PermissionAction.edit)) {
-      tabs.add((title: 'القوالب', page: const _SmsTemplatesTab()));
-      tabs.add((title: 'الأنواع', page: const _SmsKindsTab()));
+      tabs.add((title: tr('القوالب'), page: const _SmsTemplatesTab()));
+      tabs.add((title: tr('الأنواع'), page: const _SmsKindsTab()));
     }
     if (tabs.isEmpty) {
-      return const ClayEmptyView(
-        title: 'لا توجد صلاحية للرسائل',
-        message: 'اطلب من الإدارة تفعيل صلاحية مناسبة لحسابك',
+      return ClayEmptyView(
+        title: tr('لا توجد صلاحية للرسائل'),
+        message: tr('اطلب من الإدارة تفعيل صلاحية مناسبة لحسابك'),
       );
     }
 
     return DefaultTabController(
       length: tabs.length,
       child: Scaffold(
-        appBar: const ClayAppBar(title: 'مركز الرسائل القصيرة', showBack: true),
+        appBar: ClayAppBar(title: tr('مركز الرسائل القصيرة'), showBack: true),
         body: Column(
           children: [
             TabBar(tabs: [for (final tab in tabs) Tab(text: tab.title)]),
@@ -99,7 +99,9 @@ class _SmsQueueTabState extends ConsumerState<_SmsQueueTab> {
     if (mounted) {
       _notify(
         context,
-        changed ? 'أُعيدت الرسالة إلى الطابور' : 'تعذّرت إعادة المحاولة',
+        changed
+            ? tr('أُعيدت الرسالة إلى الطابور')
+            : tr('تعذّرت إعادة المحاولة'),
       );
     }
   }
@@ -137,14 +139,14 @@ class _SmsQueueTabState extends ConsumerState<_SmsQueueTab> {
           child: rows.when(
             loading: () => const ClaySkeletonList(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّر تحميل طابور الرسائل',
+              message: tr('تعذّر تحميل طابور الرسائل'),
               onRetry: () => ref.invalidate(smsQueueRowsProvider),
             ),
             data: (items) {
               if (items.isEmpty) {
-                return const ClayEmptyView(
-                  title: 'الطابور فارغ',
-                  message: 'ستظهر هنا الرسائل الآلية والجماعية عند تجهيزها',
+                return ClayEmptyView(
+                  title: tr('الطابور فارغ'),
+                  message: tr('ستظهر هنا الرسائل الآلية والجماعية عند تجهيزها'),
                 );
               }
               final canLoadMore = items.length == _limit;
@@ -163,7 +165,7 @@ class _SmsQueueTabState extends ConsumerState<_SmsQueueTab> {
                     return Center(
                       child: TextButton(
                         onPressed: () => setState(() => _limit += 100),
-                        child: const Text('تحميل رسائل أقدم'),
+                        child: Text(tr('تحميل رسائل أقدم')),
                       ),
                     );
                   }
@@ -222,7 +224,7 @@ class _SmsQueueTile extends StatelessWidget {
               const SizedBox(height: ClaySpacing.xs),
               Text(
                 row.message.isEmpty
-                    ? 'محتوى حساس أُخفي بعد نجاح الإرسال'
+                    ? tr('محتوى حساس أُخفي بعد نجاح الإرسال')
                     : row.message,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -240,7 +242,14 @@ class _SmsQueueTile extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'أُضيفت ${_displayTime(DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true).toLocal())}',
+                      tr('أُضيفت {0}', [
+                        _displayTime(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            row.createdAt,
+                            isUtc: true,
+                          ).toLocal(),
+                        ),
+                      ]),
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                   ),
@@ -248,7 +257,7 @@ class _SmsQueueTile extends StatelessWidget {
                     TextButton.icon(
                       onPressed: onRetry,
                       icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('إعادة المحاولة'),
+                      label: Text(tr('إعادة المحاولة')),
                     ),
                 ],
               ),
@@ -300,7 +309,7 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
 
   Future<void> _enqueue(SmsBroadcastPreview preview) async {
     if (preview.recipients.isEmpty) {
-      _notify(context, 'لا توجد أرقام صالحة لهذا الجمهور');
+      _notify(context, tr('لا توجد أرقام صالحة لهذا الجمهور'));
       return;
     }
     final sample = ref
@@ -310,16 +319,17 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
     if (!mounted) return;
     final school = ref.read(schoolNameProvider).value ?? '';
     final message = SmsTemplateRenderer.fill(view.body, {
-      'school': school.isEmpty ? 'المدرسة' : school,
+      'school': school.isEmpty ? tr('المدرسة') : school,
       'name': preview.recipients.first.name,
     });
     final confirmed = await showClayConfirm(
       context,
-      title: 'تجهيز رسالة جماعية',
-      message:
-          'ستُضاف رسالة إلى طابور الإرسال لكل واحد من ${preview.recipients.length} '
-          '${preview.audience.label}.\n\nمعاينة:\n$message',
-      confirmLabel: 'إضافة إلى الطابور',
+      title: tr('تجهيز رسالة جماعية'),
+      message: tr(
+        'ستُضاف رسالة إلى طابور الإرسال لكل واحد من {0} {1}.\n\nمعاينة:\n{2}',
+        [preview.recipients.length, preview.audience.label, message],
+      ),
+      confirmLabel: tr('إضافة إلى الطابور'),
     );
     if (!confirmed || !mounted) return;
     setState(() => _saving = true);
@@ -330,12 +340,15 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
       if (mounted) {
         _notify(
           context,
-          'أُضيفت ${result.queued} رسالة، تعذّر ${result.failed}، '
-          'وتُجاهل ${result.invalidContacts} رقم غير صالح',
+          tr('أُضيفت {0} رسالة، تعذّر {1}، وتُجاهل {2} رقم غير صالح', [
+            result.queued,
+            result.failed,
+            result.invalidContacts,
+          ]),
         );
       }
     } on Object catch (error) {
-      if (mounted) _notify(context, 'تعذّر تجهيز الرسائل: $error');
+      if (mounted) _notify(context, tr('تعذّر تجهيز الرسائل: {0}', [error]));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -344,7 +357,7 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
   @override
   Widget build(BuildContext context) {
     final templates = ref.watch(smsTemplateViewsProvider);
-    final school = ref.watch(schoolNameProvider).value ?? 'المدرسة';
+    final school = ref.watch(schoolNameProvider).value ?? tr('المدرسة');
     final canAdd = ref.can(PermissionModule.sms, PermissionAction.add);
     final classesOn = ref.watch(featureFlagsProvider).privateClasses;
 
@@ -361,8 +374,8 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
         final sample = broadcast == null
             ? ''
             : SmsTemplateRenderer.fill(broadcast.body, {
-                'school': school.isEmpty ? 'المدرسة' : school,
-                'name': 'أسماء التلاميذ',
+                'school': school.isEmpty ? tr('المدرسة') : school,
+                'name': tr('أسماء التلاميذ'),
               });
         return ListView(
           padding: const EdgeInsets.all(ClaySpacing.screenPadding),
@@ -374,12 +387,12 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'اختر المستهدفين',
+                      tr('اختر المستهدفين'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: ClaySpacing.md),
                     ClayDropdown<SmsBroadcastAudience>(
-                      label: 'الجمهور',
+                      label: tr('الجمهور'),
                       searchable: false,
                       value: _audience,
                       options: [
@@ -393,7 +406,7 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
                       const SizedBox(height: ClaySpacing.md),
                       ClayDropdown<String>(
                         key: const Key('sms-broadcast-class'),
-                        label: 'القسم',
+                        label: tr('القسم'),
                         value: _classId,
                         options: [
                           for (final item
@@ -409,29 +422,33 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
                       const LinearProgressIndicator(),
                     if (preview != null) ...[
                       Text(
-                        '${preview.recipients.length} مستلم برقم صالح · '
-                        '${preview.invalidContacts} رقم غير صالح سيُتجاهل',
+                        tr('{0} مستلم برقم صالح · {1} رقم غير صالح سيُتجاهل', [
+                          preview.recipients.length,
+                          preview.invalidContacts,
+                        ]),
                       ),
                       if (_audience == SmsBroadcastAudience.parents)
-                        const Text(
-                          'تُرسل رسالة واحدة لكل هاتف وليّ، مع جمع أسماء أبنائه.',
+                        Text(
+                          tr(
+                            'تُرسل رسالة واحدة لكل هاتف وليّ، مع جمع أسماء أبنائه.',
+                          ),
                         ),
                     ],
                     const SizedBox(height: ClaySpacing.lg),
                     Text(
-                      'معاينة قالب الرسالة',
+                      tr('معاينة قالب الرسالة'),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: ClaySpacing.sm),
                     if (templates.isLoading)
                       const LinearProgressIndicator()
                     else if (templates.hasError)
-                      const Text('تعذّر تحميل قالب الرسالة الجماعية')
+                      Text(tr('تعذّر تحميل قالب الرسالة الجماعية'))
                     else
                       Text(sample),
                     const SizedBox(height: ClaySpacing.lg),
                     ClayButton(
-                      label: 'إضافة الرسائل إلى الطابور',
+                      label: tr('إضافة الرسائل إلى الطابور'),
                       icon: ClayIcons.sms,
                       loading: _saving,
                       expand: true,
@@ -441,7 +458,9 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
                     ),
                     const SizedBox(height: ClaySpacing.sm),
                     Text(
-                      'تُجهّز الرسائل هنا فقط؛ يبدأ الإرسال من تبويب الطابور على هاتف Android.',
+                      tr(
+                        'تُجهّز الرسائل هنا فقط؛ يبدأ الإرسال من تبويب الطابور على هاتف Android.',
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -472,8 +491,9 @@ class _SmsKindsTab extends ConsumerWidget {
       padding: const EdgeInsets.all(ClaySpacing.screenPadding),
       children: [
         Text(
-          'أوقف أي نوع من الرسائل لا تريد إرساله: لا تُوضع رسائله في الطابور ولا '
-          'تُرسل، ويسري الإيقاف على كل أجهزة الإدارة. أعد تشغيله متى شئت.',
+          tr(
+            'أوقف أي نوع من الرسائل لا تريد إرساله: لا تُوضع رسائله في الطابور ولا تُرسل، ويسري الإيقاف على كل أجهزة الإدارة. أعد تشغيله متى شئت.',
+          ),
           style: text.bodyMedium!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.md),
@@ -483,12 +503,12 @@ class _SmsKindsTab extends ConsumerWidget {
             child: ClayListTile(
               title: definition.title,
               subtitle: disabled.contains(definition.key)
-                  ? 'موقوف: لا تُرسل رسائل هذا النوع'
-                  : 'يُرسل',
+                  ? tr('موقوف: لا تُرسل رسائل هذا النوع')
+                  : tr('يُرسل'),
               trailing: [
                 ClayToggle(
                   value: !disabled.contains(definition.key),
-                  semanticLabel: 'إرسال رسائل ${definition.title}',
+                  semanticLabel: tr('إرسال رسائل {0}', [definition.title]),
                   onChanged: (enabled) =>
                       policy.setEnabled(definition.key, enabled: enabled),
                 ),
@@ -535,9 +555,9 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
     try {
       await ref.read(smsTemplateServiceProvider).save(_selected, _draft);
       ref.invalidate(smsTemplateViewsProvider);
-      if (mounted) _notify(context, 'تم حفظ القالب ومزامنته');
+      if (mounted) _notify(context, tr('تم حفظ القالب ومزامنته'));
     } on Object catch (error) {
-      if (mounted) _notify(context, 'تعذّر حفظ القالب: $error');
+      if (mounted) _notify(context, tr('تعذّر حفظ القالب: {0}', [error]));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -549,10 +569,11 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
     );
     final confirmed = await showClayConfirm(
       context,
-      title: 'استعادة القالب الافتراضي',
-      message:
-          'سيُستبدل النص الحالي بالنص الافتراضي لـ «${view.definition.title}».',
-      confirmLabel: 'استعادة',
+      title: tr('استعادة القالب الافتراضي'),
+      message: tr('سيُستبدل النص الحالي بالنص الافتراضي لـ «{0}».', [
+        view.definition.title,
+      ]),
+      confirmLabel: tr('استعادة'),
     );
     if (!confirmed) return;
     setState(() => _saving = true);
@@ -566,9 +587,9 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
         _body.text = updated.body;
       });
       ref.invalidate(smsTemplateViewsProvider);
-      _notify(context, 'استُعيد القالب الافتراضي');
+      _notify(context, tr('استُعيد القالب الافتراضي'));
     } on Object catch (error) {
-      if (mounted) _notify(context, 'تعذّرت استعادة القالب: $error');
+      if (mounted) _notify(context, tr('تعذّرت استعادة القالب: {0}', [error]));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -598,7 +619,7 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
     return templates.when(
       loading: () => const ClaySkeletonList(),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّر تحميل قوالب الرسائل',
+        message: tr('تعذّر تحميل قوالب الرسائل'),
         onRetry: () => ref.invalidate(smsTemplateViewsProvider),
       ),
       data: (items) {
@@ -626,7 +647,7 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ClayDropdown<String>(
-                      label: 'القالب',
+                      label: tr('القالب'),
                       value: selected.definition.key,
                       options: [
                         for (final template in items)
@@ -649,14 +670,14 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                       minLines: 3,
                       maxLines: 7,
                       maxLength: 900,
-                      decoration: const InputDecoration(
-                        labelText: 'نص الرسالة',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: tr('نص الرسالة'),
+                        border: const OutlineInputBorder(),
                         alignLabelWithHint: true,
                       ),
                     ),
                     Text(
-                      'المتغيرات المتاحة',
+                      tr('المتغيرات المتاحة'),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: ClaySpacing.xs),
@@ -675,7 +696,7 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                     ),
                     const SizedBox(height: ClaySpacing.lg),
                     Text(
-                      'المعاينة',
+                      tr('المعاينة'),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: ClaySpacing.xs),
@@ -686,13 +707,13 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                       runSpacing: ClaySpacing.sm,
                       children: [
                         ClayButton(
-                          label: 'حفظ القالب',
+                          label: tr('حفظ القالب'),
                           icon: Icons.save_rounded,
                           loading: _saving,
                           onPressed: canEdit && !_saving ? _save : null,
                         ),
                         ClayButton(
-                          label: 'استعادة الافتراضي',
+                          label: tr('استعادة الافتراضي'),
                           kind: ClayButtonKind.secondary,
                           icon: Icons.restart_alt_rounded,
                           onPressed: canEdit && !_saving
@@ -713,25 +734,25 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
 }
 
 String _sampleVariable(String key) => switch (key) {
-  'school' => 'مدرسة النجاح',
-  'name' => 'سمير بن علي',
+  'school' => tr('مدرسة النجاح'),
+  'name' => tr('سمير بن علي'),
   'phone' => '0550123456',
   'email' => '0550123456@school.local',
   'password' => '••••••••',
-  'subject' => 'الرياضيات',
-  'group' => 'الفوج 1',
-  'schedule' || 'summary' => 'الأحد 09:00',
+  'subject' => tr('الرياضيات'),
+  'group' => tr('الفوج 1'),
+  'schedule' || 'summary' => tr('الأحد 09:00'),
   'date' => '15/11/2026',
   'time' => '09:00',
   'room' => '1',
   'receipt' => 'AAA-000001',
   'amount' => '2000',
-  'item' => 'الدورة 1',
+  'item' => tr('الدورة 1'),
   'cycle' => '1',
   'count' => '5',
   'target' => '12',
-  'request' => 'تغيير موعد الحصة',
-  'note' => 'يرجى التواصل مع الإدارة',
+  'request' => tr('تغيير موعد الحصة'),
+  'note' => tr('يرجى التواصل مع الإدارة'),
   _ => key,
 };
 

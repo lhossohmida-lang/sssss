@@ -14,22 +14,25 @@ import 'screens/requests_screens.dart';
 final List<AppTab> teacherTabs = [
   AppTab(
     path: '/home',
-    destination: const ClayDestination(label: 'الرئيسية', icon: ClayIcons.home),
+    destination: ClayDestination(label: tr('الرئيسية'), icon: ClayIcons.home),
     builder: (_) => const TeacherHomeScreen(),
   ),
   AppTab(
     path: '/groups',
-    destination: const ClayDestination(label: 'أفواجي', icon: ClayIcons.groups),
+    destination: ClayDestination(label: tr('أفواجي'), icon: ClayIcons.groups),
     feature: SchoolFeature.supportGroups,
     // مع الأقسام يتميّز عن «أقسامي».
-    labelWhenOn: (feature: SchoolFeature.privateClasses, label: 'أفواج الدعم'),
+    labelWhenOn: (
+      feature: SchoolFeature.privateClasses,
+      label: tr('أفواج الدعم'),
+    ),
     builder: (_) => const TeacherGroupsScreen(),
   ),
   // مدرسة خاصة بلا أفواج دعم: «أقسامي» مكان «أفواجي». ومع النوعين تُفتح من الرئيسية.
   AppTab(
     path: '/classes',
-    destination: const ClayDestination(
-      label: 'أقسامي',
+    destination: ClayDestination(
+      label: tr('أقسامي'),
       icon: Icons.class_outlined,
     ),
     feature: SchoolFeature.privateClasses,
@@ -38,28 +41,19 @@ final List<AppTab> teacherTabs = [
   ),
   AppTab(
     path: '/requests',
-    destination: const ClayDestination(
-      label: 'طلباتي',
-      icon: ClayIcons.schedule,
-    ),
+    destination: ClayDestination(label: tr('طلباتي'), icon: ClayIcons.schedule),
     // الطلبات لحصص الأفواج وحدها (طلبات حصص الأقسام خارج هذه النسخة).
     feature: SchoolFeature.supportGroups,
     builder: (_) => const TeacherRequestsScreen(),
   ),
   AppTab(
     path: '/payout',
-    destination: const ClayDestination(
-      label: 'خلاصي',
-      icon: ClayIcons.payments,
-    ),
+    destination: ClayDestination(label: tr('خلاصي'), icon: ClayIcons.payments),
     builder: (_) => const TeacherPayoutScreen(),
   ),
   AppTab(
     path: '/account',
-    destination: const ClayDestination(
-      label: 'حسابي',
-      icon: ClayIcons.teachers,
-    ),
+    destination: ClayDestination(label: tr('حسابي'), icon: ClayIcons.teachers),
     builder: (_) => const TeacherAccountScreen(),
   ),
 ];

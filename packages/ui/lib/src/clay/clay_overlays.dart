@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_button.dart';
@@ -118,14 +120,14 @@ Future<bool> showClayConfirm(
     actions: [
       Builder(
         builder: (context) => ClayButton(
-          label: confirmLabel,
+          label: tr(confirmLabel),
           kind: danger ? ClayButtonKind.danger : ClayButtonKind.primary,
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ),
       Builder(
         builder: (context) => ClayButton(
-          label: cancelLabel,
+          label: tr(cancelLabel),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(false),
         ),

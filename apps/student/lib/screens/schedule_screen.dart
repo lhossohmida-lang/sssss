@@ -44,9 +44,9 @@ class ParentScheduleScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final child = ref.watch(selectedChildProvider);
     if (child == null) {
-      return const ClayEmptyView(
-        title: 'لا أبناء مرتبطون بحسابك',
-        message: 'تواصل مع المدرسة لربط أبنائك بحسابك',
+      return ClayEmptyView(
+        title: tr('لا أبناء مرتبطون بحسابك'),
+        message: tr('تواصل مع المدرسة لربط أبنائك بحسابك'),
         icon: ClayIcons.students,
       );
     }
@@ -67,7 +67,7 @@ class ParentScheduleScreen extends ConsumerWidget {
               classWeek,
             ),
             (AsyncError(), _) || (_, AsyncError()) => ClayErrorView(
-              message: 'تعذّرت قراءة الجدول',
+              message: tr('تعذّرت قراءة الجدول'),
               onRetry: () {
                 ref.invalidate(childUpcomingProvider);
                 ref.invalidate(childWeeklyProvider);
@@ -86,24 +86,24 @@ class ParentScheduleScreen extends ConsumerWidget {
     List<StudentClassPeriod> classWeek,
   ) {
     if (upcoming.isEmpty && weekly.isEmpty && classWeek.isEmpty) {
-      return const ClayEmptyView(
-        title: 'لا حصص في جدوله',
-        message: 'تظهر حصصه هنا حين ينتسب إلى فوج',
+      return ClayEmptyView(
+        title: tr('لا حصص في جدوله'),
+        message: tr('تظهر حصصه هنا حين ينتسب إلى فوج'),
         icon: ClayIcons.schedule,
       );
     }
     final rows = <_Row>[
       // برنامج القسم الأسبوعي من الأحد إلى الخميس.
       if (classWeek.isNotEmpty) ...[
-        _Header('برنامج القسم ${classWeek.first.className}'),
+        _Header(tr('برنامج القسم {0}', [classWeek.first.className])),
         for (final e in classWeek) _ClassRow(e),
       ],
       if (upcoming.isNotEmpty) ...[
-        const _Header('الحصص القادمة'),
+        _Header(tr('الحصص القادمة')),
         for (final s in upcoming) _Upcoming(s),
       ],
       if (!weekly.isEmpty) ...[
-        const _Header('الجدول الأسبوعي'),
+        _Header(tr('الجدول الأسبوعي')),
         for (final day in GroupService.displayWeekdays)
           for (final e in weekly.entries)
             if (e.weekday == day) _Weekly(e),
@@ -125,15 +125,15 @@ class ParentScheduleScreen extends ConsumerWidget {
         _ClassRow(:final entry) => ClayListTile(
           title: entry.period.subjectName,
           subtitle:
-              '${GroupService.weekdayName(entry.period.weekday)} '
+              '${trWeekday(entry.period.weekday)} '
               '${entry.period.timeText} · ${entry.period.teacherName}'
               '${entry.period.roomName == null ? '' : ' · ${entry.period.roomName}'}',
           subtitleLines: 2,
         ),
         _Weekly(:final entry) => ClayListTile(
-          title: '${entry.subjectName} · م${entry.groupNumber}',
+          title: tr('{0} · م{1}', [entry.subjectName, entry.groupNumber]),
           subtitle:
-              '${GroupService.weekdayName(entry.weekday)} ${entry.timeText} · '
+              '${trWeekday(entry.weekday)} ${entry.timeText} · '
               '${entry.teacherName}'
               '${entry.roomName == null ? '' : ' · ${entry.roomName}'}',
           subtitleLines: 2,
@@ -151,14 +151,14 @@ class _UpcomingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClayListTile(
-      title: '${session.subjectName} · م${session.groupNumber}',
+      title: tr('{0} · م{1}', [session.subjectName, session.groupNumber]),
       subtitle:
           '${teacherDayLabel(session.date)} · ${session.timeText}'
           '${session.roomName == null ? '' : ' · ${session.roomName}'}',
       subtitleLines: 2,
       trailing: [
         if (session.cancelled)
-          const ClayBadge(label: 'أُلغيت', tone: ClayTone.danger),
+          ClayBadge(label: tr('أُلغيت'), tone: ClayTone.danger),
       ],
     );
   }

@@ -21,6 +21,8 @@ class _Directory {
   bool followed = false;
   int trialDays = 3;
   final devices = <String>[];
+  final features = <String, bool>{};
+  final featureCalls = <Map<String, Object?>>[];
 
   Map<String, Object?> school() => {
     'slug': 'athena',
@@ -31,6 +33,7 @@ class _Directory {
     'license_until': until,
     'paid': payments.fold<int>(0, (s, p) => s + (p['amount']! as int)),
     'payments': payments,
+    'features': features,
   };
 
   http.Response reply(http.Request request) {
@@ -109,6 +112,16 @@ class _Directory {
         if (kind == 'remainder') {
           state = 'perpetual';
           until = null;
+        }
+        return _json({'ok': true, 'school': school()});
+      case 'dev_set_feature':
+        featureCalls.add(body);
+        final feature = body['p_feature']! as String;
+        final value = body['p_value'] as bool?;
+        if (value == null) {
+          features.remove(feature);
+        } else {
+          features[feature] = value;
         }
         return _json({'ok': true, 'school': school()});
       case 'dev_resolve_recovery':
@@ -194,6 +207,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('أكاديمية أثينة'), findsOneWidget);
     expect(find.text('متوقفة منذ 2026/11/30'), findsOneWidget);
+  });
+
+  testWidgets('ميزات مدرسة: يُرسل ما تغيّر وحده، والافتراضي يحذف الاستثناء', (
+    tester,
+  ) async {
+    final (directory, _, _) = await _open(tester, saved: 'developer-secret');
+    await tester.tap(find.text('المدارس (1)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ميزات خاصة'), findsNothing);
+
+    await tester.tap(find.text('ميزات المدرسة'));
+    await tester.pumpAndSettle();
+    expect(find.text('ميزات أكاديمية أثينة'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('feature:assistant')),
+        matching: find.text('موقوفة'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
+    await tester.pumpAndSettle();
+    expect(directory.featureCalls, [
+      {
+        'p_key': 'developer-secret',
+        'p_slug': 'athena',
+        'p_feature': 'assistant',
+        'p_value': false,
+      },
+    ]);
+    expect(find.text('ميزات خاصة: المساعد الذكي (موقوفة)'), findsOneWidget);
+
+    // إعادته إلى الافتراضي.
+    await tester.tap(find.text('ميزات المدرسة'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('feature:assistant')),
+        matching: find.text('افتراضي (مشغّلة)'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
+    await tester.pumpAndSettle();
+    expect(directory.featureCalls.last['p_value'], isNull);
+    expect(directory.featureCalls, hasLength(2));
+    expect(find.textContaining('ميزات خاصة'), findsNothing);
   });
 
   testWidgets('العربون يعطي شهراً، والباقي يجعل البرنامج نهائياً', (

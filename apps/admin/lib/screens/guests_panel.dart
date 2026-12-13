@@ -28,13 +28,13 @@ class GuestsButton extends ConsumerWidget {
         ClaySpacing.sm,
       ),
       child: ClayButton(
-        label: count == 0 ? 'ضيوف الحصة' : 'ضيوف الحصة ($count)',
+        label: count == 0 ? tr('ضيوف الحصة') : tr('ضيوف الحصة ({0})', [count]),
         icon: ClayIcons.students,
         kind: ClayButtonKind.secondary,
         expand: true,
         onPressed: () => showClayBottomSheet<void>(
           context,
-          title: 'ضيوف الحصة',
+          title: tr('ضيوف الحصة'),
           builder: (_) => GuestsSheet(
             sessionId: sessionId,
             canAdd: !roster.closed && !roster.cancelled,
@@ -81,8 +81,8 @@ class GuestsSheet extends ConsumerWidget {
   Future<void> _addStudent(BuildContext context, WidgetRef ref) async {
     final picked = await pickExistingStudents(
       context,
-      title: 'تلميذ مسجَّل يحضر هذه الحصة',
-      confirmLabel: 'اختيار',
+      title: tr('تلميذ مسجَّل يحضر هذه الحصة'),
+      confirmLabel: tr('اختيار'),
     );
     final student = picked?.firstOrNull;
     if (student == null || !context.mounted) return;
@@ -111,8 +111,9 @@ class GuestsSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'تلميذ لمرة واحدة: يدفع ثمن هذه الحصة فقط ويأخذ تذكرة QR تُستعمل مرة واحدة. تلميذ '
-          'مسجَّل في فوج آخر: يدخل برمزه العادي وتظهر الحصة في ملفه.',
+          tr(
+            'تلميذ لمرة واحدة: يدفع ثمن هذه الحصة فقط ويأخذ تذكرة QR تُستعمل مرة واحدة. تلميذ مسجَّل في فوج آخر: يدخل برمزه العادي وتظهر الحصة في ملفه.',
+          ),
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.md),
@@ -122,12 +123,12 @@ class GuestsSheet extends ConsumerWidget {
             runSpacing: ClaySpacing.sm,
             children: [
               ClayButton(
-                label: 'تلميذ لمرة واحدة',
+                label: tr('تلميذ لمرة واحدة'),
                 icon: ClayIcons.add,
                 onPressed: () => _addOneTime(context, ref),
               ),
               ClayButton(
-                label: 'تلميذ مسجَّل',
+                label: tr('تلميذ مسجَّل'),
                 icon: ClayIcons.students,
                 kind: ClayButtonKind.secondary,
                 onPressed: () => _addStudent(context, ref),
@@ -136,15 +137,15 @@ class GuestsSheet extends ConsumerWidget {
           )
         else
           Text(
-            'انتهت الحصة أو أُلغيت: لا يُضاف إليها ضيوف.',
+            tr('انتهت الحصة أو أُلغيت: لا يُضاف إليها ضيوف.'),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
         const SizedBox(height: ClaySpacing.md),
         guests.when(
           loading: () => const ClayLoadingView(),
-          error: (_, _) => const Text('تعذّرت قراءة الضيوف'),
+          error: (_, _) => Text(tr('تعذّرت قراءة الضيوف')),
           data: (items) => items.isEmpty
-              ? Text('لا ضيوف بعد', style: text.bodyMedium)
+              ? Text(tr('لا ضيوف بعد'), style: text.bodyMedium)
               : Column(
                   children: [
                     for (final guest in items)
@@ -153,20 +154,20 @@ class GuestsSheet extends ConsumerWidget {
                         child: ClayListTile(
                           title: guest.studentName,
                           subtitle:
-                              '${guest.singleUse ? 'لمرة واحدة' : 'من فوج آخر'}'
+                              '${guest.singleUse ? tr('لمرة واحدة') : tr('من فوج آخر')}'
                               ' · ${Money.format(guest.price)}'
-                              ' · ${guest.isPaid ? 'مدفوع' : 'باقي ${Money.format(guest.remaining)}'}'
-                              '${guest.present ? ' · حضر' : ''}',
+                              ' · ${guest.isPaid ? tr('مدفوع') : tr('باقي {0}', [Money.format(guest.remaining)])}'
+                              '${guest.present ? tr(' · حضر') : ''}',
                           trailing: [
                             if (guest.ticketCode != null)
                               IconButton(
-                                tooltip: 'تذكرة الدخول',
+                                tooltip: tr('تذكرة الدخول'),
                                 icon: const Icon(Icons.qr_code_2_rounded),
                                 onPressed: () => showTicket(context, guest),
                               ),
                             if (canPay && !guest.isPaid)
                               IconButton(
-                                tooltip: 'تسجيل دفعة',
+                                tooltip: tr('تسجيل دفعة'),
                                 icon: const Icon(ClayIcons.payments),
                                 onPressed: () {
                                   Navigator.of(context).pop();
@@ -177,7 +178,7 @@ class GuestsSheet extends ConsumerWidget {
                               ),
                             if (canAdd && !guest.present && guest.paid == 0)
                               IconButton(
-                                tooltip: 'حذف الضيف',
+                                tooltip: tr('حذف الضيف'),
                                 icon: const Icon(ClayIcons.delete),
                                 onPressed: () => ref
                                     .read(guestServiceProvider)
@@ -202,7 +203,7 @@ Future<void> showTicket(BuildContext context, SessionGuestItem guest) {
   return showDialog<void>(
     context: context,
     builder: (context) => ClayDialog(
-      title: 'تذكرة ${guest.studentName}',
+      title: tr('تذكرة {0}', [guest.studentName]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -214,9 +215,15 @@ Future<void> showTicket(BuildContext context, SessionGuestItem guest) {
           ),
           const SizedBox(height: ClaySpacing.sm),
           Text(
-            'تُمسح عند الدخول وتُستعمل مرة واحدة فقط، في يوم هذه الحصة. ثمن الحصة: '
-            '${Money.format(guest.price)} · '
-            '${guest.isPaid ? 'مدفوع' : 'باقي ${Money.format(guest.remaining)}'}',
+            tr(
+              'تُمسح عند الدخول وتُستعمل مرة واحدة فقط، في يوم هذه الحصة. ثمن الحصة: {0} · {1}',
+              [
+                Money.format(guest.price),
+                guest.isPaid
+                    ? 'مدفوع'
+                    : 'باقي ${Money.format(guest.remaining)}',
+              ],
+            ),
             textAlign: TextAlign.center,
             style: text.bodyMedium,
           ),
@@ -224,7 +231,7 @@ Future<void> showTicket(BuildContext context, SessionGuestItem guest) {
       ),
       actions: [
         ClayButton(
-          label: 'إغلاق',
+          label: tr('إغلاق'),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -332,7 +339,7 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
           error: _errors[field],
         );
     return ClayDialog(
-      title: widget.oneTime ? 'تلميذ لمرة واحدة' : 'تلميذ مسجَّل',
+      title: widget.oneTime ? tr('تلميذ لمرة واحدة') : tr('تلميذ مسجَّل'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -340,14 +347,14 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
             if (widget.oneTime) ...[
               ClayTextField(
                 controller: _name,
-                label: 'الاسم',
+                label: tr('الاسم'),
                 autofocus: true,
                 error: _errors[GuestService.fieldName],
               ),
               gap,
               ClayTextField(
                 controller: _phone,
-                label: 'الهاتف (اختياري، يُسجَّل في دليل الهواتف)',
+                label: tr('الهاتف (اختياري، يُسجَّل في دليل الهواتف)'),
                 keyboardType: TextInputType.phone,
                 textDirection: TextDirection.ltr,
                 error: _errors[GuestService.fieldPhone],
@@ -371,19 +378,19 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
             ],
             amount(
               _price,
-              'ثمن هذه الحصة (${Money.currency})',
+              tr('ثمن هذه الحصة ({0})', [Money.currency]),
               GuestService.fieldPrice,
             ),
             gap,
             amount(
               _teacher,
-              'ما يأخذه الأستاذ عنه (${Money.currency})',
+              tr('ما يأخذه الأستاذ عنه ({0})', [Money.currency]),
               GuestService.fieldTeacherAmount,
             ),
             gap,
             amount(
               _paid,
-              'المدفوع الآن (${Money.currency})',
+              tr('المدفوع الآن ({0})', [Money.currency]),
               GuestService.fieldPaid,
             ),
             if (_errors[GuestService.fieldSession] != null) ...[
@@ -398,9 +405,9 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
         ),
       ),
       actions: [
-        ClayButton(label: 'إضافة', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('إضافة'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

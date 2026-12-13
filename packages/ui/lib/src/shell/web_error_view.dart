@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderObserver, ProviderObserverContext;
+import 'package:school_core/school_core.dart' show tr;
 
 /// نسخة الويب: ما يفشل في شاشة يُكتب عليها بدل المربع الرمادي (ErrorWidget في بناء الإصدار)، مع اسم الـprovider
 /// الذي فشل وأول أسطر مكانه، فتكفي لقطة شاشة من أي جهاز لمعرفة السبب.
@@ -77,10 +78,13 @@ class WebErrorView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'خطأ في هذه الشاشة — صوّرها وأرسلها',
+                Text(
+                  tr('خطأ في هذه الشاشة — صوّرها وأرسلها'),
                   textDirection: TextDirection.rtl,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 SelectableText(report),
