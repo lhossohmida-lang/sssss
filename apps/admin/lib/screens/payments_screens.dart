@@ -180,11 +180,14 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
         if (canReceive)
           Padding(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            child: ClayButton(
-              label: 'تسجيل دفعة',
-              icon: ClayIcons.add,
-              expand: true,
-              onPressed: () => context.push('/payments/new'),
+            child: CoachTarget(
+              id: 'payments.add',
+              child: ClayButton(
+                label: 'تسجيل دفعة',
+                icon: ClayIcons.add,
+                expand: true,
+                onPressed: () => context.push('/payments/new'),
+              ),
             ),
           ),
       ],

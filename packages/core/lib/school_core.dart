@@ -109,6 +109,7 @@ export 'src/domain/registration_service.dart';
 export 'src/domain/request_service.dart';
 export 'src/domain/scan_service.dart';
 export 'src/domain/schedule_service.dart';
+export 'src/domain/school_data_workbook.dart';
 export 'src/domain/school_settings.dart';
 export 'src/domain/session_reschedule_service.dart';
 export 'src/domain/setting_keys.dart';

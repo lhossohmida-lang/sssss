@@ -141,11 +141,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         if (ref.can(PermissionModule.students, PermissionAction.add))
           Padding(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            child: ClayButton(
-              label: 'تسجيل تلميذ',
-              icon: ClayIcons.add,
-              expand: true,
-              onPressed: () => context.push('/students/new'),
+            child: CoachTarget(
+              id: 'students.add',
+              child: ClayButton(
+                label: 'تسجيل تلميذ',
+                icon: ClayIcons.add,
+                expand: true,
+                onPressed: () => context.push('/students/new'),
+              ),
             ),
           ),
       ],

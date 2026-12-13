@@ -46,8 +46,12 @@ class ScannerScreen extends ConsumerStatefulWidget {
   const ScannerScreen({
     this.indexRefreshAfter = const Duration(seconds: 10),
     this.openPhoneScanner = false,
+    this.embedded = false,
     super.key,
   });
+
+  /// تبويب «الماسح» في شريط الهاتف: الشريط العلوي للهيكل، فلا شريط ولا زر رجوع هنا.
+  final bool embedded;
 
   /// أقل مدة بين تحديثين لفهرس الرموز عند ظهور رمز مجهول.
   final Duration indexRefreshAfter;
@@ -221,30 +225,35 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final source = _source;
-    return Scaffold(
-      appBar: ClayAppBar(
-        title: 'الماسح',
-        showBack: true,
-        actions: [
-          if (_system.available)
-            IconButton(
-              tooltip: 'ماسح الهاتف',
-              icon: const Icon(Icons.qr_code_scanner_rounded),
-              onPressed: _systemOpen
-                  ? null
-                  : () => unawaited(_useSystemScanner()),
-            ),
-          IconButton(
-            tooltip: 'بحث بالاسم أو كتابة الرمز',
-            icon: const Icon(ClayIcons.search),
-            onPressed: () => unawaited(_manualEntry()),
-          ),
-        ],
+    final actions = <Widget>[
+      if (_system.available)
+        IconButton(
+          tooltip: 'ماسح الهاتف',
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          onPressed: _systemOpen ? null : () => unawaited(_useSystemScanner()),
+        ),
+      IconButton(
+        tooltip: 'بحث بالاسم أو كتابة الرمز',
+        icon: const Icon(ClayIcons.search),
+        onPressed: () => unawaited(_manualEntry()),
       ),
+    ];
+    return Scaffold(
+      appBar: widget.embedded
+          ? null
+          : ClayAppBar(title: 'الماسح', showBack: true, actions: actions),
       body: !_ready
           ? const ClayLoadingView()
           : Column(
               children: [
+                if (widget.embedded)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions,
+                    ),
+                  ),
                 if (_system.available)
                   _SystemScannerBanner(
                     busy: _systemOpen,

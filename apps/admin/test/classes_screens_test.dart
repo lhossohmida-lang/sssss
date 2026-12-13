@@ -306,6 +306,49 @@ void main() {
     expect(id, isNotEmpty);
   });
 
+  appTest('رزنامة البرنامج: مربع لكل حصة، وعرضه حسب مدتها', (tester) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    final id = await seedClass(tester, runtime);
+    await runDb(
+      tester,
+      () =>
+          ClassService(
+            runtime.db,
+            runtime.writer,
+            ScheduleService(runtime.db),
+          ).addPeriod(
+            classId: id,
+            weekday: DateTime.monday,
+            startMinutes: 10 * 60,
+            endMinutes: 12 * 60,
+            subjectId: 'math',
+            teacherId: 't1',
+          ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الأقسام').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 متوسط - أ'));
+    await tester.pumpAndSettle();
+    final squares = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('timetable-period-'),
+    );
+    expect(squares, findsNWidgets(2));
+    final widths = [
+      for (final e in squares.evaluate())
+        tester.getSize(find.byWidget(e.widget)).width,
+    ]..sort();
+    // ساعة = 90 وساعتان = 180، ناقص الفراغ بين المربعات.
+    expect(widths.last + 6, closeTo((widths.first + 6) * 2, 0.5));
+    // الأوقات الفارغة مربعات يُضاف منها حصة.
+    expect(
+      find.byKey(Key('timetable-empty-${DateTime.monday}-${8 * 60}')),
+      findsOneWidget,
+    );
+  });
+
   /// يترك العمل الحقيقي (القاعدة وبناء PDF) يكتمل حتى يتحقق [done].
   Future<void> settle(WidgetTester tester, bool Function() done) async {
     for (var i = 0; i < 60 && !done(); i++) {

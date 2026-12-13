@@ -152,14 +152,17 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClayButton(
-                        label: 'إنشاء فوج',
-                        icon: ClayIcons.add,
-                        expand: true,
-                        onPressed: () => context.push(
-                          newSubject == null
-                              ? '/groups/new'
-                              : '/groups/new?subject=$newSubject',
+                      CoachTarget(
+                        id: 'groups.add',
+                        child: ClayButton(
+                          label: 'إنشاء فوج',
+                          icon: ClayIcons.add,
+                          expand: true,
+                          onPressed: () => context.push(
+                            newSubject == null
+                                ? '/groups/new'
+                                : '/groups/new?subject=$newSubject',
+                          ),
                         ),
                       ),
                       const SizedBox(height: ClaySpacing.sm),
@@ -869,29 +872,35 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                 padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                 children: [
                   card('الفوج', [
-                    ClayDropdown<String>(
-                      label: 'المادة',
-                      hint: 'اختر المادة',
-                      value: _subjectId,
-                      error: _errors[GroupService.fieldSubject],
-                      options: [
-                        for (final s in subjects)
-                          ClayOption(
-                            value: s.id,
-                            label: s.levelName == null
-                                ? s.name
-                                : '${s.name} (${s.levelName})',
-                          ),
-                      ],
-                      // المادة لا تتغير بعد الإنشاء: عليها مستحقات التلاميذ.
-                      onChanged: _editing
-                          ? null
-                          : (value) => _changed(() {
-                              _subjectId = value;
-                              _teacherId = null;
-                              // سعر المادة مقترح لسعر الفوج (سنة المادة تحدد سعرها).
-                              _price.text = _subjectPriceText(subjects, value);
-                            }),
+                    CoachTarget(
+                      id: 'group.subject',
+                      child: ClayDropdown<String>(
+                        label: 'المادة',
+                        hint: 'اختر المادة',
+                        value: _subjectId,
+                        error: _errors[GroupService.fieldSubject],
+                        options: [
+                          for (final s in subjects)
+                            ClayOption(
+                              value: s.id,
+                              label: s.levelName == null
+                                  ? s.name
+                                  : '${s.name} (${s.levelName})',
+                            ),
+                        ],
+                        // المادة لا تتغير بعد الإنشاء: عليها مستحقات التلاميذ.
+                        onChanged: _editing
+                            ? null
+                            : (value) => _changed(() {
+                                _subjectId = value;
+                                _teacherId = null;
+                                // سعر المادة مقترح لسعر الفوج (سنة المادة تحدد سعرها).
+                                _price.text = _subjectPriceText(
+                                  subjects,
+                                  value,
+                                );
+                              }),
+                      ),
                     ),
                     if (_needsLevel(_subjectId)) ...[
                       gap,
@@ -913,32 +922,35 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       ),
                     ],
                     gap,
-                    ClayDropdown<String>(
-                      label: 'الأستاذ',
-                      hint: _subjectId == null
-                          ? 'اختر المادة أولاً'
-                          : teachers.isEmpty
-                          ? 'لا أستاذ يدرّس هذه المادة'
-                          : 'اختر الأستاذ',
-                      value: _teacherId,
-                      error: _errors[GroupService.fieldTeacher],
-                      options: [
-                        for (final t in teachers)
-                          ClayOption(value: t.id, label: t.name),
-                      ],
-                      onChanged: (value) => _changed(() {
-                        _teacherId = value;
-                        // مبلغ الأستاذ الافتراضي من ملفه إن لم يُحدَّد.
-                        final teacher = teachers
-                            .where((t) => t.id == value)
-                            .firstOrNull;
-                        if (!_editing &&
-                            _rate.text.isEmpty &&
-                            teacher != null &&
-                            teacher.ratePerStudent > 0) {
-                          _rate.text = '${teacher.ratePerStudent}';
-                        }
-                      }),
+                    CoachTarget(
+                      id: 'group.teacher',
+                      child: ClayDropdown<String>(
+                        label: 'الأستاذ',
+                        hint: _subjectId == null
+                            ? 'اختر المادة أولاً'
+                            : teachers.isEmpty
+                            ? 'لا أستاذ يدرّس هذه المادة'
+                            : 'اختر الأستاذ',
+                        value: _teacherId,
+                        error: _errors[GroupService.fieldTeacher],
+                        options: [
+                          for (final t in teachers)
+                            ClayOption(value: t.id, label: t.name),
+                        ],
+                        onChanged: (value) => _changed(() {
+                          _teacherId = value;
+                          // مبلغ الأستاذ الافتراضي من ملفه إن لم يُحدَّد.
+                          final teacher = teachers
+                              .where((t) => t.id == value)
+                              .firstOrNull;
+                          if (!_editing &&
+                              _rate.text.isEmpty &&
+                              teacher != null &&
+                              teacher.ratePerStudent > 0) {
+                            _rate.text = '${teacher.ratePerStudent}';
+                          }
+                        }),
+                      ),
                     ),
                     gap,
                     ClayDropdown<String?>(

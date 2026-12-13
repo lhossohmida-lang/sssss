@@ -362,6 +362,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
               matches: (item, query) => item.fullName.contains(query),
               onRetry: () => ref.invalidate(classesProvider),
               addLabel: 'إضافة قسم',
+              addCoachId: 'classes.add',
               onAdd: canAdd ? () => _add(levels) : null,
               itemBuilder: (context, item) => ClayListTile(
                 leading: const Icon(Icons.class_outlined),
@@ -714,6 +715,63 @@ class _TimetableTab extends ConsumerWidget {
     }
   }
 
+  /// ما يُفعل بحصة ضُغط عليها في الرزنامة: الحضور، التعديل، الحذف.
+  Future<void> _periodActions(
+    BuildContext context,
+    WidgetRef ref,
+    ClassPeriodItem period, {
+    required bool canEdit,
+    required bool canAttend,
+  }) async {
+    final action = await showClayBottomSheet<String>(
+      context,
+      title:
+          '${period.subjectName} · ${GroupService.weekdayName(period.weekday)} '
+          '${period.timeText}',
+      builder: (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            [
+              period.teacherName,
+              period.roomName ?? item.roomName,
+            ].whereType<String>().join(' · '),
+            style: Theme.of(sheet).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: ClaySpacing.md),
+          if (canAttend)
+            ClayListTile(
+              title: 'الحضور',
+              leading: const Icon(Icons.fact_check_outlined),
+              onTap: () => Navigator.of(sheet).pop('attend'),
+            ),
+          if (canEdit)
+            ClayListTile(
+              title: 'تعديل الحصة',
+              leading: const Icon(ClayIcons.edit),
+              onTap: () => Navigator.of(sheet).pop('edit'),
+            ),
+          if (canEdit)
+            ClayListTile(
+              title: 'حذف الحصة',
+              leading: const Icon(ClayIcons.delete),
+              onTap: () => Navigator.of(sheet).pop('delete'),
+            ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    switch (action) {
+      case 'attend':
+        await context.push('/classes/${item.id}/period/${period.id}');
+      case 'edit':
+        await _editPeriod(context, ref, period: period);
+      case 'delete':
+        await _remove(context, ref, period);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
@@ -736,69 +794,299 @@ class _TimetableTab extends ConsumerWidget {
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
           const SizedBox(height: ClaySpacing.md),
-          for (final day in ClassService.studyWeekdays) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      GroupService.weekdayName(day),
-                      style: text.titleSmall,
-                    ),
-                  ),
-                ),
-                if (canEdit)
-                  IconButton(
-                    tooltip: 'إضافة حصة يوم ${GroupService.weekdayName(day)}',
-                    icon: const Icon(ClayIcons.add),
-                    onPressed: () => _editPeriod(context, ref, weekday: day),
-                  ),
-              ],
+          _TimetableCalendar(
+            item: item,
+            periods: periods,
+            canEdit: canEdit,
+            onAdd: (day, start, end) => showDialog<void>(
+              context: context,
+              builder: (_) => _PeriodDialog(
+                item: item,
+                weekday: day,
+                startMinutes: start,
+                endMinutes: end,
+              ),
             ),
-            if (!periods.any((period) => period.weekday == day))
-              Padding(
-                padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
-                child: Text(
-                  'لا حصص',
-                  style: text.bodySmall!.copyWith(color: p.textMuted),
-                ),
-              ),
-            for (final period in periods.where((p) => p.weekday == day))
-              Padding(
-                padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
-                child: ClayListTile(
-                  title: '${period.timeText}  ${period.subjectName}',
-                  subtitle: [
-                    period.teacherName,
-                    period.roomName ?? item.roomName,
-                  ].whereType<String>().join(' · '),
-                  onTap: canEdit
-                      ? () => _editPeriod(context, ref, period: period)
-                      : null,
-                  trailing: [
-                    if (canAttend)
-                      IconButton(
-                        tooltip: 'الحضور',
-                        icon: const Icon(Icons.fact_check_outlined),
-                        onPressed: () => context.push(
-                          '/classes/${item.id}/period/${period.id}',
-                        ),
-                      ),
-                    if (canEdit)
-                      IconButton(
-                        tooltip: 'حذف الحصة',
-                        icon: const Icon(ClayIcons.delete),
-                        onPressed: () => _remove(context, ref, period),
-                      ),
-                  ],
-                ),
-              ),
-            const Divider(),
-          ],
+            onOpen: (period) => _periodActions(
+              context,
+              ref,
+              period,
+              canEdit: canEdit,
+              canAttend: canAttend,
+            ),
+          ),
+          const SizedBox(height: ClaySpacing.lg),
           _SessionChanges(item: item, canEdit: canEdit),
         ],
       ),
+    );
+  }
+}
+
+/// برنامج القسم كرزنامة أسبوعية: صف لكل يوم (الأحد…الخميس) وعمود لكل توقيت حصة، وفي الخانة
+/// المادة والأستاذ بلون المادة. خانة فارغة تضيف حصة في ذلك اليوم والتوقيت، وخانة حصة تفتح أفعالها.
+/// (شكل الرزنامة قابل للتعديل حين تصل صورة النموذج من صاحب المشروع.)
+class _TimetableCalendar extends StatelessWidget {
+  const _TimetableCalendar({
+    required this.item,
+    required this.periods,
+    required this.canEdit,
+    required this.onAdd,
+    required this.onOpen,
+  });
+
+  final ClassItem item;
+  final List<ClassPeriodItem> periods;
+  final bool canEdit;
+  final void Function(int weekday, int start, int end) onAdd;
+  final ValueChanged<ClassPeriodItem> onOpen;
+
+  static const double _dayWidth = 64;
+  static const double _rowHeight = 90;
+
+  /// عرض دقيقة واحدة: الحصة ذات الساعة مربع عرضه 90، وذات الساعتين ضعفه.
+  static const double pxPerMinute = 1.5;
+  static const double _gap = 6;
+
+  /// ألوان المواد: لون ثابت لكل مادة بترتيبها في البرنامج.
+  static const List<Color> _subjectColors = [
+    Color(0xFF12B981),
+    Color(0xFFEF4444),
+    Color(0xFF3B82F6),
+    Color(0xFFF59E0B),
+    Color(0xFF8B5CF6),
+    Color(0xFF0EA5A4),
+    Color(0xFFEC4899),
+    Color(0xFF64748B),
+    Color(0xFFD97706),
+    Color(0xFF1D4ED8),
+  ];
+
+  /// بداية اليوم ونهايته في الرزنامة بساعات كاملة: من أول حصة إلى آخرها، أو 08:00–15:00 إن خلا البرنامج.
+  static (int, int) rangeOf(List<ClassPeriodItem> periods) {
+    if (periods.isEmpty) return (480, 900);
+    var first = periods.first.startMinutes;
+    var last = periods.first.endMinutes;
+    for (final period in periods) {
+      if (period.startMinutes < first) first = period.startMinutes;
+      if (period.endMinutes > last) last = period.endMinutes;
+    }
+    final from = (first ~/ 60) * 60;
+    final to = ((last + 59) ~/ 60) * 60;
+    return (from, to < from + 60 ? from + 60 : to);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final (from, to) = rangeOf(periods);
+    final width = (to - from) * pxPerMinute;
+    double x(int minutes) => (minutes - from) * pxPerMinute;
+    final colorOf = <String, Color>{};
+    for (final period in periods) {
+      colorOf.putIfAbsent(
+        period.row.subjectId,
+        () => _subjectColors[colorOf.length % _subjectColors.length],
+      );
+    }
+
+    Widget square({
+      required Key key,
+      required double left,
+      required double length,
+      required Color color,
+      required Widget child,
+      VoidCallback? onTap,
+    }) => PositionedDirectional(
+      key: key,
+      start: left + _gap / 2,
+      top: _gap / 2,
+      width: length - _gap,
+      height: _rowHeight - _gap,
+      child: Material(
+        color: color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ClayRadius.lg),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(ClaySpacing.xs),
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+
+    final header = Row(
+      children: [
+        const SizedBox(width: _dayWidth),
+        SizedBox(
+          width: width,
+          height: 18,
+          child: Stack(
+            children: [
+              for (var hour = from; hour < to; hour += 60)
+                PositionedDirectional(
+                  start: x(hour),
+                  width: 60 * pxPerMinute,
+                  child: Text(
+                    DateKey.formatMinutes(hour),
+                    textAlign: TextAlign.center,
+                    style: text.labelSmall!.copyWith(color: p.textMuted),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final rows = [
+      for (final day in ClassService.studyWeekdays)
+        Builder(
+          builder: (context) {
+            final ofDay = periods.where((x) => x.weekday == day).toList()
+              ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+            final free = [
+              for (var hour = from; hour < to; hour += 60)
+                if (!ofDay.any(
+                  (x) => x.startMinutes < hour + 60 && x.endMinutes > hour,
+                ))
+                  hour,
+            ];
+            return Row(
+              children: [
+                SizedBox(
+                  width: _dayWidth,
+                  height: _rowHeight,
+                  child: Center(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        GroupService.weekdayName(day),
+                        style: text.titleSmall,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  height: _rowHeight,
+                  child: Stack(
+                    children: [
+                      for (final hour in free)
+                        square(
+                          key: Key('timetable-empty-$day-$hour'),
+                          left: x(hour),
+                          length: 60 * pxPerMinute,
+                          color: p.textMuted.withValues(alpha: 0.08),
+                          onTap: canEdit
+                              ? () => onAdd(day, hour, hour + 60)
+                              : null,
+                          child: canEdit
+                              ? Icon(
+                                  ClayIcons.add,
+                                  size: 18,
+                                  color: p.textMuted.withValues(alpha: 0.45),
+                                  semanticLabel:
+                                      'إضافة حصة يوم ${GroupService.weekdayName(day)} '
+                                      '${DateKey.formatMinutes(hour)}',
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      for (final period in ofDay)
+                        square(
+                          key: Key('timetable-period-${period.id}'),
+                          left: x(period.startMinutes),
+                          length:
+                              (period.endMinutes - period.startMinutes) *
+                              pxPerMinute,
+                          color: colorOf[period.row.subjectId]!,
+                          onTap: () => onOpen(period),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                period.subjectName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: text.labelLarge!.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                period.teacherName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall!.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                              Text(
+                                '${DateKey.formatMinutes(period.startMinutes)}–'
+                                '${DateKey.formatMinutes(period.endMinutes)}'
+                                '${period.roomName == null ? '' : ' · ${period.roomName}'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall!.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text('رزنامة الأسبوع', style: text.titleSmall),
+              ),
+            ),
+            if (canEdit)
+              TextButton.icon(
+                key: const Key('timetable-add'),
+                icon: const Icon(ClayIcons.add),
+                label: const Text('إضافة حصة'),
+                onPressed: () =>
+                    onAdd(ClassService.studyWeekdays.first, 480, 540),
+              ),
+          ],
+        ),
+        const SizedBox(height: ClaySpacing.sm),
+        ClayCard(
+          flat: true,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(ClaySpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                const SizedBox(height: ClaySpacing.xs),
+                ...rows,
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -895,10 +1183,16 @@ class _PeriodDialog extends ConsumerStatefulWidget {
     required this.weekday,
     this.initial,
     this.makeup = false,
+    this.startMinutes = 480,
+    this.endMinutes = 540,
   });
 
   final ClassItem item;
   final int weekday;
+
+  /// وقت حصة جديدة (من خانة فارغة في الرزنامة)؛ الافتراضي 08:00–09:00.
+  final int startMinutes;
+  final int endMinutes;
   final ClassPeriodItem? initial;
 
   /// حصة تعويضية بتاريخ (لا خانة أسبوعية).
@@ -910,8 +1204,8 @@ class _PeriodDialog extends ConsumerStatefulWidget {
 
 class _PeriodDialogState extends ConsumerState<_PeriodDialog> {
   late int _weekday = widget.initial?.weekday ?? widget.weekday;
-  late int _start = widget.initial?.startMinutes ?? 480;
-  late int _end = widget.initial?.endMinutes ?? 540;
+  late int _start = widget.initial?.startMinutes ?? widget.startMinutes;
+  late int _end = widget.initial?.endMinutes ?? widget.endMinutes;
   late String? _subjectId = widget.initial?.row.subjectId;
   late String? _teacherId = widget.initial?.row.teacherId;
   late String? _roomId = widget.initial?.row.roomId;

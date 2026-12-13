@@ -30,6 +30,7 @@ class MoreEntry {
     this.ownerOnly = false,
     this.features = const {},
     this.isTab = false,
+    this.wideOnly = false,
   });
 
   final String label;
@@ -61,6 +62,9 @@ class MoreEntry {
 
   /// مساره تبويب لا مكان له في الشريط: يُفتح بالانتقال إليه لا فوق «المزيد».
   final bool isTab;
+
+  /// يظهر على الشاشات العريضة فقط (على الهاتف له تبويب في الشريط).
+  final bool wideOnly;
 }
 
 /// أقسام «المزيد» مجمّعة؛ كل مهمة لاحقة تضيف قسمها مع صفحته في `adminPages`.
@@ -71,16 +75,6 @@ const List<MoreEntry> moreEntries = [
     path: '/attendance',
     section: MoreSection.teaching,
     requires: PermissionModule.attendance,
-  ),
-  // الأقسام تبويب في الشريط حين تُعطَّل أفواج الدعم؛ وإلا فمكانها هنا.
-  MoreEntry(
-    label: 'أقسام المدرسة',
-    icon: Icons.class_outlined,
-    path: '/classes',
-    section: MoreSection.teaching,
-    requires: PermissionModule.classes,
-    features: {SchoolFeature.privateClasses, SchoolFeature.supportGroups},
-    isTab: true,
   ),
   MoreEntry(
     label: 'المتأخرون في رسوم الأقسام',
@@ -112,6 +106,8 @@ const List<MoreEntry> moreEntries = [
     path: '/scanner',
     section: MoreSection.teaching,
     requires: PermissionModule.scanner,
+    // على الهاتف الماسح تبويب في الشريط، فلا يتكرر هنا.
+    wideOnly: true,
   ),
   MoreEntry(
     label: 'دليل الهواتف',
@@ -392,6 +388,7 @@ class MorePage extends ConsumerWidget {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     final pendingRequests = ref.watch(pendingRequestsCountProvider).value ?? 0;
     final flags = ref.watch(featureFlagsProvider);
+    final wide = MediaQuery.sizeOf(context).width >= ClayBreakpoints.desktop;
     final rows = <_Row>[
       if (session != null) ...[
         _AccountRow(session.displayName, session.role.label),
@@ -403,6 +400,7 @@ class MorePage extends ConsumerWidget {
         for (final entry in moreEntries)
           if (entry.section == section &&
               session != null &&
+              (!entry.wideOnly || wide) &&
               entry.features.every(flags.has) &&
               (!entry.ownerOnly || session.role == UserRole.owner) &&
               entry.requiredPermissions.entries.every(

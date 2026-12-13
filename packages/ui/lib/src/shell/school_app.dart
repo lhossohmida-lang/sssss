@@ -12,6 +12,7 @@ import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import '../tutorial/coach_marks.dart';
 import '../tutorial/tutorial_screens.dart';
 import 'account_screen.dart';
 import 'app_page.dart';
@@ -71,8 +72,8 @@ GoRouter buildAppRouter({
   final auth = runtime.auth;
   assert(tabs.isNotEmpty, 'تطبيق بلا تبويبات');
   assert(
-    tabs.where((t) => t.onlyWhenOff == null).length <= 5,
-    'الشريط السفلي يتسع لخمسة تبويبات',
+    tabs.where((t) => t.onlyWhenOff == null).length <= ClayBottomNav.maxItems,
+    'الشريط السفلي يتسع لسبعة تبويبات',
   );
 
   AppTab? tabAt(String location) {
@@ -198,10 +199,11 @@ class ShellPage extends ConsumerWidget {
     final session = ref.watch(sessionProvider.select((s) => s.value));
     if (session == null) return const SizedBox.shrink();
     final flags = ref.watch(featureFlagsProvider);
+    final wide = MediaQuery.sizeOf(context).width >= ClayBreakpoints.desktop;
 
     final visible = [
       for (var i = 0; i < tabs.length; i++)
-        if (tabs[i].visibleTo(session.policy, flags: flags)) i,
+        if (tabs[i].visibleTo(session.policy, flags: flags, wide: wide)) i,
     ];
     var current = visible.indexOf(shell.currentIndex);
     // تبويب مفتوح من «المزيد» لا مكان له في الشريط: يُضاء «المزيد».
@@ -220,7 +222,10 @@ class ShellPage extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
 
     return ClayAdaptiveScaffold(
-      destinations: [for (final i in visible) tabs[i].destinationFor(flags)],
+      destinations: [
+        for (final i in visible)
+          _withCoachKey(tabs[i].destinationFor(flags), tabs[i].path),
+      ],
       currentIndex: current < 0 ? 0 : current,
       onSelected: (index) => shell.goBranch(
         visible[index],
@@ -302,6 +307,16 @@ class ShellPage extends ConsumerWidget {
   }
 }
 
+/// وجهة الشريط بمفتاح تشير إليه الجولة التعليمية (`nav:/groups`).
+ClayDestination _withCoachKey(ClayDestination d, String path) =>
+    ClayDestination(
+      label: d.label,
+      icon: d.icon,
+      selectedIcon: d.selectedIcon,
+      badge: d.badge,
+      itemKey: CoachKeys.of('nav:$path'),
+    );
+
 /// صفحة تبويب لم تُبنَ شاشتها بعد: تُستبدل في مراحل الخطة اللاحقة.
 class TabPlaceholder extends StatelessWidget {
   const TabPlaceholder({required this.title, super.key});
@@ -375,6 +390,7 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
     final layers = <Widget>[
       if (!kIsWeb) const UpdateOverlay(),
       if (widget.appOverlay != null) widget.appOverlay!,
+      CoachMarkLayer(router: _router),
     ];
     return ClayApp(
       app: _runtime.app,

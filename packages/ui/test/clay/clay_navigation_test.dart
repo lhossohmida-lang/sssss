@@ -107,7 +107,7 @@ void main() {
       expect(find.bySemanticsLabel('الرئيسية'), findsOneWidget);
     });
 
-    test('أقل من وجهتين أو أكثر من خمس مرفوض', () {
+    test('أقل من وجهتين أو أكثر من سبع مرفوض', () {
       expect(
         () => ClayBottomNav(
           destinations: destinations.sublist(0, 1),
@@ -118,7 +118,7 @@ void main() {
       );
       expect(
         () => ClayBottomNav(
-          destinations: List.filled(6, destinations.first),
+          destinations: List.filled(8, destinations.first),
           currentIndex: 0,
           onSelected: (_) {},
         ),
@@ -144,6 +144,28 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('7 وجهات على عرض هاتف صغير بلا فيضان وبأيقونات أصغر', (
+    tester,
+  ) async {
+    setSize(tester, const Size(320, 640));
+    await tester.pumpWidget(
+      host(
+        Scaffold(
+          bottomNavigationBar: ClayBottomNav(
+            destinations: [
+              for (var i = 0; i < 7; i++)
+                ClayDestination(label: 'وجهة $i', icon: Icons.circle),
+            ],
+            currentIndex: 2,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<Icon>(find.byIcon(Icons.circle).first).size, 22);
   });
 
   group('ClaySidebar', () {

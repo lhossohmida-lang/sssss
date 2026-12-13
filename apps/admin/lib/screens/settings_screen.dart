@@ -622,10 +622,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ],
                     ]),
-                    section('أرشيف سجل الحضور (PDF)', [
+                    section('النسخ الاحتياطي التلقائي: PDF', [
                       _AttendanceArchiveField(canEdit: canEdit),
                     ]),
-                    section('نسخة إكسل لأوراق الحضور', [
+                    section('النسخ الاحتياطي التلقائي: Excel', [
                       _AttendanceWorkbookField(canEdit: canEdit),
                     ]),
                     if (_message != null)
@@ -767,15 +767,15 @@ class _AttendanceArchiveFieldState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'تُنتَج نسخة PDF جديدة من سجل حضور كل حصة بعد انتهائها، لكل الأفواج، في هذا '
-          'المجلد. لا تُحدَّث نسخة سابقة: كل حصة جديدة ملف جديد. المجلد خاص بهذا الجهاز.',
+          'تلقائي دائماً: نسخة PDF جديدة من سجل حضور كل حصة بعد انتهائها، لكل الأفواج، في هذا '
+          'المجلد، وترفع أوراق الأفواج إلى Drive. يمكنك تغيير مكان المجلد فقط.',
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.md),
         Directionality(
           textDirection: TextDirection.ltr,
           child: SelectableText(
-            folder ?? 'لم يُحدَّد مجلد: الأرشفة متوقفة على هذا الجهاز',
+            folder ?? 'يُجهَّز المجلد تلقائياً عند تشغيل التطبيق',
             style: text.bodyMedium,
           ),
         ),
@@ -791,12 +791,6 @@ class _AttendanceArchiveFieldState
               loading: _busy,
               onPressed: widget.canEdit && !_busy ? _choose : null,
             ),
-            if (folder != null)
-              ClayButton(
-                label: 'إيقاف الأرشفة',
-                kind: ClayButtonKind.secondary,
-                onPressed: widget.canEdit && !_busy ? () => _set(null) : null,
-              ),
           ],
         ),
         if (_message != null)
@@ -872,14 +866,15 @@ class _AttendanceWorkbookFieldState
           'يُحفظ في هذا المجلد ملف إكسل لورقة حضور كل فوج وكل شهر منه '
           '(مجلد لكل فوج، وملف لكل شهر)، ويُحدَّث خلال ثوانٍ من أي تغيير في الحضور أو '
           'التلاميذ أو الحصص. اغلق الملف في إكسل قبل التغيير وإلا أُعيدت كتابته لاحقاً. '
-          'المجلد خاص بهذا الجهاز.',
+          'وفيه مجلد «بيانات المدرسة» بملف Excel يومي لكل بيانات المدرسة يُرفع إلى Drive. '
+          'تلقائي دائماً؛ يمكنك تغيير مكان المجلد فقط.',
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.md),
         Directionality(
           textDirection: TextDirection.ltr,
           child: SelectableText(
-            folder ?? 'لم يُحدَّد مجلد: نسخ الإكسل متوقفة على هذا الجهاز',
+            folder ?? 'يُجهَّز المجلد تلقائياً عند تشغيل التطبيق',
             style: text.bodyMedium,
           ),
         ),
@@ -897,12 +892,6 @@ class _AttendanceWorkbookFieldState
               loading: _busy,
               onPressed: widget.canEdit && !_busy ? _choose : null,
             ),
-            if (folder != null)
-              ClayButton(
-                label: 'إيقاف نسخ الإكسل',
-                kind: ClayButtonKind.secondary,
-                onPressed: widget.canEdit && !_busy ? () => _set(null) : null,
-              ),
           ],
         ),
         if (_message != null)

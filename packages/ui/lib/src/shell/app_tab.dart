@@ -14,6 +14,7 @@ class AppTab {
     this.feature,
     this.onlyWhenOff,
     this.labelWhenOn,
+    this.phoneOnly = false,
   });
 
   /// مسار التبويب، مثل `/students`.
@@ -38,6 +39,9 @@ class AppTab {
   /// اسم آخر للتبويب حين تكون ميزة مفعّلة (مثل «أفواجي» ← «أفواج الدعم» إن وُجدت الأقسام).
   final ({SchoolFeature feature, String label})? labelWhenOn;
 
+  /// يظهر في الشريط السفلي للهاتف فقط، لا في القائمة الجانبية للحاسوب (يبقى مساره مفتوحاً من «المزيد»).
+  final bool phoneOnly;
+
   /// وجهة التبويب بالاسم الذي يناسب ميزات المدرسة.
   ClayDestination destinationFor(FeatureFlags flags) {
     final alt = labelWhenOn;
@@ -47,6 +51,7 @@ class AppTab {
       icon: destination.icon,
       selectedIcon: destination.selectedIcon,
       badge: destination.badge,
+      itemKey: destination.itemKey,
     );
   }
 
@@ -63,7 +68,12 @@ class AppTab {
   }
 
   /// هل يظهر التبويب في الشريط لهذا المستخدم؟
-  bool visibleTo(AccessPolicy policy, {FeatureFlags flags = FeatureFlags.all}) {
+  bool visibleTo(
+    AccessPolicy policy, {
+    FeatureFlags flags = FeatureFlags.all,
+    bool wide = false,
+  }) {
+    if (phoneOnly && wide) return false;
     final off = onlyWhenOff;
     if (off != null && flags.has(off)) return false;
     return reachableBy(policy, flags: flags);

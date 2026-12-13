@@ -9,6 +9,7 @@ import '../clay/clay_inputs.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import '../tutorial/coach_marks.dart';
 
 /// صف في قائمة: عنوان، سطر ثانٍ، وإجراءات في نهايته. الصف كله قابل للنقر
 /// إن مُرّر [onTap].
@@ -93,6 +94,7 @@ class ClayListPage<T> extends StatefulWidget {
     this.itemExtent = 72,
     this.addLabel,
     this.onAdd,
+    this.addCoachId,
     this.searchHint,
     this.matches,
     this.onRetry,
@@ -115,6 +117,9 @@ class ClayListPage<T> extends StatefulWidget {
   final String? addLabel;
   final VoidCallback? onAdd;
 
+  /// اسم زر الإضافة في الجولة التعليمية ([CoachTarget]).
+  final String? addCoachId;
+
   /// يفعّل البحث: النص التلميحي، ودالة تقرر إن كان العنصر يطابق الاستعلام.
   final String? searchHint;
   final bool Function(T item, String query)? matches;
@@ -132,6 +137,11 @@ class ClayListPage<T> extends StatefulWidget {
 
 class _ClayListPageState<T> extends State<ClayListPage<T>> {
   String _query = '';
+
+  Widget _coach(Widget child) {
+    final id = widget.addCoachId;
+    return id == null ? child : CoachTarget(id: id, child: child);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -191,11 +201,13 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-              child: ClayButton(
-                label: widget.addLabel!,
-                icon: ClayIcons.add,
-                expand: true,
-                onPressed: widget.onAdd,
+              child: _coach(
+                ClayButton(
+                  label: widget.addLabel!,
+                  icon: ClayIcons.add,
+                  expand: true,
+                  onPressed: widget.onAdd,
+                ),
               ),
             ),
           ),

@@ -325,7 +325,7 @@ void main() {
       expect(saved.workerFullDayMinutes, 480, reason: 'لم يُحفظ');
     });
 
-    appTest('أرشيف سجل الحضور: اختيار المجلد وإيقافه', (tester) async {
+    appTest('أرشيف سجل الحضور: تغيير المجلد فقط، بلا إيقاف', (tester) async {
       final dir = Directory.systemTemp.createTempSync('archive_ui_test');
       addTearDown(() {
         if (dir.existsSync()) dir.deleteSync(recursive: true);
@@ -333,8 +333,8 @@ void main() {
       final source = FakeDirectorySource(dir.path);
       final runtime = await openSettings(tester, directory: source);
       expect(
-        find.text('لم يُحدَّد مجلد: الأرشفة متوقفة على هذا الجهاز'),
-        findsOneWidget,
+        find.text('يُجهَّز المجلد تلقائياً عند تشغيل التطبيق'),
+        findsNWidgets(2),
       );
 
       await tester.tap(find.widgetWithText(ClayButton, 'اختيار المجلد'));
@@ -354,21 +354,12 @@ void main() {
       );
       expect(stored, dir.path);
 
-      await tester.tap(find.widgetWithText(ClayButton, 'إيقاف الأرشفة'));
-      await tester.pumpAndSettle();
-      expect(find.text('أُوقفت الأرشفة'), findsOneWidget);
-      expect(
-        await runDb(
-          tester,
-          () =>
-              DevicePreferences(runtime.db)
-                  .read(AttendanceArchiveService.folderKey),
-        ),
-        isNull,
-      );
+      expect(find.widgetWithText(ClayButton, 'إيقاف الأرشفة'), findsNothing);
     });
 
-    appTest('نسخة إكسل لأوراق الحضور: اختيار المجلد وإيقافه', (tester) async {
+    appTest('نسخة إكسل لأوراق الحضور: تغيير المجلد فقط، بلا إيقاف', (
+      tester,
+    ) async {
       final dir = Directory.systemTemp.createTempSync('workbook_ui_test');
       addTearDown(() {
         if (dir.existsSync()) dir.deleteSync(recursive: true);
@@ -376,8 +367,8 @@ void main() {
       final source = FakeDirectorySource(dir.path);
       final runtime = await openSettings(tester, directory: source);
       expect(
-        find.text('لم يُحدَّد مجلد: نسخ الإكسل متوقفة على هذا الجهاز'),
-        findsOneWidget,
+        find.text('يُجهَّز المجلد تلقائياً عند تشغيل التطبيق'),
+        findsNWidgets(2),
       );
 
       final choose = find.widgetWithText(ClayButton, 'اختيار مجلد الإكسل');
@@ -399,20 +390,7 @@ void main() {
         dir.path,
       );
 
-      final stop = find.widgetWithText(ClayButton, 'إيقاف نسخ الإكسل');
-      await tester.ensureVisible(stop);
-      await tester.tap(stop);
-      await tester.pumpAndSettle();
-      expect(find.text('أُوقفت نسخ الإكسل'), findsOneWidget);
-      expect(
-        await runDb(
-          tester,
-          () =>
-              DevicePreferences(runtime.db)
-                  .read(AttendanceWorkbookService.folderKey),
-        ),
-        isNull,
-      );
+      expect(find.widgetWithText(ClayButton, 'إيقاف نسخ الإكسل'), findsNothing);
     });
 
     appTest('الطور «أخرى» لدورات ومواد بلا سنة دراسية', (tester) async {

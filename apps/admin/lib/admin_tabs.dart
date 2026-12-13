@@ -70,7 +70,7 @@ final List<AppTab> adminTabs = [
     feature: SchoolFeature.supportGroups,
     builder: (_) => const GroupsScreen(),
   ),
-  // مدرسة خاصة بلا أفواج دعم: الأقسام مكان الأفواج في الشريط. ومع النوعين معاً تُفتح من «المزيد».
+  // تظهر الأقسام في الشريط متى فُعّلت (مع أفواج الدعم أو دونها)، وتصغر البقية لتتسع.
   AppTab(
     path: '/classes',
     destination: const ClayDestination(
@@ -79,7 +79,6 @@ final List<AppTab> adminTabs = [
     ),
     requires: PermissionModule.classes,
     feature: SchoolFeature.privateClasses,
-    onlyWhenOff: SchoolFeature.supportGroups,
     builder: (_) => const ClassesScreen(),
   ),
   AppTab(
@@ -90,6 +89,14 @@ final List<AppTab> adminTabs = [
     ),
     requires: PermissionModule.payments,
     builder: (_) => const PaymentsScreen(),
+  ),
+  // الماسح في شريط الهاتف (كاميرا الهاتف أو ماسحه)؛ على الحاسوب يُفتح من «المزيد».
+  AppTab(
+    path: '/scan',
+    destination: const ClayDestination(label: 'الماسح', icon: ClayIcons.scan),
+    requires: PermissionModule.scanner,
+    phoneOnly: true,
+    builder: (_) => const ScannerScreen(embedded: true),
   ),
   AppTab(
     path: '/more',
