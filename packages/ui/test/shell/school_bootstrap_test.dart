@@ -781,9 +781,11 @@ void main() {
     appTest('جهاز جُرّب عليه قبل إعادة التثبيت: لا تبدأ تجربة جديدة', (
       tester,
     ) async {
+      // بساعة الاختبار لا بساعة الجهاز: الساعة الثابتة تتأخر عن الحقيقية فتصير «قبل عشرة أيام» داخل التجربة.
+      final clock = TestClock();
       final claims = FakeTrialClaims()
-        ..firstStart = DateTime.now().subtract(const Duration(days: 10));
-      final h = await startTrial(tester, claims: claims);
+        ..firstStart = clock.now.subtract(const Duration(days: 10));
+      final h = await startTrial(tester, claims: claims, clock: clock);
       expect(find.text('انتهت أيام التجربة'), findsOneWidget);
       expect(h.started, isEmpty, reason: 'لا تشغيل للتجربة');
       expect(find.text('صفحة الرئيسية'), findsNothing);
