@@ -51,7 +51,7 @@ class AppTab {
       icon: destination.icon,
       selectedIcon: destination.selectedIcon,
       badge: destination.badge,
-      itemKey: destination.itemKey,
+      coachId: destination.coachId,
     );
   }
 

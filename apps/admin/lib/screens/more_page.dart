@@ -11,9 +11,11 @@ enum MoreSection {
   team('الفريق'),
   system('النظام');
 
-  const MoreSection(this.title);
+  const MoreSection(this._title);
 
-  final String title;
+  final String _title;
+
+  String get title => tr(_title);
 }
 
 /// قسم في قائمة «المزيد».
@@ -68,16 +70,16 @@ class MoreEntry {
 }
 
 /// أقسام «المزيد» مجمّعة؛ كل مهمة لاحقة تضيف قسمها مع صفحته في `adminPages`.
-const List<MoreEntry> moreEntries = [
+List<MoreEntry> get moreEntries => [
   MoreEntry(
-    label: 'الحضور',
+    label: tr('الحضور'),
     icon: ClayIcons.attendance,
     path: '/attendance',
     section: MoreSection.teaching,
     requires: PermissionModule.attendance,
   ),
   MoreEntry(
-    label: 'المتأخرون في رسوم الأقسام',
+    label: tr('المتأخرون في رسوم الأقسام'),
     icon: Icons.schedule_send_outlined,
     path: '/classes/late',
     section: MoreSection.finance,
@@ -85,7 +87,7 @@ const List<MoreEntry> moreEntries = [
     features: {SchoolFeature.privateClasses},
   ),
   MoreEntry(
-    label: 'الجدول الأسبوعي',
+    label: tr('الجدول الأسبوعي'),
     icon: ClayIcons.schedule,
     path: '/schedule',
     section: MoreSection.teaching,
@@ -93,7 +95,7 @@ const List<MoreEntry> moreEntries = [
     features: {SchoolFeature.supportGroups},
   ),
   MoreEntry(
-    label: 'قوائم الانتظار',
+    label: tr('قوائم الانتظار'),
     icon: ClayIcons.waiting,
     path: '/waiting',
     section: MoreSection.teaching,
@@ -101,7 +103,7 @@ const List<MoreEntry> moreEntries = [
     features: {SchoolFeature.supportGroups},
   ),
   MoreEntry(
-    label: 'الماسح',
+    label: tr('الماسح'),
     icon: ClayIcons.scan,
     path: '/scanner',
     section: MoreSection.teaching,
@@ -110,28 +112,28 @@ const List<MoreEntry> moreEntries = [
     wideOnly: true,
   ),
   MoreEntry(
-    label: 'دليل الهواتف',
+    label: tr('دليل الهواتف'),
     icon: Icons.contacts_outlined,
     path: '/contacts',
     section: MoreSection.teaching,
     requires: PermissionModule.students,
   ),
   MoreEntry(
-    label: 'المستحقات',
+    label: tr('المستحقات'),
     icon: ClayIcons.dues,
     path: '/dues',
     section: MoreSection.finance,
     requires: PermissionModule.payments,
   ),
   MoreEntry(
-    label: 'حقوق التسجيل',
+    label: tr('حقوق التسجيل'),
     icon: ClayIcons.payments,
     path: '/fees',
     section: MoreSection.finance,
     requires: PermissionModule.payments,
   ),
   MoreEntry(
-    label: 'المصاريف',
+    label: tr('المصاريف'),
     icon: ClayIcons.expenses,
     path: '/expenses',
     section: MoreSection.finance,
@@ -144,7 +146,7 @@ const List<MoreEntry> moreEntries = [
     },
   ),
   MoreEntry(
-    label: 'التقرير الشهري',
+    label: tr('التقرير الشهري'),
     icon: ClayIcons.payments,
     path: '/monthly-report',
     section: MoreSection.finance,
@@ -156,14 +158,14 @@ const List<MoreEntry> moreEntries = [
     },
   ),
   MoreEntry(
-    label: 'خلاص الأساتذة',
+    label: tr('خلاص الأساتذة'),
     icon: ClayIcons.payments,
     path: '/payouts',
     section: MoreSection.finance,
     requires: PermissionModule.payouts,
   ),
   MoreEntry(
-    label: 'ديون الأساتذة والعمال',
+    label: tr('ديون الأساتذة والعمال'),
     icon: ClayIcons.dues,
     path: '/staff-debts',
     section: MoreSection.finance,
@@ -171,7 +173,7 @@ const List<MoreEntry> moreEntries = [
     ownerOnly: true,
   ),
   MoreEntry(
-    label: 'المحادثات',
+    label: tr('المحادثات'),
     icon: ClayIcons.chat,
     path: '/chat',
     section: MoreSection.team,
@@ -179,28 +181,28 @@ const List<MoreEntry> moreEntries = [
     anyActions: {PermissionAction.view, PermissionAction.edit},
   ),
   MoreEntry(
-    label: 'طلبات التسجيل',
+    label: tr('طلبات التسجيل'),
     icon: ClayIcons.students,
     path: '/join-requests',
     section: MoreSection.team,
     requires: PermissionModule.requests,
   ),
   MoreEntry(
-    label: 'حسابات الأولياء',
+    label: tr('حسابات الأولياء'),
     icon: ClayIcons.parents,
     path: '/guardians',
     section: MoreSection.team,
     requires: PermissionModule.students,
   ),
   MoreEntry(
-    label: 'ملاحظات الأساتذة',
+    label: tr('ملاحظات الأساتذة'),
     icon: ClayIcons.chat,
     path: '/notes',
     section: MoreSection.team,
     requires: PermissionModule.students,
   ),
   MoreEntry(
-    label: 'النشاطات',
+    label: tr('النشاطات'),
     icon: ClayIcons.subjects,
     path: '/activities',
     section: MoreSection.team,
@@ -208,35 +210,35 @@ const List<MoreEntry> moreEntries = [
     features: {SchoolFeature.supportGroups},
   ),
   MoreEntry(
-    label: 'طلبات الأساتذة',
+    label: tr('طلبات الأساتذة'),
     icon: ClayIcons.schedule,
     path: '/requests',
     section: MoreSection.team,
     requires: PermissionModule.requests,
   ),
   MoreEntry(
-    label: 'الأساتذة',
+    label: tr('الأساتذة'),
     icon: ClayIcons.teachers,
     path: '/teachers',
     section: MoreSection.team,
     requires: PermissionModule.teachers,
   ),
   MoreEntry(
-    label: 'حضور الأساتذة',
+    label: tr('حضور الأساتذة'),
     icon: ClayIcons.attendance,
     path: '/teacher-attendance',
     section: MoreSection.team,
     requires: PermissionModule.teachers,
   ),
   MoreEntry(
-    label: 'العمال وحضورهم',
+    label: tr('العمال وحضورهم'),
     icon: ClayIcons.workers,
     path: '/workers',
     section: MoreSection.team,
     requires: PermissionModule.workers,
   ),
   MoreEntry(
-    label: 'النقل',
+    label: tr('النقل'),
     icon: ClayIcons.transport,
     path: '/transport',
     section: MoreSection.team,
@@ -249,7 +251,7 @@ const List<MoreEntry> moreEntries = [
     },
   ),
   MoreEntry(
-    label: 'الإحصائيات',
+    label: tr('الإحصائيات'),
     icon: Icons.query_stats_rounded,
     path: '/statistics',
     section: MoreSection.finance,
@@ -263,41 +265,41 @@ const List<MoreEntry> moreEntries = [
     },
   ),
   MoreEntry(
-    label: 'المواد',
+    label: tr('المواد'),
     icon: ClayIcons.subjects,
     path: '/subjects',
     section: MoreSection.system,
     requires: PermissionModule.subjects,
   ),
   MoreEntry(
-    label: 'القاعات',
+    label: tr('القاعات'),
     icon: ClayIcons.rooms,
     path: '/rooms',
     section: MoreSection.system,
     requires: PermissionModule.rooms,
   ),
   MoreEntry(
-    label: 'الرسائل القصيرة',
+    label: tr('الرسائل القصيرة'),
     icon: ClayIcons.sms,
     path: '/sms',
     section: MoreSection.system,
     requires: PermissionModule.sms,
   ),
   MoreEntry(
-    label: 'الإعدادات',
+    label: tr('الإعدادات'),
     icon: ClayIcons.settings,
     path: '/settings',
     section: MoreSection.system,
     requires: PermissionModule.settings,
   ),
   MoreEntry(
-    label: 'سجل العمليات',
+    label: tr('سجل العمليات'),
     icon: ClayIcons.audit,
     path: '/audit',
     section: MoreSection.system,
     requires: PermissionModule.audit,
   ),
-  MoreEntry(
+  const MoreEntry(
     label: 'Google Drive',
     icon: Icons.cloud_upload_outlined,
     path: '/drive',
@@ -354,7 +356,7 @@ class MorePage extends ConsumerWidget {
         Icons.account_circle_outlined,
         color: context.palette.accent,
       ),
-      title: 'حسابي',
+      title: tr('حسابي'),
       subtitle: row.name.isEmpty ? row.role : '${row.name} · ${row.role}',
       onTap: () => context.push(AppRoutes.account),
       trailing: const [Icon(Icons.chevron_left_rounded)],
@@ -374,8 +376,8 @@ class MorePage extends ConsumerWidget {
 
   static Widget _helpTile(BuildContext context) => ClayListTile(
     leading: Icon(ClayIcons.help, color: context.palette.accent),
-    title: 'دليل الاستخدام',
-    subtitle: 'دروس قصيرة تعلّمك استعمال التطبيق',
+    title: tr('دليل الاستخدام'),
+    subtitle: tr('دروس قصيرة تعلّمك استعمال التطبيق'),
     onTap: () => context.push(HelpRoutes.list),
     trailing: const [Icon(Icons.chevron_left_rounded)],
   );
@@ -436,10 +438,10 @@ class MorePage extends ConsumerWidget {
               child: _helpTile(context),
             ),
           ],
-          const Expanded(
+          Expanded(
             child: ClayEmptyView(
-              title: 'لا توجد أقسام متاحة',
-              message: 'اطلب من الإدارة تفعيل الصلاحيات لحسابك',
+              title: tr('لا توجد أقسام متاحة'),
+              message: tr('اطلب من الإدارة تفعيل الصلاحيات لحسابك'),
             ),
           ),
         ],
@@ -481,7 +483,7 @@ class MorePage extends ConsumerWidget {
           trailing: [
             if (entry.path == '/requests' && pendingRequests > 0)
               ClayBadge(
-                label: '$pendingRequests معلّق',
+                label: tr('{0} معلّق', [pendingRequests]),
                 tone: ClayTone.warning,
               ),
             const Icon(Icons.chevron_left_rounded),

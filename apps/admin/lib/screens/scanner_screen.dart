@@ -156,7 +156,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     unawaited(presentation.play(_feedback));
     final entry = ScanEntry(
       time: now,
-      name: result.owner?.name ?? 'غير معروف',
+      name: result.owner?.name ?? tr('غير معروف'),
       presentation: presentation,
     );
     if (!mounted) return;
@@ -187,8 +187,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'تعذّر فتح ماسح الهاتف (${error.message ?? error.code}). '
-              'استعمل الكاميرا هنا.',
+              tr('تعذّر فتح ماسح الهاتف ({0}). استعمل الكاميرا هنا.', [
+                error.message ?? error.code,
+              ]),
             ),
           ),
         );
@@ -228,12 +229,12 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     final actions = <Widget>[
       if (_system.available)
         IconButton(
-          tooltip: 'ماسح الهاتف',
+          tooltip: tr('ماسح الهاتف'),
           icon: const Icon(Icons.qr_code_scanner_rounded),
           onPressed: _systemOpen ? null : () => unawaited(_useSystemScanner()),
         ),
       IconButton(
-        tooltip: 'بحث بالاسم أو كتابة الرمز',
+        tooltip: tr('بحث بالاسم أو كتابة الرمز'),
         icon: const Icon(ClayIcons.search),
         onPressed: () => unawaited(_manualEntry()),
       ),
@@ -241,7 +242,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     return Scaffold(
       appBar: widget.embedded
           ? null
-          : ClayAppBar(title: 'الماسح', showBack: true, actions: actions),
+          : ClayAppBar(title: tr('الماسح'), showBack: true, actions: actions),
       body: !_ready
           ? const ClayLoadingView()
           : Column(
@@ -264,12 +265,13 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                   child: source == null
                       ? ClayEmptyView(
                           title: _systemOpen
-                              ? 'ماسح الهاتف مفتوح'
-                              : 'الكاميرا غير متاحة على هذا الجهاز',
+                              ? tr('ماسح الهاتف مفتوح')
+                              : tr('الكاميرا غير متاحة على هذا الجهاز'),
                           message: _systemOpen
-                              ? 'أغلقه للعودة إلى كاميرا التطبيق'
-                              : 'استعمل ماسح الهاتف، أو قارئ الباركود الموصول '
-                                    'بالحاسوب: يعمل في كل الشاشات',
+                              ? tr('أغلقه للعودة إلى كاميرا التطبيق')
+                              : tr(
+                                  'استعمل ماسح الهاتف، أو قارئ الباركود الموصول بالحاسوب: يعمل في كل الشاشات',
+                                ),
                           icon: ClayIcons.scan,
                         )
                       : ClipRect(child: source.buildPreview(context)),
@@ -278,11 +280,11 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                 Expanded(
                   flex: 4,
                   child: _history.isEmpty
-                      ? const ClayEmptyView(
-                          title: 'وجّه الكاميرا نحو الرمز',
-                          message:
-                              'بطاقة تالفة أو منسية؟ ابحث بالاسم من زر البحث '
-                              'في الأعلى',
+                      ? ClayEmptyView(
+                          title: tr('وجّه الكاميرا نحو الرمز'),
+                          message: tr(
+                            'بطاقة تالفة أو منسية؟ ابحث بالاسم من زر البحث في الأعلى',
+                          ),
                           icon: ClayIcons.scan,
                         )
                       : ListView.builder(
@@ -325,14 +327,15 @@ class _SystemScannerBanner extends StatelessWidget {
             const SizedBox(width: ClaySpacing.sm),
             Expanded(
               child: Text(
-                'جرّب ماسح الباركود الأصلي في هاتفك: يقرّب وحده ويقرأ الرموز '
-                'الصغيرة والمقلوبة بسرعة.',
+                tr(
+                  'جرّب ماسح الباركود الأصلي في هاتفك: يقرّب وحده ويقرأ الرموز الصغيرة والمقلوبة بسرعة.',
+                ),
                 style: text.bodySmall,
               ),
             ),
             const SizedBox(width: ClaySpacing.sm),
             ClayButton(
-              label: busy ? 'مفتوح' : 'ماسح الهاتف',
+              label: busy ? tr('مفتوح') : tr('ماسح الهاتف'),
               icon: ClayIcons.scan,
               onPressed: busy ? null : onUse,
             ),
@@ -372,15 +375,17 @@ class _ManualScanSheetState extends State<_ManualScanSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'بحث بالاسم أو كتابة الرمز',
+              tr('بحث بالاسم أو كتابة الرمز'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: ClaySpacing.sm),
             TextField(
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'اسم التلميذ أو الأستاذ أو العامل، أو رمز البطاقة',
-                prefixIcon: Icon(ClayIcons.search),
+              decoration: InputDecoration(
+                hintText: tr(
+                  'اسم التلميذ أو الأستاذ أو العامل، أو رمز البطاقة',
+                ),
+                prefixIcon: const Icon(ClayIcons.search),
               ),
               textInputAction: TextInputAction.done,
               onChanged: (value) => setState(() => _query = value),
@@ -392,14 +397,14 @@ class _ManualScanSheetState extends State<_ManualScanSheet> {
             const SizedBox(height: ClaySpacing.sm),
             Expanded(
               child: _query.trim().isEmpty
-                  ? const ClayEmptyView(
-                      title: 'اكتب بداية الاسم',
+                  ? ClayEmptyView(
+                      title: tr('اكتب بداية الاسم'),
                       icon: ClayIcons.search,
                     )
                   : results.isEmpty
-                  ? const ClayEmptyView(
-                      title: 'لا أحد بهذا الاسم',
-                      message: 'اضغط «تم» لتجربة النص رمزاً',
+                  ? ClayEmptyView(
+                      title: tr('لا أحد بهذا الاسم'),
+                      message: tr('اضغط «تم» لتجربة النص رمزاً'),
                       icon: ClayIcons.search,
                     )
                   : ListView(
@@ -408,10 +413,10 @@ class _ManualScanSheetState extends State<_ManualScanSheet> {
                           ClayListTile(
                             title: r.owner.name,
                             subtitle: switch (r.owner.kind) {
-                              QrOwnerKind.student => 'تلميذ',
-                              QrOwnerKind.teacher => 'أستاذ',
-                              QrOwnerKind.worker => 'عامل',
-                              QrOwnerKind.guest => 'ضيف',
+                              QrOwnerKind.student => tr('تلميذ'),
+                              QrOwnerKind.teacher => tr('أستاذ'),
+                              QrOwnerKind.worker => tr('عامل'),
+                              QrOwnerKind.guest => tr('ضيف'),
                             },
                             leading: ClayAvatar(
                               name: r.owner.name,
@@ -446,7 +451,7 @@ class _ResultPanel extends StatelessWidget {
     final color = scanToneColor(p, e.presentation.tone);
     return Semantics(
       liveRegion: true,
-      label: '${e.name}، ${e.presentation.headline}',
+      label: tr('{0}، {1}', [e.name, e.presentation.headline]),
       child: ExcludeSemantics(
         child: Container(
           width: double.infinity,

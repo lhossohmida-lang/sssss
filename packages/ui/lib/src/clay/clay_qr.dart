@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../theme/clay_tokens.dart';
 
 /// رمز QR مقروء بالماسح: مربعات سوداء على خلفية بيضاء بهامش، في الوضعين
@@ -24,7 +26,7 @@ class ClayQrCode extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       image: true,
-      label: semanticLabel,
+      label: tr(semanticLabel),
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(

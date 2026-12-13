@@ -33,17 +33,17 @@ class GuardiansScreen extends ConsumerWidget {
       MaterialPageRoute<void>(builder: (_) => GuardianFormScreen(item: item)),
     );
     return ClayListPage<GuardianItem>(
-      title: 'حسابات الأولياء',
+      title: tr('حسابات الأولياء'),
       data: ref.watch(guardiansProvider),
-      emptyTitle: 'لا حسابات أولياء بعد',
-      emptyMessage: 'أنشئ حساباً للوليّ واختر أبناءه ليراهم في مكان واحد',
-      searchHint: 'ابحث باسم الوليّ أو ابنه أو الهاتف',
+      emptyTitle: tr('لا حسابات أولياء بعد'),
+      emptyMessage: tr('أنشئ حساباً للوليّ واختر أبناءه ليراهم في مكان واحد'),
+      searchHint: tr('ابحث باسم الوليّ أو ابنه أو الهاتف'),
       matches: (item, query) =>
           item.parent.name.contains(query) ||
           item.parent.phone.contains(query) ||
           item.children.any((c) => _fullName(c).contains(query)),
       onRetry: () => ref.invalidate(guardiansProvider),
-      addLabel: 'إضافة وليّ',
+      addLabel: tr('إضافة وليّ'),
       onAdd: canAdd ? () => open(null) : null,
       itemExtent: 92,
       itemBuilder: (context, item) => ClayListTile(
@@ -51,7 +51,7 @@ class GuardiansScreen extends ConsumerWidget {
         title: item.parent.name,
         subtitle:
             '${item.parent.phone} · '
-            '${item.children.isEmpty ? 'لا أبناء' : item.children.map(_fullName).join('، ')}',
+            '${item.children.isEmpty ? tr('لا أبناء') : item.children.map(_fullName).join(tr('، '))}',
         subtitleLines: 2,
         onTap: canEdit ? () => open(item) : null,
       ),
@@ -116,7 +116,7 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
     } on ValidationException catch (e) {
       if (mounted) {
         setState(() => _errors = e.errors);
-        _snack(e.errors.values.join('، '));
+        _snack(e.errors.values.join(tr('، ')));
       }
     } on AuthFailureException catch (e) {
       if (mounted) _snack(e.message);
@@ -151,9 +151,9 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
   Future<void> _resetPassword(UserAccountRow account) async {
     final ok = await showClayConfirm(
       context,
-      title: 'كلمة سر جديدة',
-      message: 'تُلغى كلمة السر الحالية وتصل الوليَّ رسالة بالجديدة.',
-      confirmLabel: 'إعادة التوليد',
+      title: tr('كلمة سر جديدة'),
+      message: tr('تُلغى كلمة السر الحالية وتصل الوليَّ رسالة بالجديدة.'),
+      confirmLabel: tr('إعادة التوليد'),
     );
     if (!ok || !mounted) return;
     await _run(() async {
@@ -173,11 +173,12 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
   Future<void> _delete() async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف حساب الوليّ',
-      message:
-          'لن يستطيع «${widget.item!.parent.name}» الدخول بعد الآن. بيانات أبنائه '
-          'وحساباتهم تبقى كما هي.',
-      confirmLabel: 'حذف',
+      title: tr('حذف حساب الوليّ'),
+      message: tr(
+        'لن يستطيع «{0}» الدخول بعد الآن. بيانات أبنائه وحساباتهم تبقى كما هي.',
+        [widget.item!.parent.name],
+      ),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (!ok || !mounted) return;
@@ -216,13 +217,13 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
     final header = <Widget>[
       ClayTextField(
         controller: _name,
-        label: 'اسم الوليّ (يدخل به)',
+        label: tr('اسم الوليّ (يدخل به)'),
         error: _errors[AccountService.fieldName],
       ),
       const SizedBox(height: ClaySpacing.md),
       ClayTextField(
         controller: _phone,
-        label: 'رقم الهاتف',
+        label: tr('رقم الهاتف'),
         hint: '0550123456',
         error: _errors[AccountService.fieldPhone],
         keyboardType: TextInputType.phone,
@@ -230,16 +231,17 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
         onChanged: (_) => setState(() {}),
       ),
       const SizedBox(height: ClaySpacing.lg),
-      Text('أبناؤه (${_selected.length})', style: text.titleMedium),
+      Text(tr('أبناؤه ({0})', [_selected.length]), style: text.titleMedium),
       const SizedBox(height: ClaySpacing.xs),
-      const Text(
-        'من لهم الهاتف نفسه يظهرون أولاً. تأكد من كل اسم قبل اختياره: '
-        'الوليّ يرى حضوره ومدفوعاته.',
+      Text(
+        tr(
+          'من لهم الهاتف نفسه يظهرون أولاً. تأكد من كل اسم قبل اختياره: الوليّ يرى حضوره ومدفوعاته.',
+        ),
       ),
       const SizedBox(height: ClaySpacing.sm),
       ClayTextField(
         controller: _search,
-        hint: 'ابحث باسم التلميذ',
+        hint: tr('ابحث باسم التلميذ'),
         onChanged: (_) => setState(() {}),
       ),
       const SizedBox(height: ClaySpacing.sm),
@@ -247,7 +249,7 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
     final footer = <Widget>[
       const SizedBox(height: ClaySpacing.lg),
       ClayButton(
-        label: item == null ? 'إنشاء الحساب' : 'حفظ',
+        label: item == null ? tr('إنشاء الحساب') : tr('حفظ'),
         expand: true,
         loading: _busy,
         onPressed: _save,
@@ -255,7 +257,7 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
       if (account != null) ...[
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'كلمة سر جديدة',
+          label: tr('كلمة سر جديدة'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: _busy ? null : () => _resetPassword(account),
@@ -264,7 +266,7 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
       if (item != null && canDelete) ...[
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'حذف حساب الوليّ',
+          label: tr('حذف حساب الوليّ'),
           kind: ClayButtonKind.danger,
           expand: true,
           onPressed: _busy ? null : _delete,
@@ -274,7 +276,7 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
 
     return Scaffold(
       appBar: ClayAppBar(
-        title: item == null ? 'وليّ جديد' : item.parent.name,
+        title: item == null ? tr('وليّ جديد') : item.parent.name,
         showBack: true,
       ),
       body: ListView.builder(
@@ -292,7 +294,7 @@ class _GuardianFormState extends ConsumerState<GuardianFormScreen> {
             title: Text(_fullName(student)),
             subtitle: Text(
               student.parentPhone == phone
-                  ? 'الهاتف نفسه'
+                  ? tr('الهاتف نفسه')
                   : student.parentPhone,
             ),
             onChanged: (checked) => setState(() {

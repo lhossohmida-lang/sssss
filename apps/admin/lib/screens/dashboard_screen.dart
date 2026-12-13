@@ -75,17 +75,17 @@ class DashboardScreen extends ConsumerWidget {
           GestureDetector(
             onLongPress: () => context.push('/developer'),
             child: Text(
-              'أهلاً ${session.displayName}',
+              tr('أهلاً {0}', [session.displayName]),
               style: text.headlineSmall,
             ),
           ),
           Text(
             [
               if (school.isNotEmpty) school,
-              '${GroupService.weekdayName(today.weekday)} ${DateKey.of(today)}',
+              '${trWeekday(today.weekday)} ${DateKey.of(today)}',
               // رقم الإصدار المثبَّت (للبناء العام فقط): يعرف المدير به أي نسخة يشغّل.
               if (UpdateBuildConfig.release.isNotEmpty)
-                'الإصدار ${UpdateBuildConfig.release}',
+                tr('الإصدار {0}', [UpdateBuildConfig.release]),
             ].join(' · '),
             style: text.bodyMedium!.copyWith(color: p.textMuted),
           ),
@@ -95,42 +95,38 @@ class DashboardScreen extends ConsumerWidget {
 
     final quick = <_Quick>[
       if (use(PermissionModule.students, PermissionAction.add))
-        const _Quick(
+        _Quick(
           icon: ClayIcons.add,
-          label: 'تسجيل تلميذ',
+          label: tr('تسجيل تلميذ'),
           path: '/students/new',
         ),
       if (use(PermissionModule.receiveMoney, PermissionAction.use))
-        const _Quick(
+        _Quick(
           icon: ClayIcons.payments,
-          label: 'تسجيل دفعة',
+          label: tr('تسجيل دفعة'),
           path: '/payments/new',
         ),
       // الماسح (وماسح الهاتف) لا يظهران هنا (NEXT_PLAN البند 3): يُفتح الماسح من «المزيد»، والقارئ الخارجي يعمل
       // في كل الشاشات (GlobalScanHost).
       if (flags.privateClasses && can(PermissionModule.classes))
-        const _Quick(
+        _Quick(
           icon: Icons.class_outlined,
-          label: 'الأقسام',
+          label: tr('الأقسام'),
           path: '/classes',
           isTab: true,
         ),
       if (can(PermissionModule.attendance))
-        const _Quick(
+        _Quick(
           icon: ClayIcons.attendance,
-          label: 'الحضور',
+          label: tr('الحضور'),
           path: '/attendance',
         ),
       if (can(PermissionModule.workers))
-        const _Quick(
-          icon: ClayIcons.workers,
-          label: 'العمال',
-          path: '/workers',
-        ),
+        _Quick(icon: ClayIcons.workers, label: tr('العمال'), path: '/workers'),
       if (can(PermissionModule.teachers))
-        const _Quick(
+        _Quick(
           icon: ClayIcons.teachers,
-          label: 'الأساتذة',
+          label: tr('الأساتذة'),
           path: '/teachers',
         ),
     ];
@@ -140,43 +136,45 @@ class DashboardScreen extends ConsumerWidget {
         if (can(PermissionModule.attendance))
           _Kpi(
             icon: ClayIcons.attendance,
-            label: 'حصص اليوم',
+            label: tr('حصص اليوم'),
             value: '${s.todaySessions}',
-            sub: 'حاضرون ${s.todayPresent}',
+            sub: tr('حاضرون {0}', [s.todayPresent]),
             path: '/attendance',
           ),
         if (can(PermissionModule.students))
           _Kpi(
             icon: ClayIcons.students,
-            label: 'التلاميذ',
+            label: tr('التلاميذ'),
             value: '${s.students}',
-            sub: '${s.activeGroups} فوج نشط',
+            sub: tr('{0} فوج نشط', [s.activeGroups]),
             path: '/students',
             isTab: true,
           ),
         if (can(PermissionModule.teachers))
           _Kpi(
             icon: ClayIcons.teachers,
-            label: 'عدد الأساتذة',
+            label: tr('عدد الأساتذة'),
             value: '${s.teachers}',
-            sub: 'حضر اليوم ${s.teachersPresent}',
+            sub: tr('حضر اليوم {0}', [s.teachersPresent]),
             path: '/teachers',
           ),
         if (can(PermissionModule.workers))
           _Kpi(
             icon: ClayIcons.workers,
-            label: 'عدد العمال',
+            label: tr('عدد العمال'),
             value: '${s.workers}',
-            sub:
-                'في العمل الآن ${s.workersInside} · حضر اليوم ${s.workersPresent}',
+            sub: tr('في العمل الآن {0} · حضر اليوم {1}', [
+              s.workersInside,
+              s.workersPresent,
+            ]),
             path: '/workers',
           ),
         if (can(PermissionModule.payments))
           _Kpi(
             icon: ClayIcons.payments,
-            label: 'استُلم اليوم',
+            label: tr('استُلم اليوم'),
             value: Money.format(s.receivedToday),
-            sub: 'الشهر ${Money.format(s.receivedMonth)}',
+            sub: tr('الشهر {0}', [Money.format(s.receivedMonth)]),
             path: '/payments',
             isTab: true,
             tone: ClayTone.success,
@@ -184,36 +182,38 @@ class DashboardScreen extends ConsumerWidget {
         if (can(PermissionModule.payments))
           _Kpi(
             icon: ClayIcons.dues,
-            label: 'المستحقات',
+            label: tr('المستحقات'),
             value: Money.format(s.duesTotal),
-            sub: '${s.duesStudents} تلميذ',
+            sub: tr('{0} تلميذ', [s.duesStudents]),
             path: '/dues',
             tone: s.duesTotal > 0 ? ClayTone.warning : ClayTone.neutral,
           ),
         if (can(PermissionModule.payouts))
           _Kpi(
             icon: ClayIcons.payments,
-            label: 'خلاص الأساتذة',
+            label: tr('خلاص الأساتذة'),
             value: Money.format(s.payoutsUnpaid),
-            sub: '${s.payoutsUnpaidCount} ينتظر التسليم',
+            sub: tr('{0} ينتظر التسليم', [s.payoutsUnpaidCount]),
             path: '/payouts',
             tone: s.payoutsUnpaid > 0 ? ClayTone.warning : ClayTone.neutral,
           ),
         if (can(PermissionModule.waiting))
           _Kpi(
             icon: ClayIcons.waiting,
-            label: 'انتظار بلغ حدّه',
+            label: tr('انتظار بلغ حدّه'),
             value: '${s.waitingReady}',
-            sub: 'يمكن فتح فوج',
+            sub: tr('يمكن فتح فوج'),
             path: '/waiting',
             tone: s.waitingReady > 0 ? ClayTone.info : ClayTone.neutral,
           ),
         if (can(PermissionModule.groups) && s.waitingGroups > 0)
           _Kpi(
             icon: ClayIcons.groups,
-            label: 'أفواج منتظِرة',
+            label: tr('أفواج منتظِرة'),
             value: '${s.waitingGroupsReady}',
-            sub: 'اكتمل عددها من ${s.waitingGroups} · حدّد تاريخ أول حصة',
+            sub: tr('اكتمل عددها من {0} · حدّد تاريخ أول حصة', [
+              s.waitingGroups,
+            ]),
             path: '/groups',
             isTab: true,
             tone: s.waitingGroupsReady > 0 ? ClayTone.info : ClayTone.neutral,
@@ -221,26 +221,26 @@ class DashboardScreen extends ConsumerWidget {
         if (can(PermissionModule.requests))
           _Kpi(
             icon: ClayIcons.schedule,
-            label: 'طلبات الأساتذة',
+            label: tr('طلبات الأساتذة'),
             value: '${s.pendingRequests}',
-            sub: 'معلّقة تنتظر قرارك',
+            sub: tr('معلّقة تنتظر قرارك'),
             path: '/requests',
             tone: s.pendingRequests > 0 ? ClayTone.warning : ClayTone.neutral,
           ),
         if (can(PermissionModule.teachers))
           _Kpi(
             icon: ClayIcons.teachers,
-            label: 'حصص لم يحضرها أستاذها',
+            label: tr('حصص لم يحضرها أستاذها'),
             value: '${s.missedSessions}',
-            sub: 'آخر ${DashboardQueries.windowDays} أيام',
+            sub: tr('آخر {0} أيام', [DashboardQueries.windowDays]),
             path: '/teacher-attendance',
             tone: s.missedSessions > 0 ? ClayTone.danger : ClayTone.neutral,
           ),
       ];
       if (kpis.isEmpty && quick.isEmpty) {
-        return const ClayEmptyView(
-          title: 'لا توجد بيانات متاحة',
-          message: 'اطلب من الإدارة تفعيل الصلاحيات لحسابك',
+        return ClayEmptyView(
+          title: tr('لا توجد بيانات متاحة'),
+          message: tr('اطلب من الإدارة تفعيل الصلاحيات لحسابك'),
           icon: ClayIcons.settings,
         );
       }
@@ -308,7 +308,7 @@ class DashboardScreen extends ConsumerWidget {
     return stats.when(
       loading: () => const ClaySkeletonList(count: 4, itemExtent: 120),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّر حساب أرقام اللوحة',
+        message: tr('تعذّر حساب أرقام اللوحة'),
         onRetry: () => ref.invalidate(dashboardProvider),
       ),
       data: body,
@@ -356,8 +356,9 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
       );
     } on SettingsValidationException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.errors.values.join('، '))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.errors.values.join(tr('، ')))));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -389,11 +390,12 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('ماذا تقدّم مدرستك؟', style: text.titleMedium),
+            Text(tr('ماذا تقدّم مدرستك؟'), style: text.titleMedium),
             const SizedBox(height: ClaySpacing.xs),
             Text(
-              'نُظهر لك الشاشات التي تحتاجها فقط. يمكنك تغيير اختيارك متى شئت '
-              'من الإعدادات.',
+              tr(
+                'نُظهر لك الشاشات التي تحتاجها فقط. يمكنك تغيير اختيارك متى شئت من الإعدادات.',
+              ),
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
             const SizedBox(height: ClaySpacing.md),
@@ -403,7 +405,7 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
               children: [
                 ClayButton(
                   key: const Key('kind-support'),
-                  label: 'دروس دعم بالأفواج',
+                  label: tr('دروس دعم بالأفواج'),
                   kind: ClayButtonKind.secondary,
                   onPressed: _saving
                       ? null
@@ -411,7 +413,7 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
                 ),
                 ClayButton(
                   key: const Key('kind-classes'),
-                  label: 'مدرسة خاصة بأقسام',
+                  label: tr('مدرسة خاصة بأقسام'),
                   kind: ClayButtonKind.secondary,
                   onPressed: _saving
                       ? null
@@ -419,7 +421,7 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
                 ),
                 ClayButton(
                   key: const Key('kind-both'),
-                  label: 'الاثنان معاً',
+                  label: tr('الاثنان معاً'),
                   kind: ClayButtonKind.secondary,
                   onPressed: _saving
                       ? null
@@ -456,7 +458,7 @@ class _KpiCard extends StatelessWidget {
       onTap: onTap,
       semanticLabel:
           '${kpi.label}: ${kpi.value}'
-          '${kpi.sub == null ? '' : '، ${kpi.sub}'}',
+          '${kpi.sub == null ? '' : tr('، {0}', [kpi.sub])}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -492,8 +494,8 @@ class _WeekChart extends StatelessWidget {
       (m, d) => d.amount > m ? d.amount : m,
     );
     return ClayChartCard(
-      title: 'مقبوضات آخر ${DashboardQueries.windowDays} أيام',
-      subtitle: 'المجموع ${Money.format(stats.weekTotal)}',
+      title: tr('مقبوضات آخر {0} أيام', [DashboardQueries.windowDays]),
+      subtitle: tr('المجموع {0}', [Money.format(stats.weekTotal)]),
       isEmpty: stats.weekTotal == 0,
       height: 160,
       chart: Row(
@@ -503,7 +505,7 @@ class _WeekChart extends StatelessWidget {
             Expanded(
               child: Semantics(
                 label:
-                    '${GroupService.weekdayName(DateKey.weekday(day.date))}: '
+                    '${trWeekday(DateKey.weekday(day.date))}: '
                     '${Money.format(day.amount)}',
                 excludeSemantics: true,
                 child: Column(

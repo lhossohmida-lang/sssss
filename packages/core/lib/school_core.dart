@@ -135,3 +135,4 @@ export 'src/domain/waiting_group_service.dart';
 export 'src/domain/waiting_service.dart';
 export 'src/domain/weekly_schedule.dart';
 export 'src/domain/worker_service.dart';
+export 'src/i18n/app_language.dart';

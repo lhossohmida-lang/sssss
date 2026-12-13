@@ -5,76 +5,76 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
-const Map<String, String> _auditActionLabels = {
-  'create': 'إضافة',
-  'update': 'تعديل',
-  'delete': 'حذف',
-  'receive_money': 'استلام المال',
-  'pay_teacher': 'خلاص أستاذ',
-  'cycle_complete': 'إكمال الدورة',
-  'set_permissions': 'تعديل الصلاحيات',
-  'reset_school': 'إعادة تعيين المدرسة',
+Map<String, String> get _auditActionLabels => {
+  'create': tr('إضافة'),
+  'update': tr('تعديل'),
+  'delete': tr('حذف'),
+  'receive_money': tr('استلام المال'),
+  'pay_teacher': tr('خلاص أستاذ'),
+  'cycle_complete': tr('إكمال الدورة'),
+  'set_permissions': tr('تعديل الصلاحيات'),
+  'reset_school': tr('إعادة تعيين المدرسة'),
 };
 
-const Map<String, String> _auditEntityLabels = {
-  'school': 'المدرسة',
-  'settings': 'الإعدادات',
-  'levels': 'المستويات',
-  'students': 'التلاميذ',
-  'parents': 'الأولياء',
-  'teachers': 'الأساتذة',
-  'workers': 'العمال',
-  'subjects': 'المواد',
-  'rooms': 'القاعات',
-  'transport_lines': 'خطوط النقل',
-  'groups': 'أفواج الدعم',
-  'group_students': 'انتساب التلاميذ للأفواج',
-  'waiting_lists': 'قوائم الانتظار',
-  'waiting_entries': 'منتظرو الأفواج',
-  'sessions': 'الحصص',
-  'attendance': 'حضور التلاميذ',
-  'teacher_attendance': 'حضور الأساتذة',
-  'worker_attendance': 'حضور العمال',
-  'session_requests': 'طلبات الحصص',
-  'payments': 'المدفوعات',
-  'student_credits': 'أرصدة التلاميذ',
-  'registration_fees': 'حقوق التسجيل',
-  'teacher_payouts': 'خلاص الأساتذة',
-  'staff_debts': 'ديون الأساتذة والعمال',
-  'expense_categories': 'أنواع المصاريف',
-  'expenses': 'المصاريف',
-  'sms_templates': 'قوالب الرسائل',
-  'chat_rooms': 'غرف المحادثة',
-  'chat_members': 'أعضاء المحادثة',
-  'chat_messages': 'رسائل المحادثة',
-  'grades': 'النتائج',
-  'group_files': 'ملفات الأفواج',
-  'notifications': 'الإشعارات',
-  'user_accounts': 'حسابات المستخدمين',
+Map<String, String> get _auditEntityLabels => {
+  'school': tr('المدرسة'),
+  'settings': tr('الإعدادات'),
+  'levels': tr('المستويات'),
+  'students': tr('التلاميذ'),
+  'parents': tr('الأولياء'),
+  'teachers': tr('الأساتذة'),
+  'workers': tr('العمال'),
+  'subjects': tr('المواد'),
+  'rooms': tr('القاعات'),
+  'transport_lines': tr('خطوط النقل'),
+  'groups': tr('أفواج الدعم'),
+  'group_students': tr('انتساب التلاميذ للأفواج'),
+  'waiting_lists': tr('قوائم الانتظار'),
+  'waiting_entries': tr('منتظرو الأفواج'),
+  'sessions': tr('الحصص'),
+  'attendance': tr('حضور التلاميذ'),
+  'teacher_attendance': tr('حضور الأساتذة'),
+  'worker_attendance': tr('حضور العمال'),
+  'session_requests': tr('طلبات الحصص'),
+  'payments': tr('المدفوعات'),
+  'student_credits': tr('أرصدة التلاميذ'),
+  'registration_fees': tr('حقوق التسجيل'),
+  'teacher_payouts': tr('خلاص الأساتذة'),
+  'staff_debts': tr('ديون الأساتذة والعمال'),
+  'expense_categories': tr('أنواع المصاريف'),
+  'expenses': tr('المصاريف'),
+  'sms_templates': tr('قوالب الرسائل'),
+  'chat_rooms': tr('غرف المحادثة'),
+  'chat_members': tr('أعضاء المحادثة'),
+  'chat_messages': tr('رسائل المحادثة'),
+  'grades': tr('النتائج'),
+  'group_files': tr('ملفات الأفواج'),
+  'notifications': tr('الإشعارات'),
+  'user_accounts': tr('حسابات المستخدمين'),
 };
 
-const Map<String, String> _auditFieldLabels = {
-  'name': 'الاسم',
-  'first_name': 'الاسم الأول',
-  'last_name': 'اللقب',
-  'phone': 'الهاتف',
-  'parent_phone': 'هاتف الوليّ',
-  'email': 'البريد الإلكتروني',
-  'amount': 'المبلغ',
-  'date': 'التاريخ',
-  'status': 'الحالة',
-  'note': 'ملاحظة',
-  'title': 'العنوان',
-  'description': 'الوصف',
-  'monthly_price': 'السعر الشهري',
-  'discount_value': 'قيمة التخفيض',
-  'discount_type': 'نوع التخفيض',
-  'receipt_number': 'رقم الوصل',
-  'room_id': 'معرّف القاعة',
-  'teacher_id': 'معرّف الأستاذ',
-  'student_id': 'معرّف التلميذ',
-  'group_id': 'معرّف الفوج',
-  'must_change_password': 'تغيير كلمة السر عند الدخول',
+Map<String, String> get _auditFieldLabels => {
+  'name': tr('الاسم'),
+  'first_name': tr('الاسم الأول'),
+  'last_name': tr('اللقب'),
+  'phone': tr('الهاتف'),
+  'parent_phone': tr('هاتف الوليّ'),
+  'email': tr('البريد الإلكتروني'),
+  'amount': tr('المبلغ'),
+  'date': tr('التاريخ'),
+  'status': tr('الحالة'),
+  'note': tr('ملاحظة'),
+  'title': tr('العنوان'),
+  'description': tr('الوصف'),
+  'monthly_price': tr('السعر الشهري'),
+  'discount_value': tr('قيمة التخفيض'),
+  'discount_type': tr('نوع التخفيض'),
+  'receipt_number': tr('رقم الوصل'),
+  'room_id': tr('معرّف القاعة'),
+  'teacher_id': tr('معرّف الأستاذ'),
+  'student_id': tr('معرّف التلميذ'),
+  'group_id': tr('معرّف الفوج'),
+  'must_change_password': tr('تغيير كلمة السر عند الدخول'),
 };
 
 /// سجل عمليات للقراءة فقط، محمي بصلاحية `audit.view`.
@@ -100,11 +100,11 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
   @override
   Widget build(BuildContext context) {
     if (!ref.can(PermissionModule.audit, PermissionAction.view)) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'سجل العمليات', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('سجل العمليات'), showBack: true),
         body: ClayEmptyView(
-          title: 'الصلاحية غير متاحة',
-          message: 'يتطلب سجل العمليات صلاحية العرض',
+          title: tr('الصلاحية غير متاحة'),
+          message: tr('يتطلب سجل العمليات صلاحية العرض'),
           icon: Icons.lock_outline,
         ),
       );
@@ -113,7 +113,7 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
     final key = (action: _action, query: _query, page: _page);
     final logs = ref.watch(auditLogProvider(key));
     return Scaffold(
-      appBar: const ClayAppBar(title: 'سجل العمليات', showBack: true),
+      appBar: ClayAppBar(title: tr('سجل العمليات'), showBack: true),
       body: Column(
         children: [
           Padding(
@@ -132,15 +132,15 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
                         controller: _search,
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => _applySearch(),
-                        decoration: const InputDecoration(
-                          labelText: 'ابحث باسم المنفّذ أو معرّف السجل',
-                          prefixIcon: Icon(Icons.search_rounded),
+                        decoration: InputDecoration(
+                          labelText: tr('ابحث باسم المنفّذ أو معرّف السجل'),
+                          prefixIcon: const Icon(Icons.search_rounded),
                         ),
                       ),
                     ),
                     const SizedBox(width: ClaySpacing.xs),
                     IconButton.filledTonal(
-                      tooltip: 'بحث',
+                      tooltip: tr('بحث'),
                       onPressed: _applySearch,
                       icon: const Icon(Icons.search_rounded),
                     ),
@@ -150,12 +150,9 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
                 DropdownButtonFormField<String>(
                   initialValue: _action,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'نوع العملية'),
+                  decoration: InputDecoration(labelText: tr('نوع العملية')),
                   items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('كل العمليات'),
-                    ),
+                    DropdownMenuItem(value: '', child: Text(tr('كل العمليات'))),
                     for (final entry in _auditActionLabels.entries)
                       DropdownMenuItem(
                         value: entry.key,
@@ -174,7 +171,7 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
             child: logs.when(
               loading: () => const ClaySkeletonList(count: 5, itemExtent: 84),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة سجل العمليات',
+                message: tr('تعذّرت قراءة سجل العمليات'),
                 onRetry: () => ref.invalidate(auditLogProvider),
               ),
               data: (data) => _AuditLogPageView(
@@ -226,9 +223,9 @@ class _AuditLogPageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (page.entries.isEmpty) {
-      return const ClayEmptyView(
-        title: 'لا توجد عمليات مطابقة',
-        message: 'ستظهر هنا التغييرات التي تُسجَّل في قاعدة المدرسة',
+      return ClayEmptyView(
+        title: tr('لا توجد عمليات مطابقة'),
+        message: tr('ستظهر هنا التغييرات التي تُسجَّل في قاعدة المدرسة'),
         icon: Icons.history_rounded,
       );
     }
@@ -274,18 +271,18 @@ class _AuditLogPageView extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '$start–$end من ${page.totalCount} عملية',
+                  tr('{0}–{1} من {2} عملية', [start, end, page.totalCount]),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
               IconButton(
-                tooltip: 'الأحدث',
+                tooltip: tr('الأحدث'),
                 onPressed: onPrevious,
                 icon: const Icon(Icons.chevron_left_rounded),
               ),
               Text('${page.page + 1}/${page.pageCount}'),
               IconButton(
-                tooltip: 'الأقدم',
+                tooltip: tr('الأقدم'),
                 onPressed: onNext,
                 icon: const Icon(Icons.chevron_right_rounded),
               ),
@@ -326,16 +323,16 @@ class _AuditDetailsSheet extends StatelessWidget {
               Text(
                 '${entry.userName.isEmpty ? entry.userId : entry.userName} · ${_dateTimeLabel(entry.createdAt)}',
               ),
-              Text('معرّف السجل: ${entry.entityId}'),
+              Text(tr('معرّف السجل: {0}', [entry.entityId])),
               const SizedBox(height: ClaySpacing.md),
               Text(
-                'تفاصيل التغيير',
+                tr('تفاصيل التغيير'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const Divider(),
               Expanded(
                 child: changes.isEmpty
-                    ? const Center(child: Text('لا توجد تفاصيل إضافية مسجّلة'))
+                    ? Center(child: Text(tr('لا توجد تفاصيل إضافية مسجّلة')))
                     : ListView.builder(
                         itemCount: changes.length,
                         itemExtent: 84,
@@ -370,9 +367,9 @@ class _AuditFieldChange extends StatelessWidget {
     final oldValue = _safeValue(before, key: keyName);
     final newValue = _safeValue(after, key: keyName);
     final value = switch (action) {
-      'create' => 'القيمة: $newValue',
-      'delete' => 'قبل الحذف: $oldValue',
-      _ => 'قبل: $oldValue  ←  بعد: $newValue',
+      'create' => tr('القيمة: {0}', [newValue]),
+      'delete' => tr('قبل الحذف: {0}', [oldValue]),
+      _ => tr('قبل: {0}  ←  بعد: {1}', [oldValue, newValue]),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
@@ -425,7 +422,7 @@ String _safeValue(Object? value, {required String key}) {
   final safe = _redactSensitive(value, key: key);
   return switch (safe) {
     null => '—',
-    bool() => safe ? 'نعم' : 'لا',
+    bool() => safe ? tr('نعم') : tr('لا'),
     Map() || List() => jsonEncode(safe),
     _ => '$safe',
   };
@@ -455,8 +452,8 @@ bool _isSensitiveKey(String value) {
 }
 
 String _fieldLabel(String key) {
-  if (_isSensitiveKey(key)) return 'بيانات سرية';
-  return _auditFieldLabels[key] ?? 'حقل ${key.replaceAll('_', ' ')}';
+  if (_isSensitiveKey(key)) return tr('بيانات سرية');
+  return _auditFieldLabels[key] ?? tr('حقل {0}', [key.replaceAll('_', ' ')]);
 }
 
 String _actionLabel(String action) =>

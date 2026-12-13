@@ -207,8 +207,8 @@ class SmsAutoStatusCard extends ConsumerWidget {
               const SizedBox(height: ClaySpacing.md),
               ClayButton(
                 label: status.state == SmsAutoState.blocked
-                    ? 'إعادة المحاولة'
-                    : 'أرسل الآن',
+                    ? tr('إعادة المحاولة')
+                    : tr('أرسل الآن'),
                 icon: ClayIcons.sms,
                 kind: ClayButtonKind.secondary,
                 expand: true,
@@ -221,7 +221,7 @@ class SmsAutoStatusCard extends ConsumerWidget {
                 status.state == SmsAutoState.otherDevice) ...[
               const SizedBox(height: ClaySpacing.md),
               ClayButton(
-                label: 'اجعل هذا الهاتف هو المرسل',
+                label: tr('اجعل هذا الهاتف هو المرسل'),
                 icon: ClayIcons.sms,
                 kind: ClayButtonKind.secondary,
                 expand: true,
@@ -238,10 +238,10 @@ class SmsAutoStatusCard extends ConsumerWidget {
   }
 
   static String _badge(ClayTone tone) => switch (tone) {
-    ClayTone.success => 'يعمل',
-    ClayTone.danger => 'متوقف',
-    ClayTone.warning => 'يحتاج انتباهك',
-    _ => 'تلقائي',
+    ClayTone.success => tr('يعمل'),
+    ClayTone.danger => tr('متوقف'),
+    ClayTone.warning => tr('يحتاج انتباهك'),
+    _ => tr('تلقائي'),
   };
 
   static (ClayTone, String, String?) _describe({
@@ -254,55 +254,58 @@ class SmsAutoStatusCard extends ConsumerWidget {
       if (senderKnown && !hasSender) {
         return (
           ClayTone.warning,
-          'لا يوجد هاتف مُعيَّن لإرسال الرسائل',
-          'افتح تطبيق الإدارة على هاتف Android فيه شريحة المدرسة '
-              'ليبدأ الإرسال التلقائي. إلى ذلك الحين تنتظر الرسائل في الطابور.',
+          tr('لا يوجد هاتف مُعيَّن لإرسال الرسائل'),
+          tr(
+            'افتح تطبيق الإدارة على هاتف Android فيه شريحة المدرسة ليبدأ الإرسال التلقائي. إلى ذلك الحين تنتظر الرسائل في الطابور.',
+          ),
         );
       }
       return (
         ClayTone.info,
-        'الرسائل تُرسل تلقائياً من هاتف الإدارة',
-        'هذا الجهاز لا يرسل رسائل SMS؛ تظهر هنا حالة كل رسالة بعد إرسالها.',
+        tr('الرسائل تُرسل تلقائياً من هاتف الإدارة'),
+        tr('هذا الجهاز لا يرسل رسائل SMS؛ تظهر هنا حالة كل رسالة بعد إرسالها.'),
       );
     }
     return switch (status.state) {
       SmsAutoState.idle => (
         ClayTone.success,
-        'الإرسال التلقائي يعمل',
-        'تُرسل أي رسالة جديدة فور إضافتها دون أن تضغط شيئاً. أبقِ التطبيق '
-            'مفتوحاً أو في الخلفية، واستثنه من توفير البطارية.',
+        tr('الإرسال التلقائي يعمل'),
+        tr(
+          'تُرسل أي رسالة جديدة فور إضافتها دون أن تضغط شيئاً. أبقِ التطبيق مفتوحاً أو في الخلفية، واستثنه من توفير البطارية.',
+        ),
       ),
       SmsAutoState.sending => (
         ClayTone.info,
-        'جارٍ إرسال الرسائل',
-        'تُرسل واحدة بعد أخرى من شريحة هذا الهاتف.',
+        tr('جارٍ إرسال الرسائل'),
+        tr('تُرسل واحدة بعد أخرى من شريحة هذا الهاتف.'),
       ),
       SmsAutoState.waiting => (
         ClayTone.info,
-        'رسائل مؤجلة حتى ${_time(status.until)}',
-        'لا تُرسل رسائل بين الساعة 21:00 و07:00 لئلا تُزعج الأولياء؛ '
-            'تُرسل تلقائياً عند الموعد.',
+        tr('رسائل مؤجلة حتى {0}', [_time(status.until)]),
+        tr(
+          'لا تُرسل رسائل بين الساعة 21:00 و07:00 لئلا تُزعج الأولياء؛ تُرسل تلقائياً عند الموعد.',
+        ),
       ),
       SmsAutoState.otherDevice => (
         ClayTone.info,
-        'هاتف إدارة آخر هو المرسل',
-        'تُرسل الرسائل تلقائياً من ذلك الهاتف.',
+        tr('هاتف إدارة آخر هو المرسل'),
+        tr('تُرسل الرسائل تلقائياً من ذلك الهاتف.'),
       ),
       SmsAutoState.blocked => (
         ClayTone.danger,
-        'توقف الإرسال التلقائي',
-        status.message ?? 'تعذّر الإرسال',
+        tr('توقف الإرسال التلقائي'),
+        status.message ?? tr('تعذّر الإرسال'),
       ),
       SmsAutoState.stopped => (
         ClayTone.neutral,
-        'الإرسال التلقائي متوقف على هذا الجهاز',
-        'يلزم صلاحية استعمال الرسائل لحسابك.',
+        tr('الإرسال التلقائي متوقف على هذا الجهاز'),
+        tr('يلزم صلاحية استعمال الرسائل لحسابك.'),
       ),
     };
   }
 
   static String _time(DateTime? time) => time == null
-      ? 'الصباح'
+      ? tr('الصباح')
       : '${time.day}/${time.month} '
             '${time.hour.toString().padLeft(2, '0')}:'
             '${time.minute.toString().padLeft(2, '0')}';
@@ -347,10 +350,10 @@ class SmsSimChooser extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('شريحة الإرسال', style: text.titleSmall),
+        Text(tr('شريحة الإرسال'), style: text.titleSmall),
         if (selected == null || !sims.any((s) => s.slotIndex == selected))
           Text(
-            'في هذا الهاتف أكثر من شريحة: اختر التي تُرسل منها الرسائل.',
+            tr('في هذا الهاتف أكثر من شريحة: اختر التي تُرسل منها الرسائل.'),
             style: text.bodySmall,
           ),
         const SizedBox(height: ClaySpacing.xs),
@@ -386,7 +389,7 @@ class SmsSimChooser extends ConsumerWidget {
       sim.displayName.trim(),
     ].where((part) => part.isNotEmpty).toSet().join(' · ');
     return name.isEmpty
-        ? 'الشريحة ${sim.slotIndex + 1}'
-        : 'الشريحة ${sim.slotIndex + 1} · $name';
+        ? tr('الشريحة {0}', [sim.slotIndex + 1])
+        : tr('الشريحة {0} · {1}', [sim.slotIndex + 1, name]);
   }
 }

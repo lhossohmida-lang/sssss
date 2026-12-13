@@ -53,6 +53,6 @@ Future<void> showStaffCard(
         context,
         bytes: bytes,
         fileName: 'staff-card-$id.pdf',
-        title: 'بطاقة $name',
+        title: tr('بطاقة {0}', [name]),
       );
 }

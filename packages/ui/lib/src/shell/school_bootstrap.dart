@@ -182,7 +182,7 @@ class SchoolBootstrap extends StatefulWidget {
     final report = await DeviceDataWiper(app).wipe();
     await DeviceDataWiper.clearAuthSessions();
     if (!report.complete) {
-      throw StateError('تعذّر مسح: ${report.failures.join('، ')}');
+      throw StateError(tr('تعذّر مسح: {0}', [report.failures.join('، ')]));
     }
   }
 
@@ -259,7 +259,17 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _contacts = widget.app == AppIdentity.admin
         ? widget.trialContacts ?? _environmentContacts()
         : null;
+    unawaited(_loadLanguage());
     unawaited(_boot());
+  }
+
+  /// لغة الواجهة المحفوظة في هذا الجهاز (العربية إن لم تُختر).
+  Future<void> _loadLanguage() async {
+    try {
+      await AppLanguage.load();
+    } on Object {
+      // تبقى العربية.
+    }
   }
 
   /// إرسال أسماء من يجرّب إلى الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير (لا يُسألون).
@@ -599,7 +609,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       } on AuthFailureException catch (e) {
         _loginError = e.message;
       } on Object {
-        _loginError = 'تعذّر تسجيل الدخول، تحقق من الإنترنت ثم أعد المحاولة';
+        _loginError = tr(
+          'تعذّر تسجيل الدخول، تحقق من الإنترنت ثم أعد المحاولة',
+        );
       }
       if (!mounted || epoch != _epoch) {
         await widget.stopRuntime(runtime);
@@ -731,8 +743,15 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     if (mounted && epoch == _epoch) unawaited(_boot());
   }
 
+  /// تغيير اللغة يعيد بناء التطبيق كله بنصوصها واتجاهها، ويبقى الاتصال بالمدرسة.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<AppLanguage>(
+    valueListenable: AppLanguage.notifier,
+    builder: (context, language, _) =>
+        KeyedSubtree(key: ValueKey(language), child: _buildApp(context)),
+  );
+
+  Widget _buildApp(BuildContext context) {
     final runtime = _runtime;
     final license = _license;
     if (_phase == _Phase.running &&
@@ -863,7 +882,7 @@ class _BootSplash extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: Semantics(
-          label: 'جارٍ تشغيل ${app.displayName}',
+          label: tr('جارٍ تشغيل {0}', [app.displayName]),
           child: SizedBox.square(
             dimension: 32,
             child: CircularProgressIndicator(strokeWidth: 3, color: p.accent),
@@ -894,15 +913,17 @@ class _StartFailureScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return AuthScaffold(
       app: app,
-      title: 'تعذّر تشغيل التطبيق',
+      title: tr('تعذّر تشغيل التطبيق'),
       subtitle: usesDirectory
-          ? 'تحقق من اتصال الإنترنت ثم أعد المحاولة. إن تكرر الخطأ فجرّب '
-                'تغيير المدرسة.'
-          : 'تحقق من اتصال الإنترنت ثم أعد المحاولة. إن تكرر الخطأ فقد يكون '
-                'رمز الربط قديماً أو تالفاً.',
+          ? tr(
+              'تحقق من اتصال الإنترنت ثم أعد المحاولة. إن تكرر الخطأ فجرّب تغيير المدرسة.',
+            )
+          : tr(
+              'تحقق من اتصال الإنترنت ثم أعد المحاولة. إن تكرر الخطأ فقد يكون رمز الربط قديماً أو تالفاً.',
+            ),
       children: [
         ClayButton(
-          label: 'إعادة المحاولة',
+          label: tr('إعادة المحاولة'),
           icon: ClayIcons.check,
           expand: true,
           onPressed: onRetry,
@@ -910,7 +931,7 @@ class _StartFailureScreen extends StatelessWidget {
         if (onChangeSchool != null) ...[
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
-            label: 'تغيير المدرسة',
+            label: tr('تغيير المدرسة'),
             kind: ClayButtonKind.secondary,
             expand: true,
             onPressed: onChangeSchool,
@@ -922,7 +943,7 @@ class _StartFailureScreen extends StatelessWidget {
           onPressed: () async {
             if (await confirmDeviceReset(context)) await onReset();
           },
-          child: const Text('مسح بيانات هذا الجهاز'),
+          child: Text(tr('مسح بيانات هذا الجهاز')),
         ),
       ],
     );

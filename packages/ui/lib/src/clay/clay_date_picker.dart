@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import 'clay_button.dart';
 import 'clay_calendar.dart';
 import 'clay_overlays.dart';
@@ -66,13 +68,13 @@ class _DatePickerDialogState extends State<_DatePickerDialog> {
       ),
       actions: [
         ClayButton(
-          label: 'تأكيد',
+          label: tr('تأكيد'),
           onPressed: _day == null
               ? null
               : () => Navigator.of(context).pop(DateTime(_year, _month, _day!)),
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

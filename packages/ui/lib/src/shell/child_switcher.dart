@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_selection.dart';
 import '../theme/clay_tokens.dart';
 import 'providers.dart';
@@ -34,7 +36,7 @@ class ChildSwitcher extends ConsumerWidget {
         itemBuilder: (context, i) {
           if (i < extra) {
             return ClayChip(
-              label: 'الكل',
+              label: tr('الكل'),
               selected: selected == null,
               onTap: () =>
                   ref.read(selectedChildIdProvider.notifier).select(null),

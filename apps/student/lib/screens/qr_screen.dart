@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:school_core/school_core.dart' show tr;
 import 'package:school_ui/school_ui.dart';
 
 /// رمز دخول الابن: رمز QR الشخصي الذي يعرضه على الماسح عند دخول القاعة،
@@ -13,15 +14,15 @@ class ChildQrScreen extends ConsumerWidget {
     final p = context.palette;
     final child = ref.watch(selectedChildProvider);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'رمز الدخول', showBack: true),
+      appBar: ClayAppBar(title: tr('رمز الدخول'), showBack: true),
       body: Column(
         children: [
           const ChildSwitcher(),
           Expanded(
             child: child == null
-                ? const ClayEmptyView(
-                    title: 'لا أبناء مرتبطون بحسابك',
-                    message: 'تواصل مع المدرسة لربط أبنائك بحسابك',
+                ? ClayEmptyView(
+                    title: tr('لا أبناء مرتبطون بحسابك'),
+                    message: tr('تواصل مع المدرسة لربط أبنائك بحسابك'),
                     icon: ClayIcons.students,
                   )
                 : ListView(
@@ -38,9 +39,10 @@ class ChildQrScreen extends ConsumerWidget {
                             ClayQrCode(
                               data: child.qrCode,
                               size: 240,
-                              semanticLabel:
-                                  'رمز QR للتلميذ ${child.firstName} '
-                                  '${child.lastName}',
+                              semanticLabel: tr('رمز QR للتلميذ {0} {1}', [
+                                child.firstName,
+                                child.lastName,
+                              ]),
                             ),
                             const SizedBox(height: ClaySpacing.sm),
                             Directionality(
@@ -55,8 +57,9 @@ class ChildQrScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: ClaySpacing.md),
                       Text(
-                        'يعرض ابنك هذا الرمز على الماسح عند دخول قاعة الحصة، '
-                        'فيُسجَّل حضوره في الحال. الرمز خاص به فلا يُعطى لغيره.',
+                        tr(
+                          'يعرض ابنك هذا الرمز على الماسح عند دخول قاعة الحصة، فيُسجَّل حضوره في الحال. الرمز خاص به فلا يُعطى لغيره.',
+                        ),
                         style: text.bodyMedium!.copyWith(color: p.textMuted),
                       ),
                     ],

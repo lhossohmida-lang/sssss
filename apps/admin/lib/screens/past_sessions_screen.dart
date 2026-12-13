@@ -113,7 +113,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     } on Object {
       if (mounted) {
         setState(() {
-          _loadError = 'تعذّرت قراءة بيانات الفوج';
+          _loadError = tr('تعذّرت قراءة بيانات الفوج');
           _loading = false;
         });
       }
@@ -123,7 +123,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
   Future<void> _pickFrom() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ أول حصة في الدورة الحالية',
+      title: tr('تاريخ أول حصة في الدورة الحالية'),
       initial: _from,
     );
     if (picked == null || !mounted) return;
@@ -152,10 +152,11 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       });
       if (dropped) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'أُعيد بناء الحصص من التاريخ الجديد فأُلغيت تغييرات تواريخ الحصص '
-              'غير المحفوظة',
+              tr(
+                'أُعيد بناء الحصص من التاريخ الجديد فأُلغيت تغييرات تواريخ الحصص غير المحفوظة',
+              ),
             ),
           ),
         );
@@ -176,7 +177,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
   Future<void> _changeDate([_PlanRow? chosen]) async {
     final movable = _movable;
     if (movable.isEmpty) {
-      setState(() => _formError = 'لا حصة قادمة لتغيير تاريخها');
+      setState(() => _formError = tr('لا حصة قادمة لتغيير تاريخها'));
       return;
     }
     final row =
@@ -186,7 +187,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     final session = row.session;
     final picked = await showClayDatePicker(
       context,
-      title: 'التاريخ الجديد للحصة',
+      title: tr('التاريخ الجديد للحصة'),
       initial: DateKey.parse(session.date),
     );
     if (picked == null || !mounted) return;
@@ -194,8 +195,9 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     if (date == session.date) return;
     if (picked.isBefore(_today)) {
       setState(
-        () => _formError =
-            'اختر اليوم أو تاريخاً بعده: الحصة القادمة لا تُنقل إلى ما مضى',
+        () => _formError = tr(
+          'اختر اليوم أو تاريخاً بعده: الحصة القادمة لا تُنقل إلى ما مضى',
+        ),
       );
       return;
     }
@@ -203,16 +205,18 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     if (date == DateKey.of(_today) &&
         session.endMinutes <= DateKey.minutesOf(now)) {
       setState(
-        () => _formError = 'انتهى وقت هذه الحصة اليوم؛ اختر يوماً بعد اليوم',
+        () =>
+            _formError = tr('انتهى وقت هذه الحصة اليوم؛ اختر يوماً بعد اليوم'),
       );
       return;
     }
     final target = '$date|${session.startMinutes}';
     if (_rows.any((r) => r.session.key == target)) {
       setState(
-        () => _formError =
-            'للفوج حصة يوم $date على ${DateKey.formatMinutes(session.startMinutes)} '
-            'من قبل؛ اختر تاريخاً آخر',
+        () => _formError = tr(
+          'للفوج حصة يوم {0} على {1} من قبل؛ اختر تاريخاً آخر',
+          [date, DateKey.formatMinutes(session.startMinutes)],
+        ),
       );
       return;
     }
@@ -239,8 +243,10 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
         .firstOrNull;
     if (blocker != null) {
       setState(
-        () => _formError =
-            'حصة أخرى نُقلت إلى موعدها الأول (${blocker.value}): تراجع عن نقلها أولاً',
+        () => _formError = tr(
+          'حصة أخرى نُقلت إلى موعدها الأول ({0}): تراجع عن نقلها أولاً',
+          [blocker.value],
+        ),
       );
       return;
     }
@@ -254,7 +260,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
   Future<_PlanRow?> _chooseSession(List<_PlanRow> rows) {
     return showClayBottomSheet<_PlanRow>(
       context,
-      title: 'اختر الحصة التي يتغير تاريخها',
+      title: tr('اختر الحصة التي يتغير تاريخها'),
       builder: (sheet) => ListView(
         shrinkWrap: true,
         children: [
@@ -263,7 +269,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
               title: '${_dayName(row.session.date)} ${row.session.date}',
               subtitle: row.movedFrom == null
                   ? _times(row.session)
-                  : '${_times(row.session)} · كانت ${row.movedFrom}',
+                  : tr('{0} · كانت {1}', [_times(row.session), row.movedFrom]),
               leading: const Icon(ClayIcons.schedule),
               onTap: () => Navigator.of(sheet).pop(row),
             ),
@@ -356,21 +362,23 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     final replanOnly = picked.isEmpty;
     final movesNote = _moves.isEmpty
         ? ''
-        : ' وتُنقل ${_moves.length} '
-              '${_moves.length == 1 ? 'حصة قادمة' : 'حصص قادمة'} إلى '
-              'التواريخ التي اخترتها (تُلغى في موعدها وتحلّ محلها حصة تعويضية).';
+        : tr(
+            ' وتُنقل {0} {1} إلى التواريخ التي اخترتها (تُلغى في موعدها وتحلّ محلها حصة تعويضية).',
+            [_moves.length, _moves.length == 1 ? 'حصة قادمة' : 'حصص قادمة'],
+          );
     final ok = await showClayConfirm(
       context,
-      title: replanOnly ? 'برمجة حصص الدورة' : 'تسجيل الحضور السابق',
+      title: replanOnly ? tr('برمجة حصص الدورة') : tr('تسجيل الحضور السابق'),
       message: replanOnly
-          ? 'ستُعاد برمجة حصص الدورة الحالية (${plan.cycleSize} حصة) من جدول '
-                'الفوج ابتداءً من $first، وتُحذف الحصص المبرمجة غير المنعقدة '
-                'لتحلّ محلها الجديدة.$movesNote'
-          : 'ستُسجَّل ${picked.length} حصة سابقة في الدورة الحالية بحضور '
-                'تلاميذها، وتُبرمج الحصص القادمة من جدول الفوج لتبقى الدورة '
-                '${plan.cycleSize} حصة.$movesNote لا تُرسل رسائل لأولياء '
-                'التلاميذ، ويمكن تعديل أي خانة لاحقاً من شاشة الحضور.',
-      confirmLabel: replanOnly ? 'برمجة' : 'تسجيل',
+          ? tr(
+              'ستُعاد برمجة حصص الدورة الحالية ({0} حصة) من جدول الفوج ابتداءً من {1}، وتُحذف الحصص المبرمجة غير المنعقدة لتحلّ محلها الجديدة.{2}',
+              [plan.cycleSize, first, movesNote],
+            )
+          : tr(
+              'ستُسجَّل {0} حصة سابقة في الدورة الحالية بحضور تلاميذها، وتُبرمج الحصص القادمة من جدول الفوج لتبقى الدورة {1} حصة.{2} لا تُرسل رسائل لأولياء التلاميذ، ويمكن تعديل أي خانة لاحقاً من شاشة الحضور.',
+              [picked.length, plan.cycleSize, movesNote],
+            ),
+      confirmLabel: replanOnly ? tr('برمجة') : tr('تسجيل'),
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -410,9 +418,14 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           content: Text(
             replanOnly
                 ? (_moves.isEmpty
-                      ? 'أُعيدت برمجة حصص الدورة من $first'
-                      : 'حُفظت الحصص المقررة وغُيّر تاريخ ${_moves.length} منها')
-                : 'سُجِّلت ${result.sessions} حصة سابقة و${result.marks} خانة حضور',
+                      ? tr('أُعيدت برمجة حصص الدورة من {0}', [first])
+                      : tr('حُفظت الحصص المقررة وغُيّر تاريخ {0} منها', [
+                          _moves.length,
+                        ]))
+                : tr('سُجِّلت {0} حصة سابقة و{1} خانة حضور', [
+                    result.sessions,
+                    result.marks,
+                  ]),
           ),
         ),
       );
@@ -428,7 +441,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _formError = 'تعذّر الحفظ، حاول مرة أخرى';
+          _formError = tr('تعذّر الحفظ، حاول مرة أخرى');
         });
       }
     }
@@ -438,8 +451,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       '${DateKey.formatMinutes(s.startMinutes)}–'
       '${DateKey.formatMinutes(s.endMinutes)}';
 
-  static String _dayName(String date) =>
-      GroupService.weekdayName(DateKey.weekday(date));
+  static String _dayName(String date) => trWeekday(DateKey.weekday(date));
 
   @override
   Widget build(BuildContext context) {
@@ -450,8 +462,8 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     return Scaffold(
       appBar: ClayAppBar(
         title: item == null
-            ? 'الحضور السابق'
-            : 'الحضور السابق · الفوج ${item.number}',
+            ? tr('الحضور السابق')
+            : tr('الحضور السابق · الفوج {0}', [item.number]),
         showBack: true,
       ),
       body: _loading
@@ -504,9 +516,10 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
             if (item != null) Text(item.subjectName, style: text.titleLarge),
             const SizedBox(height: ClaySpacing.xs),
             Text(
-              'لتدوين حصص الدورة الحالية التي انعقدت قبل بدء استعمال النظام. '
-              'يمكن تسجيل ${plan.capacity} حصة سابقة على الأكثر، وتبقى حصة واحدة '
-              'على الأقل لتُغلق تلقائياً.',
+              tr(
+                'لتدوين حصص الدورة الحالية التي انعقدت قبل بدء استعمال النظام. يمكن تسجيل {0} حصة سابقة على الأكثر، وتبقى حصة واحدة على الأقل لتُغلق تلقائياً.',
+                [plan.capacity],
+              ),
               style: text.bodyMedium,
             ),
           ],
@@ -514,11 +527,11 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       ),
       const SizedBox(height: ClaySpacing.lg),
       if (plan.capacity <= 0) ...[
-        const ClayEmptyView(
-          title: 'لا يمكن تسجيل حصص سابقة الآن',
-          message:
-              'الدورة الحالية على وشك أن تكتمل، فتبقى حصصها لتُسجَّل بالطريقة '
-              'العادية من شاشة الحضور. ويمكنك تغيير تاريخ أي حصة قادمة منها.',
+        ClayEmptyView(
+          title: tr('لا يمكن تسجيل حصص سابقة الآن'),
+          message: tr(
+            'الدورة الحالية على وشك أن تكتمل، فتبقى حصصها لتُسجَّل بالطريقة العادية من شاشة الحضور. ويمكنك تغيير تاريخ أي حصة قادمة منها.',
+          ),
           icon: ClayIcons.schedule,
         ),
         _sessionsCard(context, plan),
@@ -529,7 +542,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
         if (_moves.isNotEmpty) ...[
           const SizedBox(height: ClaySpacing.lg),
           ClayButton(
-            label: 'حفظ الحصص المقررة',
+            label: tr('حفظ الحصص المقررة'),
             icon: ClayIcons.check,
             expand: true,
             loading: _saving,
@@ -541,7 +554,10 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('تاريخ أول حصة في الدورة الحالية', style: text.titleMedium),
+              Text(
+                tr('تاريخ أول حصة في الدورة الحالية'),
+                style: text.titleMedium,
+              ),
               const SizedBox(height: ClaySpacing.sm),
               Row(
                 children: [
@@ -555,7 +571,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
                     ),
                   ),
                   ClayButton(
-                    label: 'تغيير التاريخ',
+                    label: tr('تغيير التاريخ'),
                     kind: ClayButtonKind.secondary,
                     onPressed: _saving ? null : _pickFrom,
                   ),
@@ -563,10 +579,10 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
               ),
               const SizedBox(height: ClaySpacing.xs),
               Text(
-                'تُنشأ حصص الدورة (${plan.cycleSize}) دائماً من هذا التاريخ '
-                'بحسب جدول الفوج. ألغِ تحديد ما مضى ولم ينعقد فعلاً. وإن كان '
-                'التاريخ بعد اليوم بُرمجت الدورة كلها منه، ويمكنك تغيير تاريخ '
-                'أي حصة قادمة منها.',
+                tr(
+                  'تُنشأ حصص الدورة ({0}) دائماً من هذا التاريخ بحسب جدول الفوج. ألغِ تحديد ما مضى ولم ينعقد فعلاً. وإن كان التاريخ بعد اليوم بُرمجت الدورة كلها منه، ويمكنك تغيير تاريخ أي حصة قادمة منها.',
+                  [plan.cycleSize],
+                ),
                 style: text.bodySmall!.copyWith(color: p.textMuted),
               ),
             ],
@@ -579,8 +595,11 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: ClaySpacing.md),
             child: Text(
-              'المحدَّد ${picked.length} حصة والمسموح ${plan.capacity}: ألغِ '
-              'تحديد ${picked.length - plan.capacity} حصة.',
+              tr('المحدَّد {0} حصة والمسموح {1}: ألغِ تحديد {2} حصة.', [
+                picked.length,
+                plan.capacity,
+                picked.length - plan.capacity,
+              ]),
               style: TextStyle(color: p.status.danger),
             ),
           ),
@@ -588,7 +607,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: ClaySpacing.md),
             child: Text(
-              'أضف التلاميذ إلى الفوج أولاً ثم سجّل حضورهم السابق.',
+              tr('أضف التلاميذ إلى الفوج أولاً ثم سجّل حضورهم السابق.'),
               style: TextStyle(color: p.status.danger),
             ),
           ),
@@ -603,7 +622,9 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
         ],
         const SizedBox(height: ClaySpacing.lg),
         ClayButton(
-          label: picked.isEmpty ? 'حفظ الحصص المقررة' : 'حفظ الحضور السابق',
+          label: picked.isEmpty
+              ? tr('حفظ الحصص المقررة')
+              : tr('حفظ الحضور السابق'),
           icon: ClayIcons.check,
           expand: true,
           loading: _saving,
@@ -624,17 +645,22 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('الحصص المقررة', style: text.titleMedium),
+          Text(tr('الحصص المقررة'), style: text.titleMedium),
           const SizedBox(height: ClaySpacing.xs),
           Text(
-            'حصص الدورة ${plan.cycleSize}: $held منعقدة و${coming < 0 ? 0 : coming} '
-            'قادمة.',
+            tr('حصص الدورة {0}: {1} منعقدة و{2} قادمة.', [
+              plan.cycleSize,
+              held,
+              coming < 0 ? 0 : coming,
+            ]),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
           const SizedBox(height: ClaySpacing.sm),
           if (rows.isEmpty)
             Text(
-              'لا حصص: لا جدول أسبوعي للفوج. أضف خانة أسبوعية من تعديل الفوج.',
+              tr(
+                'لا حصص: لا جدول أسبوعي للفوج. أضف خانة أسبوعية من تعديل الفوج.',
+              ),
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
           for (final row in rows) _sessionRow(context, row),
@@ -642,7 +668,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: ClayButton(
-              label: 'تغيير تاريخ حصة',
+              label: tr('تغيير تاريخ حصة'),
               icon: ClayIcons.schedule,
               kind: ClayButtonKind.secondary,
               onPressed: _saving || _movable.isEmpty ? null : _changeDate,
@@ -660,7 +686,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     final Widget leading = switch (row.kind) {
       _RowKind.past => ClayCheckbox(
         value: _chosen.contains(s.key),
-        semanticLabel: 'حصة ${s.date}',
+        semanticLabel: tr('حصة {0}', [s.date]),
         onChanged: _saving
             ? null
             : (value) => setState(() {
@@ -679,7 +705,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       _RowKind.upcoming => SizedBox.square(
         dimension: ClayCheckbox.size,
         child: IconButton(
-          tooltip: 'تغيير تاريخ حصة ${s.date}',
+          tooltip: tr('تغيير تاريخ حصة {0}', [s.date]),
           padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
           icon: Icon(
@@ -692,15 +718,12 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
     };
     final badge = switch (row.kind) {
       _RowKind.past => null,
-      _RowKind.held => const ClayBadge(
-        label: 'سُجِّلت',
-        tone: ClayTone.success,
-      ),
-      _RowKind.upcoming when row.movedFrom != null => const ClayBadge(
-        label: 'منقولة',
+      _RowKind.held => ClayBadge(label: tr('سُجِّلت'), tone: ClayTone.success),
+      _RowKind.upcoming when row.movedFrom != null => ClayBadge(
+        label: tr('منقولة'),
         tone: ClayTone.warning,
       ),
-      _RowKind.upcoming => const ClayBadge(label: 'قادمة'),
+      _RowKind.upcoming => ClayBadge(label: tr('قادمة')),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
@@ -724,7 +747,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Text(
-                      'كانت ${row.movedFrom}',
+                      tr('كانت {0}', [row.movedFrom]),
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                   ),
@@ -733,7 +756,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           ),
           if (row.movedFrom != null)
             IconButton(
-              tooltip: 'التراجع عن نقل حصة ${s.date}',
+              tooltip: tr('التراجع عن نقل حصة {0}', [s.date]),
               icon: const Icon(Icons.undo_rounded),
               onPressed: _saving ? null : () => _undoMove(row),
             ),
@@ -770,15 +793,15 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
                 color: p.surfacePressed,
                 child: Row(
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: _nameWidth,
                       child: Padding(
-                        padding: EdgeInsets.symmetric(
+                        padding: const EdgeInsets.symmetric(
                           horizontal: ClaySpacing.md,
                         ),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: Text('التلميذ'),
+                          child: Text(tr('التلميذ')),
                         ),
                       ),
                     ),
@@ -788,7 +811,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
                         height: _headerHeight,
                         child: Semantics(
                           button: true,
-                          label: 'تسجيل كل تلاميذ حصة ${s.date} حاضرين',
+                          label: tr('تسجيل كل تلاميذ حصة {0} حاضرين', [s.date]),
                           excludeSemantics: true,
                           child: InkWell(
                             onTap: _saving ? null : () => _allPresent(s.key),
@@ -803,7 +826,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
                                   ),
                                 ),
                                 Text(
-                                  'الكل حاضر',
+                                  tr('الكل حاضر'),
                                   style: text.labelSmall!.copyWith(
                                     color: p.textMuted,
                                   ),
@@ -877,10 +900,10 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'الخانات الخضراء تُحسب حضوراً وتدخل في حساب نصيب الأستاذ: راجعها قبل '
-          'الحفظ. اضغط الخانة لتبديلها: حاضر ثم غائب'
-          '${excuse ? ' ثم غائب برخصة' : ''} ثم لا تسجيل (لتلميذ لم يلتحق '
-          'بالفوج بعد).',
+          tr(
+            'الخانات الخضراء تُحسب حضوراً وتدخل في حساب نصيب الأستاذ: راجعها قبل الحفظ. اضغط الخانة لتبديلها: حاضر ثم غائب{0} ثم لا تسجيل (لتلميذ لم يلتحق بالفوج بعد).',
+            [excuse ? ' ثم غائب برخصة' : ''],
+          ),
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         const SizedBox(height: ClaySpacing.sm),
@@ -889,15 +912,15 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           runSpacing: ClaySpacing.xs,
           children: [
             ClayBadge(
-              label: 'حاضر ${_count(AttendanceStatus.present)}',
+              label: tr('حاضر {0}', [_count(AttendanceStatus.present)]),
               tone: ClayTone.success,
             ),
             ClayBadge(
-              label: 'غائب ${_count(AttendanceStatus.absent)}',
+              label: tr('غائب {0}', [_count(AttendanceStatus.absent)]),
               tone: ClayTone.danger,
             ),
             ClayBadge(
-              label: 'غائب برخصة ${_count(AttendanceStatus.excused)}',
+              label: tr('غائب برخصة {0}', [_count(AttendanceStatus.excused)]),
               tone: ClayTone.excused,
             ),
           ],
@@ -929,21 +952,25 @@ class _PastCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final (IconData?, Color, String) look = switch (status) {
-      AttendanceStatus.present => (ClayIcons.check, p.status.success, 'حاضر'),
-      AttendanceStatus.absent => (ClayIcons.close, p.status.danger, 'غائب'),
+      AttendanceStatus.present => (
+        ClayIcons.check,
+        p.status.success,
+        tr('حاضر'),
+      ),
+      AttendanceStatus.absent => (ClayIcons.close, p.status.danger, tr('غائب')),
       AttendanceStatus.excused => (
         Icons.remove_circle_outline_rounded,
         p.status.excused,
-        'غائب برخصة',
+        tr('غائب برخصة'),
       ),
-      null => (null, p.outline, 'لا تسجيل'),
+      null => (null, p.outline, tr('لا تسجيل')),
     };
     return SizedBox(
       width: width,
       height: height,
       child: Semantics(
         button: true,
-        label: '$studentName، $date: ${look.$3}',
+        label: tr('{0}، {1}: {2}', [studentName, date, look.$3]),
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,

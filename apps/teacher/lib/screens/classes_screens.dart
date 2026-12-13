@@ -44,14 +44,14 @@ class TeacherClassesScreen extends ConsumerWidget {
         .when(
           loading: () => const ClaySkeletonList(),
           error: (_, _) => ClayErrorView(
-            message: 'تعذّرت قراءة أقسامك',
+            message: tr('تعذّرت قراءة أقسامك'),
             onRetry: () => ref.invalidate(myClassesProvider),
           ),
           data: (items) {
             if (items.isEmpty) {
-              return const ClayEmptyView(
-                title: 'لا أقسام لك بعد',
-                message: 'تضعك الإدارة في برنامج قسم فيظهر هنا',
+              return ClayEmptyView(
+                title: tr('لا أقسام لك بعد'),
+                message: tr('تضعك الإدارة في برنامج قسم فيظهر هنا'),
                 icon: Icons.class_outlined,
               );
             }
@@ -63,8 +63,10 @@ class TeacherClassesScreen extends ConsumerWidget {
                 final c = items[i];
                 return ClayListTile(
                   title: c.fullName,
-                  subtitle:
-                      '${c.roomName ?? 'بلا قاعة'} · ${c.studentCount} تلميذ',
+                  subtitle: tr('{0} · {1} تلميذ', [
+                    c.roomName ?? 'بلا قاعة',
+                    c.studentCount,
+                  ]),
                   onTap: () => context.push('/classes/${c.id}'),
                   trailing: const [Icon(Icons.chevron_left_rounded)],
                 );
@@ -99,17 +101,17 @@ class TeacherClassDetailsScreen extends ConsumerWidget {
           if (period.weekday == weekday && period.row.teacherId == me) period,
     ];
     return Scaffold(
-      appBar: ClayAppBar(title: item?.fullName ?? 'القسم', showBack: true),
+      appBar: ClayAppBar(title: item?.fullName ?? tr('القسم'), showBack: true),
       body: ListView(
         padding: const EdgeInsets.all(ClaySpacing.screenPadding),
         children: [
-          Text('حصصي في القسم', style: text.titleMedium),
+          Text(tr('حصصي في القسم'), style: text.titleMedium),
           const SizedBox(height: ClaySpacing.sm),
           if (periods == null)
             const SizedBox(height: 96, child: ClayLoadingView())
           else if (mine.isEmpty)
             Text(
-              'لا حصص لك في برنامج هذا القسم',
+              tr('لا حصص لك في برنامج هذا القسم'),
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
           for (final period in mine)
@@ -117,30 +119,28 @@ class TeacherClassDetailsScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
               child: ClayListTile(
                 title:
-                    '${GroupService.weekdayName(period.weekday)} · '
+                    '${trWeekday(period.weekday)} · '
                     '${period.subjectName}',
                 subtitle: '${period.timeText} · ${period.roomName ?? ''}',
                 onTap: () =>
                     context.push('/classes/$classId/period/${period.id}'),
-                trailing: const [
-                  ClayBadge(label: 'الحضور', tone: ClayTone.info),
-                ],
+                trailing: [ClayBadge(label: tr('الحضور'), tone: ClayTone.info)],
               ),
             ),
           const SizedBox(height: ClaySpacing.lg),
-          Text('التلاميذ', style: text.titleMedium),
+          Text(tr('التلاميذ'), style: text.titleMedium),
           const SizedBox(height: ClaySpacing.sm),
           ...students.when(
             loading: () => const [
               SizedBox(height: 96, child: ClayLoadingView()),
             ],
-            error: (_, _) => const [
-              ClayErrorView(message: 'تعذّرت قراءة تلاميذ القسم'),
+            error: (_, _) => [
+              ClayErrorView(message: tr('تعذّرت قراءة تلاميذ القسم')),
             ],
             data: (list) => [
               if (list.isEmpty)
                 Text(
-                  'لا تلاميذ في القسم بعد',
+                  tr('لا تلاميذ في القسم بعد'),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
               for (final student in list)
@@ -230,10 +230,10 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
         ?.where((c) => c.id == widget.classId)
         .firstOrNull;
     if (periods != null && (period == null || period.row.teacherId != me)) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'ورقة الحضور', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('ورقة الحضور'), showBack: true),
         body: ClayEmptyView(
-          title: 'هذه الحصة ليست من حصصك',
+          title: tr('هذه الحصة ليست من حصصك'),
           icon: ClayIcons.attendance,
         ),
       );
@@ -257,9 +257,11 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
     return Scaffold(
       appBar: ClayAppBar(
         title: period == null
-            ? 'الحضور'
-            : 'حضور ${period.subjectName}'
-                  '${item == null ? '' : ' · ${item.fullName}'}',
+            ? tr('الحضور')
+            : tr('حضور {0}{1}', [
+                period.subjectName,
+                item == null ? '' : ' · ${item.fullName}',
+              ]),
         showBack: true,
       ),
       body: period == null
@@ -271,7 +273,7 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: 'الأسبوع السابق',
+                        tooltip: tr('الأسبوع السابق'),
                         icon: const Icon(Icons.chevron_right_rounded),
                         onPressed: _date == null ? null : () => _shift(-7),
                       ),
@@ -279,14 +281,14 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
                         child: Text(
                           _date == null
                               ? ''
-                              : '${GroupService.weekdayName(period.weekday)} '
+                              : '${trWeekday(period.weekday)} '
                                     '$_date · ${period.timeText}',
                           textAlign: TextAlign.center,
                           style: text.titleSmall,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'الأسبوع التالي',
+                        tooltip: tr('الأسبوع التالي'),
                         icon: const Icon(Icons.chevron_left_rounded),
                         onPressed: canNext ? () => _shift(7) : null,
                       ),
@@ -299,9 +301,9 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
                       : session == null
                       ? const ClayLoadingView()
                       : session.status == 'cancelled'
-                      ? const ClayEmptyView(
-                          title: 'الحصة ملغاة',
-                          message: 'لا يُسجَّل فيها حضور',
+                      ? ClayEmptyView(
+                          title: tr('الحصة ملغاة'),
+                          message: tr('لا يُسجَّل فيها حضور'),
                           icon: ClayIcons.close,
                         )
                       : _Roster(sessionId: session.id, classId: widget.classId),
@@ -341,13 +343,13 @@ class _Roster extends ConsumerWidget {
         .when(
           loading: () => const ClayLoadingView(),
           error: (_, _) => ClayErrorView(
-            message: 'تعذّرت قراءة قائمة الحضور',
+            message: tr('تعذّرت قراءة قائمة الحضور'),
             onRetry: () => ref.invalidate(_rosterProvider(sessionId)),
           ),
           data: (items) {
             if (items.isEmpty) {
-              return const ClayEmptyView(
-                title: 'لا تلاميذ في القسم في هذا اليوم',
+              return ClayEmptyView(
+                title: tr('لا تلاميذ في القسم في هذا اليوم'),
                 icon: ClayIcons.students,
               );
             }
@@ -429,7 +431,7 @@ class _Roster extends ConsumerWidget {
                     padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                     child: ClayButton(
                       key: const Key('class-mark-rest'),
-                      label: 'الباقون ($rest) حاضرون',
+                      label: tr('الباقون ({0}) حاضرون', [rest]),
                       expand: true,
                       onPressed: () => run(
                         () => service
@@ -463,7 +465,7 @@ class NoteButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => IconButton(
     key: Key('note-$studentId'),
-    tooltip: 'ملاحظة لولي الأمر',
+    tooltip: tr('ملاحظة لولي الأمر'),
     icon: const Icon(Icons.edit_note_rounded),
     onPressed: () => showDialog<void>(
       context: context,
@@ -529,7 +531,10 @@ class _StudentNoteDialogState extends ConsumerState<StudentNoteDialog> {
           );
       if (!mounted) return;
       Navigator.of(context).pop();
-      _say(context, 'أُرسلت الملاحظة إلى ولي أمر ${widget.studentName}');
+      _say(
+        context,
+        tr('أُرسلت الملاحظة إلى ولي أمر {0}', [widget.studentName]),
+      );
     } on ValidationException catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -545,7 +550,7 @@ class _StudentNoteDialogState extends ConsumerState<StudentNoteDialog> {
         ref.watch(myNotesForStudentProvider(widget.studentId)).value ??
         const <StudentNoteItem>[];
     return ClayDialog(
-      title: 'ملاحظة لولي أمر ${widget.studentName}',
+      title: tr('ملاحظة لولي أمر {0}', [widget.studentName]),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -568,24 +573,24 @@ class _StudentNoteDialogState extends ConsumerState<StudentNoteDialog> {
             ClayTextField(
               key: const Key('note-body'),
               controller: _body,
-              label: 'الملاحظة',
+              label: tr('الملاحظة'),
               maxLines: 4,
               maxLength: StudentNoteService.maxLength,
               error: _error,
             ),
             Text(
-              'تصل ولي الأمر فوراً في التطبيق وبرسالة نصية.',
+              tr('تصل ولي الأمر فوراً في التطبيق وبرسالة نصية.'),
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
             if (previous.isNotEmpty) ...[
               const SizedBox(height: ClaySpacing.md),
-              Text('ملاحظاتي لهذا التلميذ', style: text.titleSmall),
+              Text(tr('ملاحظاتي لهذا التلميذ'), style: text.titleSmall),
               for (final note in previous.take(5))
                 Padding(
                   padding: const EdgeInsets.only(top: ClaySpacing.xs),
                   child: Text(
                     '${paymentDateText(note.row.createdAt)} · '
-                    '${note.kind.label}${note.hidden ? ' (أخفتها الإدارة)' : ''}'
+                    '${note.kind.label}${note.hidden ? tr(' (أخفتها الإدارة)') : ''}'
                     '\n${note.row.body}',
                     style: text.bodySmall,
                   ),
@@ -596,13 +601,13 @@ class _StudentNoteDialogState extends ConsumerState<StudentNoteDialog> {
       ),
       actions: [
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
         ClayButton(
           key: const Key('note-send'),
-          label: 'إرسال',
+          label: tr('إرسال'),
           onPressed: _busy ? null : _send,
         ),
       ],
@@ -630,7 +635,7 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
         .when(
           loading: () => const ClaySkeletonList(),
           error: (_, _) => ClayErrorView(
-            message: 'تعذّر حساب أجرك في الأقسام',
+            message: tr('تعذّر حساب أجرك في الأقسام'),
             onRetry: () => ref.invalidate(myClassAccountProvider),
           ),
           data: (account) {
@@ -649,7 +654,7 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('الباقي لي من الأقسام', style: text.bodyMedium),
+                      Text(tr('الباقي لي من الأقسام'), style: text.bodyMedium),
                       Text(
                         Money.format(account.remaining),
                         key: const Key('my-class-remaining'),
@@ -660,8 +665,10 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
                         ),
                       ),
                       Text(
-                        'استحققت ${Money.format(account.earned)} · '
-                        'استلمت ${Money.format(account.paid)}',
+                        tr('استحققت {0} · استلمت {1}', [
+                          Money.format(account.earned),
+                          Money.format(account.paid),
+                        ]),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                     ],
@@ -674,7 +681,7 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
                   children: [
                     for (final month in months.take(6))
                       ClayChip(
-                        label: DateKey.monthLabel(month),
+                        label: trMonthLabel(month),
                         selected: month == _month,
                         onTap: () => setState(() => _month = month),
                       ),
@@ -682,14 +689,16 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
                 ),
                 const SizedBox(height: ClaySpacing.md),
                 Text(
-                  'كشف ${DateKey.monthLabel(_month)}: '
-                  '${Money.format(account.byMonth[_month] ?? 0)}',
+                  tr('كشف {0}: {1}', [
+                    trMonthLabel(_month),
+                    Money.format(account.byMonth[_month] ?? 0),
+                  ]),
                   style: text.titleSmall,
                 ),
                 const SizedBox(height: ClaySpacing.sm),
                 if (lines.isEmpty)
                   Text(
-                    'لا حصص منعقدة ولا أجر في هذا الشهر',
+                    tr('لا حصص منعقدة ولا أجر في هذا الشهر'),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 for (final line in lines)
@@ -699,8 +708,10 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
                       title: line.label,
                       subtitle: [
                         if (line.sessions > 0 && line.kind == 'sessions')
-                          '${line.sessions} حصة · '
-                              '${DateKey.durationText(line.minutes)}',
+                          tr('{0} حصة · {1}', [
+                            line.sessions,
+                            trDuration(line.minutes),
+                          ]),
                         line.detail,
                       ].where((part) => part.isNotEmpty).join(' · '),
                       subtitleLines: 2,
@@ -715,11 +726,11 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
                     ),
                   ),
                 const SizedBox(height: ClaySpacing.md),
-                Text('ما استلمته', style: text.titleSmall),
+                Text(tr('ما استلمته'), style: text.titleSmall),
                 const SizedBox(height: ClaySpacing.sm),
                 if (account.payments.isEmpty)
                   Text(
-                    'لم تُسلَّم لك دفعة بعد',
+                    tr('لم تُسلَّم لك دفعة بعد'),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 for (final payment in account.payments)
@@ -727,9 +738,10 @@ class _MyClassPayPanelState extends ConsumerState<MyClassPayPanel> {
                     padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                     child: ClayListTile(
                       title: Money.format(payment.amount),
-                      subtitle:
-                          '${paymentDateText(payment.paidAt)} · '
-                          'وصل ${payment.receiptNumber}',
+                      subtitle: tr('{0} · وصل {1}', [
+                        paymentDateText(payment.paidAt),
+                        payment.receiptNumber,
+                      ]),
                     ),
                   ),
               ],

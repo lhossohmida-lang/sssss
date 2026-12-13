@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
@@ -42,7 +44,9 @@ class ClayListTile extends StatelessWidget {
       child: ClayCard(
         flat: true,
         onTap: onTap,
-        semanticLabel: subtitle == null ? title : '$title، $subtitle',
+        semanticLabel: subtitle == null
+            ? title
+            : tr('{0}، {1}', [title, subtitle]),
         padding: const EdgeInsets.symmetric(
           horizontal: ClaySpacing.md,
           vertical: ClaySpacing.xs,
@@ -166,7 +170,7 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
           child: widget.data.when(
             loading: () => const ClayLoadingView(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة البيانات من القاعدة المحلية',
+              message: tr('تعذّرت قراءة البيانات من القاعدة المحلية'),
               onRetry: widget.onRetry,
             ),
             data: (items) {
@@ -180,7 +184,7 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
                 return ClayEmptyView(
                   title: items.isEmpty
                       ? widget.emptyTitle
-                      : 'لا نتائج مطابقة للبحث',
+                      : tr('لا نتائج مطابقة للبحث'),
                   message: items.isEmpty ? widget.emptyMessage : null,
                 );
               }

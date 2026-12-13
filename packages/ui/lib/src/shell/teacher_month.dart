@@ -28,7 +28,7 @@ class MonthBar extends StatelessWidget {
     return Row(
       children: [
         IconButton(
-          tooltip: 'الشهر السابق',
+          tooltip: tr('الشهر السابق'),
           icon: const Icon(Icons.chevron_left_rounded),
           onPressed: () => onChanged(DateKey.shiftMonth(month, -1)),
         ),
@@ -36,14 +36,14 @@ class MonthBar extends StatelessWidget {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              DateKey.monthLabel(month),
+              trMonthLabel(month),
               textAlign: TextAlign.center,
               style: text.titleMedium,
             ),
           ),
         ),
         IconButton(
-          tooltip: 'الشهر التالي',
+          tooltip: tr('الشهر التالي'),
           icon: const Icon(Icons.chevron_right_rounded),
           onPressed: () => onChanged(DateKey.shiftMonth(month, 1)),
         ),
@@ -54,9 +54,9 @@ class MonthBar extends StatelessWidget {
 
 /// «14 نوفمبر · السبت».
 String teacherDayLabel(String date) {
-  final month = DateKey.monthName(int.parse(date.substring(5, 7)));
+  final month = trMonthName(int.parse(date.substring(5, 7)));
   return '${int.parse(date.substring(8))} $month · '
-      '${GroupService.weekdayName(DateKey.weekday(date))}';
+      '${trWeekday(DateKey.weekday(date))}';
 }
 
 /// كشف أستاذ لشهر حصة بحصة، مع تسجيل حضوره يدوياً لحصة نسي مسحها.
@@ -84,11 +84,13 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
   Future<void> _markPresent(TeacherSessionRow row, String name) async {
     final ok = await showClayConfirm(
       context,
-      title: 'تسجيل حضور الأستاذ',
-      message:
-          'تسجيل حضور $name لحصة ${row.groupLabel} يوم ${row.date} '
-          'يدوياً (نسي مسح رمزه)؟',
-      confirmLabel: 'تسجيل الحضور',
+      title: tr('تسجيل حضور الأستاذ'),
+      message: tr('تسجيل حضور {0} لحصة {1} يوم {2} يدوياً (نسي مسح رمزه)؟', [
+        name,
+        row.groupLabel,
+        row.date,
+      ]),
+      confirmLabel: tr('تسجيل الحضور'),
     );
     if (!ok) return;
     await ref.read(teacherAttendanceProvider).markPresent(row.sessionId);
@@ -113,7 +115,10 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
         .firstOrNull;
 
     return Scaffold(
-      appBar: ClayAppBar(title: month?.name ?? 'كشف الأستاذ', showBack: true),
+      appBar: ClayAppBar(
+        title: month?.name ?? tr('كشف الأستاذ'),
+        showBack: true,
+      ),
       body: Column(
         children: [
           Padding(
@@ -129,8 +134,8 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
             child: month == null
                 ? (sheet.isLoading
                       ? const ClayLoadingView()
-                      : const ClayEmptyView(
-                          title: 'لا حصص لهذا الأستاذ في هذا الشهر',
+                      : ClayEmptyView(
+                          title: tr('لا حصص لهذا الأستاذ في هذا الشهر'),
                           icon: ClayIcons.teachers,
                         ))
                 : Column(
@@ -142,9 +147,15 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
                         child: ClayCard(
                           flat: true,
                           child: Text(
-                            'حضر ${month.attended} من ${month.held} حصة '
-                            'منتهية · غاب ${month.missed} · '
-                            'تأخر ${month.totalLateMinutes} د',
+                            tr(
+                              'حضر {0} من {1} حصة منتهية · غاب {2} · تأخر {3} د',
+                              [
+                                month.attended,
+                                month.held,
+                                month.missed,
+                                month.totalLateMinutes,
+                              ],
+                            ),
                             style: text.titleSmall,
                           ),
                         ),
@@ -159,24 +170,30 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
                           itemBuilder: (context, i) {
                             final s = month.sessions[i];
                             final badge = switch (s.status) {
-                              TeacherSessionStatus.present => const ClayBadge(
-                                label: 'حضر',
+                              TeacherSessionStatus.present => ClayBadge(
+                                label: tr('حضر'),
                                 tone: ClayTone.success,
                               ),
-                              TeacherSessionStatus.absent => const ClayBadge(
-                                label: 'لم يحضر',
+                              TeacherSessionStatus.absent => ClayBadge(
+                                label: tr('لم يحضر'),
                                 tone: ClayTone.danger,
                               ),
-                              TeacherSessionStatus.pending => const ClayBadge(
-                                label: 'لم تنتهِ',
+                              TeacherSessionStatus.pending => ClayBadge(
+                                label: tr('لم تنتهِ'),
                                 tone: ClayTone.neutral,
                               ),
                             };
                             final detail =
                                 s.status == TeacherSessionStatus.present
-                                ? 'دخل ${_time(s.checkIn!)}'
-                                      '${s.checkOut == null ? '' : ' وخرج ${_time(s.checkOut!)}'}'
-                                      '${s.lateMinutes > 0 ? ' · تأخر ${s.lateMinutes} د' : ''}'
+                                ? tr('دخل {0}{1}{2}', [
+                                    _time(s.checkIn!),
+                                    s.checkOut == null
+                                        ? ''
+                                        : ' وخرج ${_time(s.checkOut!)}',
+                                    s.lateMinutes > 0
+                                        ? ' · تأخر ${s.lateMinutes} د'
+                                        : '',
+                                  ])
                                 : '${DateKey.formatMinutes(s.startMinutes)}–'
                                       '${DateKey.formatMinutes(s.endMinutes)}';
                             return ClayListTile(
@@ -195,7 +212,7 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
                                   Icon(
                                     ClayIcons.check,
                                     color: p.textMuted,
-                                    semanticLabel: 'تسجيل الحضور يدوياً',
+                                    semanticLabel: tr('تسجيل الحضور يدوياً'),
                                   ),
                               ],
                             );

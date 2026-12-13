@@ -22,21 +22,21 @@ class ParentHomeScreen extends ConsumerWidget {
     return children.when(
       loading: () => const ClaySkeletonList(),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّرت قراءة بيانات أبنائك',
+        message: tr('تعذّرت قراءة بيانات أبنائك'),
         onRetry: () => ref.invalidate(childrenProvider),
       ),
       data: (list) {
         if (child == null) {
-          return const Column(
+          return Column(
             children: [
               Expanded(
                 child: ClayEmptyView(
-                  title: 'لا أبناء مرتبطون بحسابك',
-                  message: 'تواصل مع المدرسة لربط أبنائك بحسابك',
+                  title: tr('لا أبناء مرتبطون بحسابك'),
+                  message: tr('تواصل مع المدرسة لربط أبنائك بحسابك'),
                   icon: ClayIcons.students,
                 ),
               ),
-              Padding(
+              const Padding(
                 padding: EdgeInsets.all(ClaySpacing.screenPadding),
                 child: _ExploreButton(),
               ),
@@ -71,12 +71,12 @@ class _ChildHome extends ConsumerWidget {
     return profile.when(
       loading: () => const ClaySkeletonList(),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّرت قراءة بيانات ابنك',
+        message: tr('تعذّرت قراءة بيانات ابنك'),
         onRetry: () => ref.invalidate(studentProfileProvider),
       ),
       data: (data) {
         if (data == null) {
-          return const ClayEmptyView(title: 'هذا التلميذ غير موجود');
+          return ClayEmptyView(title: tr('هذا التلميذ غير موجود'));
         }
         return CustomScrollView(
           slivers: [
@@ -108,11 +108,11 @@ class _ChildHome extends ConsumerWidget {
               ),
             ),
             if (data.enrolments.isEmpty && !childHasClass(ref, studentId))
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
                 child: ClayEmptyView(
-                  title: 'لا مواد بعد',
-                  message: 'لم ينتسب بعد إلى أي فوج',
+                  title: tr('لا مواد بعد'),
+                  message: tr('لم ينتسب بعد إلى أي فوج'),
                   icon: ClayIcons.subjects,
                 ),
               )
@@ -142,7 +142,7 @@ class _ExploreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClayButton(
-    label: 'المواد والنشاطات',
+    label: tr('المواد والنشاطات'),
     icon: ClayIcons.subjects,
     kind: ClayButtonKind.secondary,
     expand: true,
@@ -190,7 +190,7 @@ class _ChildOverview extends ConsumerWidget {
       child: ClayCard(
         onTap: () =>
             ref.read(selectedChildIdProvider.notifier).select(student.id),
-        semanticLabel: 'تفاصيل $name',
+        semanticLabel: tr('تفاصيل {0}', [name]),
         child: Row(
           children: [
             ClayAvatar(
@@ -207,13 +207,15 @@ class _ChildOverview extends ConsumerWidget {
                   Text(
                     [
                       ?profile?.levelName,
-                      subjects.isEmpty ? 'لا مواد بعد' : subjects.join('، '),
+                      subjects.isEmpty
+                          ? tr('لا مواد بعد')
+                          : subjects.join(tr('، ')),
                     ].join(' · '),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                   if (remaining > 0)
                     Text(
-                      'المتبقي: ${Money.format(remaining)}',
+                      tr('المتبقي: {0}', [Money.format(remaining)]),
                       style: text.bodyMedium!.copyWith(color: p.status.warning),
                     ),
                 ],
@@ -266,7 +268,7 @@ class _Summary extends StatelessWidget {
           ),
           const SizedBox(height: ClaySpacing.md),
           if (remaining > 0) ...[
-            Text('المتبقي عليه', style: text.bodyMedium),
+            Text(tr('المتبقي عليه'), style: text.bodyMedium),
             Text(
               Money.format(remaining),
               style: text.headlineSmall!.copyWith(color: p.status.warning),
@@ -277,14 +279,14 @@ class _Summary extends StatelessWidget {
                 Icon(ClayIcons.check, color: p.status.success, size: 20),
                 const SizedBox(width: ClaySpacing.xs),
                 Text(
-                  'لا مبالغ متبقية عليه',
+                  tr('لا مبالغ متبقية عليه'),
                   style: text.bodyMedium!.copyWith(color: p.status.success),
                 ),
               ],
             ),
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
-            label: 'رمز الدخول QR',
+            label: tr('رمز الدخول QR'),
             icon: ClayIcons.scan,
             kind: ClayButtonKind.secondary,
             expand: true,
@@ -298,7 +300,7 @@ class _Summary extends StatelessWidget {
               children: [
                 for (final w in profile.waiting)
                   ClayBadge(
-                    label: 'ينتظر: ${w.subjectName}',
+                    label: tr('ينتظر: {0}', [w.subjectName]),
                     tone: ClayTone.info,
                   ),
               ],
@@ -329,9 +331,11 @@ class _SubjectCard extends StatelessWidget {
         flat: true,
         padding: const EdgeInsets.all(ClaySpacing.md),
         onTap: () => context.push('/subjects/${info.groupId}'),
-        semanticLabel:
-            '${info.subjectName}، الفوج ${info.groupNumber}، '
-            'الأستاذ ${info.teacherName}',
+        semanticLabel: tr('{0}، الفوج {1}، الأستاذ {2}', [
+          info.subjectName,
+          info.groupNumber,
+          info.teacherName,
+        ]),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -342,7 +346,10 @@ class _SubjectCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              'الفوج ${info.groupNumber} · الأستاذ ${info.teacherName}',
+              tr('الفوج {0} · الأستاذ {1}', [
+                info.groupNumber,
+                info.teacherName,
+              ]),
               style: text.bodySmall!.copyWith(color: p.textMuted),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -352,16 +359,22 @@ class _SubjectCard extends StatelessWidget {
               spacing: ClaySpacing.sm,
               runSpacing: ClaySpacing.xs,
               children: [
-                ClayBadge(label: 'حضر ${info.present}', tone: ClayTone.success),
-                ClayBadge(label: 'غاب ${info.absent}', tone: ClayTone.danger),
+                ClayBadge(
+                  label: tr('حضر {0}', [info.present]),
+                  tone: ClayTone.success,
+                ),
+                ClayBadge(
+                  label: tr('غاب {0}', [info.absent]),
+                  tone: ClayTone.danger,
+                ),
                 if (info.excused > 0)
                   ClayBadge(
-                    label: 'برخصة ${info.excused}',
+                    label: tr('برخصة {0}', [info.excused]),
                     tone: ClayTone.excused,
                   ),
                 if (info.remaining > 0)
                   ClayBadge(
-                    label: 'متبقٍ ${Money.format(info.remaining)}',
+                    label: tr('متبقٍ {0}', [Money.format(info.remaining)]),
                     tone: ClayTone.warning,
                   ),
               ],

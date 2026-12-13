@@ -132,12 +132,12 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
     return grid.when(
       loading: () => const ClayLoadingView(),
       error: (_, _) => ClayErrorView(
-        message: 'تعذّرت قراءة الفوج',
+        message: tr('تعذّرت قراءة الفوج'),
         onRetry: () => ref.invalidate(groupGridProvider),
       ),
       data: (g) {
         if (g == null) {
-          return const ClayEmptyView(title: 'هذا الفوج غير موجود');
+          return ClayEmptyView(title: tr('هذا الفوج غير موجود'));
         }
         return ListView(
           padding: const EdgeInsets.all(ClaySpacing.screenPadding),
@@ -161,14 +161,14 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
             const SizedBox(height: ClaySpacing.md),
             ?widget.belowCycle?.call(g),
             if (g.sessions.isEmpty)
-              const ClayEmptyView(
-                title: 'لا حصص في هذه الدورة',
+              ClayEmptyView(
+                title: tr('لا حصص في هذه الدورة'),
                 icon: ClayIcons.schedule,
               )
             else if (g.students.isEmpty)
-              const ClayEmptyView(
-                title: 'لا تلاميذ في هذا الفوج',
-                message: 'يُنسب التلاميذ إليها من استمارة التسجيل أو ملفهم',
+              ClayEmptyView(
+                title: tr('لا تلاميذ في هذا الفوج'),
+                message: tr('يُنسب التلاميذ إليها من استمارة التسجيل أو ملفهم'),
                 icon: ClayIcons.students,
               )
             else ...[
@@ -177,9 +177,12 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
                   padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                   child: Text(
                     widget.onCellTap == null
-                        ? 'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج.'
-                        : 'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج. اضغط خانة تلميذ لتسجيل '
-                              'حضوره أو غيابه، ويُحسب حين يبدأ الشهر. يمكن الدفع له مسبقاً من اسم التلميذ.',
+                        ? tr(
+                            'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج.',
+                          )
+                        : tr(
+                            'شهر لم يبدأ بعد: المواعيد متوقَّعة من أيام الفوج. اضغط خانة تلميذ لتسجيل حضوره أو غيابه، ويُحسب حين يبدأ الشهر. يمكن الدفع له مسبقاً من اسم التلميذ.',
+                          ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 )
@@ -187,8 +190,9 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                   child: Text(
-                    'اضغط خانة تلميذ لتغيير حضوره أو دفع حصته، في حصة مضت أو قادمة (ولو أُغلقت)، ورقم '
-                    'الحصة لفتح ورقة حضورها، وتاريخها لتغييره، واسم التلميذ لبطاقته ودفعاته.',
+                    tr(
+                      'اضغط خانة تلميذ لتغيير حضوره أو دفع حصته، في حصة مضت أو قادمة (ولو أُغلقت)، ورقم الحصة لفتح ورقة حضورها، وتاريخها لتغييره، واسم التلميذ لبطاقته ودفعاته.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -234,7 +238,7 @@ class _CycleBar extends StatelessWidget {
         Row(
           children: [
             IconButton(
-              tooltip: 'الدورة السابقة',
+              tooltip: tr('الدورة السابقة'),
               icon: const Icon(Icons.chevron_left_rounded),
               onPressed: cycle > 1 ? () => onChanged(cycle - 1) : null,
             ),
@@ -243,17 +247,17 @@ class _CycleBar extends StatelessWidget {
                 liveRegion: true,
                 child: Text(
                   grid.isCurrent
-                      ? 'الدورة $cycle (الحالية)'
+                      ? tr('الدورة {0} (الحالية)', [cycle])
                       : grid.isFuture
-                      ? 'الدورة $cycle (لم تبدأ)'
-                      : 'الدورة $cycle',
+                      ? tr('الدورة {0} (لم تبدأ)', [cycle])
+                      : tr('الدورة {0}', [cycle]),
                   textAlign: TextAlign.center,
                   style: text.titleMedium,
                 ),
               ),
             ),
             IconButton(
-              tooltip: 'الدورة التالية',
+              tooltip: tr('الدورة التالية'),
               icon: const Icon(Icons.chevron_right_rounded),
               // الأشهر القادمة أيضاً (R5): بمواعيدها المتوقَّعة.
               onPressed: cycle < current + GroupGridQueries.maxAhead
@@ -266,15 +270,18 @@ class _CycleBar extends StatelessWidget {
           value: grid.group.sessionsPerCycle == 0
               ? 0
               : grid.heldSessions / grid.group.sessionsPerCycle,
-          semanticLabel: 'حصص الدورة المنعقدة',
+          semanticLabel: tr('حصص الدورة المنعقدة'),
         ),
         const SizedBox(height: ClaySpacing.xs),
         Text(
           grid.isFuture
               ? grid.sessions.isEmpty
-                    ? 'لم تبدأ بعد'
-                    : 'تبدأ ${_short(grid.sessions.first.date)}'
-              : 'انعقدت ${grid.heldSessions} من ${grid.group.sessionsPerCycle} حصة',
+                    ? tr('لم تبدأ بعد')
+                    : tr('تبدأ {0}', [_short(grid.sessions.first.date)])
+              : tr('انعقدت {0} من {1} حصة', [
+                  grid.heldSessions,
+                  grid.group.sessionsPerCycle,
+                ]),
           style: text.bodySmall,
         ),
       ],
@@ -337,8 +344,8 @@ class _CycleStrip extends ConsumerWidget {
                       children: [
                         Text(
                           span.state == CycleState.future
-                              ? 'الدورة ${span.number} (قادمة)'
-                              : 'الدورة ${span.number}',
+                              ? tr('الدورة {0} (قادمة)', [span.number])
+                              : tr('الدورة {0}', [span.number]),
                           style: text.labelMedium!.copyWith(
                             color: span.number == selected
                                 ? p.onAccent
@@ -458,7 +465,7 @@ class AttendanceGridTable extends StatelessWidget {
       );
       if (move != null && editable) {
         date = Tooltip(
-          message: 'تغيير تاريخ الحصة',
+          message: tr('تغيير تاريخ الحصة'),
           child: InkWell(
             key: ValueKey('grid-date-${s.id}'),
             onTap: () => move(s),
@@ -474,8 +481,8 @@ class AttendanceGridTable extends StatelessWidget {
         height: headerHeight,
         child: Semantics(
           label: cancelled
-              ? 'حصة ملغاة ${_shortDate(s.date)}'
-              : 'حصة ${s.sessionNumber ?? ''} ${_shortDate(s.date)}',
+              ? tr('حصة ملغاة {0}', [_shortDate(s.date)])
+              : tr('حصة {0} {1}', [s.sessionNumber ?? '', _shortDate(s.date)]),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [number, const SizedBox(height: 2), date],
@@ -489,12 +496,12 @@ class AttendanceGridTable extends StatelessWidget {
       width: cellWidth,
       height: headerHeight,
       child: Semantics(
-        label: 'حصة مراجعة ${_shortDate(s.date)}',
+        label: tr('حصة مراجعة {0}', [_shortDate(s.date)]),
         excludeSemantics: true,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('م', style: text.labelLarge!.copyWith(color: p.accent)),
+            Text(tr('م'), style: text.labelLarge!.copyWith(color: p.accent)),
             Directionality(
               textDirection: TextDirection.ltr,
               child: Text(_shortDate(s.date), style: text.labelSmall),
@@ -518,15 +525,15 @@ class AttendanceGridTable extends StatelessWidget {
                 color: p.surfacePressed,
                 child: Row(
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: nameWidth,
                       child: Padding(
-                        padding: EdgeInsets.symmetric(
+                        padding: const EdgeInsets.symmetric(
                           horizontal: ClaySpacing.md,
                         ),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: Text('التلميذ'),
+                          child: Text(tr('التلميذ')),
                         ),
                       ),
                     ),
@@ -535,7 +542,7 @@ class AttendanceGridTable extends StatelessWidget {
                     SizedBox(
                       width: totalsWidth,
                       child: Center(
-                        child: Text('حضور', style: text.labelMedium),
+                        child: Text(tr('حضور'), style: text.labelMedium),
                       ),
                     ),
                   ],
@@ -686,7 +693,7 @@ class _GridRow extends StatelessWidget {
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: FreeKindText(
-          student.leftGroup ? '${student.name} (غادر)' : student.name,
+          student.leftGroup ? tr('{0} (غادر)', [student.name]) : student.name,
           kind: student.leftGroup ? null : free,
           maxLines: 2,
           style: text.bodyMedium!.copyWith(
@@ -780,24 +787,24 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final (IconData?, Color, String) look = cancelled
-        ? (null, p.outline, 'ملغاة')
+        ? (null, p.outline, tr('ملغاة'))
         : switch (status) {
             AttendanceStatus.present => (
               ClayIcons.check,
               p.status.success,
-              'حاضر',
+              tr('حاضر'),
             ),
             AttendanceStatus.absent => (
               ClayIcons.close,
               p.status.danger,
-              'غائب',
+              tr('غائب'),
             ),
             AttendanceStatus.excused => (
               Icons.remove_circle_outline_rounded,
               p.status.excused,
-              'غائب برخصة',
+              tr('غائب برخصة'),
             ),
-            null => (null, p.outline, 'لم يُسجَّل'),
+            null => (null, p.outline, tr('لم يُسجَّل')),
           };
     final unpaidAttended = paid == false && status == AttendanceStatus.present;
     final Color? fill = cancelled
@@ -810,15 +817,15 @@ class _Cell extends StatelessWidget {
     final payment = cancelled || paid == null
         ? ''
         : paid!
-        ? (credit ? ' · مدفوعة من الشهر السابق' : ' · مدفوعة')
+        ? (credit ? tr(' · مدفوعة من الشهر السابق') : tr(' · مدفوعة'))
         : unpaidAttended
-        ? ' · لم يدفع'
+        ? tr(' · لم يدفع')
         : '';
     final elsewhere = !visited
         ? ''
         : visitedGroup == null
-        ? ' · في فوج آخر'
-        : ' · في الفوج $visitedGroup';
+        ? tr(' · في فوج آخر')
+        : tr(' · في الفوج {0}', [visitedGroup]);
     Widget marked(Widget box) => !visited
         ? box
         : Stack(
@@ -836,7 +843,9 @@ class _Cell extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    visitedGroup == null ? 'ف؟' : 'ف$visitedGroup',
+                    visitedGroup == null
+                        ? tr('ف؟')
+                        : tr('ف{0}', [visitedGroup]),
                     style: TextStyle(
                       color: p.text,
                       fontSize: 10,
@@ -852,7 +861,8 @@ class _Cell extends StatelessWidget {
       width: width,
       child: Center(
         child: Semantics(
-          label: '${look.$3}$payment$elsewhere${review ? ' · حصة مراجعة' : ''}',
+          label:
+              '${look.$3}$payment$elsewhere${review ? tr(' · حصة مراجعة') : ''}',
           excludeSemantics: true,
           child: marked(
             fill != null
@@ -905,20 +915,23 @@ class _Legend extends StatelessWidget {
       spacing: ClaySpacing.sm,
       runSpacing: ClaySpacing.xs,
       children: [
-        const ClayBadge(label: 'حاضر', tone: ClayTone.success),
-        const ClayBadge(label: 'غائب', tone: ClayTone.danger),
-        const ClayBadge(label: 'غائب برخصة', tone: ClayTone.excused),
-        if (showPayment) ...const [
-          ClayBadge(label: 'مربع أزرق: حصة مدفوعة', tone: ClayTone.info),
+        ClayBadge(label: tr('حاضر'), tone: ClayTone.success),
+        ClayBadge(label: tr('غائب'), tone: ClayTone.danger),
+        ClayBadge(label: tr('غائب برخصة'), tone: ClayTone.excused),
+        if (showPayment) ...[
+          ClayBadge(label: tr('مربع أزرق: حصة مدفوعة'), tone: ClayTone.info),
           ClayBadge(
-            label: 'أزرق بإطار: دُفعت في الشهر السابق',
+            label: tr('أزرق بإطار: دُفعت في الشهر السابق'),
             tone: ClayTone.info,
           ),
-          ClayBadge(label: 'مربع أحمر: حضر ولم يدفع', tone: ClayTone.danger),
+          ClayBadge(
+            label: tr('مربع أحمر: حضر ولم يدفع'),
+            tone: ClayTone.danger,
+          ),
         ],
         if (showReview)
-          const ClayBadge(
-            label: 'م: حصة مراجعة من دورة من حضرها',
+          ClayBadge(
+            label: tr('م: حصة مراجعة من دورة من حضرها'),
             tone: ClayTone.info,
           ),
         for (final kind in FreeKind.values)
@@ -934,11 +947,14 @@ class _Legend extends StatelessWidget {
                 borderRadius: BorderRadius.circular(ClayRadius.sm),
               ),
               child: Text(
-                'سطر ${switch (kind) {
-                  FreeKind.school => 'برتقالي',
-                  FreeKind.teacher => 'بنفسجي',
-                  FreeKind.none => 'أصفر',
-                }}: ${kind.label}',
+                tr('سطر {0}: {1}', [
+                  switch (kind) {
+                    FreeKind.school => 'برتقالي',
+                    FreeKind.teacher => 'بنفسجي',
+                    FreeKind.none => 'أصفر',
+                  },
+                  kind.label,
+                ]),
                 style: Theme.of(context).textTheme.labelMedium!.copyWith(
                   color: kind == FreeKind.none
                       ? FreeKindText.onYellow

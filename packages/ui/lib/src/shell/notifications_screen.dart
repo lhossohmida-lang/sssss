@@ -48,9 +48,11 @@ class NotificationsScreen extends ConsumerWidget {
   ) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف كل الإشعارات',
-      message: 'سيُحذف ${rows.length} إشعاراً من هذا الحساب على كل أجهزته.',
-      confirmLabel: 'حذف الكل',
+      title: tr('حذف كل الإشعارات'),
+      message: tr('سيُحذف {0} إشعاراً من هذا الحساب على كل أجهزته.', [
+        rows.length,
+      ]),
+      confirmLabel: tr('حذف الكل'),
       danger: true,
     );
     if (!ok) return;
@@ -65,13 +67,13 @@ class NotificationsScreen extends ConsumerWidget {
     final rows = notifications.value ?? const <NotificationRow>[];
     return Scaffold(
       appBar: ClayAppBar(
-        title: 'الإشعارات',
+        title: tr('الإشعارات'),
         showBack: true,
         actions: [
           if (rows.isNotEmpty)
             IconButton(
               key: const ValueKey('notifications-delete-all'),
-              tooltip: 'حذف الكل',
+              tooltip: tr('حذف الكل'),
               icon: const Icon(Icons.delete_sweep_rounded),
               onPressed: () => _deleteAll(context, ref, rows),
             ),
@@ -80,14 +82,14 @@ class NotificationsScreen extends ConsumerWidget {
       body: notifications.when(
         loading: () => const ClayLoadingView(),
         error: (error, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الإشعارات',
+          message: tr('تعذّرت قراءة الإشعارات'),
           onRetry: () => ref.invalidate(notificationsProvider),
         ),
         data: (rows) {
           if (rows.isEmpty) {
-            return const ClayEmptyView(
-              title: 'لا توجد إشعارات',
-              message: 'ستظهر هنا طلبات الأساتذة وتنبيهات النظام',
+            return ClayEmptyView(
+              title: tr('لا توجد إشعارات'),
+              message: tr('ستظهر هنا طلبات الأساتذة وتنبيهات النظام'),
               icon: ClayIcons.notifications,
             );
           }
@@ -130,7 +132,7 @@ class _NotificationTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
       child: Semantics(
         button: true,
-        label: '${unread ? 'غير مقروء: ' : ''}${row.title}',
+        label: '${unread ? tr('غير مقروء: ') : ''}${row.title}',
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -177,7 +179,7 @@ class _NotificationTile extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'حذف',
+                  tooltip: tr('حذف'),
                   icon: const Icon(Icons.delete_outline_rounded),
                   onPressed: onDelete,
                 ),

@@ -87,17 +87,17 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
     if (page == null) {
       body = state.hasError
           ? ClayErrorView(
-              message: 'تعذّرت قراءة المدفوعات',
+              message: tr('تعذّرت قراءة المدفوعات'),
               onRetry: () => ref.invalidate(paymentPageProvider),
             )
           : const ClaySkeletonList();
     } else if (page.items.isEmpty) {
       final filtered = _query.isNotEmpty || _type != null;
       body = ClayEmptyView(
-        title: filtered ? 'لا نتائج مطابقة' : 'لا مدفوعات بعد',
+        title: filtered ? tr('لا نتائج مطابقة') : tr('لا مدفوعات بعد'),
         message: filtered
-            ? 'جرّب اسماً آخر أو رقم وصل مختلفاً'
-            : 'تظهر هنا الدفعات التي تُسجَّل بوصولاتها',
+            ? tr('جرّب اسماً آخر أو رقم وصل مختلفاً')
+            : tr('تظهر هنا الدفعات التي تُسجَّل بوصولاتها'),
         icon: ClayIcons.payments,
       );
     } else {
@@ -125,7 +125,9 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             flat: true,
             child: Row(
               children: [
-                Expanded(child: Text('استُلم اليوم', style: text.titleSmall)),
+                Expanded(
+                  child: Text(tr('استُلم اليوم'), style: text.titleSmall),
+                ),
                 Text(Money.format(today), style: text.titleMedium),
               ],
             ),
@@ -136,7 +138,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             horizontal: ClaySpacing.screenPadding,
           ),
           child: ClayTextField(
-            hint: 'ابحث باسم التلميذ أو رقم الوصل',
+            hint: tr('ابحث باسم التلميذ أو رقم الوصل'),
             prefixIcon: ClayIcons.search,
             onChanged: _search,
           ),
@@ -150,7 +152,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             spacing: ClaySpacing.sm,
             children: [
               ClayChip(
-                label: 'الكل',
+                label: tr('الكل'),
                 selected: _type == null,
                 onTap: () => _setType(null),
               ),
@@ -171,7 +173,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                '${page.total} دفعة',
+                tr('{0} دفعة', [page.total]),
                 style: text.bodySmall!.copyWith(color: p.textMuted),
               ),
             ),
@@ -183,7 +185,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             child: CoachTarget(
               id: 'payments.add',
               child: ClayButton(
-                label: 'تسجيل دفعة',
+                label: tr('تسجيل دفعة'),
                 icon: ClayIcons.add,
                 expand: true,
                 onPressed: () => context.push('/payments/new'),
@@ -292,7 +294,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
     final item = _selected;
     final studentId = _studentId;
     if (item == null || studentId == null) {
-      setState(() => _errors = {PaymentService.fieldItem: 'اختر ما يدفعه'});
+      setState(() => _errors = {PaymentService.fieldItem: tr('اختر ما يدفعه')});
       return;
     }
     setState(() {
@@ -355,7 +357,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     return Scaffold(
-      appBar: const ClayAppBar(title: 'تسجيل دفعة', showBack: true),
+      appBar: ClayAppBar(title: tr('تسجيل دفعة'), showBack: true),
       body: _studentId == null
           ? _StudentPicker(
               query: _query,
@@ -384,27 +386,27 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                             _selected = null;
                             _query = '';
                           }),
-                          child: const Text('تغيير'),
+                          child: Text(tr('تغيير')),
                         ),
                     ],
                   ),
                 ),
                 const SizedBox(height: ClaySpacing.lg),
-                Text('ما يدفعه', style: text.titleSmall),
+                Text(tr('ما يدفعه'), style: text.titleSmall),
                 const SizedBox(height: ClaySpacing.sm),
                 ref
                     .watch(payablesProvider(_studentId!))
                     .when(
                       loading: () => const ClayLoadingView(),
                       error: (_, _) => ClayErrorView(
-                        message: 'تعذّر حساب المستحقات',
+                        message: tr('تعذّر حساب المستحقات'),
                         onRetry: () => ref.invalidate(payablesProvider),
                       ),
                       data: (items) {
                         if (items.isEmpty) {
-                          return const ClayEmptyView(
-                            title: 'لا شيء مستحق',
-                            message: 'سدّد هذا التلميذ كل ما عليه',
+                          return ClayEmptyView(
+                            title: tr('لا شيء مستحق'),
+                            message: tr('سدّد هذا التلميذ كل ما عليه'),
                             icon: ClayIcons.check,
                           );
                         }
@@ -438,10 +440,13 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                     ),
                   ClayTextField(
                     controller: _amount,
-                    label: 'المبلغ المدفوع (${Money.currency})',
-                    helper:
-                        'الباقي ${Money.format(_selected!.remaining)} — '
-                        '${_selected!.type == PaymentType.month ? 'يجوز دفع جزء منه، وما زاد ينتقل إلى الشهر التالي' : 'يجوز دفع جزء منه'}',
+                    label: tr('المبلغ المدفوع ({0})', [Money.currency]),
+                    helper: tr('الباقي {0} — {1}', [
+                      Money.format(_selected!.remaining),
+                      _selected!.type == PaymentType.month
+                          ? 'يجوز دفع جزء منه، وما زاد ينتقل إلى الشهر التالي'
+                          : 'يجوز دفع جزء منه',
+                    ]),
                     error: _errors[PaymentService.fieldAmount],
                     keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,
@@ -450,7 +455,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                   if (_selected!.type == PaymentType.month &&
                       _selected!.sessionsPerCycle > 0) ...[
                     const SizedBox(height: ClaySpacing.sm),
-                    Text('أو ادفع عدداً من الحصص', style: text.bodySmall),
+                    Text(tr('أو ادفع عدداً من الحصص'), style: text.bodySmall),
                     const SizedBox(height: ClaySpacing.xs),
                     Wrap(
                       spacing: ClaySpacing.sm,
@@ -462,7 +467,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                                   _selected!.remaining)
                             ClayChip(
                               label: n == _selected!.sessionsPerCycle
-                                  ? 'الشهر كله'
+                                  ? tr('الشهر كله')
                                   : SessionCount.label(n),
                               selected:
                                   _amount.text.trim() ==
@@ -471,7 +476,9 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                                 _amount.text =
                                     '${_selected!.sessionsAmount(n)}';
                                 if (n < _selected!.sessionsPerCycle) {
-                                  _note.text = 'دفع ${SessionCount.label(n)}';
+                                  _note.text = tr('دفع {0}', [
+                                    SessionCount.label(n),
+                                  ]);
                                 }
                               }),
                             ),
@@ -480,11 +487,14 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                   ],
                   if (_selected!.type == PaymentType.month) ...[
                     const SizedBox(height: ClaySpacing.md),
-                    ClayTextField(controller: _note, label: 'ملاحظة (اختياري)'),
+                    ClayTextField(
+                      controller: _note,
+                      label: tr('ملاحظة (اختياري)'),
+                    ),
                   ],
                   const SizedBox(height: ClaySpacing.xl),
                   ClayButton(
-                    label: 'تسجيل الدفعة',
+                    label: tr('تسجيل الدفعة'),
                     icon: ClayIcons.check,
                     expand: true,
                     loading: _saving,
@@ -517,7 +527,7 @@ class _StudentPicker extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.all(ClaySpacing.screenPadding),
           child: ClayTextField(
-            hint: 'ابحث عن التلميذ بالاسم أو هاتف الوليّ',
+            hint: tr('ابحث عن التلميذ بالاسم أو هاتف الوليّ'),
             prefixIcon: ClayIcons.search,
             autofocus: true,
             onChanged: onSearch,
@@ -527,15 +537,15 @@ class _StudentPicker extends ConsumerWidget {
           child: page.when(
             loading: () => const ClayLoadingView(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت قراءة التلاميذ',
+              message: tr('تعذّرت قراءة التلاميذ'),
               onRetry: () => ref.invalidate(studentPageProvider),
             ),
             data: (data) {
               if (data.items.isEmpty) {
                 return ClayEmptyView(
                   title: query.isEmpty
-                      ? 'لا يوجد تلاميذ بعد'
-                      : 'لا نتائج مطابقة للبحث',
+                      ? tr('لا يوجد تلاميذ بعد')
+                      : tr('لا نتائج مطابقة للبحث'),
                   icon: ClayIcons.students,
                 );
               }
@@ -579,18 +589,25 @@ class _PayableTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     final parts = [
-      'المطلوب ${Money.format(item.total)}',
-      if (item.paid > 0) 'دُفع ${Money.format(item.paid)}',
+      tr('المطلوب {0}', [Money.format(item.total)]),
+      if (item.paid > 0) tr('دُفع {0}', [Money.format(item.paid)]),
       if (item.credits > 0)
-        'بعد خصم رصيد ${Money.format(item.credits)}'
-            '${item.creditSessions > 0 ? ' (${SessionCount.label(item.creditSessions)} مدفوعة مسبقاً)' : ''}',
+        tr('بعد خصم رصيد {0}{1}', [
+          Money.format(item.credits),
+          item.creditSessions > 0
+              ? ' (${SessionCount.label(item.creditSessions)} مدفوعة مسبقاً)'
+              : '',
+        ]),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
       child: Semantics(
         button: true,
         selected: selected,
-        label: '${item.label}، الباقي ${Money.format(item.remaining)}',
+        label: tr('{0}، الباقي {1}', [
+          item.label,
+          Money.format(item.remaining),
+        ]),
         excludeSemantics: true,
         child: ClayCard(
           flat: !selected,
@@ -617,7 +634,7 @@ class _PayableTile extends StatelessWidget {
                 ),
               ),
               Text(
-                'الباقي ${Money.format(item.remaining)}',
+                tr('الباقي {0}', [Money.format(item.remaining)]),
                 style: text.labelLarge,
               ),
             ],
@@ -644,17 +661,19 @@ class PaymentDetailsScreen extends ConsumerWidget {
     final service = ref.read(paymentServiceProvider);
     final sure = await confirmPermanentDelete(
       context,
-      title: 'حذف الدفعة',
-      message:
-          'دفعة $studentName: ${Money.format(payment.amount)} '
-          '(وصل ${payment.receiptNumber}). تعود مستحقةً عليه.',
+      title: tr('حذف الدفعة'),
+      message: tr('دفعة {0}: {1} (وصل {2}). تعود مستحقةً عليه.', [
+        studentName,
+        Money.format(payment.amount),
+        payment.receiptNumber,
+      ]),
     );
     if (!sure || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     await service.deletePayment(payment.id);
     if (navigator.canPop()) navigator.pop();
-    messenger.showSnackBar(const SnackBar(content: Text('حُذفت الدفعة')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('حُذفت الدفعة'))));
   }
 
   @override
@@ -663,16 +682,16 @@ class PaymentDetailsScreen extends ConsumerWidget {
     final p = context.palette;
     final detail = ref.watch(paymentDetailProvider(paymentId));
     return Scaffold(
-      appBar: const ClayAppBar(title: 'الوصل', showBack: true),
+      appBar: ClayAppBar(title: tr('الوصل'), showBack: true),
       body: detail.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الدفعة',
+          message: tr('تعذّرت قراءة الدفعة'),
           onRetry: () => ref.invalidate(paymentDetailProvider),
         ),
         data: (d) {
           if (d == null) {
-            return const ClayEmptyView(title: 'هذه الدفعة غير موجودة');
+            return ClayEmptyView(title: tr('هذه الدفعة غير موجودة'));
           }
           final payment = d.payment;
           Widget row(String label, String value) => Padding(
@@ -711,31 +730,32 @@ class PaymentDetailsScreen extends ConsumerWidget {
                       style: text.headlineMedium!.copyWith(color: p.accent),
                     ),
                     const SizedBox(height: ClaySpacing.md),
-                    row('التلميذ', d.item.studentName),
-                    row('عن', d.item.description),
-                    row('التاريخ', paymentDateText(payment.createdAt)),
+                    row(tr('التلميذ'), d.item.studentName),
+                    row(tr('عن'), d.item.description),
+                    row(tr('التاريخ'), paymentDateText(payment.createdAt)),
                     if (d.remaining != null)
                       row(
-                        'الباقي',
+                        tr('الباقي'),
                         d.remaining == 0
-                            ? 'مسدَّد بالكامل'
+                            ? tr('مسدَّد بالكامل')
                             : Money.format(d.remaining!),
                       ),
-                    row('المستلِم', d.receivedByName),
-                    if (payment.note.isNotEmpty) row('ملاحظة', payment.note),
+                    row(tr('المستلِم'), d.receivedByName),
+                    if (payment.note.isNotEmpty)
+                      row(tr('ملاحظة'), payment.note),
                   ],
                 ),
               ),
               const SizedBox(height: ClaySpacing.md),
               ClayButton(
-                label: 'عرض الوصل وطباعته',
+                label: tr('عرض الوصل وطباعته'),
                 icon: ClayIcons.print,
                 expand: true,
                 onPressed: () => showReceipt(context, ref, d),
               ),
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
-                label: 'ملف التلميذ',
+                label: tr('ملف التلميذ'),
                 icon: ClayIcons.students,
                 kind: ClayButtonKind.secondary,
                 expand: true,
@@ -747,7 +767,7 @@ class PaymentDetailsScreen extends ConsumerWidget {
               )) ...[
                 const SizedBox(height: ClaySpacing.sm),
                 ClayButton(
-                  label: 'حذف الدفعة نهائياً',
+                  label: tr('حذف الدفعة نهائياً'),
                   icon: ClayIcons.close,
                   kind: ClayButtonKind.danger,
                   expand: true,

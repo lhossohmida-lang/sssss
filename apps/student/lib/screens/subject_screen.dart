@@ -26,10 +26,10 @@ class SubjectScreen extends ConsumerWidget {
       if (e.groupId == groupId) info = e;
     }
     if (child == null || (profile != null && info == null)) {
-      return const Scaffold(
-        appBar: ClayAppBar(title: 'المادة', showBack: true),
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('المادة'), showBack: true),
         body: ClayEmptyView(
-          title: 'هذه المادة ليست من مواد ابنك',
+          title: tr('هذه المادة ليست من مواد ابنك'),
           icon: ClayIcons.subjects,
         ),
       );
@@ -39,7 +39,10 @@ class SubjectScreen extends ConsumerWidget {
     );
     final files = ref.watch(groupFilesProvider(groupId));
     return Scaffold(
-      appBar: ClayAppBar(title: info?.subjectName ?? 'المادة', showBack: true),
+      appBar: ClayAppBar(
+        title: info?.subjectName ?? tr('المادة'),
+        showBack: true,
+      ),
       body: CustomScrollView(
         slivers: [
           if (info != null)
@@ -52,8 +55,10 @@ class SubjectScreen extends ConsumerWidget {
                     children: [
                       Text(info.subjectName, style: text.titleLarge),
                       Text(
-                        'الفوج ${info.groupNumber} · '
-                        'الأستاذ ${info.teacherName}',
+                        tr('الفوج {0} · الأستاذ {1}', [
+                          info.groupNumber,
+                          info.teacherName,
+                        ]),
                         style: text.bodyMedium!.copyWith(color: p.textMuted),
                       ),
                     ],
@@ -87,7 +92,7 @@ class SubjectScreen extends ConsumerWidget {
           child: SizedBox(
             height: 160,
             child: ClayErrorView(
-              message: 'تعذّرت قراءة النتائج',
+              message: tr('تعذّرت قراءة النتائج'),
               onRetry: () => ref.invalidate(childGradesProvider),
             ),
           ),
@@ -103,11 +108,14 @@ class SubjectScreen extends ConsumerWidget {
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
-                  Expanded(child: Text('النتائج', style: text.titleSmall)),
+                  Expanded(child: Text(tr('النتائج'), style: text.titleSmall)),
                   if (average != null)
                     ClayBadge(
-                      label:
-                          'المتوسط ${GradeService.format(double.parse(average.toStringAsFixed(2)))}/20',
+                      label: tr('المتوسط {0}/20', [
+                        GradeService.format(
+                          double.parse(average.toStringAsFixed(2)),
+                        ),
+                      ]),
                       tone: ClayTone.info,
                     ),
                 ],
@@ -115,10 +123,10 @@ class SubjectScreen extends ConsumerWidget {
             ),
           ),
           if (list.isEmpty)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.all(ClaySpacing.screenPadding),
-                child: Text('لم تُدخل نتائج لهذه المادة بعد'),
+                padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+                child: Text(tr('لم تُدخل نتائج لهذه المادة بعد')),
               ),
             )
           else
@@ -169,14 +177,14 @@ class SubjectScreen extends ConsumerWidget {
             0,
           ),
           sliver: SliverToBoxAdapter(
-            child: Text('الملفات', style: text.titleSmall),
+            child: Text(tr('الملفات'), style: text.titleSmall),
           ),
         ),
         if (list.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.all(ClaySpacing.screenPadding),
-              child: Text('لم يرفع الأستاذ ملفات بعد'),
+              padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+              child: Text(tr('لم يرفع الأستاذ ملفات بعد')),
             ),
           )
         else

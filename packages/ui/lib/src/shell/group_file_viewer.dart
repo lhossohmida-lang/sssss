@@ -10,9 +10,11 @@ import 'providers.dart';
 
 /// «2.5 ك.ب» أو «1.2 م.ب» من حجم بالبايت (أرقام لاتينية).
 String fileSizeText(int bytes) {
-  if (bytes < 1024) return '$bytes بايت';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} ك.ب';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب';
+  if (bytes < 1024) return tr('{0} بايت', [bytes]);
+  if (bytes < 1024 * 1024) {
+    return tr('{0} ك.ب', [(bytes / 1024).toStringAsFixed(1)]);
+  }
+  return tr('{0} م.ب', [(bytes / (1024 * 1024)).toStringAsFixed(1)]);
 }
 
 /// يفتح ملف مجموعة: PDF في عارض الملفات، وصورة في نافذة تكبير. النسخة
@@ -43,8 +45,10 @@ Future<void> openGroupFile(
   }
   if (bytes == null) {
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('تعذّر فتح الملف الآن؛ تحقّق من الاتصال وأعد المحاولة'),
+      SnackBar(
+        content: Text(
+          tr('تعذّر فتح الملف الآن؛ تحقّق من الاتصال وأعد المحاولة'),
+        ),
       ),
     );
     return;

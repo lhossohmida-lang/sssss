@@ -37,16 +37,16 @@ class ClassPayoutsPanel extends ConsumerWidget {
         .when(
           loading: () => const ClaySkeletonList(),
           error: (_, _) => ClayErrorView(
-            message: 'تعذّر حساب أجور أساتذة الأقسام',
+            message: tr('تعذّر حساب أجور أساتذة الأقسام'),
             onRetry: () => ref.invalidate(classTeacherBalancesProvider),
           ),
           data: (items) {
             if (items.isEmpty) {
-              return const ClayEmptyView(
-                title: 'لا قواعد أجر بعد',
-                message:
-                    'أضف قاعدة أجر من ملف الأستاذ (بالحصة، بالساعة، راتب '
-                    'شهري...) فيُحسب ما يستحقه من حصص الأقسام',
+              return ClayEmptyView(
+                title: tr('لا قواعد أجر بعد'),
+                message: tr(
+                  'أضف قاعدة أجر من ملف الأستاذ (بالحصة، بالساعة، راتب شهري...) فيُحسب ما يستحقه من حصص الأقسام',
+                ),
                 icon: ClayIcons.payments,
               );
             }
@@ -60,7 +60,7 @@ class ClassPayoutsPanel extends ConsumerWidget {
               ),
               children: [
                 Text(
-                  'الباقي لأساتذة الأقسام ${Money.format(remaining)}',
+                  tr('الباقي لأساتذة الأقسام {0}', [Money.format(remaining)]),
                   style: text.titleSmall!.copyWith(
                     color: remaining > 0 ? p.status.warning : p.text,
                   ),
@@ -71,16 +71,21 @@ class ClassPayoutsPanel extends ConsumerWidget {
                     padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                     child: ClayListTile(
                       title: item.name,
-                      subtitle:
-                          'يستحق ${Money.format(item.account.earned)} · '
-                          'دُفع له ${Money.format(item.account.paid)}',
+                      subtitle: tr('يستحق {0} · دُفع له {1}', [
+                        Money.format(item.account.earned),
+                        Money.format(item.account.paid),
+                      ]),
                       onTap: () =>
                           context.push('/payouts/classes/${item.teacherId}'),
                       trailing: [
                         ClayBadge(
                           label: item.account.balance < 0
-                              ? 'عليه ${Money.format(-item.account.balance)}'
-                              : 'له ${Money.format(item.account.balance)}',
+                              ? tr('عليه {0}', [
+                                  Money.format(-item.account.balance),
+                                ])
+                              : tr('له {0}', [
+                                  Money.format(item.account.balance),
+                                ]),
                           tone: item.account.balance > 0
                               ? ClayTone.warning
                               : item.account.balance < 0
@@ -140,10 +145,13 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
         ref.can(PermissionModule.payouts, PermissionAction.delete) &&
         ref.can(PermissionModule.payouts, PermissionAction.edit);
     return Scaffold(
-      appBar: ClayAppBar(title: 'أجر $name في الأقسام', showBack: true),
+      appBar: ClayAppBar(
+        title: tr('أجر {0} في الأقسام', [name]),
+        showBack: true,
+      ),
       body: account.when(
         loading: () => const ClayLoadingView(),
-        error: (_, _) => const ClayErrorView(message: 'تعذّر حساب الأجر'),
+        error: (_, _) => ClayErrorView(message: tr('تعذّر حساب الأجر')),
         data: (account) {
           final lines = account.statement.lines
               .where((line) => line.month == _month)
@@ -162,22 +170,30 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                   children: [
                     Text(
                       account.balance < 0
-                          ? 'عليه للمدرسة ${Money.format(-account.balance)}'
-                          : 'الباقي له ${Money.format(account.remaining)}',
+                          ? tr('عليه للمدرسة {0}', [
+                              Money.format(-account.balance),
+                            ])
+                          : tr('الباقي له {0}', [
+                              Money.format(account.remaining),
+                            ]),
                       key: const Key('class-teacher-remaining'),
                       style: text.titleMedium!.copyWith(
                         color: account.balance < 0 ? p.status.danger : p.text,
                       ),
                     ),
                     Text(
-                      'يستحق ${Money.format(account.earned)} منذ أول قاعدة · '
-                      'دُفع له ${Money.format(account.paid)}',
+                      tr('يستحق {0} منذ أول قاعدة · دُفع له {1}', [
+                        Money.format(account.earned),
+                        Money.format(account.paid),
+                      ]),
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                     if (account.statement.unruledSessions > 0)
                       Text(
-                        '${account.statement.unruledSessions} حصة منعقدة بلا '
-                        'قاعدة أجر تنطبق عليها، أضف قاعدة من ملف الأستاذ',
+                        tr(
+                          '{0} حصة منعقدة بلا قاعدة أجر تنطبق عليها، أضف قاعدة من ملف الأستاذ',
+                          [account.statement.unruledSessions],
+                        ),
                         style: text.bodySmall!.copyWith(
                           color: p.status.warning,
                         ),
@@ -186,7 +202,7 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                       const SizedBox(height: ClaySpacing.sm),
                       ClayButton(
                         key: const Key('class-teacher-pay'),
-                        label: 'تأكيد الدفع للأستاذ',
+                        label: tr('تأكيد الدفع للأستاذ'),
                         expand: true,
                         onPressed: () => _pay(account, name),
                       ),
@@ -201,7 +217,7 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                 children: [
                   for (final month in months.take(6))
                     ClayChip(
-                      label: DateKey.monthLabel(month),
+                      label: trMonthLabel(month),
                       selected: month == _month,
                       onTap: () => setState(() => _month = month),
                     ),
@@ -209,14 +225,16 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
               ),
               const SizedBox(height: ClaySpacing.md),
               Text(
-                'كشف ${DateKey.monthLabel(_month)}: '
-                '${Money.format(account.byMonth[_month] ?? 0)}',
+                tr('كشف {0}: {1}', [
+                  trMonthLabel(_month),
+                  Money.format(account.byMonth[_month] ?? 0),
+                ]),
                 style: text.titleSmall,
               ),
               const SizedBox(height: ClaySpacing.sm),
               if (lines.isEmpty)
                 Text(
-                  'لا حصص منعقدة ولا أجر في هذا الشهر',
+                  tr('لا حصص منعقدة ولا أجر في هذا الشهر'),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
               for (final line in lines)
@@ -226,8 +244,10 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                     title: line.label,
                     subtitle: [
                       if (line.sessions > 0 && line.kind == 'sessions')
-                        '${line.sessions} حصة · '
-                            '${DateKey.durationText(line.minutes)}',
+                        tr('{0} حصة · {1}', [
+                          line.sessions,
+                          trDuration(line.minutes),
+                        ]),
                       line.detail,
                     ].where((part) => part.isNotEmpty).join(' · '),
                     subtitleLines: 2,
@@ -244,11 +264,11 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                   ),
                 ),
               const SizedBox(height: ClaySpacing.md),
-              Text('الدفعات', style: text.titleSmall),
+              Text(tr('الدفعات'), style: text.titleSmall),
               const SizedBox(height: ClaySpacing.sm),
               if (account.payments.isEmpty)
                 Text(
-                  'لم يُدفع له شيء بعد',
+                  tr('لم يُدفع له شيء بعد'),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
               for (final payment in account.payments)
@@ -256,29 +276,33 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                   padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                   child: ClayListTile(
                     title: Money.format(payment.amount),
-                    subtitle:
-                        '${paymentDateText(payment.paidAt)} · '
-                        'وصل ${payment.receiptNumber}',
+                    subtitle: tr('{0} · وصل {1}', [
+                      paymentDateText(payment.paidAt),
+                      payment.receiptNumber,
+                    ]),
                     trailing: [
                       IconButton(
-                        tooltip: 'طباعة الوصل',
+                        tooltip: tr('طباعة الوصل'),
                         icon: const Icon(ClayIcons.print),
                         onPressed: () =>
                             printClassTeacherReceipt(context, payment, name),
                       ),
                       if (canDelete)
                         IconButton(
-                          tooltip: 'حذف الدفعة',
+                          tooltip: tr('حذف الدفعة'),
                           icon: const Icon(ClayIcons.delete),
                           onPressed: () async {
                             final ok = await showClayConfirm(
                               context,
-                              title: 'حذف الدفعة',
-                              message:
-                                  'حذف دفعة ${Money.format(payment.amount)} '
-                                  '(وصل ${payment.receiptNumber})؟ يعود المبلغ '
-                                  'إلى رصيد الأستاذ، ولا يُعاد رقم الوصل.',
-                              confirmLabel: 'حذف',
+                              title: tr('حذف الدفعة'),
+                              message: tr(
+                                'حذف دفعة {0} (وصل {1})؟ يعود المبلغ إلى رصيد الأستاذ، ولا يُعاد رقم الوصل.',
+                                [
+                                  Money.format(payment.amount),
+                                  payment.receiptNumber,
+                                ],
+                              ),
+                              confirmLabel: tr('حذف'),
                               danger: true,
                             );
                             if (ok) {
@@ -333,11 +357,12 @@ class _ClassPayDialogState extends ConsumerState<_ClassPayDialog> {
     final amount = Num.tryParse(_amount.text) ?? 0;
     final ok = await showClayConfirm(
       context,
-      title: 'تأكيد الدفع',
-      message:
-          'دفع ${Money.format(amount)} للأستاذ ${widget.teacherName} عن حصص '
-          'الأقسام، ثم طباعة الوصل؟',
-      confirmLabel: 'دفع وطباعة الوصل',
+      title: tr('تأكيد الدفع'),
+      message: tr('دفع {0} للأستاذ {1} عن حصص الأقسام، ثم طباعة الوصل؟', [
+        Money.format(amount),
+        widget.teacherName,
+      ]),
+      confirmLabel: tr('دفع وطباعة الوصل'),
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -364,32 +389,32 @@ class _ClassPayDialogState extends ConsumerState<_ClassPayDialog> {
   @override
   Widget build(BuildContext context) {
     return ClayDialog(
-      title: 'الدفع لـ ${widget.teacherName}',
+      title: tr('الدفع لـ {0}', [widget.teacherName]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ClayTextField(
             key: const Key('class-teacher-amount'),
             controller: _amount,
-            label: 'المبلغ (${Money.currency})',
-            helper: 'الباقي له ${Money.format(widget.remaining)}',
+            label: tr('المبلغ ({0})', [Money.currency]),
+            helper: tr('الباقي له {0}', [Money.format(widget.remaining)]),
             error: _error,
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
           const SizedBox(height: ClaySpacing.md),
-          ClayTextField(controller: _note, label: 'ملاحظة (اختياري)'),
+          ClayTextField(controller: _note, label: tr('ملاحظة (اختياري)')),
         ],
       ),
       actions: [
         ClayButton(
-          label: 'دفع',
+          label: tr('دفع'),
           loading: _saving,
           onPressed: _saving ? null : _submit,
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -420,7 +445,7 @@ Future<void> printClassTeacherReceipt(
     teacherName: teacherName,
     description: month == null
         ? 'أجر حصص أقسام المدرسة'
-        : 'أجر شهر ${DateKey.monthLabel(month)} — أقسام المدرسة',
+        : 'أجر شهر ${trMonthLabel(month)} — أقسام المدرسة',
     amount: payment.amount,
     remainingAfter: payment.dueBefore - payment.amount < 0
         ? 0
@@ -443,7 +468,7 @@ Future<void> printClassTeacherReceipt(
         context,
         bytes: bytes,
         fileName: 'class-teacher-receipt-${payment.receiptNumber}.pdf',
-        title: 'وصل ${payment.receiptNumber}',
+        title: tr('وصل {0}', [payment.receiptNumber]),
       );
 }
 
@@ -490,7 +515,7 @@ class TeacherPayRulesCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'أجر الأستاذ في الأقسام',
+                    tr('أجر الأستاذ في الأقسام'),
                     style: text.titleMedium,
                   ),
                 ),
@@ -498,21 +523,23 @@ class TeacherPayRulesCard extends ConsumerWidget {
                   TextButton.icon(
                     key: const Key('add-pay-rule'),
                     icon: const Icon(ClayIcons.add),
-                    label: const Text('قاعدة أجر'),
+                    label: Text(tr('قاعدة أجر')),
                     onPressed: edit,
                   ),
               ],
             ),
             if (account != null && account.earned + account.paid > 0)
               Text(
-                'يستحق ${Money.format(account.earned)} · دُفع له '
-                '${Money.format(account.paid)} · الباقي '
-                '${Money.format(account.remaining)}',
+                tr('يستحق {0} · دُفع له {1} · الباقي {2}', [
+                  Money.format(account.earned),
+                  Money.format(account.paid),
+                  Money.format(account.remaining),
+                ]),
                 style: text.bodySmall!.copyWith(color: p.textMuted),
               ),
             if (rules.isEmpty)
               Text(
-                'لا قاعدة أجر: حصصه في الأقسام لا تُحسب له حتى تضيف قاعدة',
+                tr('لا قاعدة أجر: حصصه في الأقسام لا تُحسب له حتى تضيف قاعدة'),
                 style: text.bodySmall!.copyWith(color: p.textMuted),
               ),
             for (final rule in rules) ...[
@@ -529,13 +556,16 @@ class TeacherPayRulesCard extends ConsumerWidget {
                           Text(
                             [
                               rule.classId == null
-                                  ? 'كل الأقسام'
-                                  : classes[rule.classId] ?? 'قسم',
+                                  ? tr('كل الأقسام')
+                                  : classes[rule.classId] ?? tr('قسم'),
                               if (rule.subjectId != null)
-                                subjects[rule.subjectId] ?? 'مادة',
+                                subjects[rule.subjectId] ?? tr('مادة'),
                               rule.validTo == null
-                                  ? 'من ${rule.validFrom}'
-                                  : 'من ${rule.validFrom} إلى ${rule.validTo}',
+                                  ? tr('من {0}', [rule.validFrom])
+                                  : tr('من {0} إلى {1}', [
+                                      rule.validFrom,
+                                      rule.validTo,
+                                    ]),
                             ].join(' · '),
                             style: text.bodySmall!.copyWith(color: p.textMuted),
                           ),
@@ -544,16 +574,17 @@ class TeacherPayRulesCard extends ConsumerWidget {
                     ),
                     if (canEdit)
                       IconButton(
-                        tooltip: 'حذف القاعدة',
+                        tooltip: tr('حذف القاعدة'),
                         icon: const Icon(ClayIcons.delete),
                         onPressed: () async {
                           final ok = await showClayConfirm(
                             context,
-                            title: 'حذف قاعدة الأجر',
-                            message:
-                                'حذف «${payRuleSummary(rule)}»؟ يُعاد حساب '
-                                'ما يستحقه الأستاذ بدونها، والدفعات تبقى.',
-                            confirmLabel: 'حذف',
+                            title: tr('حذف قاعدة الأجر'),
+                            message: tr(
+                              'حذف «{0}»؟ يُعاد حساب ما يستحقه الأستاذ بدونها، والدفعات تبقى.',
+                              [payRuleSummary(rule)],
+                            ),
+                            confirmLabel: tr('حذف'),
                             danger: true,
                           );
                           if (ok) {
@@ -578,18 +609,22 @@ class TeacherPayRulesCard extends ConsumerWidget {
 String payRuleSummary(TeacherPayRuleRow rule) {
   final model = TeacherPayModel.of(rule.model);
   final main = switch (model) {
-    TeacherPayModel.monthlySalary => 'راتب ${Money.format(rule.baseAmount)}',
-    TeacherPayModel.perHour => '${Money.format(rule.rate)} للساعة',
-    TeacherPayModel.perSession => '${Money.format(rule.rate)} للحصة',
-    TeacherPayModel.perStudentPerSession =>
-      '${Money.format(rule.rate)} لكل تلميذ في الحصة',
-    TeacherPayModel.perSessionByCount => 'للحصة حسب عدد التلاميذ',
-    TeacherPayModel.perStudentPerMonth =>
-      '${Money.format(rule.rate)} لكل تلميذ في الشهر',
-    TeacherPayModel.percentOfFees => '${rule.percent ?? 0}% من الرسوم',
+    TeacherPayModel.monthlySalary => tr('راتب {0}', [
+      Money.format(rule.baseAmount),
+    ]),
+    TeacherPayModel.perHour => tr('{0} للساعة', [Money.format(rule.rate)]),
+    TeacherPayModel.perSession => tr('{0} للحصة', [Money.format(rule.rate)]),
+    TeacherPayModel.perStudentPerSession => tr('{0} لكل تلميذ في الحصة', [
+      Money.format(rule.rate),
+    ]),
+    TeacherPayModel.perSessionByCount => tr('للحصة حسب عدد التلاميذ'),
+    TeacherPayModel.perStudentPerMonth => tr('{0} لكل تلميذ في الشهر', [
+      Money.format(rule.rate),
+    ]),
+    TeacherPayModel.percentOfFees => tr('{0}% من الرسوم', [rule.percent ?? 0]),
   };
   final base = model != TeacherPayModel.monthlySalary && rule.baseAmount > 0
-      ? ' + ${Money.format(rule.baseAmount)} شهرياً'
+      ? tr(' + {0} شهرياً', [Money.format(rule.baseAmount)])
       : '';
   return '$main$base';
 }
@@ -710,9 +745,10 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
         );
     if (mounted) {
       setState(
-        () => _simulation =
-            'مستحقه في ${DateKey.monthLabel(month)} إلى اليوم بهذه القاعدة: '
-            '${Money.format(statement.total)}',
+        () => _simulation = tr('مستحقه في {0} إلى اليوم بهذه القاعدة: {1}', [
+          trMonthLabel(month),
+          Money.format(statement.total),
+        ]),
       );
     }
   }
@@ -779,22 +815,22 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
     final classes = ref.watch(classesProvider).value ?? const <ClassItem>[];
     final subjects = ref.watch(subjectsProvider).value ?? const <SubjectItem>[];
     final rateLabel = switch (_model) {
-      TeacherPayModel.perHour => 'المبلغ للساعة',
-      TeacherPayModel.perSession => 'المبلغ للحصة',
-      TeacherPayModel.perStudentPerSession => 'المبلغ لكل تلميذ في الحصة',
-      TeacherPayModel.perStudentPerMonth => 'المبلغ لكل تلميذ في الشهر',
+      TeacherPayModel.perHour => tr('المبلغ للساعة'),
+      TeacherPayModel.perSession => tr('المبلغ للحصة'),
+      TeacherPayModel.perStudentPerSession => tr('المبلغ لكل تلميذ في الحصة'),
+      TeacherPayModel.perStudentPerMonth => tr('المبلغ لكل تلميذ في الشهر'),
       _ => null,
     };
     var tierFrom = 1;
     return ClayDialog(
-      title: _initial == null ? 'قاعدة أجر جديدة' : 'تعديل قاعدة الأجر',
+      title: _initial == null ? tr('قاعدة أجر جديدة') : tr('تعديل قاعدة الأجر'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClayDropdown<TeacherPayModel>(
             key: const Key('pay-rule-model'),
-            label: 'طريقة الحساب',
+            label: tr('طريقة الحساب'),
             value: _model,
             searchable: false,
             options: [
@@ -808,10 +844,10 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<String?>(
-            label: 'القسم',
+            label: tr('القسم'),
             value: _classId,
             options: [
-              const ClayOption(value: null, label: 'كل الأقسام'),
+              ClayOption(value: null, label: tr('كل الأقسام')),
               for (final item in classes)
                 ClayOption(value: item.id, label: item.fullName),
             ],
@@ -819,10 +855,10 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayDropdown<String?>(
-            label: 'المادة',
+            label: tr('المادة'),
             value: _subjectId,
             options: [
-              const ClayOption(value: null, label: 'كل المواد'),
+              ClayOption(value: null, label: tr('كل المواد')),
               for (final subject in subjects)
                 ClayOption(value: subject.id, label: subject.name),
             ],
@@ -838,18 +874,18 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
           if (_model == TeacherPayModel.percentOfFees)
             _money(
               _percent,
-              'النسبة % من الرسوم المحصّلة',
+              tr('النسبة % من الرسوم المحصّلة'),
               error: _errors['percent'],
             ),
           if (_model.usesCount) ...[
             const SizedBox(height: ClaySpacing.md),
             ClayDropdown<String>(
-              label: 'عدد التلاميذ المعتمد',
+              label: tr('عدد التلاميذ المعتمد'),
               value: _countBasis,
               searchable: false,
-              options: const [
-                ClayOption(value: 'present', label: 'الحاضرون في الحصة'),
-                ClayOption(value: 'enrolled', label: 'المنتسبون للقسم'),
+              options: [
+                ClayOption(value: 'present', label: tr('الحاضرون في الحصة')),
+                ClayOption(value: 'enrolled', label: tr('المنتسبون للقسم')),
               ],
               onChanged: (value) =>
                   setState(() => _countBasis = value ?? _countBasis),
@@ -857,7 +893,7 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
           ],
           if (_model == TeacherPayModel.perSessionByCount) ...[
             const SizedBox(height: ClaySpacing.md),
-            Text('الشرائح', style: text.titleSmall),
+            Text(tr('الشرائح'), style: text.titleSmall),
             for (final (index, row) in _tiers.indexed)
               Builder(
                 builder: (context) {
@@ -868,12 +904,12 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
                     padding: const EdgeInsets.only(top: ClaySpacing.sm),
                     child: Row(
                       children: [
-                        Text('من $from', style: text.bodyMedium),
+                        Text(tr('من {0}', [from]), style: text.bodyMedium),
                         const SizedBox(width: ClaySpacing.sm),
                         Expanded(
                           child: ClayTextField(
                             controller: row.to,
-                            label: 'إلى (فارغ = فأكثر)',
+                            label: tr('إلى (فارغ = فأكثر)'),
                             keyboardType: TextInputType.number,
                             textDirection: TextDirection.ltr,
                             inputFormatters: [
@@ -886,7 +922,7 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
                         Expanded(
                           child: ClayTextField(
                             controller: row.amount,
-                            label: 'المبلغ',
+                            label: tr('المبلغ'),
                             keyboardType: TextInputType.number,
                             textDirection: TextDirection.ltr,
                             inputFormatters: [
@@ -895,7 +931,7 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'حذف الشريحة',
+                          tooltip: tr('حذف الشريحة'),
                           icon: const Icon(ClayIcons.delete),
                           onPressed: () =>
                               setState(() => _tiers.removeAt(index).dispose()),
@@ -908,7 +944,7 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
             TextButton.icon(
               key: const Key('pay-rule-add-tier'),
               icon: const Icon(ClayIcons.add),
-              label: const Text('شريحة'),
+              label: Text(tr('شريحة')),
               onPressed: () => setState(() => _tiers.add(_TierRow())),
             ),
             if (_errors['tiers'] != null)
@@ -920,10 +956,10 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
           _money(
             _base,
             _model == TeacherPayModel.monthlySalary
-                ? 'الراتب الشهري'
-                : 'أساس شهري ثابت (اختياري)',
+                ? tr('الراتب الشهري')
+                : tr('أساس شهري ثابت (اختياري)'),
             error: _errors['baseAmount'],
-            helper: 'يُقسَّم بأيام الدراسة إن بدأت القاعدة وسط الشهر',
+            helper: tr('يُقسَّم بأيام الدراسة إن بدأت القاعدة وسط الشهر'),
             key: const Key('pay-rule-base'),
           ),
           if (_model == TeacherPayModel.perStudentPerMonth ||
@@ -934,13 +970,13 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      'توزيع بنسبة ساعاته من ساعات القسم',
+                      tr('توزيع بنسبة ساعاته من ساعات القسم'),
                       style: text.bodyMedium,
                     ),
                   ),
                   ClayToggle(
                     value: _weightByHours,
-                    semanticLabel: 'توزيع بنسبة الساعات',
+                    semanticLabel: tr('توزيع بنسبة الساعات'),
                     onChanged: (value) =>
                         setState(() => _weightByHours = value),
                   ),
@@ -949,19 +985,19 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
             ),
           _money(
             _absence,
-            'خصم عن كل حصة غياب بلا رخصة (اختياري)',
+            tr('خصم عن كل حصة غياب بلا رخصة (اختياري)'),
             error: _errors['deduction'],
           ),
-          _money(_late, 'خصم عن كل دقيقة تأخر (اختياري)'),
+          _money(_late, tr('خصم عن كل دقيقة تأخر (اختياري)')),
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
             key: const Key('pay-rule-from'),
-            label: 'تسري من $_validFrom',
+            label: tr('تسري من {0}', [_validFrom]),
             kind: ClayButtonKind.secondary,
             onPressed: () async {
               final picked = await showClayDatePicker(
                 context,
-                title: 'تسري القاعدة من',
+                title: tr('تسري القاعدة من'),
                 initial: DateKey.parse(_validFrom),
               );
               if (picked != null) {
@@ -978,7 +1014,7 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
           TextButton(
             key: const Key('pay-rule-simulate'),
             onPressed: _simulate,
-            child: const Text('محاكاة هذا الشهر'),
+            child: Text(tr('محاكاة هذا الشهر')),
           ),
           if (_simulation != null)
             Semantics(
@@ -990,12 +1026,12 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
       actions: [
         ClayButton(
           key: const Key('pay-rule-save'),
-          label: 'حفظ',
+          label: tr('حفظ'),
           loading: _saving,
           onPressed: _saving ? null : _submit,
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

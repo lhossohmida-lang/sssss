@@ -44,9 +44,9 @@ class _ParentAttendanceScreenState
   Widget build(BuildContext context) {
     final child = ref.watch(selectedChildProvider);
     if (child == null) {
-      return const ClayEmptyView(
-        title: 'لا أبناء مرتبطون بحسابك',
-        message: 'تواصل مع المدرسة لربط أبنائك بحسابك',
+      return ClayEmptyView(
+        title: tr('لا أبناء مرتبطون بحسابك'),
+        message: tr('تواصل مع المدرسة لربط أبنائك بحسابك'),
         icon: ClayIcons.students,
       );
     }
@@ -61,15 +61,15 @@ class _ParentAttendanceScreenState
             groups: profile.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة بيانات ابنك',
+                message: tr('تعذّرت قراءة بيانات ابنك'),
                 onRetry: () => ref.invalidate(studentProfileProvider),
               ),
               data: (data) {
                 final enrolments = data?.enrolments ?? const <EnrolmentInfo>[];
                 if (enrolments.isEmpty) {
-                  return const ClayEmptyView(
-                    title: 'لا مواد بعد',
-                    message: 'لم ينتسب بعد إلى أي فوج',
+                  return ClayEmptyView(
+                    title: tr('لا مواد بعد'),
+                    message: tr('لم ينتسب بعد إلى أي فوج'),
                     icon: ClayIcons.subjects,
                   );
                 }
@@ -137,7 +137,7 @@ class _SubjectAttendance extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final e = enrolments[i];
                 return ClayChip(
-                  label: '${e.subjectName} · م${e.groupNumber}',
+                  label: tr('{0} · م{1}', [e.subjectName, e.groupNumber]),
                   selected: e.groupId == selected.groupId,
                   onTap: () => onSubject(e.groupId),
                 );
@@ -158,7 +158,7 @@ class _SubjectAttendance extends ConsumerWidget {
           error: (_, _) => [
             SliverFillRemaining(
               child: ClayErrorView(
-                message: 'تعذّرت قراءة الحضور',
+                message: tr('تعذّرت قراءة الحضور'),
                 onRetry: () => ref.invalidate(childMonthProvider),
               ),
             ),
@@ -179,16 +179,16 @@ class _SubjectAttendance extends ConsumerWidget {
                     const _Legend(),
                     if (list.isNotEmpty) ...[
                       const SizedBox(height: ClaySpacing.lg),
-                      Text('حصص الشهر', style: text.titleSmall),
+                      Text(tr('حصص الشهر'), style: text.titleSmall),
                     ],
                   ],
                 ),
               ),
             ),
             if (list.isEmpty)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: ClayEmptyView(
-                  title: 'لا حصص في هذا الشهر',
+                  title: tr('لا حصص في هذا الشهر'),
                   icon: ClayIcons.attendance,
                 ),
               )
@@ -235,9 +235,18 @@ class _SummaryRow extends StatelessWidget {
       spacing: ClaySpacing.sm,
       runSpacing: ClaySpacing.xs,
       children: [
-        ClayBadge(label: 'حضر ${summary.present}', tone: ClayTone.success),
-        ClayBadge(label: 'غاب ${summary.absent}', tone: ClayTone.danger),
-        ClayBadge(label: 'برخصة ${summary.excused}', tone: ClayTone.excused),
+        ClayBadge(
+          label: tr('حضر {0}', [summary.present]),
+          tone: ClayTone.success,
+        ),
+        ClayBadge(
+          label: tr('غاب {0}', [summary.absent]),
+          tone: ClayTone.danger,
+        ),
+        ClayBadge(
+          label: tr('برخصة {0}', [summary.excused]),
+          tone: ClayTone.excused,
+        ),
       ],
     );
   }
@@ -274,7 +283,7 @@ class _CalendarGrid extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              GroupService.weekdayName(w),
+              trWeekday(w),
               style: text.labelSmall!.copyWith(color: p.textMuted),
             ),
           ),
@@ -307,7 +316,7 @@ class _DayCell extends StatelessWidget {
     final s = state;
     final color = s == null ? null : ClayBadge.colorOf(p, toneOf(s));
     return Semantics(
-      label: s == null ? '$day' : '$day، ${s.label}',
+      label: s == null ? '$day' : tr('{0}، {1}', [day, s.label]),
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(

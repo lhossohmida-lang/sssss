@@ -163,9 +163,9 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: AppRoutes.account,
-        builder: (context, state) => const Scaffold(
-          appBar: ClayAppBar(title: 'حسابي', showBack: true),
-          body: AccountScreen(),
+        builder: (context, state) => Scaffold(
+          appBar: ClayAppBar(title: tr('حسابي'), showBack: true),
+          body: const AccountScreen(),
         ),
       ),
       for (final page in pages) GoRoute(path: page.path, builder: page.builder),
@@ -237,8 +237,8 @@ class ShellPage extends ConsumerWidget {
           if (hasChat)
             IconButton(
               tooltip: chatUnread > 0
-                  ? 'المحادثات ($chatUnread غير مقروءة)'
-                  : 'المحادثات',
+                  ? tr('المحادثات ({0} غير مقروءة)', [chatUnread])
+                  : tr('المحادثات'),
               icon: Badge(
                 isLabelVisible: chatUnread > 0,
                 label: Text(chatUnread > 99 ? '99+' : '$chatUnread'),
@@ -248,8 +248,8 @@ class ShellPage extends ConsumerWidget {
             ),
           IconButton(
             tooltip: unread > 0
-                ? 'الإشعارات ($unread غير مقروءة)'
-                : 'الإشعارات',
+                ? tr('الإشعارات ({0} غير مقروءة)', [unread])
+                : tr('الإشعارات'),
             icon: Badge(
               isLabelVisible: unread > 0,
               label: Text(unread > 99 ? '99+' : '$unread'),
@@ -258,7 +258,7 @@ class ShellPage extends ConsumerWidget {
             onPressed: () => context.push(AppRoutes.notifications),
           ),
           IconButton(
-            tooltip: 'المساعد',
+            tooltip: tr('المساعد'),
             icon: Icon(ClayIcons.assistant, color: p.text),
             onPressed: () => context.push(AppRoutes.assistant),
           ),
@@ -289,7 +289,7 @@ class ShellPage extends ConsumerWidget {
           Text(session.role.label, style: text.bodySmall),
           const SizedBox(height: ClaySpacing.sm),
           ClayButton(
-            label: 'خروج',
+            label: tr('خروج'),
             icon: ClayIcons.logout,
             kind: ClayButtonKind.secondary,
             onPressed: () => ref.read(pushNotificationsProvider).signOut(),
@@ -314,7 +314,7 @@ ClayDestination _withCoachKey(ClayDestination d, String path) =>
       icon: d.icon,
       selectedIcon: d.selectedIcon,
       badge: d.badge,
-      itemKey: CoachKeys.of('nav:$path'),
+      coachId: 'nav:$path',
     );
 
 /// صفحة تبويب لم تُبنَ شاشتها بعد: تُستبدل في مراحل الخطة اللاحقة.
@@ -326,7 +326,7 @@ class TabPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClayEmptyView(
     title: title,
-    message: 'تُبنى هذه الشاشة في مرحلة لاحقة من الخطة',
+    message: tr('تُبنى هذه الشاشة في مرحلة لاحقة من الخطة'),
     icon: Icons.construction_rounded,
   );
 }

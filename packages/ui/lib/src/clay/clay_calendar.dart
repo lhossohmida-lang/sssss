@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show AppLanguage, tr;
+
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
@@ -8,41 +10,36 @@ import 'clay_display.dart';
 /// حساب شبكة الشهر: الأسبوع يبدأ يوم السبت (المواصفات 37).
 abstract final class ClayCalendarMath {
   /// أسماء أيام الأسبوع بدءاً من السبت.
-  static const List<String> weekdayNames = [
-    'السبت',
-    'الأحد',
-    'الاثنين',
-    'الثلاثاء',
-    'الأربعاء',
-    'الخميس',
-    'الجمعة',
+  static List<String> get weekdayNames => [
+    tr('السبت'),
+    tr('الأحد'),
+    tr('الاثنين'),
+    tr('الثلاثاء'),
+    tr('الأربعاء'),
+    tr('الخميس'),
+    tr('الجمعة'),
   ];
 
   /// رمز حرفي لكل يوم لرأس الجدول (يتسع في 7 أعمدة على الهاتف).
-  static const List<String> weekdayLetters = [
-    'س',
-    'ح',
-    'ن',
-    'ث',
-    'ر',
-    'خ',
-    'ج',
-  ];
+  static List<String> get weekdayLetters =>
+      AppLanguage.current == AppLanguage.fr
+      ? const ['S', 'D', 'L', 'M', 'M', 'J', 'V']
+      : const ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
 
   /// أسماء الأشهر الميلادية كما تُكتب في الجزائر.
-  static const List<String> monthNames = [
-    'جانفي',
-    'فيفري',
-    'مارس',
-    'أفريل',
-    'ماي',
-    'جوان',
-    'جويلية',
-    'أوت',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر',
+  static List<String> get monthNames => [
+    tr('جانفي'),
+    tr('فيفري'),
+    tr('مارس'),
+    tr('أفريل'),
+    tr('ماي'),
+    tr('جوان'),
+    tr('جويلية'),
+    tr('أوت'),
+    tr('سبتمبر'),
+    tr('أكتوبر'),
+    tr('نوفمبر'),
+    tr('ديسمبر'),
   ];
 
   /// عدد أيام الشهر [month] من السنة [year].
@@ -119,7 +116,7 @@ class ClayCalendar extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: 'الشهر السابق',
+                tooltip: tr('الشهر السابق'),
                 // السهمان ينعكسان تلقائياً في RTL: السابق على اليمين يشير يميناً.
                 icon: const Icon(Icons.chevron_left_rounded),
                 onPressed: () => _shift(-1),
@@ -135,7 +132,7 @@ class ClayCalendar extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'الشهر التالي',
+                tooltip: tr('الشهر التالي'),
                 icon: const Icon(Icons.chevron_right_rounded),
                 onPressed: () => _shift(1),
               ),

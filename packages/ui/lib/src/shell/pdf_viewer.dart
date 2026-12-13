@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_button.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_tokens.dart';
@@ -51,7 +53,7 @@ class PrintingPdfPresenter implements PdfPresenter {
             actions: [
               if (kIsWeb)
                 IconButton(
-                  tooltip: 'فتح الملف',
+                  tooltip: tr('فتح الملف'),
                   icon: const Icon(Icons.open_in_new_rounded),
                   onPressed: () => unawaited(open()),
                 ),
@@ -69,8 +71,9 @@ class PrintingPdfPresenter implements PdfPresenter {
             onError: (context, _) => PdfLoadingFallback(
               onOpen: open,
               delay: Duration.zero,
-              message:
-                  'تعذّر عرض المعاينة هنا. افتح الملف لتراه وتطبعه أو تحفظه.',
+              message: tr(
+                'تعذّر عرض المعاينة هنا. افتح الملف لتراه وتطبعه أو تحفظه.',
+              ),
             ),
           ),
         ),
@@ -128,10 +131,10 @@ class _PdfLoadingFallbackState extends State<PdfLoadingFallback> {
           children: [
             if (!_slow) const CircularProgressIndicator(),
             if (_slow) ...[
-              Text(widget.message, textAlign: TextAlign.center),
+              Text(tr(widget.message), textAlign: TextAlign.center),
               const SizedBox(height: ClaySpacing.lg),
               ClayButton(
-                label: 'فتح الملف',
+                label: tr('فتح الملف'),
                 icon: Icons.open_in_new_rounded,
                 onPressed: () => unawaited(widget.onOpen()),
               ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../theme/clay_tokens.dart';
 import 'clay_button.dart';
 import 'clay_inputs.dart';
@@ -65,7 +67,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
           children: [
             Expanded(
               child: ClayDropdown<int>(
-                label: 'الساعة',
+                label: tr('الساعة'),
                 searchable: false,
                 value: _hour,
                 options: [
@@ -78,7 +80,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
             const SizedBox(width: ClaySpacing.md),
             Expanded(
               child: ClayDropdown<int>(
-                label: 'الدقيقة',
+                label: tr('الدقيقة'),
                 searchable: false,
                 value: _minute,
                 options: [
@@ -93,11 +95,11 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
       ),
       actions: [
         ClayButton(
-          label: 'تأكيد',
+          label: tr('تأكيد'),
           onPressed: () => Navigator.of(context).pop(_hour * 60 + _minute),
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

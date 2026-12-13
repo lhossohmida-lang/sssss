@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_assistant/school_assistant.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_icons.dart';
@@ -26,9 +28,11 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   final _composer = TextEditingController();
   final _scroll = ScrollController();
   final _messages = <_AssistantChatEntry>[
-    const _AssistantChatEntry.answer(
+    _AssistantChatEntry.answer(
       AssistantReply(
-        text: 'مرحباً، أنا مساعد المدرسة. اكتب سؤالك وسأجيب من البيانات التي يسمح بها حسابك.',
+        text: tr(
+          'مرحباً، أنا مساعد المدرسة. اكتب سؤالك وسأجيب من البيانات التي يسمح بها حسابك.',
+        ),
       ),
     ),
   ];
@@ -66,7 +70,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
 
   Widget _buildPage(BuildContext context, AssistantVoiceEngine? voice) {
     return Scaffold(
-      appBar: const ClayAppBar(title: 'مساعد المدرسة', showBack: true),
+      appBar: ClayAppBar(title: tr('مساعد المدرسة'), showBack: true),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 860),
@@ -80,8 +84,12 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                   padding: const EdgeInsets.symmetric(vertical: ClaySpacing.sm),
                   child: Text(
                     voice == null
-                        ? 'المساعد يحتاج إلى الإنترنت. ستظهر الإجابة هنا بعد إرسال سؤالك.'
-                        : 'عند استخدام الميكروفون قد تستعمل خدمة Android الشبكة للتعرّف على الكلام. راجع النص؛ لن يُرسل للمساعد إلا بعد ضغط «إرسال».',
+                        ? tr(
+                            'المساعد يحتاج إلى الإنترنت. ستظهر الإجابة هنا بعد إرسال سؤالك.',
+                          )
+                        : tr(
+                            'عند استخدام الميكروفون قد تستعمل خدمة Android الشبكة للتعرّف على الكلام. راجع النص؛ لن يُرسل للمساعد إلا بعد ضغط «إرسال».',
+                          ),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -116,7 +124,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                         const SizedBox(width: ClaySpacing.xs),
                         Flexible(
                           child: Text(
-                            'جارٍ الاستماع… اضغط الميكروفون للإيقاف',
+                            tr('جارٍ الاستماع… اضغط الميكروفون للإيقاف'),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ),
@@ -154,17 +162,17 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => unawaited(_send()),
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText: 'اكتب سؤالك…',
+                decoration: InputDecoration(
+                  hintText: tr('اكتب سؤالك…'),
                   border: InputBorder.none,
                   counterText: '',
-                  contentPadding: EdgeInsets.all(ClaySpacing.sm),
+                  contentPadding: const EdgeInsets.all(ClaySpacing.sm),
                 ),
               ),
             ),
             if (voice != null)
               IconButton(
-                tooltip: voice.isListening ? 'إيقاف الاستماع' : 'تحدث',
+                tooltip: voice.isListening ? tr('إيقاف الاستماع') : tr('تحدث'),
                 onPressed: _busy || _resolvingAction
                     ? null
                     : () => unawaited(_toggleListening(voice)),
@@ -175,7 +183,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                 ),
               ),
             IconButton(
-              tooltip: 'إرسال',
+              tooltip: tr('إرسال'),
               onPressed:
                   _busy || _resolvingAction || _composer.text.trim().isEmpty
                   ? null
@@ -215,7 +223,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       );
     } on Object {
       if (mounted) {
-        _showNotice('تحقق من إذن الميكروفون وتوفر خدمة الصوت في الهاتف.');
+        _showNotice(tr('تحقق من إذن الميكروفون وتوفر خدمة الصوت في الهاتف.'));
       }
     }
   }
@@ -225,7 +233,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final prompt = _composer.text.trim();
     if (prompt.isEmpty) return;
     if (prompt.length > AssistantService.maxInputLength) {
-      _showNotice('السؤال أطول من الحد المسموح.');
+      _showNotice(tr('السؤال أطول من الحد المسموح.'));
       return;
     }
     final voice = _voiceSupported ? ref.read(assistantVoiceProvider) : null;
@@ -240,8 +248,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     AssistantReply reply;
     final service = ref.read(assistantServiceProvider);
     if (service == null) {
-      reply = const AssistantReply(
-        text: 'المساعد غير متاح دون اتصال بالإنترنت أو قبل إعداد الخادم.',
+      reply = AssistantReply(
+        text: tr('المساعد غير متاح دون اتصال بالإنترنت أو قبل إعداد الخادم.'),
       );
     } else {
       try {
@@ -249,8 +257,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       } on AssistantUnavailableException catch (error) {
         reply = AssistantReply(text: error.message);
       } on Object {
-        reply = const AssistantReply(
-          text: 'تعذّر الاتصال بالمساعد. تحقق من الإنترنت ثم أعد المحاولة.',
+        reply = AssistantReply(
+          text: tr('تعذّر الاتصال بالمساعد. تحقق من الإنترنت ثم أعد المحاولة.'),
         );
       }
     }
@@ -276,8 +284,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     try {
       reply = await service.confirmAction(action.id, confirmed: confirmed);
     } on Object {
-      reply = const AssistantReply(
-        text: 'تعذّر معالجة التأكيد؛ أعد فتح المحادثة.',
+      reply = AssistantReply(
+        text: tr('تعذّر معالجة التأكيد؛ أعد فتح المحادثة.'),
       );
     }
     if (!mounted) return;
@@ -300,7 +308,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     try {
       await voice.speak(text);
     } on Object {
-      if (mounted) _showNotice('تعذّرت قراءة الإجابة صوتياً.');
+      if (mounted) _showNotice(tr('تعذّرت قراءة الإجابة صوتياً.'));
     } finally {
       if (mounted && _speakingText == text) {
         setState(() => _speakingText = null);
@@ -378,14 +386,14 @@ class _AssistantMessageTile extends StatelessWidget {
                     children: [
                       Icon(ClayIcons.assistant, size: 18, color: p.accent),
                       const SizedBox(width: ClaySpacing.xs),
-                      Text('مساعد المدرسة', style: text.labelMedium),
+                      Text(tr('مساعد المدرسة'), style: text.labelMedium),
                       const Spacer(),
                       if (voice != null &&
                           onSpeak != null &&
                           content.isNotEmpty)
                         IconButton(
                           visualDensity: VisualDensity.compact,
-                          tooltip: 'اقرأ الإجابة بصوت',
+                          tooltip: tr('اقرأ الإجابة بصوت'),
                           onPressed: () => unawaited(onSpeak!(voice!, content)),
                           icon: const Icon(Icons.volume_up_rounded),
                         ),
@@ -445,7 +453,7 @@ class _AssistantActionCard extends StatelessWidget {
             const SizedBox(height: ClaySpacing.sm),
             if (done)
               Text(
-                resolved! ? 'تم التأكيد' : 'أُلغي دون تغيير',
+                resolved! ? tr('تم التأكيد') : tr('أُلغي دون تغيير'),
                 style: text.labelMedium,
               )
             else
@@ -453,7 +461,7 @@ class _AssistantActionCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: ClayButton(
-                      label: 'تأكيد الإجراء',
+                      label: tr('تأكيد الإجراء'),
                       icon: ClayIcons.check,
                       loading: resolving,
                       onPressed: resolving
@@ -464,7 +472,7 @@ class _AssistantActionCard extends StatelessWidget {
                   const SizedBox(width: ClaySpacing.sm),
                   Expanded(
                     child: ClayButton(
-                      label: 'إلغاء',
+                      label: tr('إلغاء'),
                       icon: ClayIcons.close,
                       kind: ClayButtonKind.secondary,
                       onPressed: resolving

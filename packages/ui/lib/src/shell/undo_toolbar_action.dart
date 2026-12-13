@@ -14,8 +14,8 @@ class UndoToolbarAction extends ConsumerWidget {
     final operation = latest.value;
     final busy = ref.watch(undoInProgressProvider);
     final label = operation == null
-        ? 'لا توجد عملية للتراجع'
-        : 'رجوع إلى الإعداد السابق: ${operation.label}';
+        ? tr('لا توجد عملية للتراجع')
+        : tr('رجوع إلى الإعداد السابق: {0}', [operation.label]);
     return IconButton(
       tooltip: label,
       onPressed: operation == null || busy
@@ -36,13 +36,13 @@ class UndoToolbarAction extends ConsumerWidget {
     UndoOperation operation,
   ) async {
     final changes = operation.changeCount == 1
-        ? 'تتضمن تغييراً واحداً.'
-        : 'تتضمن ${operation.changeCount} تغييرات.';
+        ? tr('تتضمن تغييراً واحداً.')
+        : tr('تتضمن {0} تغييرات.', [operation.changeCount]);
     final confirmed = await showClayConfirm(
       context,
-      title: 'تراجع عن العملية الأخيرة؟',
-      message: 'سيتم عكس «${operation.label}». $changes',
-      confirmLabel: 'تراجع',
+      title: tr('تراجع عن العملية الأخيرة؟'),
+      message: tr('سيتم عكس «{0}». {1}', [operation.label, changes]),
+      confirmLabel: tr('تراجع'),
       danger: true,
     );
     if (!confirmed || !context.mounted) return;
@@ -51,17 +51,19 @@ class UndoToolbarAction extends ConsumerWidget {
       final result = await ref.read(undoServiceProvider).undoLatest();
       if (!context.mounted) return;
       final message = switch (result.status) {
-        UndoWriteStatus.undone => 'تم التراجع عن «${result.label}»',
-        UndoWriteStatus.conflict =>
-          'تعذّر التراجع: ${result.reason ?? 'تغيّر السجل بعد العملية'}',
-        UndoWriteStatus.empty => 'لا توجد عملية متاحة للتراجع',
+        UndoWriteStatus.undone => tr('تم التراجع عن «{0}»', [result.label]),
+        UndoWriteStatus.conflict => tr('تعذّر التراجع: {0}', [
+          result.reason ?? 'تغيّر السجل بعد العملية',
+        ]),
+        UndoWriteStatus.empty => tr('لا توجد عملية متاحة للتراجع'),
       };
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('تعذّر التراجع: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('تعذّر التراجع: {0}', [error]))),
+        );
       }
     } finally {
       if (context.mounted) {

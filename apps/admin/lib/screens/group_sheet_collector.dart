@@ -39,12 +39,12 @@ class GroupSheetCollector {
     // الحضور في فوج آخر يُكتب معه رقمه (R25).
     String visit(GridStudent student, String sessionId) =>
         student.otherGroups.containsKey(sessionId)
-        ? ' ف${student.otherGroups[sessionId] ?? '؟'}'
+        ? tr(' ف{0}', [student.otherGroups[sessionId] ?? '؟'])
         : '';
     String mark(AttendanceStatus? status) => switch (status) {
-      AttendanceStatus.present => 'ح',
-      AttendanceStatus.absent => 'غ',
-      AttendanceStatus.excused => 'ر',
+      AttendanceStatus.present => tr('ح'),
+      AttendanceStatus.absent => tr('غ'),
+      AttendanceStatus.excused => tr('ر'),
       null => '',
     };
     final rows = <GroupSheetRow>[
@@ -63,9 +63,9 @@ class GroupSheetCollector {
           paid: cycleDues[student.studentId]?.paid ?? 0,
           teacherAmount: earned[student.studentId] ?? 0,
           note: student.leftGroup
-              ? 'غادر'
+              ? tr('غادر')
               : (cycleDues[student.studentId]?.exempt ?? false)
-              ? 'مجاني'
+              ? tr('مجاني')
               : '',
         ),
     ];

@@ -147,8 +147,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           messenger.showSnackBar(
             SnackBar(
               content: Text(
-                'سُجّل التلميذ لكن تعذّر تسجيل الدفعة: '
-                '${e.errors.values.isEmpty ? '' : e.errors.values.first}',
+                tr('سُجّل التلميذ لكن تعذّر تسجيل الدفعة: {0}', [
+                  e.errors.values.isEmpty ? '' : e.errors.values.first,
+                ]),
               ),
             ),
           );
@@ -164,7 +165,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
         } on FormatException catch (e) {
           messenger.showSnackBar(
             SnackBar(
-              content: Text('سُجّل التلميذ لكن تعذّر حفظ صورته: ${e.message}'),
+              content: Text(
+                tr('سُجّل التلميذ لكن تعذّر حفظ صورته: {0}', [e.message]),
+              ),
             ),
           );
         }
@@ -180,7 +183,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           phone: result.student.parentPhone,
         );
       } else {
-        messenger.showSnackBar(const SnackBar(content: Text('سُجّل التلميذ')));
+        messenger.showSnackBar(SnackBar(content: Text(tr('سُجّل التلميذ'))));
       }
       if (mounted) context.pop();
     } on ValidationException catch (e) {
@@ -247,7 +250,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     const gap = SizedBox(height: ClaySpacing.md);
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'تسجيل تلميذ', showBack: true),
+      appBar: ClayAppBar(title: tr('تسجيل تلميذ'), showBack: true),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -255,7 +258,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
           child: ListView(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             children: [
-              section('التلميذ', [
+              section(tr('التلميذ'), [
                 ClayPhotoField(
                   name: '${_first.text} ${_last.text}',
                   pending: _photo,
@@ -265,49 +268,49 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 gap,
                 ClayTextField(
                   controller: _first,
-                  label: 'الاسم',
+                  label: tr('الاسم'),
                   error: _errors[RegistrationService.fieldFirstName],
                   textInputAction: TextInputAction.next,
                 ),
                 gap,
                 ClayTextField(
                   controller: _last,
-                  label: 'اللقب',
+                  label: tr('اللقب'),
                   error: _errors[RegistrationService.fieldLastName],
                   textInputAction: TextInputAction.next,
                 ),
                 gap,
                 ClayDropdown<String?>(
-                  label: 'المستوى',
+                  label: tr('المستوى'),
                   value: _levelId,
                   options: [
-                    const ClayOption(value: null, label: 'غير محدد'),
+                    ClayOption(value: null, label: tr('غير محدد')),
                     for (final level in levels)
                       ClayOption(value: level.id, label: level.name),
                   ],
                   onChanged: (value) => setState(() => _levelId = value),
                 ),
               ]),
-              section('الوليّ', [
+              section(tr('الوليّ'), [
                 ClayTextField(
                   controller: _parentName,
-                  label: 'اسم الوليّ',
+                  label: tr('اسم الوليّ'),
                   error: _errors[RegistrationService.fieldParentName],
                   textInputAction: TextInputAction.next,
                 ),
                 gap,
                 ClayTextField(
                   controller: _phone,
-                  label: 'هاتف الوليّ',
+                  label: tr('هاتف الوليّ'),
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
-                  helper:
-                      'يُنشأ للتلميذ حساب باسمه، وتصل بياناته إلى هذا الرقم برسالة. '
-                      'يمكن أن يتكرر الرقم بين الإخوة',
+                  helper: tr(
+                    'يُنشأ للتلميذ حساب باسمه، وتصل بياناته إلى هذا الرقم برسالة. يمكن أن يتكرر الرقم بين الإخوة',
+                  ),
                   error: _errors[RegistrationService.fieldPhone],
                 ),
               ]),
-              section('المواد', [
+              section(tr('المواد'), [
                 for (var i = 0; i < _choices.length; i++)
                   SubjectChoiceCard(
                     key: ObjectKey(_choices[i]),
@@ -329,21 +332,24 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                     ),
                   ),
                 ClayButton(
-                  label: 'إضافة مادة أخرى',
+                  label: tr('إضافة مادة أخرى'),
                   icon: ClayIcons.add,
                   kind: ClayButtonKind.secondary,
                   onPressed: _addChoice,
                 ),
               ]),
-              section('النقل', [
+              section(tr('النقل'), [
                 Row(
                   children: [
                     Expanded(
-                      child: Text('يستعمل نقل المدرسة', style: text.bodyLarge),
+                      child: Text(
+                        tr('يستعمل نقل المدرسة'),
+                        style: text.bodyLarge,
+                      ),
                     ),
                     ClayToggle(
                       value: _transport,
-                      semanticLabel: 'يستعمل نقل المدرسة',
+                      semanticLabel: tr('يستعمل نقل المدرسة'),
                       onChanged: (value) => setState(() => _transport = value),
                     ),
                   ],
@@ -352,7 +358,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   gap,
                   ClayTextField(
                     controller: _transportPrice,
-                    label: 'سعر النقل الشهري (${Money.currency})',
+                    label: tr('سعر النقل الشهري ({0})', [Money.currency]),
                     keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -362,10 +368,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   if (lines.isNotEmpty) ...[
                     gap,
                     ClayDropdown<String?>(
-                      label: 'خط النقل',
+                      label: tr('خط النقل'),
                       value: _lineId,
                       options: [
-                        const ClayOption(value: null, label: 'غير محدد'),
+                        ClayOption(value: null, label: tr('غير محدد')),
                         for (final line in lines)
                           ClayOption(value: line.id, label: line.name),
                       ],
@@ -377,29 +383,35 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               // ما يدفعه التلميذ في الدورة: أسعار الأفواج كما عُيِّنت عند إنشائها بعد التخفيض، ويُضاف إليها
               // سعر النقل الشهري إن كان يستعمله.
               if (groupCount > 0)
-                section('ما يدفعه التلميذ شهرياً', [
+                section(tr('ما يدفعه التلميذ شهرياً'), [
                   Text(
-                    'الأفواج: ${Money.format(groupsNet)}',
+                    tr('الأفواج: {0}', [Money.format(groupsNet)]),
                     style: text.bodyMedium,
                   ),
                   if (transportMonthly > 0)
                     Text(
-                      'النقل: ${Money.format(transportMonthly)}',
+                      tr('النقل: {0}', [Money.format(transportMonthly)]),
                       style: text.bodyMedium,
                     ),
                   const SizedBox(height: ClaySpacing.xs),
                   Text(
-                    'المجموع: ${Money.format(groupsNet + transportMonthly)}',
+                    tr('المجموع: {0}', [
+                      Money.format(groupsNet + transportMonthly),
+                    ]),
                     style: text.titleSmall!.copyWith(color: p.accent),
                   ),
                 ]),
-              section('حقوق التسجيل', [
+              section(tr('حقوق التسجيل'), [
                 Text(
                   settings == null || settings.registrationFee == 0
-                      ? 'لا حقوق تسجيل محددة في الإعدادات'
-                      : '${Money.format(settings.registrationFee)} عن كل '
-                            '${settings.registrationFeePeriod.label}، تُسجَّل '
-                            'مستحقة على التلميذ مرة واحدة مهما كان عدد مواده',
+                      ? tr('لا حقوق تسجيل محددة في الإعدادات')
+                      : tr(
+                          '{0} عن كل {1}، تُسجَّل مستحقة على التلميذ مرة واحدة مهما كان عدد مواده',
+                          [
+                            Money.format(settings.registrationFee),
+                            settings.registrationFeePeriod.label,
+                          ],
+                        ),
                   style: text.bodyMedium,
                 ),
               ]),
@@ -416,7 +428,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   ),
                 ),
               ClayButton(
-                label: 'تسجيل التلميذ',
+                label: tr('تسجيل التلميذ'),
                 expand: true,
                 loading: _saving,
                 onPressed: _submit,
@@ -512,11 +524,14 @@ class SubjectChoiceCard extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('المادة ${index + 1}', style: text.titleSmall),
+                  child: Text(
+                    tr('المادة {0}', [index + 1]),
+                    style: text.titleSmall,
+                  ),
                 ),
                 if (onRemove != null)
                   IconButton(
-                    tooltip: 'إزالة المادة ${index + 1}',
+                    tooltip: tr('إزالة المادة {0}', [index + 1]),
                     icon: const Icon(ClayIcons.close),
                     onPressed: onRemove,
                   ),
@@ -524,8 +539,8 @@ class SubjectChoiceCard extends ConsumerWidget {
             ),
             ClayDropdown<String>(
               hint: subjects.isEmpty
-                  ? 'لا توجد مواد لهذا المستوى'
-                  : 'اختر المادة',
+                  ? tr('لا توجد مواد لهذا المستوى')
+                  : tr('اختر المادة'),
               value: subjectId,
               options: [
                 for (final s in subjects)
@@ -541,18 +556,18 @@ class SubjectChoiceCard extends ConsumerWidget {
             if (subjectId != null) ...[
               gap,
               ClayDropdown<String?>(
-                label: 'الفوج',
+                label: tr('الفوج'),
                 value: draft.groupId,
                 options: [
-                  const ClayOption(value: null, label: 'قائمة الانتظار'),
+                  ClayOption(value: null, label: tr('قائمة الانتظار')),
                   for (final g in groups)
                     ClayOption(
                       value: g.id,
-                      label: '${g.label} (${g.studentCount} تلميذ)',
+                      label: tr('{0} ({1} تلميذ)', [g.label, g.studentCount]),
                     ),
                 ],
                 helper: groups.isEmpty
-                    ? 'لا أفواج لهذه المادة بعد؛ يُضاف إلى قائمة الانتظار'
+                    ? tr('لا أفواج لهذه المادة بعد؛ يُضاف إلى قائمة الانتظار')
                     : null,
                 onChanged: (value) {
                   draft.groupId = value;
@@ -567,10 +582,10 @@ class SubjectChoiceCard extends ConsumerWidget {
               gap,
               if (draft.groupId == null)
                 ClayDropdown<String?>(
-                  label: 'الأستاذ المفضّل (اختياري)',
+                  label: tr('الأستاذ المفضّل (اختياري)'),
                   value: draft.preferredTeacherId,
                   options: [
-                    const ClayOption(value: null, label: 'دون تفضيل'),
+                    ClayOption(value: null, label: tr('دون تفضيل')),
                     for (final t in teachers)
                       ClayOption(value: t.id, label: t.name),
                   ],
@@ -582,11 +597,11 @@ class SubjectChoiceCard extends ConsumerWidget {
               else ...[
                 // سعر الفوج كما كُتب عند إنشائه: يظهر هنا ولا يُدخَل من جديد.
                 Text(
-                  'سعر الشهر في هذا الفوج: ${Money.format(price)}',
+                  tr('سعر الشهر في هذا الفوج: {0}', [Money.format(price)]),
                   style: text.titleSmall,
                 ),
                 Text(
-                  'عُيِّن عند إنشاء الفوج',
+                  tr('عُيِّن عند إنشاء الفوج'),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
                 if (errors[RegistrationService.choiceField(
@@ -605,13 +620,13 @@ class SubjectChoiceCard extends ConsumerWidget {
                 FreeModeField(draft: draft, onChanged: onChanged),
                 gap,
                 ClayDropdown<int?>(
-                  label: 'يبدأ من الحصة',
+                  label: tr('يبدأ من الحصة'),
                   searchable: false,
                   value: draft.firstSession,
                   options: [
-                    const ClayOption(
+                    ClayOption(
                       value: null,
-                      label: 'تلقائياً (التالية لما انعقد)',
+                      label: tr('تلقائياً (التالية لما انعقد)'),
                     ),
                     for (
                       var n = 1;
@@ -624,9 +639,11 @@ class SubjectChoiceCard extends ConsumerWidget {
                               0);
                       n++
                     )
-                      ClayOption(value: n, label: 'الحصة $n'),
+                      ClayOption(value: n, label: tr('الحصة {0}', [n])),
                   ],
-                  helper: 'ما قبلها من حصص هذا الشهر يُحسب مدفوعاً، ويظهر بالأزرق في الشهر التالي',
+                  helper: tr(
+                    'ما قبلها من حصص هذا الشهر يُحسب مدفوعاً، ويظهر بالأزرق في الشهر التالي',
+                  ),
                   onChanged: (value) {
                     draft.firstSession = value;
                     onChanged();
@@ -648,7 +665,7 @@ class SubjectChoiceCard extends ConsumerWidget {
                 ],
                 gap,
                 ClayDropdown<DiscountType>(
-                  label: 'التخفيض',
+                  label: tr('التخفيض'),
                   searchable: false,
                   value: draft.discountType,
                   options: [
@@ -665,8 +682,8 @@ class SubjectChoiceCard extends ConsumerWidget {
                   ClayTextField(
                     controller: draft.discount,
                     label: draft.discountType == DiscountType.percent
-                        ? 'النسبة (%)'
-                        : 'مبلغ التخفيض (${Money.currency})',
+                        ? tr('النسبة (%)')
+                        : tr('مبلغ التخفيض ({0})', [Money.currency]),
                     keyboardType: TextInputType.number,
                     textDirection: TextDirection.ltr,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -698,15 +715,17 @@ class SubjectChoiceCard extends ConsumerWidget {
                 ],
                 gap,
                 Text(
-                  'يدفع عن كل دورة: ${Money.format(net)}',
+                  tr('يدفع عن كل دورة: {0}', [Money.format(net)]),
                   style: text.bodyMedium!.copyWith(color: p.accent),
                 ),
                 // تلميذ يستعمل النقل (من ملفه): يُضاف سعر نقله الشهري إلى ما يدفعه.
                 if (transportPrice > 0) ...[
                   const SizedBox(height: ClaySpacing.xs),
                   Text(
-                    'النقل الشهري: ${Money.format(transportPrice)} · '
-                    'المجموع مع النقل: ${Money.format(net + transportPrice)}',
+                    tr('النقل الشهري: {0} · المجموع مع النقل: {1}', [
+                      Money.format(transportPrice),
+                      Money.format(net + transportPrice),
+                    ]),
                     style: text.bodyMedium!.copyWith(color: p.accent),
                   ),
                 ],
@@ -752,7 +771,7 @@ class FreeModeField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'يدفع أم يدرس مجاناً؟',
+          tr('يدفع أم يدرس مجاناً؟'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: ClaySpacing.xs),
@@ -761,23 +780,23 @@ class FreeModeField extends StatelessWidget {
           runSpacing: ClaySpacing.xs,
           children: [
             ClayChip(
-              label: 'يدفع',
+              label: tr('يدفع'),
               selected: !exempt,
               onTap: () => pick(DiscountType.none, DiscountBearer.school),
             ),
             ClayChip(
-              label: 'مجاني لا يُحسب على أحد',
+              label: tr('مجاني لا يُحسب على أحد'),
               selected: noOne,
               onTap: () =>
                   pick(DiscountType.exempt, DiscountBearer.custom, '0'),
             ),
             ClayChip(
-              label: 'مجاني على الإدارة',
+              label: tr('مجاني على الإدارة'),
               selected: onSchool,
               onTap: () => pick(DiscountType.exempt, DiscountBearer.school),
             ),
             ClayChip(
-              label: 'مجاني على الأستاذ',
+              label: tr('مجاني على الأستاذ'),
               selected: onTeacher,
               onTap: () =>
                   pick(DiscountType.exempt, DiscountBearer.teacherFull),
@@ -813,7 +832,7 @@ class _PayNowField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'يدفع الآن (من أول حصة له)',
+          tr('يدفع الآن (من أول حصة له)'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: ClaySpacing.xs),
@@ -822,7 +841,7 @@ class _PayNowField extends StatelessWidget {
           runSpacing: ClaySpacing.xs,
           children: [
             ClayChip(
-              label: 'لا شيء الآن',
+              label: tr('لا شيء الآن'),
               selected: draft.payNow == 0,
               onTap: () => pick(0),
             ),
@@ -833,7 +852,7 @@ class _PayNowField extends StatelessWidget {
                 onTap: () => pick(n),
               ),
             ClayChip(
-              label: 'الشهر كله',
+              label: tr('الشهر كله'),
               selected: draft.payNow >= sessionsPerCycle,
               onTap: () => pick(sessionsPerCycle),
             ),
@@ -889,7 +908,7 @@ class _BearerField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClayDropdown<DiscountBearer>(
-          label: 'من يتحمّل التخفيض؟',
+          label: tr('من يتحمّل التخفيض؟'),
           searchable: false,
           value: draft.bearer,
           options: [
@@ -906,7 +925,9 @@ class _BearerField extends StatelessWidget {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: draft.teacherAmount,
-            label: 'ما يأخذه الأستاذ عن هذا التلميذ (${Money.currency})',
+            label: tr('ما يأخذه الأستاذ عن هذا التلميذ ({0})', [
+              Money.currency,
+            ]),
             keyboardType: TextInputType.number,
             textDirection: TextDirection.ltr,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -916,8 +937,10 @@ class _BearerField extends StatelessWidget {
         ],
         const SizedBox(height: ClaySpacing.xs),
         Text(
-          'يأخذ الأستاذ عن هذا التلميذ: ${Money.format(amount)}'
-          '${rate > 0 ? ' من نصيبه ${Money.format(rate)}' : ''}',
+          tr('يأخذ الأستاذ عن هذا التلميذ: {0}{1}', [
+            Money.format(amount),
+            rate > 0 ? ' من نصيبه ${Money.format(rate)}' : '',
+          ]),
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
         if (error != null && draft.bearer != DiscountBearer.custom)

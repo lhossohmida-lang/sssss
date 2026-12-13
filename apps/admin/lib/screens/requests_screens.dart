@@ -15,7 +15,7 @@ ClayTone requestTone(SessionRequestStatus s) => switch (s) {
 
 /// «السبت 2026-11-14 10:00–11:30».
 String requestSlotText(String date, int start, int end) =>
-    '${GroupService.weekdayName(DateKey.weekday(date))} $date '
+    '${trWeekday(DateKey.weekday(date))} $date '
     '${DateKey.formatMinutes(start)}–${DateKey.formatMinutes(end)}';
 
 /// طلبات الأساتذة: المعلّقة أولاً (وهي الافتراضية)، وحصر بالحالة، ومنها إلى
@@ -35,7 +35,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     final requests = ref.watch(allRequestsProvider(_status));
     final pending = ref.watch(pendingRequestsCountProvider).value ?? 0;
     return Scaffold(
-      appBar: const ClayAppBar(title: 'طلبات الأساتذة', showBack: true),
+      appBar: ClayAppBar(title: tr('طلبات الأساتذة'), showBack: true),
       body: Column(
         children: [
           Padding(
@@ -47,26 +47,26 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
               children: [
                 ClayChip(
                   label: pending > 0
-                      ? 'قيد الانتظار ($pending)'
-                      : 'قيد الانتظار',
+                      ? tr('قيد الانتظار ({0})', [pending])
+                      : tr('قيد الانتظار'),
                   selected: _status == SessionRequestStatus.pending,
                   onTap: () =>
                       setState(() => _status = SessionRequestStatus.pending),
                 ),
                 ClayChip(
-                  label: 'المقبولة',
+                  label: tr('المقبولة'),
                   selected: _status == SessionRequestStatus.approved,
                   onTap: () =>
                       setState(() => _status = SessionRequestStatus.approved),
                 ),
                 ClayChip(
-                  label: 'المرفوضة',
+                  label: tr('المرفوضة'),
                   selected: _status == SessionRequestStatus.rejected,
                   onTap: () =>
                       setState(() => _status = SessionRequestStatus.rejected),
                 ),
                 ClayChip(
-                  label: 'الكل',
+                  label: tr('الكل'),
                   selected: _status == null,
                   onTap: () => setState(() => _status = null),
                 ),
@@ -77,16 +77,16 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
             child: requests.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة الطلبات',
+                message: tr('تعذّرت قراءة الطلبات'),
                 onRetry: () => ref.invalidate(allRequestsProvider),
               ),
               data: (items) {
                 if (items.isEmpty) {
                   return ClayEmptyView(
                     title: _status == SessionRequestStatus.pending
-                        ? 'لا طلبات معلّقة'
-                        : 'لا طلبات',
-                    message: 'تصل هنا طلبات الأساتذة لتغيير حصصهم',
+                        ? tr('لا طلبات معلّقة')
+                        : tr('لا طلبات'),
+                    message: tr('تصل هنا طلبات الأساتذة لتغيير حصصهم'),
                     icon: ClayIcons.schedule,
                   );
                 }
@@ -197,7 +197,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
   Future<void> _pickDate(RequestItem item) async {
     final picked = await showClayDatePicker(
       context,
-      title: 'التاريخ',
+      title: tr('التاريخ'),
       initial: _date == null ? null : DateKey.parse(_date!),
     );
     if (picked != null) _changed(item, () => _date = DateKey.of(picked));
@@ -206,7 +206,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
   Future<void> _pickTime(RequestItem item, {required bool start}) async {
     final picked = await showClayTimePicker(
       context,
-      title: start ? 'بداية الحصة' : 'نهاية الحصة',
+      title: start ? tr('بداية الحصة') : tr('نهاية الحصة'),
       initial: start ? _start : _end,
     );
     if (picked == null) return;
@@ -247,9 +247,10 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
         SnackBar(
           content: Text(
             result.smsQueued == 0
-                ? 'قُبل الطلب وحُدّث الجدول'
-                : 'قُبل الطلب وحُدّث الجدول، وأُرسلت ${result.smsQueued} '
-                      'رسالة للأولياء',
+                ? tr('قُبل الطلب وحُدّث الجدول')
+                : tr('قُبل الطلب وحُدّث الجدول، وأُرسلت {0} رسالة للأولياء', [
+                    result.smsQueued,
+                  ]),
           ),
         ),
       );
@@ -265,14 +266,16 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
   Future<void> _reject(RequestItem item) async {
     final note = _note.text.trim();
     if (note.isEmpty) {
-      setState(() => _error = 'اكتب سبب الرفض ليصل الأستاذ');
+      setState(() => _error = tr('اكتب سبب الرفض ليصل الأستاذ'));
       return;
     }
     final ok = await showClayConfirm(
       context,
-      title: 'رفض الطلب',
-      message: 'سيُبلَّغ ${item.teacherName} برفض طلبه ولا يتغير الجدول.',
-      confirmLabel: 'رفض',
+      title: tr('رفض الطلب'),
+      message: tr('سيُبلَّغ {0} برفض طلبه ولا يتغير الجدول.', [
+        item.teacherName,
+      ]),
+      confirmLabel: tr('رفض'),
       danger: true,
     );
     final reviewer = ref.read(sessionProvider).value?.accountId;
@@ -301,16 +304,16 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
     final rooms = ref.watch(roomsProvider).value ?? const <RoomRow>[];
     final canDecide = ref.can(PermissionModule.requests, PermissionAction.edit);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'تفاصيل الطلب', showBack: true),
+      appBar: ClayAppBar(title: tr('تفاصيل الطلب'), showBack: true),
       body: state.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الطلب',
+          message: tr('تعذّرت قراءة الطلب'),
           onRetry: () => ref.invalidate(requestItemProvider),
         ),
         data: (item) {
           if (item == null) {
-            return const ClayEmptyView(title: 'هذا الطلب غير موجود');
+            return ClayEmptyView(title: tr('هذا الطلب غير موجود'));
           }
           _init(item);
           final r = item.request;
@@ -354,35 +357,37 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                       ],
                     ),
                     const SizedBox(height: ClaySpacing.sm),
-                    row('الفوج', item.groupLabel),
+                    row(tr('الفوج'), item.groupLabel),
                     if (item.sessionDate != null)
                       row(
-                        'الحصة الحالية',
+                        tr('الحصة الحالية'),
                         '${item.sessionDate} '
-                            '${DateKey.formatMinutes(item.sessionStart ?? 0)}',
+                        '${DateKey.formatMinutes(item.sessionStart ?? 0)}',
                       ),
                     if (r.newDate != null)
                       row(
-                        'المطلوب',
+                        tr('المطلوب'),
                         requestSlotText(
                           r.newDate!,
                           r.newStartMinutes ?? 0,
                           r.newEndMinutes ?? 0,
                         ),
                       ),
-                    if (r.reason.isNotEmpty) row('السبب', r.reason),
+                    if (r.reason.isNotEmpty) row(tr('السبب'), r.reason),
                     if (r.adminNote.isNotEmpty)
-                      row('ملاحظة الإدارة', r.adminNote),
+                      row(tr('ملاحظة الإدارة'), r.adminNote),
                   ],
                 ),
               ),
               if (pending && canDecide) ...[
                 const SizedBox(height: ClaySpacing.lg),
                 if (item.type.needsNewSlot) ...[
-                  Text('الموعد عند الموافقة', style: text.titleSmall),
+                  Text(tr('الموعد عند الموافقة'), style: text.titleSmall),
                   const SizedBox(height: ClaySpacing.xs),
                   ClayButton(
-                    label: _date == null ? 'اختر التاريخ' : 'التاريخ: $_date',
+                    label: _date == null
+                        ? tr('اختر التاريخ')
+                        : tr('التاريخ: {0}', [_date]),
                     icon: ClayIcons.schedule,
                     kind: ClayButtonKind.secondary,
                     expand: true,
@@ -393,7 +398,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                     children: [
                       Expanded(
                         child: ClayButton(
-                          label: 'من ${DateKey.formatMinutes(_start)}',
+                          label: tr('من {0}', [DateKey.formatMinutes(_start)]),
                           kind: ClayButtonKind.secondary,
                           onPressed: () => _pickTime(item, start: true),
                         ),
@@ -401,7 +406,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                       const SizedBox(width: ClaySpacing.sm),
                       Expanded(
                         child: ClayButton(
-                          label: 'إلى ${DateKey.formatMinutes(_end)}',
+                          label: tr('إلى {0}', [DateKey.formatMinutes(_end)]),
                           kind: ClayButtonKind.secondary,
                           onPressed: () => _pickTime(item, start: false),
                         ),
@@ -410,12 +415,12 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                   ),
                   const SizedBox(height: ClaySpacing.md),
                   ClayDropdown<String?>(
-                    label: 'القاعة',
+                    label: tr('القاعة'),
                     value: _roomId,
                     options: [
-                      const ClayOption(
+                      ClayOption(
                         value: null,
-                        label: 'تلقائي (تُقترح قاعة متاحة)',
+                        label: tr('تلقائي (تُقترح قاعة متاحة)'),
                       ),
                       for (final room in rooms)
                         ClayOption(value: room.id, label: room.name),
@@ -426,7 +431,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                 ],
                 ClayTextField(
                   controller: _note,
-                  label: 'ملاحظة للأستاذ (إلزامية عند الرفض)',
+                  label: tr('ملاحظة للأستاذ (إلزامية عند الرفض)'),
                   maxLines: 2,
                 ),
                 const SizedBox(height: ClaySpacing.md),
@@ -444,8 +449,10 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                   if (preview.ok && item.type.needsNewSlot && _roomId == null)
                     Text(
                       preview.suggestedRoom == null
-                          ? 'لا قاعة متاحة في هذا الوقت'
-                          : 'القاعة المقترحة: ${preview.suggestedRoom!.name}',
+                          ? tr('لا قاعة متاحة في هذا الوقت')
+                          : tr('القاعة المقترحة: {0}', [
+                              preview.suggestedRoom!.name,
+                            ]),
                       style: text.bodyMedium!.copyWith(color: p.status.success),
                     ),
                 ],
@@ -456,7 +463,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                   ),
                 const SizedBox(height: ClaySpacing.lg),
                 ClayButton(
-                  label: 'موافقة',
+                  label: tr('موافقة'),
                   icon: ClayIcons.check,
                   expand: true,
                   loading: _saving,
@@ -466,7 +473,7 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                 ),
                 const SizedBox(height: ClaySpacing.sm),
                 ClayButton(
-                  label: 'رفض',
+                  label: tr('رفض'),
                   icon: ClayIcons.close,
                   kind: ClayButtonKind.danger,
                   expand: true,

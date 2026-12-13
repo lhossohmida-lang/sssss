@@ -344,7 +344,7 @@ void main() {
     expect(widths.last + 6, closeTo((widths.first + 6) * 2, 0.5));
     // الأوقات الفارغة مربعات يُضاف منها حصة.
     expect(
-      find.byKey(Key('timetable-empty-${DateTime.monday}-${8 * 60}')),
+      find.byKey(const Key('timetable-empty-${DateTime.monday}-${8 * 60}')),
       findsOneWidget,
     );
   });

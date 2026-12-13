@@ -12,25 +12,71 @@ import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'tutorial_progress.dart';
 
-/// مفاتيح العناصر التي تشير إليها الجولة التعليمية: لكل عنصر مفتاح ثابت باسمه.
+/// سجلّ العناصر التي تشير إليها الجولة التعليمية: لكل اسم العناصر الظاهرة به الآن.
+///
+/// لا مفاتيح عامة (GlobalKey): قد تُبنى الشاشة نفسها مرتين في اللحظة نفسها (انتقال بين
+/// صفحتين أو صفحتان في المكدس)، فيُختار آخر عنصر ظاهر بالاسم.
 abstract final class CoachKeys {
-  static final Map<String, GlobalKey> _keys = {};
+  static final Map<String, List<BuildContext>> _targets = {};
 
-  /// مفتاح العنصر [id] (مثل `groups.add` أو `nav:/groups`).
-  static GlobalKey of(String id) =>
-      _keys.putIfAbsent(id, () => GlobalKey(debugLabel: 'coach:$id'));
+  static void _add(String id, BuildContext context) =>
+      (_targets[id] ??= []).add(context);
+
+  static void _remove(String id, BuildContext context) {
+    final list = _targets[id];
+    if (list == null) return;
+    list.remove(context);
+    if (list.isEmpty) _targets.remove(id);
+  }
+
+  /// صندوق آخر عنصر ظاهر باسم [id] (مثل `groups.add` أو `nav:/groups`)، أو `null`.
+  static RenderBox? boxOf(String id) {
+    final list = _targets[id];
+    if (list == null) return null;
+    for (final context in list.reversed) {
+      if (!context.mounted) continue;
+      final box = context.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize) return box;
+    }
+    return null;
+  }
 }
 
 /// يجعل [child] عنصراً تستطيع الجولة التعليمية أن تشير إليه باسم [id].
-class CoachTarget extends StatelessWidget {
+class CoachTarget extends StatefulWidget {
   const CoachTarget({required this.id, required this.child, super.key});
 
   final String id;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      KeyedSubtree(key: CoachKeys.of(id), child: child);
+  State<CoachTarget> createState() => _CoachTargetState();
+}
+
+class _CoachTargetState extends State<CoachTarget> {
+  @override
+  void initState() {
+    super.initState();
+    CoachKeys._add(widget.id, context);
+  }
+
+  @override
+  void didUpdateWidget(CoachTarget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id != widget.id) {
+      CoachKeys._remove(oldWidget.id, context);
+      CoachKeys._add(widget.id, context);
+    }
+  }
+
+  @override
+  void dispose() {
+    CoachKeys._remove(widget.id, context);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// خطوة واحدة: العنصر الذي يجب الضغط عليه، وشرح ما يفعله.
@@ -47,48 +93,62 @@ abstract final class CoachTours {
   /// رمز إتمام جولة [path] في تقدّم الدليل.
   static String token(String path) => 'coach:$path';
 
-  static const Map<String, List<CoachStep>> _admin = {
+  static Map<String, List<CoachStep>> get _admin => {
     // الرئيسية: تجبر على فتح أول خانة (الأفواج، وإلا الأقسام، وإلا التلاميذ).
     '/dashboard': [
       CoachStep(
         'nav:/groups',
-        'ابدأ من هنا: اضغط على خانة «الأفواج» لترى أفواج الدعم وتنشئ فوجاً.',
+        tr(
+          'ابدأ من هنا: اضغط على خانة «الأفواج» لترى أفواج الدعم وتنشئ فوجاً.',
+        ),
       ),
       CoachStep(
         'nav:/classes',
-        'ابدأ من هنا: اضغط على خانة «الأقسام» لترى أقسام المدرسة وبرنامجها.',
+        tr(
+          'ابدأ من هنا: اضغط على خانة «الأقسام» لترى أقسام المدرسة وبرنامجها.',
+        ),
       ),
       CoachStep(
         'nav:/students',
-        'ابدأ من هنا: اضغط على خانة «التلاميذ» لترى تلاميذك وتسجّل الجدد.',
+        tr('ابدأ من هنا: اضغط على خانة «التلاميذ» لترى تلاميذك وتسجّل الجدد.'),
       ),
     ],
     '/groups': [
       CoachStep(
         'groups.add',
-        'اضغط «إنشاء فوج»: تختار المادة، ثم أستاذها، ثم الأيام والتوقيت والسعر.',
+        tr(
+          'اضغط «إنشاء فوج»: تختار المادة، ثم أستاذها، ثم الأيام والتوقيت والسعر.',
+        ),
       ),
     ],
     '/groups/new': [
-      CoachStep('group.subject', 'أولاً اختر المادة: تظهر بعدها أساتذتها فقط.'),
-      CoachStep('group.teacher', 'ثم اختر أستاذ الفوج من أساتذة هذه المادة.'),
+      CoachStep(
+        'group.subject',
+        tr('أولاً اختر المادة: تظهر بعدها أساتذتها فقط.'),
+      ),
+      CoachStep(
+        'group.teacher',
+        tr('ثم اختر أستاذ الفوج من أساتذة هذه المادة.'),
+      ),
     ],
     '/classes': [
       CoachStep(
         'classes.add',
-        'اضغط «إضافة قسم» لكل سنة دراسية، ثم افتحه لترسم برنامجه في الرزنامة وتضيف تلاميذه.',
+        tr(
+          'اضغط «إضافة قسم» لكل سنة دراسية، ثم افتحه لترسم برنامجه في الرزنامة وتضيف تلاميذه.',
+        ),
       ),
     ],
     '/students': [
       CoachStep(
         'students.add',
-        'اضغط «تسجيل تلميذ» لإضافة تلميذ: الاسم والسنة والولي، ثم أفواجه.',
+        tr('اضغط «تسجيل تلميذ» لإضافة تلميذ: الاسم والسنة والولي، ثم أفواجه.'),
       ),
     ],
     '/payments': [
       CoachStep(
         'payments.add',
-        'اضغط «تسجيل دفعة» لتسجيل ما دفعه تلميذ وطباعة وصله.',
+        tr('اضغط «تسجيل دفعة» لتسجيل ما دفعه تلميذ وطباعة وصله.'),
       ),
     ],
   };
@@ -204,15 +264,9 @@ class _CoachMarkLayerState extends ConsumerState<CoachMarkLayer>
 
   Rect? _targetRect() {
     if (_index >= _steps.length) return null;
-    final target = CoachKeys.of(_steps[_index].target).currentContext;
+    final box = CoachKeys.boxOf(_steps[_index].target);
     final layer = _layerKey.currentContext?.findRenderObject();
-    final box = target?.findRenderObject();
-    if (box is! RenderBox ||
-        !box.attached ||
-        !box.hasSize ||
-        layer is! RenderBox) {
-      return null;
-    }
+    if (box == null || layer is! RenderBox) return null;
     final origin = layer.globalToLocal(box.localToGlobal(Offset.zero));
     final rect = origin & box.size;
     // عنصر خارج الشاشة (في تبويب مخفي) لا يُشار إليه.
@@ -347,7 +401,7 @@ class _CoachMarkLayerState extends ConsumerState<CoachMarkLayer>
                       child: TextButton(
                         key: const Key('coach-skip'),
                         onPressed: () => unawaited(_finish()),
-                        child: const Text('تخطي الشرح'),
+                        child: Text(tr('تخطي الشرح')),
                       ),
                     ),
                   ],

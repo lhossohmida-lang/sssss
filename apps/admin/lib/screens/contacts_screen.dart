@@ -16,19 +16,19 @@ class ContactsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return const DefaultTabController(
+    return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: ClayAppBar(title: 'دليل الهواتف', showBack: true),
+        appBar: ClayAppBar(title: tr('دليل الهواتف'), showBack: true),
         body: Column(
           children: [
             TabBar(
               tabs: [
-                Tab(text: 'أرقام مسجَّلة'),
-                Tab(text: 'أرقام تلاميذنا'),
+                Tab(text: tr('أرقام مسجَّلة')),
+                Tab(text: tr('أرقام تلاميذنا')),
               ],
             ),
-            Expanded(
+            const Expanded(
               child: TabBarView(
                 children: [_ContactsTab(), _StudentPhonesTab()],
               ),
@@ -56,10 +56,11 @@ class _ContactsTabState extends ConsumerState<_ContactsTab> {
   Future<void> _remove(ContactRow contact) async {
     final ok = await showClayConfirm(
       context,
-      title: 'حذف الرقم',
-      message:
-          'سيُحذف «${contact.name.isEmpty ? contact.phone : contact.name}» من الدليل.',
-      confirmLabel: 'حذف',
+      title: tr('حذف الرقم'),
+      message: tr('سيُحذف «{0}» من الدليل.', [
+        contact.name.isEmpty ? contact.phone : contact.name,
+      ]),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (ok) await ref.read(contactServiceProvider).remove(contact.id);
@@ -84,15 +85,15 @@ class _ContactsTabState extends ConsumerState<_ContactsTab> {
       nameOf: (c) => c.name,
       phoneOf: (c) => c.phone,
       levelIdOf: (c) => c.levelId,
-      emptyTitle: 'لا أرقام مسجَّلة',
-      emptyMessage:
-          'سجّل رقم هاتف من لا يوجدون عندنا ليُتَّصل بهم لاحقاً: تلميذ لحصة واحدة، '
-          'أو اسم ترك رقمه',
-      searchHint: 'ابحث بالاسم أو الرقم أو الملاحظة',
+      emptyTitle: tr('لا أرقام مسجَّلة'),
+      emptyMessage: tr(
+        'سجّل رقم هاتف من لا يوجدون عندنا ليُتَّصل بهم لاحقاً: تلميذ لحصة واحدة، أو اسم ترك رقمه',
+      ),
+      searchHint: tr('ابحث بالاسم أو الرقم أو الملاحظة'),
       matches: (c, q) =>
           c.name.contains(q) || c.phone.contains(q) || c.note.contains(q),
       onRetry: () => ref.invalidate(contactsProvider),
-      addLabel: 'إضافة رقم',
+      addLabel: tr('إضافة رقم'),
       onAdd: canAdd ? _edit : null,
       itemExtent: 96,
       itemBuilder: (context, c, selected, toggle) {
@@ -105,35 +106,38 @@ class _ContactsTabState extends ConsumerState<_ContactsTab> {
             semanticLabel: c.name.isEmpty ? c.phone : c.name,
             onChanged: (_) => toggle(),
           ),
-          title: c.name.isEmpty ? 'بلا اسم' : c.name,
+          title: c.name.isEmpty ? tr('بلا اسم') : c.name,
           subtitle: [
             c.phone,
             ?level,
             if (c.note.isNotEmpty) c.note,
             if (c.followUpDate != null)
-              'التواصل: ${displayDate(c.followUpDate!)}${due ? ' (حان)' : ''}',
+              tr('التواصل: {0}{1}', [
+                displayDate(c.followUpDate!),
+                due ? ' (حان)' : '',
+              ]),
           ].join(' · '),
           subtitleLines: 2,
           onTap: toggle,
           trailing: [
             if (due)
-              const ClayBadge(label: 'حان الاتصال', tone: ClayTone.warning),
+              ClayBadge(label: tr('حان الاتصال'), tone: ClayTone.warning),
             if (c.source == ContactService.sourceOneTime)
-              const ClayBadge(label: 'حصة واحدة', tone: ClayTone.info),
+              ClayBadge(label: tr('حصة واحدة'), tone: ClayTone.info),
             IconButton(
-              tooltip: 'نسخ الرقم',
+              tooltip: tr('نسخ الرقم'),
               icon: const Icon(Icons.copy_rounded),
               onPressed: () => Clipboard.setData(ClipboardData(text: c.phone)),
             ),
             if (canEdit)
               IconButton(
-                tooltip: 'تعديل',
+                tooltip: tr('تعديل'),
                 icon: const Icon(ClayIcons.edit),
                 onPressed: () => _edit(c),
               ),
             if (canDelete)
               IconButton(
-                tooltip: 'حذف',
+                tooltip: tr('حذف'),
                 icon: const Icon(ClayIcons.delete),
                 onPressed: () => _remove(c),
               ),
@@ -155,8 +159,8 @@ class _StudentPhonesTab extends ConsumerWidget {
       nameOf: (s) => s.name,
       phoneOf: (s) => s.phone,
       levelIdOf: (s) => s.levelId,
-      emptyTitle: 'لا أرقام لتلاميذ مسجَّلين',
-      searchHint: 'ابحث بالاسم أو الرقم',
+      emptyTitle: tr('لا أرقام لتلاميذ مسجَّلين'),
+      searchHint: tr('ابحث بالاسم أو الرقم'),
       matches: (s, q) => s.name.contains(q) || s.phone.contains(q),
       onRetry: () => ref.invalidate(studentPhonesProvider),
       itemExtent: 80,
@@ -174,11 +178,14 @@ class _StudentPhonesTab extends ConsumerWidget {
           ],
         ),
         title: s.name,
-        subtitle: ['هاتف الوليّ: ${s.phone}', ?s.levelName].join(' · '),
+        subtitle: [
+          tr('هاتف الوليّ: {0}', [s.phone]),
+          ?s.levelName,
+        ].join(' · '),
         onTap: toggle,
         trailing: [
           IconButton(
-            tooltip: 'نسخ الرقم',
+            tooltip: tr('نسخ الرقم'),
             icon: const Icon(Icons.copy_rounded),
             onPressed: () => Clipboard.setData(ClipboardData(text: s.phone)),
           ),
@@ -322,8 +329,10 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'أُضيفت $sent رسالة إلى طابور الرسائل؛ تُرسل من هاتف الإرسال المعيَّن '
-          '(مركز الرسائل ← الطابور)',
+          tr(
+            'أُضيفت {0} رسالة إلى طابور الرسائل؛ تُرسل من هاتف الإرسال المعيَّن (مركز الرسائل ← الطابور)',
+            [sent],
+          ),
         ),
       ),
     );
@@ -348,7 +357,7 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
           child: widget.data.when(
             loading: () => const ClaySkeletonList(),
             error: (_, _) => ClayErrorView(
-              message: 'تعذّرت القراءة',
+              message: tr('تعذّرت القراءة'),
               onRetry: widget.onRetry,
             ),
             data: (items) {
@@ -387,7 +396,10 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
     int countOf(bool Function(String? level) test) =>
         items.where((item) => test(widget.levelIdOf(item))).length;
     final options = <ClayOption<String>>[
-      ClayOption(value: _allYears, label: 'كل السنوات (${items.length})'),
+      ClayOption(
+        value: _allYears,
+        label: tr('كل السنوات ({0})', [items.length]),
+      ),
       for (final level in levels)
         if (countOf((l) => l == level.id) > 0 || _year == level.id)
           ClayOption(
@@ -397,7 +409,7 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
       if (countOf((l) => l == null) > 0 || _year == _noYear)
         ClayOption(
           value: _noYear,
-          label: 'بلا سنة (${countOf((l) => l == null)})',
+          label: tr('بلا سنة ({0})', [countOf((l) => l == null)]),
         ),
     ];
     final allShown =
@@ -414,7 +426,7 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClayDropdown<String>(
-            label: 'السنة الدراسية',
+            label: tr('السنة الدراسية'),
             searchable: false,
             value: _year,
             options: options,
@@ -422,7 +434,7 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
           ),
           const SizedBox(height: ClaySpacing.sm),
           Text(
-            'المعروض ${shown.length} · المحدَّد ${_selected.length}',
+            tr('المعروض {0} · المحدَّد {1}', [shown.length, _selected.length]),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
           if (canSms) ...[
@@ -432,25 +444,27 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
               runSpacing: ClaySpacing.sm,
               children: [
                 ClayButton(
-                  label: allShown ? 'إلغاء تحديد الكل' : 'تحديد الكل',
+                  label: allShown ? tr('إلغاء تحديد الكل') : tr('تحديد الكل'),
                   kind: ClayButtonKind.secondary,
                   onPressed: shown.isEmpty ? null : () => _toggleAll(shown),
                 ),
                 ClayButton(
-                  label: 'تحديد عدد',
+                  label: tr('تحديد عدد'),
                   kind: ClayButtonKind.secondary,
                   onPressed: shown.isEmpty ? null : () => _pickCount(shown),
                 ),
                 if (_selected.isNotEmpty)
                   ClayButton(
-                    label: 'مسح التحديد',
+                    label: tr('مسح التحديد'),
                     kind: ClayButtonKind.secondary,
                     onPressed: () => setState(_selected.clear),
                   ),
                 ClayButton(
                   label: _selected.isEmpty
-                      ? 'رسالة SMS للمحدَّدين'
-                      : 'رسالة SMS إلى المحدَّدين (${_selected.length})',
+                      ? tr('رسالة SMS للمحدَّدين')
+                      : tr('رسالة SMS إلى المحدَّدين ({0})', [
+                          _selected.length,
+                        ]),
                   icon: ClayIcons.sms,
                   onPressed: _selected.isEmpty ? null : () => _compose(items),
                 ),
@@ -466,7 +480,7 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
     if (shown.isEmpty) {
       final searching = _query.isNotEmpty || _year != _allYears;
       return ClayEmptyView(
-        title: searching ? 'لا نتائج' : widget.emptyTitle,
+        title: searching ? tr('لا نتائج') : widget.emptyTitle,
         message: searching ? null : widget.emptyMessage,
       );
     }
@@ -523,7 +537,7 @@ class _SelectCountDialogState extends State<SelectCountDialog> {
   void _submit() {
     final value = Num.tryParse(_count.text);
     if (value == null || value < 1 || value > widget.max) {
-      setState(() => _error = 'اكتب عدداً من 1 إلى ${widget.max}');
+      setState(() => _error = tr('اكتب عدداً من 1 إلى {0}', [widget.max]));
       return;
     }
     Navigator.of(context).pop(value);
@@ -531,11 +545,11 @@ class _SelectCountDialogState extends State<SelectCountDialog> {
 
   @override
   Widget build(BuildContext context) => ClayDialog(
-    title: 'تحديد عدد من القائمة',
+    title: tr('تحديد عدد من القائمة'),
     content: ClayTextField(
       controller: _count,
-      label: 'عدد الأرقام (من أول القائمة المعروضة)',
-      helper: 'المعروض ${widget.max}',
+      label: tr('عدد الأرقام (من أول القائمة المعروضة)'),
+      helper: tr('المعروض {0}', [widget.max]),
       keyboardType: TextInputType.number,
       textDirection: TextDirection.ltr,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -543,9 +557,9 @@ class _SelectCountDialogState extends State<SelectCountDialog> {
       error: _error,
     ),
     actions: [
-      ClayButton(label: 'تحديد', onPressed: _submit),
+      ClayButton(label: tr('تحديد'), onPressed: _submit),
       ClayButton(
-        label: 'إلغاء',
+        label: tr('إلغاء'),
         kind: ClayButtonKind.secondary,
         onPressed: () => Navigator.of(context).pop(),
       ),
@@ -582,18 +596,18 @@ class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
 
   String _render(String body, SmsRecipient recipient, String school) =>
       SmsTemplateRenderer.fill(body, {
-        'school': school.isEmpty ? 'المدرسة' : school,
-        'name': recipient.names.join(' و '),
+        'school': school.isEmpty ? tr('المدرسة') : school,
+        'name': recipient.names.join(tr(' و ')),
       });
 
   Future<void> _send() async {
     final body = _message.text.trim();
     if (body.isEmpty) {
-      setState(() => _error = 'اكتب نص الرسالة');
+      setState(() => _error = tr('اكتب نص الرسالة'));
       return;
     }
     if (widget.recipients.isEmpty) {
-      setState(() => _error = 'لا رقم صالح بين المحدَّدين');
+      setState(() => _error = tr('لا رقم صالح بين المحدَّدين'));
       return;
     }
     setState(() {
@@ -628,7 +642,7 @@ class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
         ? null
         : _render(_message.text.trim(), first, school);
     return ClayDialog(
-      title: 'رسالة SMS إلى ${widget.recipients.length} رقماً',
+      title: tr('رسالة SMS إلى {0} رقماً', [widget.recipients.length]),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -638,14 +652,19 @@ class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
               Padding(
                 padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                 child: Text(
-                  'يُتجاهل ${widget.invalid} رقم غير صالح للرسائل (جوال جزائري: 05 أو 06 أو 07 ثم 8 أرقام).',
+                  tr(
+                    'يُتجاهل {0} رقم غير صالح للرسائل (جوال جزائري: 05 أو 06 أو 07 ثم 8 أرقام).',
+                    [widget.invalid],
+                  ),
                   style: text.bodySmall!.copyWith(color: p.status.warning),
                 ),
               ),
             ClayTextField(
               controller: _message,
-              label: 'نص الرسالة',
-              helper: 'اكتب {name} ليُستبدل باسم صاحب الرقم، و{school} باسم المدرسة',
+              label: tr('نص الرسالة'),
+              helper: tr(
+                'اكتب {{name}} ليُستبدل باسم صاحب الرقم، و{{school}} باسم المدرسة',
+              ),
               maxLines: 5,
               autofocus: true,
               error: _error,
@@ -653,7 +672,7 @@ class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
             ),
             if (preview != null) ...[
               const SizedBox(height: ClaySpacing.md),
-              Text('معاينة:', style: text.labelLarge),
+              Text(tr('معاينة:'), style: text.labelLarge),
               Text(preview, style: text.bodyMedium),
             ],
           ],
@@ -661,13 +680,13 @@ class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
       ),
       actions: [
         ClayButton(
-          label: 'إضافة إلى طابور الرسائل',
+          label: tr('إضافة إلى طابور الرسائل'),
           icon: ClayIcons.sms,
           loading: _saving,
           onPressed: _send,
         ),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
@@ -707,7 +726,7 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
     final now = DateTime.now();
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ التواصل',
+      title: tr('تاريخ التواصل'),
       initial: _followUp == null ? now : DateKey.parse(_followUp!),
     );
     if (picked == null || !mounted) return;
@@ -756,31 +775,31 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
     final p = context.palette;
     final levels = ref.watch(levelsProvider).value ?? const <LevelRow>[];
     return ClayDialog(
-      title: widget.initial == null ? 'إضافة رقم' : 'تعديل الرقم',
+      title: widget.initial == null ? tr('إضافة رقم') : tr('تعديل الرقم'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ClayTextField(
               controller: _name,
-              label: 'الاسم (اختياري)',
+              label: tr('الاسم (اختياري)'),
               autofocus: true,
             ),
             gap,
             ClayTextField(
               controller: _phone,
-              label: 'رقم الهاتف',
+              label: tr('رقم الهاتف'),
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
               error: _errors[ContactService.fieldPhone],
             ),
             gap,
             ClayDropdown<String?>(
-              label: 'السنة الدراسية (اختياري)',
+              label: tr('السنة الدراسية (اختياري)'),
               searchable: false,
               value: _levelId,
               options: [
-                const ClayOption(value: null, label: 'بلا سنة'),
+                ClayOption(value: null, label: tr('بلا سنة')),
                 for (final l in levels) ClayOption(value: l.id, label: l.name),
               ],
               onChanged: (value) => setState(() => _levelId = value),
@@ -788,7 +807,7 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
             gap,
             ClayTextField(
               controller: _note,
-              label: 'ملاحظة (مثلاً: اتصل بعد شهر)',
+              label: tr('ملاحظة (مثلاً: اتصل بعد شهر)'),
               maxLines: 2,
             ),
             gap,
@@ -797,19 +816,19 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
                 Expanded(
                   child: Text(
                     _followUp == null
-                        ? 'بلا تاريخ تواصل'
-                        : 'التواصل: ${displayDate(_followUp!)}',
+                        ? tr('بلا تاريخ تواصل')
+                        : tr('التواصل: {0}', [displayDate(_followUp!)]),
                     style: text.bodyMedium,
                   ),
                 ),
                 ClayButton(
-                  label: _followUp == null ? 'تحديد تاريخ' : 'تغيير',
+                  label: _followUp == null ? tr('تحديد تاريخ') : tr('تغيير'),
                   kind: ClayButtonKind.secondary,
                   onPressed: _pickDate,
                 ),
                 if (_followUp != null)
                   IconButton(
-                    tooltip: 'إزالة التاريخ',
+                    tooltip: tr('إزالة التاريخ'),
                     icon: const Icon(ClayIcons.close),
                     onPressed: () => setState(() => _followUp = null),
                   ),
@@ -824,9 +843,9 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
         ),
       ),
       actions: [
-        ClayButton(label: 'حفظ', loading: _saving, onPressed: _submit),
+        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
         ),

@@ -129,7 +129,7 @@ class _ActiveScanHostState extends ConsumerState<_ActiveScanHost> {
     if (!mounted) return;
     final owner =
         result.owner ??
-        const QrEntry(kind: QrOwnerKind.student, id: '', name: 'غير معروف');
+        QrEntry(kind: QrOwnerKind.student, id: '', name: tr('غير معروف'));
     final card = ScanToastCard(
       owner: owner,
       presentation: presentation,
@@ -227,7 +227,7 @@ class _ScanToast extends StatelessWidget {
       ),
       child: Semantics(
         liveRegion: true,
-        label: '${card.owner.name}، ${card.presentation.headline}',
+        label: tr('{0}، {1}', [card.owner.name, card.presentation.headline]),
         child: ExcludeSemantics(
           child: Material(
             color: tone,

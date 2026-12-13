@@ -16,9 +16,9 @@ Future<List<StudentListItem>?> pickExistingStudents(
 }) {
   return showClayBottomSheet<List<StudentListItem>>(
     context,
-    title: title,
+    title: tr(title),
     builder: (_) =>
-        _StudentMultiPicker(exclude: exclude, confirmLabel: confirmLabel),
+        _StudentMultiPicker(exclude: exclude, confirmLabel: tr(confirmLabel)),
   );
 }
 
@@ -90,7 +90,7 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
         children: [
           ClayTextField(
             controller: _controller,
-            hint: 'ابحث بالاسم أو اللقب أو هاتف الوليّ',
+            hint: tr('ابحث بالاسم أو اللقب أو هاتف الوليّ'),
             prefixIcon: ClayIcons.search,
             autofocus: desktop,
             onChanged: _onChanged,
@@ -101,15 +101,15 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
               Expanded(
                 child: Text(
                   _selected.isEmpty
-                      ? 'اضغط على تلميذ لتحديده'
-                      : 'المحدَّد: ${_selected.length}',
+                      ? tr('اضغط على تلميذ لتحديده')
+                      : tr('المحدَّد: {0}', [_selected.length]),
                   style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
               ),
               if (_selected.isNotEmpty)
                 TextButton(
                   onPressed: () => setState(_selected.clear),
-                  child: const Text('إلغاء التحديد'),
+                  child: Text(tr('إلغاء التحديد')),
                 ),
             ],
           ),
@@ -117,7 +117,7 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
             child: page.when(
               loading: () => const ClayLoadingView(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة التلاميذ',
+                message: tr('تعذّرت قراءة التلاميذ'),
                 onRetry: () => ref.invalidate(studentPageProvider),
               ),
               data: (data) {
@@ -128,10 +128,10 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
                 if (items.isEmpty && !data.hasMore) {
                   return ClayEmptyView(
                     title: _query.isEmpty
-                        ? 'لا تلاميذ للإضافة'
-                        : 'لا نتائج مطابقة للبحث',
+                        ? tr('لا تلاميذ للإضافة')
+                        : tr('لا نتائج مطابقة للبحث'),
                     message: _query.isEmpty
-                        ? 'كل التلاميذ المسجَّلين في الفوج أصلاً'
+                        ? tr('كل التلاميذ المسجَّلين في الفوج أصلاً')
                         : null,
                     icon: ClayIcons.students,
                   );
@@ -145,7 +145,7 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
                           vertical: ClaySpacing.sm,
                         ),
                         child: ClayButton(
-                          label: 'عرض المزيد',
+                          label: tr('عرض المزيد'),
                           kind: ClayButtonKind.secondary,
                           onPressed: () => setState(() => _limit += _step),
                         ),
@@ -154,7 +154,7 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
                     final item = items[i];
                     final subtitle = [
                       if (item.levelName != null) item.levelName!,
-                      'الوليّ ${item.student.parentPhone}',
+                      tr('الوليّ {0}', [item.student.parentPhone]),
                     ].join(' · ');
                     return InkWell(
                       borderRadius: BorderRadius.circular(ClayRadius.md),

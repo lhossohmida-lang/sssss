@@ -24,7 +24,7 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
     if (!mounted) return;
     if (detail == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('تعذّر العثور على هذا الوصل')),
+        SnackBar(content: Text(tr('تعذّر العثور على هذا الوصل'))),
       );
       return;
     }
@@ -35,9 +35,9 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
   Widget build(BuildContext context) {
     final child = ref.watch(selectedChildProvider);
     if (child == null) {
-      return const ClayEmptyView(
-        title: 'لا أبناء مرتبطون بحسابك',
-        message: 'تواصل مع المدرسة لربط أبنائك بحسابك',
+      return ClayEmptyView(
+        title: tr('لا أبناء مرتبطون بحسابك'),
+        message: tr('تواصل مع المدرسة لربط أبنائك بحسابك'),
         icon: ClayIcons.students,
       );
     }
@@ -55,7 +55,7 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
             groups: payments.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة المدفوعات',
+                message: tr('تعذّرت قراءة المدفوعات'),
                 onRetry: () => ref.invalidate(childPaymentsProvider),
               ),
               data: (page) => CustomScrollView(
@@ -68,11 +68,11 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
                       ),
                     ),
                   if (page.items.isEmpty)
-                    const SliverFillRemaining(
+                    SliverFillRemaining(
                       hasScrollBody: false,
                       child: ClayEmptyView(
-                        title: 'لا مدفوعات بعد',
-                        message: 'تظهر هنا دفعاته ووصولاتها',
+                        title: tr('لا مدفوعات بعد'),
+                        message: tr('تظهر هنا دفعاته ووصولاتها'),
                         icon: ClayIcons.receipt,
                       ),
                     )
@@ -105,7 +105,7 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
                             ClaySpacing.screenPadding,
                           ),
                           child: ClayButton(
-                            label: 'عرض المزيد',
+                            label: tr('عرض المزيد'),
                             kind: ClayButtonKind.secondary,
                             expand: true,
                             onPressed: () => setState(
@@ -133,7 +133,7 @@ class _ListTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text('الدفعات', style: Theme.of(context).textTheme.titleSmall);
+      Text(tr('الدفعات'), style: Theme.of(context).textTheme.titleSmall);
 }
 
 /// ما بقي على الابن: بند لكل مادة عليه فيها باقٍ، وحقوق التسجيل، والنقل.
@@ -150,13 +150,13 @@ class _Remaining extends StatelessWidget {
       for (final e in profile.enrolments)
         if (e.remaining > 0)
           (
-            label: '${e.subjectName} · الفوج ${e.groupNumber}',
+            label: tr('{0} · الفوج {1}', [e.subjectName, e.groupNumber]),
             amount: e.remaining,
           ),
       if (profile.registrationFeeRemaining > 0)
-        (label: 'حقوق التسجيل', amount: profile.registrationFeeRemaining),
+        (label: tr('حقوق التسجيل'), amount: profile.registrationFeeRemaining),
       if (profile.transportRemaining > 0)
-        (label: 'النقل', amount: profile.transportRemaining),
+        (label: tr('النقل'), amount: profile.transportRemaining),
     ];
     return ClayCard(
       child: Column(
@@ -168,13 +168,13 @@ class _Remaining extends StatelessWidget {
                 Icon(ClayIcons.check, color: p.status.success, size: 20),
                 const SizedBox(width: ClaySpacing.xs),
                 Text(
-                  'لا مبالغ متبقية على ${profile.student.firstName}',
+                  tr('لا مبالغ متبقية على {0}', [profile.student.firstName]),
                   style: text.bodyMedium!.copyWith(color: p.status.success),
                 ),
               ],
             )
           else ...[
-            Text('المتبقي عليه', style: text.bodyMedium),
+            Text(tr('المتبقي عليه'), style: text.bodyMedium),
             Text(
               Money.format(profile.totalRemaining),
               style: text.headlineSmall!.copyWith(color: p.status.warning),

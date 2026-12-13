@@ -18,19 +18,19 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   int _month = DateTime.now().month;
   bool _busy = false;
 
-  static const List<String> _months = [
-    'جانفي',
-    'فيفري',
-    'مارس',
-    'أفريل',
-    'ماي',
-    'جوان',
-    'جويلية',
-    'أوت',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر',
+  static List<String> get _months => [
+    tr('جانفي'),
+    tr('فيفري'),
+    tr('مارس'),
+    tr('أفريل'),
+    tr('ماي'),
+    tr('جوان'),
+    tr('جويلية'),
+    tr('أوت'),
+    tr('سبتمبر'),
+    tr('أكتوبر'),
+    tr('نوفمبر'),
+    tr('ديسمبر'),
   ];
 
   Future<String?> _askCategoryName({String initial = ''}) async =>
@@ -102,13 +102,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               .attach(PhotoOwner.expenseInvoice, savedId, value.invoiceBytes!);
         } on Object catch (error) {
           _message(
-            'سُجّل المصروف لكن تعذّر حفظ صورة الفاتورة: ${_errorText(error)}',
+            tr('سُجّل المصروف لكن تعذّر حفظ صورة الفاتورة: {0}', [
+              _errorText(error),
+            ]),
             error: true,
           );
           return;
         }
       }
-      _message(existing == null ? 'سُجّل المصروف' : 'حُدّث المصروف');
+      _message(existing == null ? tr('سُجّل المصروف') : tr('حُدّث المصروف'));
     } on Object catch (error) {
       _message(_errorText(error), error: true);
     } finally {
@@ -120,18 +122,18 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('حذف المصروف؟'),
+        title: Text(tr('حذف المصروف؟')),
         content: Text(
           '${expense.categoryName} · ${Money.format(expense.amount)}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
+            child: Text(tr('إلغاء')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف'),
+            child: Text(tr('حذف')),
           ),
         ],
       ),
@@ -139,7 +141,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     if (confirmed != true || !mounted) return;
     try {
       await ref.read(expenseServiceProvider).deleteExpense(expense.id);
-      _message('حُذف المصروف');
+      _message(tr('حُذف المصروف'));
     } on Object catch (error) {
       _message(_errorText(error), error: true);
     }
@@ -160,7 +162,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   String _errorText(Object error) {
     if (error is StateError) return error.message.toString();
     if (error is FormatException) return error.message;
-    return 'تعذّرت العملية: $error';
+    return tr('تعذّرت العملية: {0}', [error]);
   }
 
   @override
@@ -186,7 +188,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     ];
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'المصاريف', showBack: true),
+      appBar: ClayAppBar(title: tr('المصاريف'), showBack: true),
       body: Column(
         children: [
           if (totals != null)
@@ -201,19 +203,25 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 flat: true,
                 child: totals.when(
                   loading: () => const LinearProgressIndicator(),
-                  error: (_, _) => const Text('تعذّر حساب المجاميع'),
+                  error: (_, _) => Text(tr('تعذّر حساب المجاميع')),
                   data: (value) => Wrap(
                     spacing: 20,
                     runSpacing: 6,
                     children: [
                       Text(
-                        'مجموع ${_months[_month - 1]} $_year: '
-                        '${Money.format(value.monthTotal)}',
+                        tr('مجموع {0} {1}: {2}', [
+                          _months[_month - 1],
+                          _year,
+                          Money.format(value.monthTotal),
+                        ]),
                       ),
                       Text(
-                        'مجموع سنة $_year: ${Money.format(value.yearTotal)}',
+                        tr('مجموع سنة {0}: {1}', [
+                          _year,
+                          Money.format(value.yearTotal),
+                        ]),
                       ),
-                      Text('${value.monthCount} مصروف'),
+                      Text(tr('{0} مصروف', [value.monthCount])),
                     ],
                   ),
                 ),
@@ -228,7 +236,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 Expanded(
                   child: DropdownButtonFormField<int>(
                     initialValue: _month,
-                    decoration: const InputDecoration(labelText: 'الشهر'),
+                    decoration: InputDecoration(labelText: tr('الشهر')),
                     items: [
                       for (var month = 1; month <= 12; month++)
                         DropdownMenuItem(
@@ -245,7 +253,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 Expanded(
                   child: DropdownButtonFormField<int>(
                     initialValue: _year,
-                    decoration: const InputDecoration(labelText: 'السنة'),
+                    decoration: InputDecoration(labelText: tr('السنة')),
                     items: [
                       for (final year in years.reversed)
                         DropdownMenuItem(value: year, child: Text('$year')),
@@ -268,37 +276,37 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _openExpense(),
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('إضافة مصروف'),
+                    label: Text(tr('إضافة مصروف')),
                   ),
                 OutlinedButton.icon(
                   onPressed: categories.value == null
                       ? null
                       : () => _manageCategories(categories.value!),
                   icon: const Icon(Icons.category_outlined),
-                  label: const Text('أنواع المصاريف'),
+                  label: Text(tr('أنواع المصاريف')),
                 ),
               ],
             ),
           ),
           Expanded(
             child: !canView
-                ? const ClayEmptyView(
-                    title: 'سجل المصاريف مخفي',
-                    message: 'لديك صلاحية الإضافة دون عرض السجل.',
+                ? ClayEmptyView(
+                    title: tr('سجل المصاريف مخفي'),
+                    message: tr('لديك صلاحية الإضافة دون عرض السجل.'),
                     icon: Icons.lock_outline_rounded,
                   )
                 : expenses!.when(
                     loading: () => const ClaySkeletonList(),
                     error: (_, _) => ClayErrorView(
-                      message: 'تعذّرت قراءة المصاريف',
+                      message: tr('تعذّرت قراءة المصاريف'),
                       onRetry: () => ref.invalidate(expenseMonthProvider),
                     ),
                     data: (items) => items.isEmpty
                         ? ClayEmptyView(
-                            title: 'لا مصاريف في هذا الشهر',
+                            title: tr('لا مصاريف في هذا الشهر'),
                             message: canAdd
-                                ? 'أضف نوعاً ثم سجّل أول مصروف.'
-                                : 'تظهر المصاريف المسجلة هنا.',
+                                ? tr('أضف نوعاً ثم سجّل أول مصروف.')
+                                : tr('تظهر المصاريف المسجلة هنا.'),
                             icon: ClayIcons.expenses,
                           )
                         : ListView.builder(
@@ -331,7 +339,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         .resolve(PhotoOwner.expenseInvoice, expense.id);
     if (!mounted) return;
     if (file == null) {
-      _message('تعذّر تحميل صورة الفاتورة', error: true);
+      _message(tr('تعذّر تحميل صورة الفاتورة'), error: true);
       return;
     }
     await showDialog<void>(
@@ -366,26 +374,25 @@ class _ExpenseTile extends StatelessWidget {
       if (expense.invoicePhotoLocalPath != null ||
           expense.invoicePhotoUrl != null)
         IconButton(
-          tooltip: 'عرض صورة الفاتورة',
+          tooltip: tr('عرض صورة الفاتورة'),
           onPressed: onInvoice,
           icon: const Icon(Icons.receipt_long_outlined),
         ),
       if (canDelete)
         PopupMenuButton<String>(
-          tooltip: 'إجراءات المصروف',
+          tooltip: tr('إجراءات المصروف'),
           onSelected: (value) {
             if (value == 'edit') onEdit();
             if (value == 'delete') onDelete();
           },
           itemBuilder: (context) => [
-            if (canEdit)
-              const PopupMenuItem(value: 'edit', child: Text('تعديل')),
-            const PopupMenuItem(value: 'delete', child: Text('حذف')),
+            if (canEdit) PopupMenuItem(value: 'edit', child: Text(tr('تعديل'))),
+            PopupMenuItem(value: 'delete', child: Text(tr('حذف'))),
           ],
         )
       else if (canEdit)
         IconButton(
-          tooltip: 'تعديل المصروف',
+          tooltip: tr('تعديل المصروف'),
           onPressed: onEdit,
           icon: const Icon(Icons.edit_outlined),
         ),
@@ -491,7 +498,7 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
     if (files.isEmpty || !mounted) return;
     final file = files.first;
     if (await file.length() > PhotoProcessor.maxInputBytes) {
-      setState(() => _error = 'حجم الصورة أكبر من 10 ميغابايت');
+      setState(() => _error = tr('حجم الصورة أكبر من 10 ميغابايت'));
       return;
     }
     try {
@@ -503,7 +510,9 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
         _error = null;
       });
     } on Object catch (error) {
-      if (mounted) setState(() => _error = 'تعذّر فتح الصورة: $error');
+      if (mounted) {
+        setState(() => _error = tr('تعذّر فتح الصورة: {0}', [error]));
+      }
     }
   }
 
@@ -521,11 +530,11 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
   void _submit() {
     final amount = Num.tryParse(_amount.text);
     if (_categoryId == null) {
-      setState(() => _error = 'أضف نوع مصروف أولاً');
+      setState(() => _error = tr('أضف نوع مصروف أولاً'));
       return;
     }
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'اكتب مبلغاً صحيحاً أكبر من صفر');
+      setState(() => _error = tr('اكتب مبلغاً صحيحاً أكبر من صفر'));
       return;
     }
     Navigator.pop(
@@ -542,7 +551,9 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.initial == null ? 'إضافة مصروف' : 'تعديل المصروف'),
+    title: Text(
+      widget.initial == null ? tr('إضافة مصروف') : tr('تعديل المصروف'),
+    ),
     content: SizedBox(
       width: 460,
       child: SingleChildScrollView(
@@ -552,7 +563,7 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
           children: [
             DropdownButtonFormField<String>(
               initialValue: _categoryId,
-              decoration: const InputDecoration(labelText: 'نوع المصروف'),
+              decoration: InputDecoration(labelText: tr('نوع المصروف')),
               items: [
                 for (final category in _categories)
                   if (!category.isWages)
@@ -569,15 +580,15 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
                 child: TextButton.icon(
                   onPressed: _createCategory,
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('إضافة نوع جديد'),
+                  label: Text(tr('إضافة نوع جديد')),
                 ),
               ),
             TextField(
               controller: _amount,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'المبلغ بالدينار',
-                suffixText: 'دج',
+              decoration: InputDecoration(
+                labelText: tr('المبلغ بالدينار'),
+                suffixText: tr('دج'),
               ),
             ),
             const SizedBox(height: 8),
@@ -589,13 +600,13 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
             TextField(
               controller: _note,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)'),
+              decoration: InputDecoration(labelText: tr('ملاحظة (اختياري)')),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _pickInvoice,
               icon: const Icon(Icons.receipt_long_outlined),
-              label: Text(_invoiceName ?? 'إرفاق صورة الفاتورة (اختياري)'),
+              label: Text(_invoiceName ?? tr('إرفاق صورة الفاتورة (اختياري)')),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
@@ -611,9 +622,9 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('إلغاء'),
+        child: Text(tr('إلغاء')),
       ),
-      FilledButton(onPressed: _submit, child: const Text('حفظ')),
+      FilledButton(onPressed: _submit, child: Text(tr('حفظ'))),
     ],
   );
 }
@@ -668,16 +679,16 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('أنواع المصاريف'),
+    title: Text(tr('أنواع المصاريف')),
     content: SizedBox(
       width: 440,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.categories.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('لا توجد أنواع بعد. أضف نوعاً لتسجيل مصروف.'),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(tr('لا توجد أنواع بعد. أضف نوعاً لتسجيل مصروف.')),
             )
           else
             SizedBox(
@@ -696,13 +707,13 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
                       children: [
                         if (widget.canEdit)
                           IconButton(
-                            tooltip: 'إعادة تسمية',
+                            tooltip: tr('إعادة تسمية'),
                             onPressed: () => _rename(category),
                             icon: const Icon(Icons.edit_outlined),
                           ),
                         if (widget.canDelete)
                           IconButton(
-                            tooltip: 'حذف النوع',
+                            tooltip: tr('حذف النوع'),
                             onPressed: () => _delete(category),
                             icon: const Icon(Icons.delete_outline),
                           ),
@@ -735,11 +746,11 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
             }
           },
           icon: const Icon(Icons.add_rounded),
-          label: const Text('إضافة نوع'),
+          label: Text(tr('إضافة نوع')),
         ),
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('إغلاق'),
+        child: Text(tr('إغلاق')),
       ),
     ],
   );
@@ -767,22 +778,24 @@ class _CategoryNameDialogState extends State<_CategoryNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.initial.isEmpty ? 'نوع مصروف جديد' : 'تعديل النوع'),
+    title: Text(
+      widget.initial.isEmpty ? tr('نوع مصروف جديد') : tr('تعديل النوع'),
+    ),
     content: TextField(
       controller: _controller,
       autofocus: true,
       maxLength: 60,
-      decoration: const InputDecoration(labelText: 'اسم النوع'),
+      decoration: InputDecoration(labelText: tr('اسم النوع')),
       onSubmitted: (_) => Navigator.pop(context, _controller.text),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('إلغاء'),
+        child: Text(tr('إلغاء')),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, _controller.text),
-        child: const Text('حفظ'),
+        child: Text(tr('حفظ')),
       ),
     ],
   );
@@ -791,5 +804,5 @@ class _CategoryNameDialogState extends State<_CategoryNameDialog> {
 String _errorText(Object error) {
   if (error is StateError) return error.message.toString();
   if (error is FormatException) return error.message;
-  return 'تعذّرت العملية: $error';
+  return tr('تعذّرت العملية: {0}', [error]);
 }

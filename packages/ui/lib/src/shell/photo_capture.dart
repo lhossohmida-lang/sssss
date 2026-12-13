@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:school_core/school_core.dart' show tr;
+
 import '../clay/clay_button.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
@@ -77,7 +79,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     try {
       _cameras = await availableCameras();
       if (_cameras.isEmpty) {
-        setState(() => _error = 'لا توجد كاميرا على هذا الجهاز');
+        setState(() => _error = tr('لا توجد كاميرا على هذا الجهاز'));
         return;
       }
       await _open(_index);
@@ -118,9 +120,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   String _describe(CameraException e) {
     final code = e.code.toLowerCase();
     if (code.contains('denied') || code.contains('permission')) {
-      return 'لم يُمنح إذن استعمال الكاميرا. فعّله من إعدادات الجهاز';
+      return tr('لم يُمنح إذن استعمال الكاميرا. فعّله من إعدادات الجهاز');
     }
-    return 'تعذّر تشغيل الكاميرا (${e.code})';
+    return tr('تعذّر تشغيل الكاميرا ({0})', [e.code]);
   }
 
   Future<void> _shoot() async {
@@ -148,7 +150,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     Widget body;
     if (_error != null) {
       body = ClayErrorView(
-        title: 'الكاميرا غير متاحة',
+        title: tr('الكاميرا غير متاحة'),
         message: _error!,
         onRetry: () {
           setState(() => _error = null);
@@ -158,16 +160,16 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     } else if (taken != null) {
       body = Center(child: Image.memory(taken, fit: BoxFit.contain));
     } else if (controller == null) {
-      body = const ClayLoadingView(message: 'جارٍ تشغيل الكاميرا');
+      body = ClayLoadingView(message: tr('جارٍ تشغيل الكاميرا'));
     } else {
       body = Center(child: CameraPreview(controller));
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('التقاط صورة', style: text.titleLarge),
+        title: Text(tr('التقاط صورة'), style: text.titleLarge),
         leading: IconButton(
-          tooltip: 'إغلاق',
+          tooltip: tr('إغلاق'),
           icon: const Icon(ClayIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -184,7 +186,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                       children: [
                         Expanded(
                           child: ClayButton(
-                            label: 'استعمال الصورة',
+                            label: tr('استعمال الصورة'),
                             icon: ClayIcons.check,
                             onPressed: () => Navigator.of(context).pop(taken),
                           ),
@@ -192,7 +194,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                         const SizedBox(width: ClaySpacing.md),
                         Expanded(
                           child: ClayButton(
-                            label: 'إعادة',
+                            label: tr('إعادة'),
                             kind: ClayButtonKind.secondary,
                             onPressed: () => setState(() => _taken = null),
                           ),
@@ -204,7 +206,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                       children: [
                         if (_cameras.length > 1)
                           IconButton(
-                            tooltip: 'تبديل الكاميرا',
+                            tooltip: tr('تبديل الكاميرا'),
                             icon: Icon(
                               Icons.cameraswitch_rounded,
                               color: p.text,
@@ -214,7 +216,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                                 : () => _open((_index + 1) % _cameras.length),
                           ),
                         ClayButton(
-                          label: 'التقاط',
+                          label: tr('التقاط'),
                           icon: ClayIcons.camera,
                           loading: _busy,
                           onPressed: controller == null ? null : _shoot,
@@ -264,7 +266,9 @@ class ClayPhotoField extends ConsumerWidget {
         Expanded(
           child: kIsWeb
               ? Text(
-                  'تُلتقط الصورة من التطبيق المثبّت (Android أو iPhone أو Windows)',
+                  tr(
+                    'تُلتقط الصورة من التطبيق المثبّت (Android أو iPhone أو Windows)',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 )
               : Column(
@@ -272,7 +276,9 @@ class ClayPhotoField extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ClayButton(
-                      label: image == null ? 'التقاط صورة' : 'تغيير الصورة',
+                      label: image == null
+                          ? tr('التقاط صورة')
+                          : tr('تغيير الصورة'),
                       icon: ClayIcons.camera,
                       kind: ClayButtonKind.secondary,
                       expand: true,
@@ -288,7 +294,7 @@ class ClayPhotoField extends ConsumerWidget {
                     if (pending != null)
                       TextButton(
                         onPressed: enabled ? () => onChanged(null) : null,
-                        child: const Text('إلغاء الصورة الملتقطة'),
+                        child: Text(tr('إلغاء الصورة الملتقطة')),
                       ),
                   ],
                 ),

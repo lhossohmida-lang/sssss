@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:school_core/school_core.dart' show tr;
 import 'package:school_ui/school_ui.dart';
 
 /// حسابي للوليّ: اسمه وبريده وهاتفه وأسماء أبنائه، وتغيير كلمة السر،
@@ -25,12 +26,12 @@ class ParentAccountScreen extends ConsumerWidget {
           ),
       ],
       details: [
-        if (parent != null) (label: 'الهاتف', value: parent.phone),
+        if (parent != null) (label: tr('الهاتف'), value: parent.phone),
         if (children.isNotEmpty)
           (
-            label: 'الأبناء',
+            label: tr('الأبناء'),
             value: [for (final c in children) '${c.firstName} ${c.lastName}']
-                .join('، '),
+                .join(tr('، ')),
           ),
       ],
     );

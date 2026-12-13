@@ -118,8 +118,8 @@ class DriveSheetsUploader {
   static String fileNameFor(GroupItem item) {
     final subject = item.subjectName.trim();
     final name = subject.isEmpty
-        ? 'فوج ${item.group.number}'
-        : 'فوج ${item.group.number} - $subject';
+        ? tr('فوج {0}', [item.group.number])
+        : tr('فوج {0} - {1}', [item.group.number, subject]);
     return '${name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')}.pdf';
   }
 

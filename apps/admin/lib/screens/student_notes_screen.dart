@@ -26,11 +26,12 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
     }
     final ok = await showClayConfirm(
       context,
-      title: 'إخفاء الملاحظة',
-      message:
-          'إخفاء ملاحظة ${note.teacherName} عن ${note.studentName}؟ تختفي من '
-          'تطبيق الوليّ، وتُلغى رسالتها إن لم تُرسل بعد.',
-      confirmLabel: 'إخفاء',
+      title: tr('إخفاء الملاحظة'),
+      message: tr(
+        'إخفاء ملاحظة {0} عن {1}؟ تختفي من تطبيق الوليّ، وتُلغى رسالتها إن لم تُرسل بعد.',
+        [note.teacherName, note.studentName],
+      ),
+      confirmLabel: tr('إخفاء'),
       danger: true,
     );
     if (ok) await service.hide(note.id);
@@ -42,7 +43,7 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
     final p = context.palette;
     final canHide = ref.can(PermissionModule.students, PermissionAction.edit);
     return Scaffold(
-      appBar: const ClayAppBar(title: 'ملاحظات الأساتذة', showBack: true),
+      appBar: ClayAppBar(title: tr('ملاحظات الأساتذة'), showBack: true),
       body: Column(
         children: [
           Padding(
@@ -50,7 +51,7 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
               horizontal: ClaySpacing.screenPadding,
             ),
             child: Text(
-              'تصل الملاحظة إلى الوليّ فور كتابتها، ويمكنك إخفاؤها بعد ذلك',
+              tr('تصل الملاحظة إلى الوليّ فور كتابتها، ويمكنك إخفاؤها بعد ذلك'),
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
           ),
@@ -60,12 +61,12 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
               spacing: ClaySpacing.sm,
               children: [
                 ClayChip(
-                  label: 'كل الملاحظات',
+                  label: tr('كل الملاحظات'),
                   selected: !_hiddenOnly,
                   onTap: () => setState(() => _hiddenOnly = false),
                 ),
                 ClayChip(
-                  label: 'المخفية',
+                  label: tr('المخفية'),
                   selected: _hiddenOnly,
                   onTap: () => setState(() => _hiddenOnly = true),
                 ),
@@ -78,7 +79,7 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
                 .when(
                   loading: () => const ClaySkeletonList(),
                   error: (_, _) => ClayErrorView(
-                    message: 'تعذّرت قراءة الملاحظات',
+                    message: tr('تعذّرت قراءة الملاحظات'),
                     onRetry: () => ref.invalidate(_notesProvider),
                   ),
                   data: (all) {
@@ -88,9 +89,9 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
                     if (notes.isEmpty) {
                       return ClayEmptyView(
                         title: _hiddenOnly
-                            ? 'لا ملاحظات مخفية'
-                            : 'لا ملاحظات بعد',
-                        message: 'يكتبها الأستاذ من تطبيقه عن تلميذ يدرّسه',
+                            ? tr('لا ملاحظات مخفية')
+                            : tr('لا ملاحظات بعد'),
+                        message: tr('يكتبها الأستاذ من تطبيقه عن تلميذ يدرّسه'),
                         icon: ClayIcons.chat,
                       );
                     }
@@ -120,7 +121,7 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
                                     ),
                                     ClayBadge(
                                       label: note.hidden
-                                          ? 'مخفية'
+                                          ? tr('مخفية')
                                           : note.kind.label,
                                       tone: note.hidden
                                           ? ClayTone.danger
@@ -137,7 +138,7 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
                                   [
                                     paymentDateText(note.row.createdAt),
                                     if (note.context.isNotEmpty) note.context,
-                                    if (note.read) 'قرأها الوليّ',
+                                    if (note.read) tr('قرأها الوليّ'),
                                   ].join(' · '),
                                   style: text.bodySmall!.copyWith(
                                     color: p.textMuted,
@@ -150,7 +151,7 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
                                       key: Key('note-toggle-${note.id}'),
                                       onPressed: () => _toggle(note),
                                       child: Text(
-                                        note.hidden ? 'إظهار' : 'إخفاء',
+                                        note.hidden ? tr('إظهار') : tr('إخفاء'),
                                       ),
                                     ),
                                   ),

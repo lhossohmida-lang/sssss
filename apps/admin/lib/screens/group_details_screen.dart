@@ -46,7 +46,7 @@ class GroupDetailsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     if (sessionId == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('لا حصة لهذا الفوج')));
+          .showSnackBar(SnackBar(content: Text(tr('لا حصة لهذا الفوج'))));
       return;
     }
     await context.push('/attendance/$sessionId');
@@ -61,8 +61,8 @@ class GroupDetailsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     if (sessions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('لا حصة قادمة في هذا الفوج لإضافة تلميذ إليها'),
+        SnackBar(
+          content: Text(tr('لا حصة قادمة في هذا الفوج لإضافة تلميذ إليها')),
         ),
       );
       return;
@@ -71,13 +71,15 @@ class GroupDetailsScreen extends ConsumerWidget {
         ? sessions.first.id
         : await showClayBottomSheet<String>(
             context,
-            title: 'اختر الحصة',
+            title: tr('اختر الحصة'),
             builder: (sheet) => Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'يُضاف التلميذ إلى حصة واحدة فقط ويدفع ثمنها وحدها، في أي وقت من عمر الفوج ولو بعد بدء دورته.',
+                  tr(
+                    'يُضاف التلميذ إلى حصة واحدة فقط ويدفع ثمنها وحدها، في أي وقت من عمر الفوج ولو بعد بدء دورته.',
+                  ),
                   style: Theme.of(sheet).textTheme.bodySmall,
                 ),
                 const SizedBox(height: ClaySpacing.md),
@@ -85,11 +87,10 @@ class GroupDetailsScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
                     child: ClayListTile(
-                      title:
-                          '${GroupService.weekdayName(DateKey.weekday(s.date))} ${s.date}',
+                      title: '${trWeekday(DateKey.weekday(s.date))} ${s.date}',
                       subtitle:
                           '${DateKey.formatMinutes(s.startMinutes)}–${DateKey.formatMinutes(s.endMinutes)}'
-                          '${s.sessionNumber == null ? '' : ' · الحصة ${s.sessionNumber}'}',
+                          '${s.sessionNumber == null ? '' : tr(' · الحصة {0}', [s.sessionNumber])}',
                       onTap: () => Navigator.of(sheet).pop(s.id),
                     ),
                   ),
@@ -99,7 +100,7 @@ class GroupDetailsScreen extends ConsumerWidget {
     if (sessionId == null || !context.mounted) return;
     await showClayBottomSheet<void>(
       context,
-      title: 'ضيوف الحصة',
+      title: tr('ضيوف الحصة'),
       builder: (_) => GuestsSheet(sessionId: sessionId, canAdd: true),
     );
   }
@@ -138,10 +139,10 @@ class GroupDetailsScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${GroupService.weekdayName(DateKey.weekday(session.date))} '
+            '${trWeekday(DateKey.weekday(session.date))} '
             '${session.date} · '
             '${DateKey.formatMinutes(session.startMinutes)}'
-            '${session.sessionNumber == null ? '' : ' · الحصة ${session.sessionNumber}'}',
+            '${session.sessionNumber == null ? '' : tr(' · الحصة {0}', [session.sessionNumber])}',
             style: Theme.of(sheet).textTheme.bodySmall,
           ),
           const SizedBox(height: ClaySpacing.md),
@@ -152,7 +153,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                 title: option.label,
                 trailing: [
                   if (option == current)
-                    const ClayBadge(label: 'الحالي', tone: ClayTone.info),
+                    ClayBadge(label: tr('الحالي'), tone: ClayTone.info),
                 ],
                 onTap: () => Navigator.of(sheet).pop(option),
               ),
@@ -161,13 +162,13 @@ class GroupDetailsScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
               child: ClayListTile(
-                title: 'بلا تسجيل (حذف حضوره كأنه لم يكن)',
+                title: tr('بلا تسجيل (حذف حضوره كأنه لم يكن)'),
                 onTap: () => Navigator.of(sheet).pop(clearThis),
               ),
             ),
           if (canPay && credit)
             Text(
-              'مدفوعة من رصيد الشهر السابق',
+              tr('مدفوعة من رصيد الشهر السابق'),
               style: Theme.of(sheet).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -175,7 +176,7 @@ class GroupDetailsScreen extends ConsumerWidget {
           if (canPay && (!paid || canUnpay)) ...[
             const SizedBox(height: ClaySpacing.sm),
             ClayButton(
-              label: paid ? 'إلغاء دفع هذه الحصة' : 'دفع هذه الحصة',
+              label: paid ? tr('إلغاء دفع هذه الحصة') : tr('دفع هذه الحصة'),
               icon: paid ? ClayIcons.close : ClayIcons.check,
               kind: paid ? ClayButtonKind.danger : ClayButtonKind.secondary,
               expand: true,
@@ -190,13 +191,18 @@ class GroupDetailsScreen extends ConsumerWidget {
     if (choice == clearThis || choice == unpayThis) {
       final sure = await confirmPermanentDelete(
         context,
-        title: choice == clearThis ? 'حذف الحضور' : 'إلغاء دفع الحصة',
+        title: choice == clearThis ? tr('حذف الحضور') : tr('إلغاء دفع الحصة'),
         message: choice == clearThis
-            ? 'حضور ${student.name} في حصة ${session.date}.'
+            ? tr('حضور {0} في حصة {1}.', [student.name, session.date])
             : credit
-            ? 'رصيد ${student.name} من الشهر السابق ينقص ثمن حصة: تعود آخر حصة منه '
-                  'مستحقةً عليه.'
-            : 'دفع ${student.name} لحصة ${session.date}: تعود مستحقةً عليه.',
+            ? tr(
+                'رصيد {0} من الشهر السابق ينقص ثمن حصة: تعود آخر حصة منه مستحقةً عليه.',
+                [student.name],
+              )
+            : tr('دفع {0} لحصة {1}: تعود مستحقةً عليه.', [
+                student.name,
+                session.date,
+              ]),
       );
       if (!sure || !context.mounted) return;
     }
@@ -211,7 +217,9 @@ class GroupDetailsScreen extends ConsumerWidget {
           .clearStudent(session.id, student.studentId);
       _refreshGrid(ref);
       messenger.showSnackBar(
-        SnackBar(content: Text('${student.name}: حُذف حضوره في هذه الحصة')),
+        SnackBar(
+          content: Text(tr('{0}: حُذف حضوره في هذه الحصة', [student.name])),
+        ),
       );
       return;
     }
@@ -225,7 +233,9 @@ class GroupDetailsScreen extends ConsumerWidget {
           );
           _refreshGrid(ref);
           messenger.showSnackBar(
-            SnackBar(content: Text('${student.name}: أُلغي دفع هذه الحصة')),
+            SnackBar(
+              content: Text(tr('{0}: أُلغي دفع هذه الحصة', [student.name])),
+            ),
           );
           return;
         }
@@ -238,15 +248,19 @@ class GroupDetailsScreen extends ConsumerWidget {
           announcePayments(
             context,
             [paid],
-            message:
-                '${student.name}: دُفعت حصة (${Money.format(paid.amount)})',
+            message: tr('{0}: دُفعت حصة ({1})', [
+              student.name,
+              Money.format(paid.amount),
+            ]),
           );
         }
       } on ValidationException catch (e) {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              e.errors.values.isEmpty ? 'تعذّر الدفع' : e.errors.values.first,
+              e.errors.values.isEmpty
+                  ? tr('تعذّر الدفع')
+                  : e.errors.values.first,
             ),
           ),
         );
@@ -271,7 +285,9 @@ class GroupDetailsScreen extends ConsumerWidget {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            e.errors.values.isEmpty ? 'تعذّر التغيير' : e.errors.values.first,
+            e.errors.values.isEmpty
+                ? tr('تعذّر التغيير')
+                : e.errors.values.first,
           ),
         ),
       );
@@ -290,7 +306,7 @@ class GroupDetailsScreen extends ConsumerWidget {
     final current = DateKey.parse(session.date);
     final picked = await showDatePicker(
       context: context,
-      helpText: title,
+      helpText: tr(title),
       initialDate: current,
       firstDate: current.subtract(const Duration(days: 730)),
       lastDate: current.add(const Duration(days: 365)),
@@ -321,19 +337,24 @@ class GroupDetailsScreen extends ConsumerWidget {
             children: [
               Text(
                 plan.changed.length == 1
-                    ? 'تتغيّر هذه الحصة وحدها:'
-                    : 'تتحرك معها الحصص التي بعدها حسب أيام الفوج:',
+                    ? tr('تتغيّر هذه الحصة وحدها:')
+                    : tr('تتحرك معها الحصص التي بعدها حسب أيام الفوج:'),
               ),
               const SizedBox(height: ClaySpacing.sm),
               for (final shift in plan.changed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
                   child: Text(
-                    'الحصة ${shift.session.sessionNumber ?? ''} '
-                    '(الدورة ${shift.session.cycleNumber}): '
-                    '${short(shift.session.date)} ← ${short(shift.date)}'
-                    '${shift.startMinutes != shift.session.startMinutes ? ' ${DateKey.formatMinutes(shift.startMinutes)}' : ''}'
-                    '${shift.hasAttendance ? ' · فيها حضور يبقى معها' : ''}',
+                    tr('الحصة {0} (الدورة {1}): {2} ← {3}{4}{5}', [
+                      shift.session.sessionNumber ?? '',
+                      shift.session.cycleNumber,
+                      short(shift.session.date),
+                      short(shift.date),
+                      shift.startMinutes != shift.session.startMinutes
+                          ? ' ${DateKey.formatMinutes(shift.startMinutes)}'
+                          : '',
+                      shift.hasAttendance ? ' · فيها حضور يبقى معها' : '',
+                    ]),
                     key: ValueKey('shift-${shift.session.id}'),
                   ),
                 ),
@@ -342,8 +363,10 @@ class GroupDetailsScreen extends ConsumerWidget {
                     s.session.closedAt == null && s.date.compareTo(today) < 0,
               )) ...[
                 const SizedBox(height: ClaySpacing.sm),
-                const Text(
-                  'ما صار قبل اليوم يُغلق دون تسجيل غياب ولا رسائل، ويُسجَّل حضوره من الشبكة.',
+                Text(
+                  tr(
+                    'ما صار قبل اليوم يُغلق دون تسجيل غياب ولا رسائل، ويُسجَّل حضوره من الشبكة.',
+                  ),
                 ),
               ],
             ],
@@ -352,11 +375,11 @@ class GroupDetailsScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('إلغاء'),
+            child: Text(tr('إلغاء')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('تغيير التاريخ'),
+            child: Text(tr('تغيير التاريخ')),
           ),
         ],
       ),
@@ -375,8 +398,8 @@ class GroupDetailsScreen extends ConsumerWidget {
       SnackBar(
         content: Text(
           plan.changed.length == 1
-              ? 'غُيّر تاريخ الحصة إلى ${short(toDate)}'
-              : 'غُيّرت تواريخ ${plan.changed.length} حصص',
+              ? tr('غُيّر تاريخ الحصة إلى {0}', [short(toDate)])
+              : tr('غُيّرت تواريخ {0} حصص', [plan.changed.length]),
         ),
       ),
     );
@@ -390,10 +413,15 @@ class GroupDetailsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     if (first == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('لا حصص لهذا الفوج بعد')));
+          .showSnackBar(SnackBar(content: Text(tr('لا حصص لهذا الفوج بعد'))));
       return;
     }
-    await changeSessionDate(context, ref, first, title: 'تاريخ أول حصة للفوج');
+    await changeSessionDate(
+      context,
+      ref,
+      first,
+      title: tr('تاريخ أول حصة للفوج'),
+    );
   }
 
   @override
@@ -429,12 +457,12 @@ class GroupDetailsScreen extends ConsumerWidget {
         .firstOrNull;
     return Scaffold(
       appBar: ClayAppBar(
-        title: item == null ? 'الفوج' : 'الفوج ${item.number}',
+        title: item == null ? tr('الفوج') : tr('الفوج {0}', [item.number]),
         showBack: true,
         actions: [
           if (canEdit && item != null)
             IconButton(
-              tooltip: 'تعديل الفوج',
+              tooltip: tr('تعديل الفوج'),
               icon: const Icon(ClayIcons.edit),
               onPressed: () => context.push('/groups/${item.id}/edit'),
             ),
@@ -477,8 +505,11 @@ class GroupDetailsScreen extends ConsumerWidget {
                     Text(item.subjectName, style: text.titleLarge),
                     const SizedBox(height: ClaySpacing.xs),
                     Text(
-                      '${item.teacherName} · ${item.roomName ?? 'بلا قاعة'} '
-                      '· ${item.studentCount} تلميذ',
+                      tr('{0} · {1} · {2} تلميذ', [
+                        item.teacherName,
+                        item.roomName ?? 'بلا قاعة',
+                        item.studentCount,
+                      ]),
                       style: text.bodyMedium,
                     ),
                     const SizedBox(height: ClaySpacing.xs),
@@ -494,12 +525,14 @@ class GroupDetailsScreen extends ConsumerWidget {
                         child: Text(
                           [
                             if (item.group.monthlyPrice > 0)
-                              'سعر الشهر للتلميذ: '
-                                  '${Money.format(item.group.monthlyPrice)}',
+                              tr('سعر الشهر للتلميذ: {0}', [
+                                Money.format(item.group.monthlyPrice),
+                              ]),
                             if (canSeePayouts &&
                                 item.group.ratePerStudent != null)
-                              'نصيب الأستاذ لكل تلميذ: '
-                                  '${Money.format(item.group.ratePerStudent!)}',
+                              tr('نصيب الأستاذ لكل تلميذ: {0}', [
+                                Money.format(item.group.ratePerStudent!),
+                              ]),
                           ].join(' · '),
                           style: text.bodyMedium,
                         ),
@@ -507,9 +540,13 @@ class GroupDetailsScreen extends ConsumerWidget {
                     if (waiting != null) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayBadge(
-                        label:
-                            'فوج منتظِر: ${waiting.studentCount} من ${waiting.target}'
-                            '${waiting.isReady ? ' — اكتمل العدد، حدّد تاريخ أول حصة' : ' (ينقص ${waiting.missing})'}',
+                        label: tr('فوج منتظِر: {0} من {1}{2}', [
+                          waiting.studentCount,
+                          waiting.target,
+                          waiting.isReady
+                              ? ' — اكتمل العدد، حدّد تاريخ أول حصة'
+                              : ' (ينقص ${waiting.missing})',
+                        ]),
                         tone: waiting.isReady
                             ? ClayTone.success
                             : ClayTone.info,
@@ -517,7 +554,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                       if (canEdit) ...[
                         const SizedBox(height: ClaySpacing.sm),
                         ClayButton(
-                          label: 'تحديد تاريخ أول حصة',
+                          label: tr('تحديد تاريخ أول حصة'),
                           icon: ClayIcons.schedule,
                           expand: true,
                           kind: waiting.isReady
@@ -530,15 +567,17 @@ class GroupDetailsScreen extends ConsumerWidget {
                     ],
                     if (item.group.isReview) ...[
                       const SizedBox(height: ClaySpacing.md),
-                      const ClayBadge(
-                        label: 'حصة مراجعة: حصة واحدة يحضرها ضيوف يدفعون ثمنها',
+                      ClayBadge(
+                        label: tr(
+                          'حصة مراجعة: حصة واحدة يحضرها ضيوف يدفعون ثمنها',
+                        ),
                         tone: ClayTone.info,
                       ),
                       // ورقة الحضور تُفتح بعد الإنشاء مرة واحدة؛ هذا الزر يعيد إليها (حضور الضيوف وإضافتهم).
                       if (canRoster) ...[
                         const SizedBox(height: ClaySpacing.md),
                         ClayButton(
-                          label: 'ورقة حضور الحصة والضيوف',
+                          label: tr('ورقة حضور الحصة والضيوف'),
                           icon: ClayIcons.attendance,
                           expand: true,
                           onPressed: () => _openRoster(context, ref),
@@ -547,7 +586,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                     ] else if (canGuests && waiting == null) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
-                        label: 'إضافة تلميذ لحصة واحدة',
+                        label: tr('إضافة تلميذ لحصة واحدة'),
                         icon: ClayIcons.add,
                         kind: ClayButtonKind.secondary,
                         expand: true,
@@ -557,7 +596,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                     if (canAddStudent && !item.group.isReview) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
-                        label: 'تلميذ جديد',
+                        label: tr('تلميذ جديد'),
                         icon: ClayIcons.add,
                         expand: true,
                         onPressed: () => GroupStudentActions.addNewStudent(
@@ -572,7 +611,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                           item.studentCount == 0) ...[
                         const SizedBox(height: ClaySpacing.sm),
                         ClayButton(
-                          label: 'إدخال من صورة ورقة الحضور',
+                          label: tr('إدخال من صورة ورقة الحضور'),
                           icon: ClayIcons.camera,
                           kind: ClayButtonKind.secondary,
                           expand: true,
@@ -581,7 +620,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                       ],
                       const SizedBox(height: ClaySpacing.sm),
                       ClayButton(
-                        label: 'إضافة تلاميذ مسجَّلين',
+                        label: tr('إضافة تلاميذ مسجَّلين'),
                         icon: ClayIcons.students,
                         kind: ClayButtonKind.secondary,
                         expand: true,
@@ -595,7 +634,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                     if (canEdit && waiting == null && !item.group.isReview) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
-                        label: 'تاريخ أول حصة',
+                        label: tr('تاريخ أول حصة'),
                         icon: ClayIcons.schedule,
                         kind: ClayButtonKind.secondary,
                         expand: true,
@@ -605,7 +644,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                     if (canPast && waiting == null && !item.group.isReview) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
-                        label: 'تسجيل الحصص الماضية',
+                        label: tr('تسجيل الحصص الماضية'),
                         icon: ClayIcons.attendance,
                         kind: ClayButtonKind.secondary,
                         expand: true,
@@ -662,7 +701,7 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
     final item = ref.read(groupItemProvider(widget.grid.group.id));
     final payment = await showClayBottomSheet<TeacherPaymentRow>(
       context,
-      title: 'تأكيد دفع الأستاذ',
+      title: tr('تأكيد دفع الأستاذ'),
       builder: (sheet) => TeacherPayForm(
         grid: widget.grid,
         account: account,
@@ -704,16 +743,16 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'مال الفوج في الدورة ${widget.grid.cycleNumber}',
+                  tr('مال الفوج في الدورة {0}', [widget.grid.cycleNumber]),
                   style: text.titleSmall,
                 ),
                 const SizedBox(height: ClaySpacing.sm),
                 Row(
                   children: [
-                    cell('دفع التلاميذ', money.paid, p.text),
-                    cell('حق الأستاذ', money.teacher, p.status.info),
+                    cell(tr('دفع التلاميذ'), money.paid, p.text),
+                    cell(tr('حق الأستاذ'), money.teacher, p.status.info),
                     cell(
-                      'حق المدرسة',
+                      tr('حق المدرسة'),
                       money.admin,
                       money.admin < 0 ? p.status.danger : p.status.success,
                     ),
@@ -722,8 +761,9 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                 if (money.teacherPending > 0) ...[
                   const SizedBox(height: ClaySpacing.sm),
                   Text(
-                    'وللأستاذ ${Money.format(money.teacherPending)} معلّقة حتى يدفع '
-                    'التلاميذ حصصهم.',
+                    tr('وللأستاذ {0} معلّقة حتى يدفع التلاميذ حصصهم.', [
+                      Money.format(money.teacherPending),
+                    ]),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 ],
@@ -734,9 +774,9 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                   Row(
                     key: const ValueKey('group-money-teacher-balance'),
                     children: [
-                      cell('دُفع للأستاذ', account.paid, p.text),
+                      cell(tr('دُفع للأستاذ'), account.paid, p.text),
                       cell(
-                        'الباقي للأستاذ',
+                        tr('الباقي للأستاذ'),
                         account.remaining,
                         account.remaining > 0 ? p.status.warning : p.textMuted,
                       ),
@@ -744,14 +784,14 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                         child: account.remaining > 0
                             ? ClayButton(
                                 key: const ValueKey('group-money-pay-teacher'),
-                                label: 'تأكيد دفع الأستاذ',
+                                label: tr('تأكيد دفع الأستاذ'),
                                 icon: ClayIcons.payments,
                                 kind: ClayButtonKind.secondary,
                                 expand: true,
                                 onPressed: () => _confirmTeacherPay(account),
                               )
                             : Text(
-                                'دُفع للأستاذ كل ما يستحقه حتى الآن',
+                                tr('دُفع للأستاذ كل ما يستحقه حتى الآن'),
                                 key: const ValueKey(
                                   'group-money-teacher-paid-all',
                                 ),
@@ -774,7 +814,7 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                       tilePadding: EdgeInsets.zero,
                       childrenPadding: EdgeInsets.zero,
                       title: Text(
-                        'حق الأستاذ وحق المدرسة عن كل تلميذ',
+                        tr('حق الأستاذ وحق المدرسة عن كل تلميذ'),
                         style: text.titleSmall,
                       ),
                       children: [
@@ -786,9 +826,15 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 2),
                                 child: Text(
-                                  '${row.name}: للأستاذ ${Money.format(row.teacherAmount)}'
-                                  ' · للمدرسة ${Money.format(row.adminAmount)}'
-                                  ' (دفع ${Money.format(row.paid)})',
+                                  tr(
+                                    '{0}: للأستاذ {1} · للمدرسة {2} (دفع {3})',
+                                    [
+                                      row.name,
+                                      Money.format(row.teacherAmount),
+                                      Money.format(row.adminAmount),
+                                      Money.format(row.paid),
+                                    ],
+                                  ),
                                   style: text.bodySmall,
                                 ),
                               ),
@@ -819,36 +865,37 @@ class ClearGroupAttendanceButton extends ConsumerWidget {
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: ClayButton(
-          label: 'حذف حضور الفوج',
+          label: tr('حذف حضور الفوج'),
           icon: ClayIcons.delete,
           kind: ClayButtonKind.secondary,
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
             final scope = await showClayDialog<String>(
               context,
-              title: 'حذف حضور الفوج كأنه لم يكن؟',
-              content: const Text(
-                'تعود الحصص بلا تسجيل لكل التلاميذ (ولو كانت مغلقة)، وتُحذف أرصدة الغياب برخصة. '
-                'الحصص والمدفوعات لا تتغير.',
+              title: tr('حذف حضور الفوج كأنه لم يكن؟'),
+              content: Text(
+                tr(
+                  'تعود الحصص بلا تسجيل لكل التلاميذ (ولو كانت مغلقة)، وتُحذف أرصدة الغياب برخصة. الحصص والمدفوعات لا تتغير.',
+                ),
               ),
               actions: [
                 Builder(
                   builder: (context) => ClayButton(
-                    label: 'هذه الدورة (${grid.cycleNumber})',
+                    label: tr('هذه الدورة ({0})', [grid.cycleNumber]),
                     kind: ClayButtonKind.danger,
                     onPressed: () => Navigator.of(context).pop('cycle'),
                   ),
                 ),
                 Builder(
                   builder: (context) => ClayButton(
-                    label: 'كل الدورات',
+                    label: tr('كل الدورات'),
                     kind: ClayButtonKind.danger,
                     onPressed: () => Navigator.of(context).pop('all'),
                   ),
                 ),
                 Builder(
                   builder: (context) => ClayButton(
-                    label: 'إلغاء',
+                    label: tr('إلغاء'),
                     kind: ClayButtonKind.secondary,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -863,7 +910,9 @@ class ClearGroupAttendanceButton extends ConsumerWidget {
                   cycleNumber: scope == 'cycle' ? grid.cycleNumber : null,
                 );
             messenger.showSnackBar(
-              SnackBar(content: Text('حُذف $count تسجيل حضور من الفوج')),
+              SnackBar(
+                content: Text(tr('حُذف {0} تسجيل حضور من الفوج', [count])),
+              ),
             );
           },
         ),

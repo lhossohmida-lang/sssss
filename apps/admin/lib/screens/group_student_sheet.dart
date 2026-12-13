@@ -94,10 +94,12 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
     final service = ref.read(paymentServiceProvider);
     final sure = await confirmPermanentDelete(
       context,
-      title: 'حذف الدفعة',
-      message:
-          'دفعة ${widget.student.name}: ${Money.format(payment.amount)} '
-          '(وصل ${payment.receiptNumber}). تعود مستحقةً عليه.',
+      title: tr('حذف الدفعة'),
+      message: tr('دفعة {0}: {1} (وصل {2}). تعود مستحقةً عليه.', [
+        widget.student.name,
+        Money.format(payment.amount),
+        payment.receiptNumber,
+      ]),
     );
     if (!sure) return;
     await service.deletePayment(payment.id);
@@ -116,7 +118,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
     final sessions = _sessions;
     final amount = all ? due.remaining : Num.tryParse(_amount.text) ?? 0;
     if (!all && sessions == null && amount <= 0) {
-      setState(() => _error = 'اختر عدد الحصص أو اكتب المبلغ');
+      setState(() => _error = tr('اختر عدد الحصص أو اكتب المبلغ'));
       return;
     }
     setState(() {
@@ -167,7 +169,9 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
       if (page.mounted) announcePayments(page, rows);
     } on ValidationException catch (e) {
       if (mounted) {
-        setState(() => _error = e.errors.values.firstOrNull ?? 'تعذّر التسديد');
+        setState(
+          () => _error = e.errors.values.firstOrNull ?? tr('تعذّر التسديد'),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -184,7 +188,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
     if (info == null || !mounted) return;
     await showClayDialog<void>(
       context,
-      title: 'يدفع أم مجاني؟',
+      title: tr('يدفع أم مجاني؟'),
       content: EnrolmentTermsForm(info: info),
     );
     ref.invalidate(studentGroupMoneyProvider(_key));
@@ -239,7 +243,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                   ),
                   TextButton.icon(
                     icon: const Icon(ClayIcons.students),
-                    label: const Text('ملف التلميذ'),
+                    label: Text(tr('ملف التلميذ')),
                     onPressed: () {
                       Navigator.of(context).pop();
                       unawaited(
@@ -259,7 +263,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: FreeKindText(
-                        free == null ? 'يدفع' : free.label,
+                        free == null ? tr('يدفع') : free.label,
                         kind: free,
                         style: text.titleSmall!.copyWith(color: p.text),
                       ),
@@ -269,7 +273,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                     TextButton(
                       key: const ValueKey('student-terms'),
                       onPressed: _editTerms,
-                      child: const Text('تغيير: يدفع أو مجاني'),
+                      child: Text(tr('تغيير: يدفع أو مجاني')),
                     ),
                 ],
               ),
@@ -279,29 +283,33 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                   padding: EdgeInsets.all(ClaySpacing.lg),
                   child: Center(child: CircularProgressIndicator()),
                 ),
-                error: (_, _) => const Text('تعذّرت قراءة دفعاته'),
+                error: (_, _) => Text(tr('تعذّرت قراءة دفعاته')),
                 data: (m) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       grid.isFuture
-                          ? 'الدورة ${grid.cycleNumber} (لم تبدأ: دفع مسبق)'
-                          : 'الدورة ${grid.cycleNumber}',
+                          ? tr('الدورة {0} (لم تبدأ: دفع مسبق)', [
+                              grid.cycleNumber,
+                            ])
+                          : tr('الدورة {0}', [grid.cycleNumber]),
                       style: text.titleSmall,
                     ),
                     const SizedBox(height: ClaySpacing.xs),
                     if (m.due == null)
                       Text(
-                        'غير ملزَم بهذه الدورة',
+                        tr('غير ملزَم بهذه الدورة'),
                         style: text.bodyMedium!.copyWith(color: p.textMuted),
                       )
                     else ...[
                       Text(
                         m.due!.exempt
-                            ? 'مجاني: لا يُطالَب بشيء'
-                            : 'المستحق ${Money.format(m.due!.due)} · '
-                                  'المدفوع ${Money.format(m.due!.paid)} · '
-                                  'الباقي ${Money.format(m.due!.remaining)}',
+                            ? tr('مجاني: لا يُطالَب بشيء')
+                            : tr('المستحق {0} · المدفوع {1} · الباقي {2}', [
+                                Money.format(m.due!.due),
+                                Money.format(m.due!.paid),
+                                Money.format(m.due!.remaining),
+                              ]),
                         key: const ValueKey('student-due'),
                         style: text.bodyMedium,
                       ),
@@ -313,8 +321,9 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                           onChanged: (id) => setState(() => _start = id),
                         ),
                         ClayButton(
-                          label:
-                              'تسديد الباقي (${Money.format(m.due!.remaining)})',
+                          label: tr('تسديد الباقي ({0})', [
+                            Money.format(m.due!.remaining),
+                          ]),
                           icon: ClayIcons.payments,
                           expand: true,
                           loading: _busy,
@@ -322,7 +331,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                         ),
                         if (perCycle > 1) ...[
                           const SizedBox(height: ClaySpacing.sm),
-                          Text('أو عدداً من الحصص', style: text.bodySmall),
+                          Text(tr('أو عدداً من الحصص'), style: text.bodySmall),
                           const SizedBox(height: ClaySpacing.xs),
                           Wrap(
                             spacing: ClaySpacing.sm,
@@ -343,7 +352,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                         const SizedBox(height: ClaySpacing.sm),
                         ClayTextField(
                           controller: _amount,
-                          label: 'أو مبلغ (دج)',
+                          label: tr('أو مبلغ (دج)'),
                           keyboardType: TextInputType.number,
                           textDirection: TextDirection.ltr,
                           error: _error,
@@ -355,7 +364,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                         ),
                         const SizedBox(height: ClaySpacing.sm),
                         ClayButton(
-                          label: 'تسديد',
+                          label: tr('تسديد'),
                           kind: ClayButtonKind.secondary,
                           expand: true,
                           loading: _busy,
@@ -364,12 +373,12 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                       ],
                     ],
                     const SizedBox(height: ClaySpacing.lg),
-                    Text('دفعاته في هذا الفوج', style: text.titleSmall),
+                    Text(tr('دفعاته في هذا الفوج'), style: text.titleSmall),
                     if (m.payments.isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: ClaySpacing.xs),
                         child: Text(
-                          'لا دفعات بعد',
+                          tr('لا دفعات بعد'),
                           style: text.bodyMedium!.copyWith(color: p.textMuted),
                         ),
                       ),
@@ -377,13 +386,16 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                       ClayListTile(
                         key: ValueKey('student-payment-${payment.id}'),
                         title: Money.format(payment.amount),
-                        subtitle:
-                            '${payment.cycleNumber == null ? '' : 'الدورة ${payment.cycleNumber} · '}'
-                            '${paymentDateText(payment.createdAt)} · '
-                            'وصل ${payment.receiptNumber}',
+                        subtitle: tr('{0}{1} · وصل {2}', [
+                          payment.cycleNumber == null
+                              ? ''
+                              : 'الدورة ${payment.cycleNumber} · ',
+                          paymentDateText(payment.createdAt),
+                          payment.receiptNumber,
+                        ]),
                         trailing: [
                           IconButton(
-                            tooltip: 'طباعة الوصل',
+                            tooltip: tr('طباعة الوصل'),
                             icon: const Icon(Icons.print_outlined),
                             onPressed: () => unawaited(
                               printReceipts(widget.pageContext, [payment.id]),
@@ -394,7 +406,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                             PermissionAction.delete,
                           ))
                             IconButton(
-                              tooltip: 'حذف الدفعة نهائياً',
+                              tooltip: tr('حذف الدفعة نهائياً'),
                               icon: const Icon(Icons.delete_outline_rounded),
                               onPressed: () => unawaited(_delete(payment)),
                             ),

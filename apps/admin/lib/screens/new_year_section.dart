@@ -16,15 +16,17 @@ class NewYearSection extends ConsumerWidget {
   Future<void> _start(BuildContext context, WidgetRef ref) async {
     final result = await showClayDialog<NewYearResult>(
       context,
-      title: 'سنة جديدة',
+      title: tr('سنة جديدة'),
       content: const _NewYearForm(),
     );
     if (result == null || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'أُرشف ${result.archivedGroups} فوج، وبقي '
-          '${result.retainedStudents} تلميذاً بسجلاتهم',
+          tr('أُرشف {0} فوج، وبقي {1} تلميذاً بسجلاتهم', [
+            result.archivedGroups,
+            result.retainedStudents,
+          ]),
         ),
       ),
     );
@@ -40,24 +42,24 @@ class NewYearSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('السنة الدراسية', style: text.titleSmall),
+          Text(tr('السنة الدراسية'), style: text.titleSmall),
           const SizedBox(height: ClaySpacing.xs),
           Text(
             last == null
-                ? 'لم تُبدأ سنة جديدة بعد من هذا النظام.'
-                : 'آخر سنة جديدة بدأت في ${_dateText(last)}.',
+                ? tr('لم تُبدأ سنة جديدة بعد من هذا النظام.')
+                : tr('آخر سنة جديدة بدأت في {0}.', [_dateText(last)]),
             style: text.bodyMedium!.copyWith(color: p.textMuted),
           ),
           const SizedBox(height: ClaySpacing.xs),
           Text(
-            'تؤرشف كل الأفواج النشطة وتبقى سجلاتها، ويبقى التلاميذ '
-            'وحضورهم ومدفوعاتهم وخلاص الأساتذة. تبدأ السنة الجديدة بأفواج '
-            'جديدة.',
+            tr(
+              'تؤرشف كل الأفواج النشطة وتبقى سجلاتها، ويبقى التلاميذ وحضورهم ومدفوعاتهم وخلاص الأساتذة. تبدأ السنة الجديدة بأفواج جديدة.',
+            ),
             style: text.bodySmall!.copyWith(color: p.textMuted),
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
-            label: 'سنة جديدة',
+            label: tr('سنة جديدة'),
             icon: ClayIcons.groups,
             kind: ClayButtonKind.danger,
             expand: true,
@@ -132,7 +134,7 @@ class _NewYearFormState extends ConsumerState<_NewYearForm> {
       if (mounted) setState(() => _error = e.errors.values.first);
     } on Object {
       if (mounted) {
-        setState(() => _error = 'تعذّر بدء السنة الجديدة، أعد المحاولة');
+        setState(() => _error = tr('تعذّر بدء السنة الجديدة، أعد المحاولة'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -150,35 +152,39 @@ class _NewYearFormState extends ConsumerState<_NewYearForm> {
       children: [
         if (_failed)
           Text(
-            'تعذّرت قراءة الأفواج الحالية',
+            tr('تعذّرت قراءة الأفواج الحالية'),
             style: text.bodyMedium!.copyWith(color: p.status.danger),
           )
         else if (preview == null)
           const SizedBox(height: 48, child: ClayLoadingView())
         else ...[
           Text(
-            'سيُؤرشف ${preview.activeGroups} فوج نشط، وتخرج من القوائم '
-            'والجداول ${preview.upcomingSessions} حصة قادمة غير منعقدة.',
+            tr(
+              'سيُؤرشف {0} فوج نشط، وتخرج من القوائم والجداول {1} حصة قادمة غير منعقدة.',
+              [preview.activeGroups, preview.upcomingSessions],
+            ),
             style: text.bodyMedium,
           ),
           const SizedBox(height: ClaySpacing.sm),
           Text(
-            'يبقى ${preview.enrolledStudents} تلميذاً بسجلاتهم وحضورهم '
-            'ومدفوعاتهم وخلاص أساتذتهم. لا يُتراجع عن هذا من التطبيق.',
+            tr(
+              'يبقى {0} تلميذاً بسجلاتهم وحضورهم ومدفوعاتهم وخلاص أساتذتهم. لا يُتراجع عن هذا من التطبيق.',
+              [preview.enrolledStudents],
+            ),
             style: text.bodyMedium!.copyWith(color: p.textMuted),
           ),
         ],
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _phrase,
-          label: 'اكتب «${NewYearService.confirmPhrase}» للتأكيد',
+          label: tr('اكتب «{0}» للتأكيد', [NewYearService.confirmPhrase]),
           error: _error,
           onChanged: (_) => setState(() => _error = null),
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: ClaySpacing.lg),
         ClayButton(
-          label: 'بدء سنة جديدة',
+          label: tr('بدء سنة جديدة'),
           kind: ClayButtonKind.danger,
           expand: true,
           loading: _busy,
@@ -186,7 +192,7 @@ class _NewYearFormState extends ConsumerState<_NewYearForm> {
         ),
         const SizedBox(height: ClaySpacing.sm),
         ClayButton(
-          label: 'إلغاء',
+          label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: _busy ? null : () => Navigator.of(context).pop(),

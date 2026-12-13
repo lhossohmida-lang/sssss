@@ -12,17 +12,17 @@ class JoinRequestsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final requests = ref.watch(joinRequestsProvider(null));
     return Scaffold(
-      appBar: const ClayAppBar(title: 'طلبات التسجيل', showBack: true),
+      appBar: ClayAppBar(title: tr('طلبات التسجيل'), showBack: true),
       body: requests.when(
         loading: () => const ClaySkeletonList(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة الطلبات',
+          message: tr('تعذّرت قراءة الطلبات'),
           onRetry: () => ref.invalidate(joinRequestsProvider),
         ),
         data: (items) => items.isEmpty
-            ? const ClayEmptyView(
-                title: 'لا طلبات بعد',
-                message: 'تظهر هنا طلبات الأولياء والزوار',
+            ? ClayEmptyView(
+                title: tr('لا طلبات بعد'),
+                message: tr('تظهر هنا طلبات الأولياء والزوار'),
                 icon: ClayIcons.students,
               )
             : ListView.builder(
@@ -51,7 +51,7 @@ class _RequestCard extends ConsumerWidget {
       messenger.showSnackBar(SnackBar(content: Text(done)));
     } on ValidationException catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text(e.errors.values.join('، '))),
+        SnackBar(content: Text(e.errors.values.join(tr('، ')))),
       );
     }
   }
@@ -63,12 +63,12 @@ class _RequestCard extends ConsumerWidget {
     // '' تعني قائمة الانتظار.
     final choice = await showClayDialog<String>(
       context,
-      title: 'أين يوضع ${item.studentName ?? 'التلميذ'}؟',
+      title: tr('أين يوضع {0}؟', [item.studentName ?? 'التلميذ']),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (groups.isEmpty) const Text('لا أفواج لهذه المادة بعد.'),
+          if (groups.isEmpty) Text(tr('لا أفواج لهذه المادة بعد.')),
           for (final group in groups)
             Builder(
               builder: (context) => Padding(
@@ -76,7 +76,7 @@ class _RequestCard extends ConsumerWidget {
                 child: ClayButton(
                   label:
                       '${group.option.label} · '
-                      '${group.isWaiting ? 'فوج منتظِر' : 'فوج نشط'}'
+                      '${group.isWaiting ? tr('فوج منتظِر') : tr('فوج نشط')}'
                       ' (${group.option.studentCount})',
                   kind: ClayButtonKind.secondary,
                   expand: true,
@@ -86,7 +86,7 @@ class _RequestCard extends ConsumerWidget {
             ),
           Builder(
             builder: (context) => ClayButton(
-              label: 'قائمة انتظار المادة',
+              label: tr('قائمة انتظار المادة'),
               kind: ClayButtonKind.secondary,
               expand: true,
               onPressed: () => Navigator.of(context).pop(''),
@@ -97,7 +97,7 @@ class _RequestCard extends ConsumerWidget {
       actions: [
         Builder(
           builder: (context) => ClayButton(
-            label: 'إلغاء',
+            label: tr('إلغاء'),
             kind: ClayButtonKind.secondary,
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -110,23 +110,23 @@ class _RequestCard extends ConsumerWidget {
       () => choice.isEmpty
           ? service.placeInWaitingList(item.id)
           : service.placeInGroup(item.id, choice),
-      choice.isEmpty ? 'أضيف إلى قائمة الانتظار' : 'أضيف إلى الفوج',
+      choice.isEmpty ? tr('أضيف إلى قائمة الانتظار') : tr('أضيف إلى الفوج'),
     );
   }
 
   Future<void> _reject(BuildContext context, WidgetRef ref) async {
     final ok = await showClayConfirm(
       context,
-      title: 'رفض الطلب',
-      message: 'يُغلق طلب التسجيل في «${item.subjectName}».',
-      confirmLabel: 'رفض',
+      title: tr('رفض الطلب'),
+      message: tr('يُغلق طلب التسجيل في «{0}».', [item.subjectName]),
+      confirmLabel: tr('رفض'),
       danger: true,
     );
     if (!ok || !context.mounted) return;
     await _run(
       context,
       () => ref.read(joinRequestServiceProvider).reject(item.id),
-      'رُفض الطلب',
+      tr('رُفض الطلب'),
     );
   }
 
@@ -137,19 +137,21 @@ class _RequestCard extends ConsumerWidget {
     final canEdit = ref.can(PermissionModule.requests, PermissionAction.edit);
     final request = item.request;
     final who = item.fromVisitor
-        ? (request.contactName.isEmpty ? 'زائر بلا اسم' : request.contactName)
-        : (item.studentName ?? 'تلميذ محذوف');
+        ? (request.contactName.isEmpty
+              ? tr('زائر بلا اسم')
+              : request.contactName)
+        : (item.studentName ?? tr('تلميذ محذوف'));
     final (status, tone) = switch (request.status) {
       JoinStatus.accepted => (
         item.groupNumber != null
-            ? 'الفوج ${item.groupNumber}'
+            ? tr('الفوج {0}', [item.groupNumber])
             : item.fromVisitor
-            ? 'تم الاتصال'
-            : 'قائمة الانتظار',
+            ? tr('تم الاتصال')
+            : tr('قائمة الانتظار'),
         ClayTone.success,
       ),
-      JoinStatus.rejected => ('مرفوض', ClayTone.danger),
-      _ => ('جديد', ClayTone.warning),
+      JoinStatus.rejected => (tr('مرفوض'), ClayTone.danger),
+      _ => (tr('جديد'), ClayTone.warning),
     };
     final created = DateTime.fromMillisecondsSinceEpoch(request.createdAt);
     return Padding(
@@ -164,9 +166,9 @@ class _RequestCard extends ConsumerWidget {
                 ClayBadge(label: status, tone: tone),
               ],
             ),
-            Text('المادة: ${item.subjectName}', style: text.bodyMedium),
+            Text(tr('المادة: {0}', [item.subjectName]), style: text.bodyMedium),
             Text(
-              '${item.fromVisitor ? 'من زائر' : 'من الوليّ ${item.parentName ?? ''}'}'
+              '${item.fromVisitor ? tr('من زائر') : tr('من الوليّ {0}', [item.parentName ?? ''])}'
               ' · ${DateKey.of(created)}',
               style: text.bodySmall!.copyWith(color: p.textMuted),
             ),
@@ -184,7 +186,7 @@ class _RequestCard extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'نسخ الهاتف',
+                    tooltip: tr('نسخ الهاتف'),
                     icon: const Icon(Icons.copy_rounded),
                     onPressed: () =>
                         Clipboard.setData(ClipboardData(text: item.phone)),
@@ -192,7 +194,7 @@ class _RequestCard extends ConsumerWidget {
                 ],
               ),
             if (request.note.isNotEmpty)
-              Text('ملاحظة: ${request.note}', style: text.bodyMedium),
+              Text(tr('ملاحظة: {0}', [request.note]), style: text.bodyMedium),
             if (item.isPending && canEdit) ...[
               const SizedBox(height: ClaySpacing.md),
               Wrap(
@@ -201,22 +203,22 @@ class _RequestCard extends ConsumerWidget {
                 children: [
                   if (item.fromVisitor)
                     ClayButton(
-                      label: 'تم الاتصال',
+                      label: tr('تم الاتصال'),
                       onPressed: () => _run(
                         context,
                         () => ref
                             .read(joinRequestServiceProvider)
                             .markContacted(item.id),
-                        'أُغلق الطلب',
+                        tr('أُغلق الطلب'),
                       ),
                     )
                   else
                     ClayButton(
-                      label: 'وضعه في فوج',
+                      label: tr('وضعه في فوج'),
                       onPressed: () => _place(context, ref),
                     ),
                   ClayButton(
-                    label: 'رفض',
+                    label: tr('رفض'),
                     kind: ClayButtonKind.secondary,
                     onPressed: () => _reject(context, ref),
                   ),
@@ -226,7 +228,9 @@ class _RequestCard extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: ClaySpacing.sm),
                   child: Text(
-                    'بعد الاتصال به سجّله من «تسجيل تلميذ» ثم اضغط «تم الاتصال».',
+                    tr(
+                      'بعد الاتصال به سجّله من «تسجيل تلميذ» ثم اضغط «تم الاتصال».',
+                    ),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                 ),

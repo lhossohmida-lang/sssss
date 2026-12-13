@@ -43,8 +43,8 @@ class PayStartField extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
       child: ClayDropdown<String>(
         key: const ValueKey('pay-start'),
-        label: 'يبدأ الدفع من',
-        helper: 'ما قبل هذا اليوم يبقى مستحقاً',
+        label: tr('يبدأ الدفع من'),
+        helper: tr('ما قبل هذا اليوم يبقى مستحقاً'),
         searchable: false,
         value: list.any((s) => s.sessionId == value)
             ? value

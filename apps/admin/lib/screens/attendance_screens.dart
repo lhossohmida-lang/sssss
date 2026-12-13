@@ -30,7 +30,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   Future<void> _pick() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'يوم الحصص',
+      title: tr('يوم الحصص'),
       initial: _date,
     );
     if (picked != null) setState(() => _date = picked);
@@ -45,7 +45,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final sessions = ref.watch(daySessionsProvider(key));
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'الحضور', showBack: true),
+      appBar: ClayAppBar(title: tr('الحضور'), showBack: true),
       body: Column(
         children: [
           Padding(
@@ -55,7 +55,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: 'اليوم السابق',
+                  tooltip: tr('اليوم السابق'),
                   icon: const Icon(Icons.chevron_left_rounded),
                   onPressed: () => _shift(-1),
                 ),
@@ -65,7 +65,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                     child: Column(
                       children: [
                         Text(
-                          GroupService.weekdayName(_date.weekday),
+                          trWeekday(_date.weekday),
                           textAlign: TextAlign.center,
                           style: text.titleMedium,
                         ),
@@ -81,12 +81,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'اليوم التالي',
+                  tooltip: tr('اليوم التالي'),
                   icon: const Icon(Icons.chevron_right_rounded),
                   onPressed: () => _shift(1),
                 ),
                 IconButton(
-                  tooltip: 'اختيار يوم',
+                  tooltip: tr('اختيار يوم'),
                   icon: const Icon(ClayIcons.schedule),
                   onPressed: _pick,
                 ),
@@ -97,7 +97,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
               child: ClayChip(
-                label: 'العودة إلى اليوم',
+                label: tr('العودة إلى اليوم'),
                 icon: ClayIcons.check,
                 onTap: () => setState(() => _date = _today()),
               ),
@@ -106,13 +106,13 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             child: sessions.when(
               loading: () => const ClayLoadingView(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة حصص اليوم',
+                message: tr('تعذّرت قراءة حصص اليوم'),
                 onRetry: () => ref.invalidate(daySessionsProvider),
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return const ClayEmptyView(
-                    title: 'لا حصص في هذا اليوم',
+                  return ClayEmptyView(
+                    title: tr('لا حصص في هذا اليوم'),
                     icon: ClayIcons.schedule,
                   );
                 }
@@ -145,23 +145,27 @@ class _SessionTile extends StatelessWidget {
         '${DateKey.formatMinutes(s.startMinutes)}–'
         '${DateKey.formatMinutes(s.endMinutes)}';
     final badge = item.cancelled
-        ? const ClayBadge(label: 'ملغاة', tone: ClayTone.danger)
+        ? ClayBadge(label: tr('ملغاة'), tone: ClayTone.danger)
         : item.closed
-        ? const ClayBadge(label: 'مغلقة', tone: ClayTone.neutral)
+        ? ClayBadge(label: tr('مغلقة'), tone: ClayTone.neutral)
         : item.students > 0 && item.unmarked == 0
-        ? const ClayBadge(label: 'مكتملة', tone: ClayTone.success)
+        ? ClayBadge(label: tr('مكتملة'), tone: ClayTone.success)
         : ClayBadge(
             label: item.students == 0
-                ? 'بلا تلاميذ'
-                : '${item.unmarked} بلا تسجيل',
+                ? tr('بلا تلاميذ')
+                : tr('{0} بلا تسجيل', [item.unmarked]),
             tone: ClayTone.warning,
           );
     return ClayListTile(
-      title: 'الفوج ${item.groupNumber} · ${item.subjectName}',
-      subtitle:
-          '$times · ${item.teacherName} · ${item.roomName ?? 'بلا قاعة'}\n'
-          'حاضر ${item.present} · غائب ${item.absent} · '
-          'برخصة ${item.excused}',
+      title: tr('الفوج {0} · {1}', [item.groupNumber, item.subjectName]),
+      subtitle: tr('{0} · {1} · {2}\nحاضر {3} · غائب {4} · برخصة {5}', [
+        times,
+        item.teacherName,
+        item.roomName ?? 'بلا قاعة',
+        item.present,
+        item.absent,
+        item.excused,
+      ]),
       subtitleLines: 2,
       onTap: () => context.push('/attendance/${item.id}'),
       trailing: [badge],
@@ -225,7 +229,9 @@ class _SessionActionsState extends ConsumerState<SessionActions> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            e.errors.values.isEmpty ? 'تعذّرت العملية' : e.errors.values.first,
+            e.errors.values.isEmpty
+                ? tr('تعذّرت العملية')
+                : e.errors.values.first,
           ),
         ),
       );
@@ -237,22 +243,23 @@ class _SessionActionsState extends ConsumerState<SessionActions> {
   Future<void> _clear() async {
     final sure = await showClayDialog<bool>(
       context,
-      title: 'حذف حضور الحصة كله؟',
-      content: const Text(
-        'تعود الحصة بلا تسجيل لكل تلاميذها (ولو كانت مغلقة)، وتُحذف أرصدة الغياب برخصة فيها. '
-        'المدفوعات لا تتغير.',
+      title: tr('حذف حضور الحصة كله؟'),
+      content: Text(
+        tr(
+          'تعود الحصة بلا تسجيل لكل تلاميذها (ولو كانت مغلقة)، وتُحذف أرصدة الغياب برخصة فيها. المدفوعات لا تتغير.',
+        ),
       ),
       actions: [
         Builder(
           builder: (context) => ClayButton(
-            label: 'إلغاء',
+            label: tr('إلغاء'),
             kind: ClayButtonKind.secondary,
             onPressed: () => Navigator.of(context).pop(false),
           ),
         ),
         Builder(
           builder: (context) => ClayButton(
-            label: 'حذف الحضور',
+            label: tr('حذف الحضور'),
             kind: ClayButtonKind.danger,
             onPressed: () => Navigator.of(context).pop(true),
           ),
@@ -264,7 +271,7 @@ class _SessionActionsState extends ConsumerState<SessionActions> {
       final count = await ref
           .read(attendanceServiceProvider)
           .clearSession(widget.roster.session.id);
-      return 'حُذف حضور $count تلميذ في هذه الحصة';
+      return tr('حُذف حضور {0} تلميذ في هذه الحصة', [count]);
     });
   }
 
@@ -287,7 +294,7 @@ class _SessionActionsState extends ConsumerState<SessionActions> {
         children: [
           if (canPay && roster.count(AttendanceStatus.present) > 0)
             ClayButton(
-              label: 'دفع الحصة للحاضرين',
+              label: tr('دفع الحصة للحاضرين'),
               icon: ClayIcons.check,
               kind: ClayButtonKind.secondary,
               loading: _busy,
@@ -295,12 +302,14 @@ class _SessionActionsState extends ConsumerState<SessionActions> {
                 final paid = await ref
                     .read(paymentServiceProvider)
                     .paySessionForPresentRows(roster.session.id);
-                if (paid.isEmpty) return 'كل الحاضرين سدّدوا دورتهم أو معفون';
+                if (paid.isEmpty) {
+                  return tr('كل الحاضرين سدّدوا دورتهم أو معفون');
+                }
                 if (context.mounted) {
                   announcePayments(
                     context,
                     paid,
-                    message: 'دُفعت الحصة لـ${paid.length} تلميذ',
+                    message: tr('دُفعت الحصة لـ{0} تلميذ', [paid.length]),
                   );
                 }
                 return null;
@@ -308,7 +317,7 @@ class _SessionActionsState extends ConsumerState<SessionActions> {
             ),
           if (marked > 0)
             ClayButton(
-              label: 'حذف حضور الحصة',
+              label: tr('حذف حضور الحصة'),
               icon: ClayIcons.delete,
               kind: ClayButtonKind.secondary,
               loading: _busy,

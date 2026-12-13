@@ -139,16 +139,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // صاحب المدرسة يُنشأ حسابه برقم هاتفه، لا باسم.
     final emailProblem =
         setup && address != null && LoginCredentials.isNameEmail(address)
-        ? 'أدخل رقم هاتف صحيحاً'
+        ? tr('أدخل رقم هاتف صحيحاً')
         : LoginCredentials.identifierProblem(_email.text);
     final passwordProblem = setup
         ? LoginCredentials.passwordProblem(_password.text)
-        : (_password.text.isEmpty ? 'أدخل كلمة السر' : null);
+        : (_password.text.isEmpty ? tr('أدخل كلمة السر') : null);
     final confirmProblem = setup && _confirm.text != _password.text
-        ? 'كلمتا السر غير متطابقتين'
+        ? tr('كلمتا السر غير متطابقتين')
         : null;
     setState(() {
-      _nameError = setup && nameEmpty ? 'أدخل اسم صاحب المدرسة' : null;
+      _nameError = setup && nameEmpty ? tr('أدخل اسم صاحب المدرسة') : null;
       _emailError = emailProblem;
       _passwordError = passwordProblem;
       _confirmError = confirmProblem;
@@ -189,7 +189,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final p = context.palette;
 
     final visibility = IconButton(
-      tooltip: _showPassword ? 'إخفاء كلمة السر' : 'إظهار كلمة السر',
+      tooltip: _showPassword ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
       icon: Icon(
         _showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
         color: p.textMuted,
@@ -199,13 +199,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return AuthScaffold(
       app: widget.app,
-      title: setup ? 'إعداد أول مرة' : 'تسجيل الدخول',
-      subtitle: setup ? 'أنشئ حساب صاحب المدرسة على هذا الجهاز' : 'أدخل اسمك وكلمة السر اللذين وصلاك برسالة قصيرة. صاحب المدرسة يكتب رقم هاتفه.',
+      title: setup ? tr('إعداد أول مرة') : tr('تسجيل الدخول'),
+      subtitle: setup
+          ? tr('أنشئ حساب صاحب المدرسة على هذا الجهاز')
+          : tr(
+              'أدخل اسمك وكلمة السر اللذين وصلاك برسالة قصيرة. صاحب المدرسة يكتب رقم هاتفه.',
+            ),
       children: [
         if (setup) ...[
           ClayTextField(
             controller: _name,
-            label: 'اسمك',
+            label: tr('اسمك'),
             error: _nameError,
             textInputAction: TextInputAction.next,
           ),
@@ -213,8 +217,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
         ClayTextField(
           controller: _email,
-          label: setup ? 'رقم الهاتف' : 'الاسم',
-          hint: setup ? '0550123456' : 'اسمك كما سُجّل في المدرسة',
+          label: setup ? tr('رقم الهاتف') : tr('الاسم'),
+          hint: setup ? '0550123456' : tr('اسمك كما سُجّل في المدرسة'),
           error: _emailError,
           keyboardType: setup ? TextInputType.phone : TextInputType.text,
           textDirection: setup ? TextDirection.ltr : null,
@@ -223,7 +227,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _password,
-          label: 'كلمة السر',
+          label: tr('كلمة السر'),
           error: _passwordError,
           obscureText: !_showPassword,
           textDirection: TextDirection.ltr,
@@ -235,7 +239,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(
             controller: _confirm,
-            label: 'تأكيد كلمة السر',
+            label: tr('تأكيد كلمة السر'),
             error: _confirmError,
             obscureText: !_showPassword,
             textDirection: TextDirection.ltr,
@@ -246,7 +250,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: ClaySpacing.xl),
         if (_formError != null) FormErrorText(_formError!),
         ClayButton(
-          label: setup ? 'إنشاء الحساب' : 'دخول',
+          label: setup ? tr('إنشاء الحساب') : tr('دخول'),
           expand: true,
           loading: _busy,
           onPressed: () => _submit(setup: setup),
@@ -262,7 +266,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       schoolUrl: runtime.config.supabaseUrl,
                       schoolKey: runtime.config.supabaseAnonKey,
                     ),
-              child: const Text('نسيت كلمة السر؟'),
+              child: Text(tr('نسيت كلمة السر؟')),
             ),
           ),
         if (!setup &&
@@ -270,7 +274,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ref.watch(visitorAvailableProvider)) ...[
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
-            label: 'تصفّح المدرسة كزائر',
+            label: tr('تصفّح المدرسة كزائر'),
             kind: ClayButtonKind.secondary,
             expand: true,
             onPressed: _busy
@@ -284,8 +288,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
         if (runtime.isLocalMode) ...[
           const SizedBox(height: ClaySpacing.lg),
-          const Center(
-            child: ClayBadge(label: 'وضع محلي: دون خادم', tone: ClayTone.info),
+          Center(
+            child: ClayBadge(
+              label: tr('وضع محلي: دون خادم'),
+              tone: ClayTone.info,
+            ),
           ),
         ],
         if (_canChangeSchool(context)) ...[
@@ -302,7 +309,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Center(
             child: TextButton(
               onPressed: _busy ? null : () => runDeviceReset(context, ref),
-              child: const Text('مسح بيانات هذا الجهاز'),
+              child: Text(tr('مسح بيانات هذا الجهاز')),
             ),
           ),
         ],
@@ -323,8 +330,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// مع الدليل «تغيير المدرسة»، ومع الربط بالرمز «ربط الجهاز بمدرسة أخرى».
   String _changeSchoolLabel(BuildContext context) =>
       SchoolBootstrap.connectionOf(context)?.usesDirectory ?? false
-      ? 'تغيير المدرسة'
-      : 'ربط الجهاز بمدرسة أخرى';
+      ? tr('تغيير المدرسة')
+      : tr('ربط الجهاز بمدرسة أخرى');
 
   Future<void> _changeSchool(BuildContext context) async {
     final connection = SchoolBootstrap.connectionOf(context);
@@ -364,7 +371,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     if (_busy) return;
     final passwordProblem = LoginCredentials.passwordProblem(_password.text);
     final confirmProblem = _confirm.text != _password.text
-        ? 'كلمتا السر غير متطابقتين'
+        ? tr('كلمتا السر غير متطابقتين')
         : null;
     setState(() {
       _passwordError = passwordProblem;
@@ -390,20 +397,23 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final p = context.palette;
     return AuthScaffold(
       app: widget.app,
-      title: 'اختر كلمة سر جديدة',
-      subtitle:
-          'كلمة السر التي وصلتك مؤقتة. اختر كلمة سر خاصة بك '
-          '(${LoginCredentials.minPasswordLength} رموز على الأقل).',
+      title: tr('اختر كلمة سر جديدة'),
+      subtitle: tr(
+        'كلمة السر التي وصلتك مؤقتة. اختر كلمة سر خاصة بك ({0} رموز على الأقل).',
+        [LoginCredentials.minPasswordLength],
+      ),
       children: [
         ClayTextField(
           controller: _password,
-          label: 'كلمة السر الجديدة',
+          label: tr('كلمة السر الجديدة'),
           error: _passwordError,
           obscureText: !_showPassword,
           textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.next,
           suffix: IconButton(
-            tooltip: _showPassword ? 'إخفاء كلمة السر' : 'إظهار كلمة السر',
+            tooltip: _showPassword
+                ? tr('إخفاء كلمة السر')
+                : tr('إظهار كلمة السر'),
             icon: Icon(
               _showPassword
                   ? Icons.visibility_off_rounded
@@ -416,7 +426,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _confirm,
-          label: 'تأكيد كلمة السر',
+          label: tr('تأكيد كلمة السر'),
           error: _confirmError,
           obscureText: !_showPassword,
           textDirection: TextDirection.ltr,
@@ -426,14 +436,14 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         const SizedBox(height: ClaySpacing.xl),
         if (_formError != null) FormErrorText(_formError!),
         ClayButton(
-          label: 'حفظ ومتابعة',
+          label: tr('حفظ ومتابعة'),
           expand: true,
           loading: _busy,
           onPressed: _submit,
         ),
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
-          label: 'خروج',
+          label: tr('خروج'),
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: _busy

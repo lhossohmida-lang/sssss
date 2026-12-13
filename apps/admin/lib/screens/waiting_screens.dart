@@ -12,22 +12,26 @@ class WaitingListsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ClayListPage<WaitingListItem>(
-      title: 'قوائم الانتظار',
+      title: tr('قوائم الانتظار'),
       data: ref.watch(waitingListsProvider),
-      emptyTitle: 'لا أحد في الانتظار',
-      emptyMessage: 'يظهر هنا التلاميذ الذين سُجّلوا دون فوج متاح',
+      emptyTitle: tr('لا أحد في الانتظار'),
+      emptyMessage: tr('يظهر هنا التلاميذ الذين سُجّلوا دون فوج متاح'),
       itemExtent: 112,
       onRetry: () => ref.invalidate(waitingListsProvider),
       itemBuilder: (context, item) => ClayListTile(
         title: item.title,
-        subtitle:
-            '${item.count} منتظر · الحد ${item.threshold}\n'
-            '${item.preferredTeacherName == null ? 'بلا أستاذ مفضّل' : 'الأستاذ ${item.preferredTeacherName}'}',
+        subtitle: tr('{0} منتظر · الحد {1}\n{2}', [
+          item.count,
+          item.threshold,
+          item.preferredTeacherName == null
+              ? 'بلا أستاذ مفضّل'
+              : 'الأستاذ ${item.preferredTeacherName}',
+        ]),
         subtitleLines: 2,
         onTap: () => context.push('/waiting/${item.id}'),
         trailing: [
           if (item.reachedThreshold)
-            const ClayBadge(label: 'بلغ الحد', tone: ClayTone.success),
+            ClayBadge(label: tr('بلغ الحد'), tone: ClayTone.success),
         ],
       ),
     );
@@ -60,7 +64,7 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
   Future<void> _saveThreshold() async {
     final value = Num.tryParse(_threshold.text);
     if (value == null) {
-      setState(() => _error = 'أدخل رقماً صحيحاً');
+      setState(() => _error = tr('أدخل رقماً صحيحاً'));
       return;
     }
     setState(() {
@@ -79,9 +83,11 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
   Future<void> _remove(WaitingStudent student) async {
     final ok = await showClayConfirm(
       context,
-      title: 'إخراج من الانتظار',
-      message: 'سيُزال ${student.name} من هذه القائمة، ويبقى ملفه كما هو.',
-      confirmLabel: 'إخراج',
+      title: tr('إخراج من الانتظار'),
+      message: tr('سيُزال {0} من هذه القائمة، ويبقى ملفه كما هو.', [
+        student.name,
+      ]),
+      confirmLabel: tr('إخراج'),
       danger: true,
     );
     if (!ok) return;
@@ -103,17 +109,17 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
     );
 
     return Scaffold(
-      appBar: const ClayAppBar(title: 'قائمة الانتظار', showBack: true),
+      appBar: ClayAppBar(title: tr('قائمة الانتظار'), showBack: true),
       body: list.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة القائمة',
+          message: tr('تعذّرت قراءة القائمة'),
           onRetry: () => ref.invalidate(waitingListProvider),
         ),
         data: (item) {
           if (item == null) {
-            return const ClayEmptyView(
-              title: 'لا منتظرين في هذه القائمة',
+            return ClayEmptyView(
+              title: tr('لا منتظرين في هذه القائمة'),
               icon: ClayIcons.students,
             );
           }
@@ -136,21 +142,26 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                             child: Text(item.title, style: text.titleMedium),
                           ),
                           if (item.reachedThreshold)
-                            const ClayBadge(
-                              label: 'بلغ الحد',
+                            ClayBadge(
+                              label: tr('بلغ الحد'),
                               tone: ClayTone.success,
                             ),
                         ],
                       ),
                       const SizedBox(height: ClaySpacing.xs),
                       Text(
-                        '${item.count} منتظر من أصل حد ${item.threshold}',
+                        tr('{0} منتظر من أصل حد {1}', [
+                          item.count,
+                          item.threshold,
+                        ]),
                         style: text.bodyMedium,
                       ),
                       Text(
                         item.preferredTeacherName == null
-                            ? 'بلا أستاذ مفضّل'
-                            : 'الأستاذ المفضّل: ${item.preferredTeacherName}',
+                            ? tr('بلا أستاذ مفضّل')
+                            : tr('الأستاذ المفضّل: {0}', [
+                                item.preferredTeacherName,
+                              ]),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       if (canEdit) ...[
@@ -161,7 +172,7 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                             Expanded(
                               child: ClayTextField(
                                 controller: _threshold,
-                                label: 'حد التنبيه',
+                                label: tr('حد التنبيه'),
                                 error: _error,
                                 keyboardType: TextInputType.number,
                                 textDirection: TextDirection.ltr,
@@ -174,7 +185,7 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 22),
                               child: ClayButton(
-                                label: 'حفظ الحد',
+                                label: tr('حفظ الحد'),
                                 kind: ClayButtonKind.secondary,
                                 loading: _saving,
                                 onPressed: _saveThreshold,
@@ -186,7 +197,7 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                       if (canCreateGroup) ...[
                         const SizedBox(height: ClaySpacing.md),
                         ClayButton(
-                          label: 'إنشاء فوج',
+                          label: tr('إنشاء فوج'),
                           icon: ClayIcons.groups,
                           onPressed: () => context.push(
                             Uri(
@@ -217,14 +228,17 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                     final s = people[i];
                     return ClayListTile(
                       title: s.name,
-                      subtitle:
-                          '${s.parentPhone} · منذ '
-                          '${DateKey.of(DateTime.fromMillisecondsSinceEpoch(s.addedAt))}',
+                      subtitle: tr('{0} · منذ {1}', [
+                        s.parentPhone,
+                        DateKey.of(
+                          DateTime.fromMillisecondsSinceEpoch(s.addedAt),
+                        ),
+                      ]),
                       onTap: () => context.push('/students/${s.studentId}'),
                       trailing: [
                         if (canEdit)
                           IconButton(
-                            tooltip: 'إخراج ${s.name} من الانتظار',
+                            tooltip: tr('إخراج {0} من الانتظار', [s.name]),
                             icon: const Icon(ClayIcons.close),
                             onPressed: () => _remove(s),
                           ),

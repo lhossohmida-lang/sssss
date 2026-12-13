@@ -20,7 +20,9 @@ class GradesScreen extends ConsumerWidget {
     final assessments = ref.watch(assessmentsProvider(groupId));
     return Scaffold(
       appBar: ClayAppBar(
-        title: item == null ? 'النتائج' : 'نتائج الفوج ${item.number}',
+        title: item == null
+            ? tr('النتائج')
+            : tr('نتائج الفوج {0}', [item.number]),
         showBack: true,
       ),
       body: Column(
@@ -29,14 +31,14 @@ class GradesScreen extends ConsumerWidget {
             child: assessments.when(
               loading: () => const ClaySkeletonList(),
               error: (_, _) => ClayErrorView(
-                message: 'تعذّرت قراءة النتائج',
+                message: tr('تعذّرت قراءة النتائج'),
                 onRetry: () => ref.invalidate(assessmentsProvider),
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return const ClayEmptyView(
-                    title: 'لا نتائج بعد',
-                    message: 'أدخل نتائج اختبار لتلاميذ فوجك دفعة واحدة',
+                  return ClayEmptyView(
+                    title: tr('لا نتائج بعد'),
+                    message: tr('أدخل نتائج اختبار لتلاميذ فوجك دفعة واحدة'),
                     icon: ClayIcons.attendance,
                   );
                 }
@@ -48,7 +50,7 @@ class GradesScreen extends ConsumerWidget {
                     final a = items[i];
                     return ClayListTile(
                       title: a.title,
-                      subtitle: '${a.date} · ${a.count} نتيجة',
+                      subtitle: tr('{0} · {1} نتيجة', [a.date, a.count]),
                       onTap: () => context.push(
                         Uri(
                           path: '/groups/$groupId/grades/edit',
@@ -61,8 +63,12 @@ class GradesScreen extends ConsumerWidget {
                       ),
                       trailing: [
                         Text(
-                          'المتوسط ${GradeService.format(double.parse(a.average.toStringAsFixed(2)))}'
-                          '/${GradeService.format(a.maxScore)}',
+                          tr('المتوسط {0}/{1}', [
+                            GradeService.format(
+                              double.parse(a.average.toStringAsFixed(2)),
+                            ),
+                            GradeService.format(a.maxScore),
+                          ]),
                           style: text.labelLarge!.copyWith(color: p.accent),
                         ),
                       ],
@@ -75,7 +81,7 @@ class GradesScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             child: ClayButton(
-              label: 'اختبار جديد',
+              label: tr('اختبار جديد'),
               icon: ClayIcons.add,
               expand: true,
               onPressed: () => context.push('/groups/$groupId/grades/edit'),
@@ -151,7 +157,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
   Future<void> _pickDate() async {
     final picked = await showClayDatePicker(
       context,
-      title: 'تاريخ الاختبار',
+      title: tr('تاريخ الاختبار'),
       initial: DateKey.parse(_date),
     );
     if (picked != null) setState(() => _date = DateKey.of(picked));
@@ -168,11 +174,11 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
       final raw = entry.value.text.trim();
       final score = raw.isEmpty ? null : _parse(raw);
       if (raw.isNotEmpty && score == null) {
-        bad[GradeService.fieldScore(entry.key)] = 'أدخل رقماً';
+        bad[GradeService.fieldScore(entry.key)] = tr('أدخل رقماً');
       }
       results[entry.key] = (score: score, note: _notes[entry.key]!.text);
     }
-    if (max == null) bad[GradeService.fieldMax] = 'أدخل السلّم رقماً';
+    if (max == null) bad[GradeService.fieldMax] = tr('أدخل السلّم رقماً');
     if (bad.isNotEmpty) {
       setState(() => _errors = bad);
       return;
@@ -206,9 +212,9 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
     final me = ref.read(myTeacherIdProvider);
     final ok = await showClayConfirm(
       context,
-      title: 'حذف الاختبار',
-      message: 'ستُحذف كل نتائج «${widget.title}» لهذا الفوج.',
-      confirmLabel: 'حذف',
+      title: tr('حذف الاختبار'),
+      message: tr('ستُحذف كل نتائج «{0}» لهذا الفوج.', [widget.title]),
+      confirmLabel: tr('حذف'),
       danger: true,
     );
     if (!ok || me == null || !mounted) return;
@@ -236,12 +242,12 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
     );
     return Scaffold(
       appBar: ClayAppBar(
-        title: _editing ? 'تعديل الاختبار' : 'اختبار جديد',
+        title: _editing ? tr('تعديل الاختبار') : tr('اختبار جديد'),
         showBack: true,
         actions: [
           if (_editing)
             IconButton(
-              tooltip: 'حذف الاختبار',
+              tooltip: tr('حذف الاختبار'),
               icon: const Icon(ClayIcons.delete),
               onPressed: _delete,
             ),
@@ -250,7 +256,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
       body: entries.when(
         loading: () => const ClayLoadingView(),
         error: (_, _) => ClayErrorView(
-          message: 'تعذّرت قراءة التلاميذ',
+          message: tr('تعذّرت قراءة التلاميذ'),
           onRetry: () => ref.invalidate(gradeEntriesProvider),
         ),
         data: (list) {
@@ -260,7 +266,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
             children: [
               ClayTextField(
                 controller: _title,
-                label: 'عنوان الاختبار',
+                label: tr('عنوان الاختبار'),
                 error: _errors[GradeService.fieldTitle],
               ),
               const SizedBox(height: ClaySpacing.md),
@@ -269,7 +275,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
                 children: [
                   Expanded(
                     child: ClayButton(
-                      label: 'التاريخ: $_date',
+                      label: tr('التاريخ: {0}', [_date]),
                       icon: ClayIcons.schedule,
                       kind: ClayButtonKind.secondary,
                       onPressed: _pickDate,
@@ -280,7 +286,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
                     width: 120,
                     child: ClayTextField(
                       controller: _max,
-                      label: 'السلّم',
+                      label: tr('السلّم'),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -301,11 +307,11 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
                   style: text.bodySmall!.copyWith(color: p.status.danger),
                 ),
               const SizedBox(height: ClaySpacing.lg),
-              Text('علامات التلاميذ', style: text.titleSmall),
+              Text(tr('علامات التلاميذ'), style: text.titleSmall),
               const SizedBox(height: ClaySpacing.sm),
               if (list.isEmpty)
-                const ClayEmptyView(
-                  title: 'لا تلاميذ في هذا الفوج',
+                ClayEmptyView(
+                  title: tr('لا تلاميذ في هذا الفوج'),
                   icon: ClayIcons.students,
                 ),
               for (final e in list)
@@ -325,7 +331,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
                               width: 110,
                               child: ClayTextField(
                                 controller: _scores[e.studentId],
-                                hint: 'العلامة',
+                                hint: tr('العلامة'),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
                                       decimal: true,
@@ -346,7 +352,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
                             Expanded(
                               child: ClayTextField(
                                 controller: _notes[e.studentId],
-                                hint: 'ملاحظة (اختيارية)',
+                                hint: tr('ملاحظة (اختيارية)'),
                               ),
                             ),
                           ],
@@ -357,7 +363,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
                 ),
               const SizedBox(height: ClaySpacing.md),
               ClayButton(
-                label: 'حفظ النتائج',
+                label: tr('حفظ النتائج'),
                 icon: ClayIcons.check,
                 expand: true,
                 loading: _saving,

@@ -57,6 +57,6 @@ Future<void> showReceipt(
         context,
         bytes: bytes,
         fileName: 'receipt-${detail.payment.receiptNumber}.pdf',
-        title: 'وصل ${detail.payment.receiptNumber}',
+        title: tr('وصل {0}', [detail.payment.receiptNumber]),
       );
 }

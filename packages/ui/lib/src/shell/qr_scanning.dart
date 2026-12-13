@@ -104,28 +104,29 @@ class ScanPresentation {
             if (result.roomName != null) result.roomName!,
           ].join(' · ')
         : [
-            if (result.groupNumber != null) 'الفوج ${result.groupNumber}',
+            if (result.groupNumber != null)
+              tr('الفوج {0}', [result.groupNumber]),
             if (result.subjectName != null) result.subjectName!,
             if (result.roomName != null) result.roomName!,
           ].join(' · ');
     final late = result.lateMinutes > 0
-        ? 'متأخر ${result.lateMinutes} د'
-        : 'في الوقت';
+        ? tr('متأخر {0} د', [result.lateMinutes])
+        : tr('في الوقت');
     // تأخر تلميذ القسم يُخزَّن ويُعرض (تقارير التأخر)؛ تأخر الأفواج لا يُحسب للتلميذ.
     final studentLate = className != null && result.lateMinutes > 0
-        ? 'متأخر ${result.lateMinutes} د'
+        ? tr('متأخر {0} د', [result.lateMinutes])
         : null;
-    final attended = className != null ? 'حضر في $group' : group;
+    final attended = className != null ? tr('حضر في {0}', [group]) : group;
     final visited = result.attendedGroupNumber;
     if (visited != null) {
       final dues = result.outcome == ScanOutcome.studentDues;
       return ScanPresentation(
         headline: result.outcome == ScanOutcome.studentAlreadyPresent
-            ? 'حضوره مسجَّل مسبقاً'
+            ? tr('حضوره مسجَّل مسبقاً')
             : dues
-            ? 'حاضر في فوج آخر — عليه مستحقات'
-            : 'حاضر في فوج آخر',
-        detail: 'حضر مع الفوج $visited وسُجّل في فوجه\n$group',
+            ? tr('حاضر في فوج آخر — عليه مستحقات')
+            : tr('حاضر في فوج آخر'),
+        detail: tr('حضر مع الفوج {0} وسُجّل في فوجه\n{1}', [visited, group]),
         tone: result.outcome == ScanOutcome.studentAlreadyPresent
             ? ClayTone.info
             : dues
@@ -137,96 +138,96 @@ class ScanPresentation {
     return switch (result.outcome) {
       ScanOutcome.repeated => null,
       ScanOutcome.studentOk => ScanPresentation(
-        headline: 'حاضر',
+        headline: tr('حاضر'),
         detail: studentLate == null ? attended : '$attended\n$studentLate',
         tone: ClayTone.success,
         icon: ClayIcons.check,
       ),
       ScanOutcome.studentDues => ScanPresentation(
-        headline: 'حاضر — عليه مستحقات',
+        headline: tr('حاضر — عليه مستحقات'),
         detail: group.isEmpty
-            ? 'يُنبَّه وليّه لتسوية المستحقات'
-            : '$attended\nيُنبَّه وليّه لتسوية المستحقات',
+            ? tr('يُنبَّه وليّه لتسوية المستحقات')
+            : tr('{0}\nيُنبَّه وليّه لتسوية المستحقات', [attended]),
         tone: ClayTone.warning,
         icon: ClayIcons.dues,
       ),
-      ScanOutcome.studentNoSession => const ScanPresentation(
-        headline: 'لا حصة له الآن',
-        detail: 'لم يُسجَّل حضوره',
+      ScanOutcome.studentNoSession => ScanPresentation(
+        headline: tr('لا حصة له الآن'),
+        detail: tr('لم يُسجَّل حضوره'),
         tone: ClayTone.danger,
         icon: ClayIcons.close,
       ),
       ScanOutcome.studentAlreadyPresent => ScanPresentation(
-        headline: 'حضوره مسجَّل مسبقاً',
+        headline: tr('حضوره مسجَّل مسبقاً'),
         detail: group,
         tone: ClayTone.info,
         icon: ClayIcons.check,
       ),
       ScanOutcome.teacherIn => ScanPresentation(
-        headline: 'دخول الأستاذ',
+        headline: tr('دخول الأستاذ'),
         detail: group.isEmpty ? late : '$group\n$late',
         tone: ClayTone.success,
         icon: ClayIcons.teachers,
       ),
       ScanOutcome.teacherOut => ScanPresentation(
-        headline: 'خروج الأستاذ',
+        headline: tr('خروج الأستاذ'),
         detail: group,
         tone: ClayTone.info,
         icon: ClayIcons.teachers,
       ),
-      ScanOutcome.teacherGeneralIn => const ScanPresentation(
-        headline: 'دخول عام للأستاذ',
-        detail: 'لا حصة له الآن',
+      ScanOutcome.teacherGeneralIn => ScanPresentation(
+        headline: tr('دخول عام للأستاذ'),
+        detail: tr('لا حصة له الآن'),
         tone: ClayTone.warning,
         icon: ClayIcons.teachers,
       ),
       ScanOutcome.workerIn => ScanPresentation(
-        headline: 'دخول العامل',
+        headline: tr('دخول العامل'),
         detail: late,
         tone: ClayTone.success,
         icon: ClayIcons.workers,
       ),
       ScanOutcome.workerOut => ScanPresentation(
-        headline: 'خروج العامل',
+        headline: tr('خروج العامل'),
         detail: result.workedMinutes == null
             ? ''
-            : 'مدة العمل: ${DateKey.durationText(result.workedMinutes!)}',
+            : tr('مدة العمل: {0}', [trDuration(result.workedMinutes!)]),
         tone: ClayTone.info,
         icon: ClayIcons.workers,
       ),
       ScanOutcome.guestOk => ScanPresentation(
-        headline: 'ضيف — حاضر',
+        headline: tr('ضيف — حاضر'),
         detail: group,
         tone: ClayTone.success,
         icon: ClayIcons.check,
       ),
       ScanOutcome.guestDues => ScanPresentation(
-        headline: 'ضيف — لم يدفع ثمن الحصة',
+        headline: tr('ضيف — لم يدفع ثمن الحصة'),
         detail: group.isEmpty
-            ? 'يُسدَّد ثمن الحصة عند الإدارة'
-            : '$group\nيُسدَّد ثمن الحصة عند الإدارة',
+            ? tr('يُسدَّد ثمن الحصة عند الإدارة')
+            : tr('{0}\nيُسدَّد ثمن الحصة عند الإدارة', [group]),
         tone: ClayTone.warning,
         icon: ClayIcons.dues,
       ),
       ScanOutcome.guestUsed => ScanPresentation(
-        headline: 'التذكرة استُعملت من قبل',
+        headline: tr('التذكرة استُعملت من قبل'),
         detail: group.isEmpty
-            ? 'تُستعمل مرة واحدة فقط'
-            : '$group\nتُستعمل مرة واحدة فقط',
+            ? tr('تُستعمل مرة واحدة فقط')
+            : tr('{0}\nتُستعمل مرة واحدة فقط', [group]),
         tone: ClayTone.danger,
         icon: ClayIcons.close,
       ),
       ScanOutcome.guestInvalid => ScanPresentation(
-        headline: 'التذكرة لا تصلح الآن',
+        headline: tr('التذكرة لا تصلح الآن'),
         detail: group.isEmpty
-            ? 'ليست في وقت حصتها'
-            : '$group\nليست في وقت حصتها',
+            ? tr('ليست في وقت حصتها')
+            : tr('{0}\nليست في وقت حصتها', [group]),
         tone: ClayTone.danger,
         icon: ClayIcons.close,
       ),
-      ScanOutcome.unknown => const ScanPresentation(
-        headline: 'رمز غير معروف',
-        detail: 'ليس من رموز المدرسة',
+      ScanOutcome.unknown => ScanPresentation(
+        headline: tr('رمز غير معروف'),
+        detail: tr('ليس من رموز المدرسة'),
         tone: ClayTone.danger,
         icon: ClayIcons.close,
       ),
