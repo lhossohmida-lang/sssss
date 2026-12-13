@@ -276,6 +276,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
                 onPayment: _payment,
                 onDeletePayment: _deletePayment,
                 onLicense: _license,
+                onFeatures: _features,
               ),
             ),
             RefreshIndicator(
@@ -451,6 +452,25 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     );
   }
 
+  /// مفاتيح ميزات مدرسة: كل تغيير يصل تطبيقاتها عند فحص ترخيصها التالي (عند فتحها، ثم كل ساعة).
+  Future<void> _features(DeveloperSchool school) async {
+    final changes = await showDialog<Map<SchoolFeatureKey, bool?>>(
+      context: context,
+      builder: (context) => _FeaturesDialog(school: school),
+    );
+    if (changes == null || changes.isEmpty) return;
+    await _run((console, password) async {
+      for (final change in changes.entries) {
+        await console.setFeature(
+          password,
+          slug: school.slug,
+          feature: change.key,
+          value: change.value,
+        );
+      }
+    }, done: tr('حُفظت ميزات المدرسة. تصل تطبيقاتها عند فتحها التالي.'));
+  }
+
   Future<void> _complete(RecoveryRequest request) async {
     final account = await _run(
       (console, password) => console.completeRecovery(password, request),
@@ -496,12 +516,14 @@ class _SchoolsList extends StatelessWidget {
     required this.onPayment,
     required this.onDeletePayment,
     required this.onLicense,
+    required this.onFeatures,
   });
 
   final DeveloperOverview overview;
   final Future<void> Function(DeveloperSchool, PaymentKind) onPayment;
   final Future<void> Function(SchoolPayment) onDeletePayment;
   final Future<void> Function(DeveloperSchool) onLicense;
+  final Future<void> Function(DeveloperSchool) onFeatures;
 
   @override
   Widget build(BuildContext context) {
@@ -539,6 +561,7 @@ class _SchoolsList extends StatelessWidget {
             onPayment: onPayment,
             onDeletePayment: onDeletePayment,
             onLicense: onLicense,
+            onFeatures: onFeatures,
           ),
           const SizedBox(height: ClaySpacing.md),
         ],
@@ -554,6 +577,7 @@ class _SchoolCard extends StatelessWidget {
     required this.onPayment,
     required this.onDeletePayment,
     required this.onLicense,
+    required this.onFeatures,
   });
 
   final DeveloperSchool school;
@@ -561,6 +585,7 @@ class _SchoolCard extends StatelessWidget {
   final Future<void> Function(DeveloperSchool, PaymentKind) onPayment;
   final Future<void> Function(SchoolPayment) onDeletePayment;
   final Future<void> Function(DeveloperSchool) onLicense;
+  final Future<void> Function(DeveloperSchool) onFeatures;
 
   @override
   Widget build(BuildContext context) {
@@ -590,6 +615,18 @@ class _SchoolCard extends StatelessWidget {
               Money.format(LicenseTerms.price),
             ]),
           ),
+          if (school.features.overrides.isNotEmpty) ...[
+            const SizedBox(height: ClaySpacing.xs),
+            Text(
+              tr('ميزات خاصة: {0}', [
+                [
+                  for (final key in SchoolFeatureKeys.all)
+                    if (school.features.isOverridden(key))
+                      '${key.label} (${school.features.isOn(key) ? tr('مشغّلة') : tr('موقوفة')})',
+                ].join('، '),
+              ]),
+            ),
+          ],
           if (school.payments.isNotEmpty) ...[
             const SizedBox(height: ClaySpacing.sm),
             for (final payment in school.payments)
@@ -634,6 +671,11 @@ class _SchoolCard extends StatelessWidget {
                 label: tr('ضبط الترخيص'),
                 kind: ClayButtonKind.secondary,
                 onPressed: () => onLicense(school),
+              ),
+              ClayButton(
+                label: tr('ميزات المدرسة'),
+                kind: ClayButtonKind.secondary,
+                onPressed: () => onFeatures(school),
               ),
             ],
           ),
@@ -927,6 +969,102 @@ class _TrialDaysDialogState extends State<_TrialDaysDialog> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
         ],
+      ),
+      actions: [
+        ClayButton(label: tr('حفظ'), onPressed: _save),
+        ClayButton(
+          label: tr('إلغاء'),
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// اختيار كل ميزة لمدرسة: كالافتراضي، أو مشغّلة، أو موقوفة. يعيد ما تغيّر فقط (`null` = كالافتراضي).
+class _FeaturesDialog extends StatefulWidget {
+  const _FeaturesDialog({required this.school});
+
+  final DeveloperSchool school;
+
+  @override
+  State<_FeaturesDialog> createState() => _FeaturesDialogState();
+}
+
+enum _FeatureChoice { standard, on, off }
+
+class _FeaturesDialogState extends State<_FeaturesDialog> {
+  late final Map<SchoolFeatureKey, _FeatureChoice> _choices = {
+    for (final key in SchoolFeatureKeys.all) key: _current(key),
+  };
+
+  _FeatureChoice _current(SchoolFeatureKey key) {
+    final features = widget.school.features;
+    if (!features.isOverridden(key)) return _FeatureChoice.standard;
+    return features.isOn(key) ? _FeatureChoice.on : _FeatureChoice.off;
+  }
+
+  void _save() {
+    Navigator.of(context).pop(<SchoolFeatureKey, bool?>{
+      for (final entry in _choices.entries)
+        if (entry.value != _current(entry.key))
+          entry.key: switch (entry.value) {
+            _FeatureChoice.standard => null,
+            _FeatureChoice.on => true,
+            _FeatureChoice.off => false,
+          },
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ClayDialog(
+      title: tr('ميزات {0}', [widget.school.name]),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr(
+                'النسخة واحدة لكل المدارس. ما تغيّره هنا يخصّ هذه المدرسة وحدها، ويصل تطبيقاتها عند فتحها التالي وهي متصلة بالإنترنت.',
+              ),
+            ),
+            for (final key in SchoolFeatureKeys.all) ...[
+              const SizedBox(height: ClaySpacing.md),
+              Text(key.label, style: text.titleSmall),
+              Text(key.description, style: text.bodySmall),
+              const SizedBox(height: ClaySpacing.xs),
+              SegmentedButton<_FeatureChoice>(
+                key: ValueKey('feature:${key.id}'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: _FeatureChoice.standard,
+                    label: Text(
+                      key.defaultOn
+                          ? tr('افتراضي (مشغّلة)')
+                          : tr('افتراضي (موقوفة)'),
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: _FeatureChoice.on,
+                    label: Text(tr('مشغّلة')),
+                  ),
+                  ButtonSegment(
+                    value: _FeatureChoice.off,
+                    label: Text(tr('موقوفة')),
+                  ),
+                ],
+                selected: {_choices[key]!},
+                onSelectionChanged: (value) =>
+                    setState(() => _choices[key] = value.single),
+              ),
+            ],
+          ],
+        ),
       ),
       actions: [
         ClayButton(label: tr('حفظ'), onPressed: _save),

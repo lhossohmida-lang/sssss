@@ -438,6 +438,9 @@ class GroupDetailsScreen extends ConsumerWidget {
         ref.can(PermissionModule.students, PermissionAction.view) ||
         ref.can(PermissionModule.receiveMoney, PermissionAction.use);
     final canPast = ref.can(PermissionModule.attendance, PermissionAction.edit);
+    final sheetImportOn = ref
+        .watch(schoolFeatureSwitchesProvider)
+        .isOn(SchoolFeatureKeys.sheetImport);
     final canSeePayouts = ref.can(
       PermissionModule.payouts,
       PermissionAction.view,
@@ -607,6 +610,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                       ),
                       // فوج فارغ: تلاميذه وحضورهم من صورة ورقة الحضور الورقية.
                       if (canPast &&
+                          sheetImportOn &&
                           waiting == null &&
                           item.studentCount == 0) ...[
                         const SizedBox(height: ClaySpacing.sm),

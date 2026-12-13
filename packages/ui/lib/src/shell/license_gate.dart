@@ -107,6 +107,11 @@ class LicenseController extends ChangeNotifier {
 
   LicenseSnapshot get snapshot => _snapshot;
 
+  SchoolFeatureSwitches _features = SchoolFeatureSwitches.none;
+
+  /// مفاتيح ميزات المدرسة التي ضبطها المطوّر لها (لا استثناء في التجربة المحلية).
+  SchoolFeatureSwitches get features => _features;
+
   /// الدفع من تطبيق الإدارة وحده؛ الأستاذ والوليّ يُحالان إلى الإدارة.
   bool get canPay => app == AppIdentity.admin;
 
@@ -170,8 +175,10 @@ class LicenseController extends ChangeNotifier {
     } else {
       next = LicenseSnapshot.none;
     }
-    if (_disposed || next == _snapshot) return;
+    final features = source?.features ?? SchoolFeatureSwitches.none;
+    if (_disposed || (next == _snapshot && features == _features)) return;
     _snapshot = next;
+    _features = features;
     notifyListeners();
   }
 

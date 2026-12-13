@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
@@ -1149,6 +1150,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('انتهى شهر العربون'), findsNothing);
       expect(find.text('تسجيل الدخول'), findsOneWidget);
+    });
+
+    appTest('مفاتيح ميزات المدرسة تصل التطبيق من الترخيص وتتغيّر معه', (
+      tester,
+    ) async {
+      final seen = <SchoolFeatureSwitches>[];
+      final licenses = FakeLicenseService()
+        ..info = LicenseInfo(
+          kind: LicenseKind.perpetual,
+          serverNow: DateTime.utc(2026, 12, 13),
+          features: const SchoolFeatureSwitches({'assistant': false}),
+        );
+      final h = _Harness(
+        tester,
+        app: AppIdentity.teacher,
+        store: MemoryPairingStore()..pairing = _a,
+        licenses: licenses,
+        wrap: (child) => Consumer(
+          builder: (context, ref, _) {
+            seen.add(ref.watch(schoolFeatureSwitchesProvider));
+            return child;
+          },
+        ),
+      );
+      await h.mount();
+      await settle(tester);
+      expect(seen.last.isOn(SchoolFeatureKeys.assistant), isFalse);
+
+      // أعادها المطوّر إلى الافتراضي: تصل في الفحص التالي (كل ساعة).
+      licenses.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: DateTime.utc(2026, 12, 13, 2),
+      );
+      await tester.pump(const Duration(hours: 2));
+      await tester.pumpAndSettle();
+      expect(seen.last, SchoolFeatureSwitches.none);
     });
 
     appTest('الإدارة: انتهى شهر العربون فيتوقف ويُطلب الباقي بواتساب', (

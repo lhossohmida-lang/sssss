@@ -247,6 +247,53 @@ void main() {
     });
   });
 
+  group('SchoolFeatureSwitches', () {
+    test('يقرأ القيم المنطقية بأسماء صالحة ويترك غيرها', () {
+      final switches = SchoolFeatureSwitches.parse({
+        'assistant': false,
+        'sheet_import': true,
+        'Bad-Name': false,
+        'text_value': 'no',
+      });
+      expect(switches.overrides, {'assistant': false, 'sheet_import': true});
+      expect(SchoolFeatureSwitches.parse(null), SchoolFeatureSwitches.none);
+      expect(SchoolFeatureSwitches.parse('x'), SchoolFeatureSwitches.none);
+    });
+
+    test('مفتاح غائب يأخذ قيمته الافتراضية', () {
+      const switches = SchoolFeatureSwitches({'assistant': false});
+      expect(switches.isOn(SchoolFeatureKeys.assistant), isFalse);
+      expect(switches.isOn(SchoolFeatureKeys.sheetImport), isTrue);
+      expect(
+        SchoolFeatureKeys.byId('sheet_import'),
+        SchoolFeatureKeys.sheetImport,
+      );
+      for (final key in SchoolFeatureKeys.all) {
+        expect(
+          SchoolFeatureKey.validId.hasMatch(key.id),
+          isTrue,
+          reason: key.id,
+        );
+      }
+    });
+
+    test('LicenseInfo يقرأ المفاتيح، ودليل قديم بلا مفاتيح لا يرمي', () {
+      final info = LicenseInfo.tryParse({
+        'state': 'perpetual',
+        'until': null,
+        'now': '2026-12-13T10:00:00Z',
+        'features': {'assistant': false},
+      })!;
+      expect(info.features.isOn(SchoolFeatureKeys.assistant), isFalse);
+      final old = LicenseInfo.tryParse({
+        'state': 'perpetual',
+        'until': null,
+        'now': '2026-12-13T10:00:00Z',
+      })!;
+      expect(old.features, SchoolFeatureSwitches.none);
+    });
+  });
+
   group('LicenseKeeper', () {
     late MemoryJsonBox box;
     late _Clock clock;
@@ -289,6 +336,42 @@ void main() {
       service.info = null;
       expect(await keeper.refresh(), isNull);
       expect(await make().restore(), isNull);
+    });
+
+    test('مفاتيح الميزات تُحفظ مع الترخيص وتبقى دون إنترنت', () async {
+      expect(keeper.features, SchoolFeatureSwitches.none);
+      service.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: clock.now,
+        features: const SchoolFeatureSwitches({'assistant': false}),
+      );
+      await keeper.refresh();
+      expect(keeper.features.isOn(SchoolFeatureKeys.assistant), isFalse);
+
+      final offline = make();
+      await offline.restore();
+      expect(offline.features.isOn(SchoolFeatureKeys.assistant), isFalse);
+      expect(offline.features.isOn(SchoolFeatureKeys.sheetImport), isTrue);
+
+      // المطوّر أعادها إلى الافتراضي.
+      service.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: clock.now,
+      );
+      await offline.refresh();
+      expect(offline.features, SchoolFeatureSwitches.none);
+      expect(box.value?.containsKey('f'), isFalse);
+
+      // مدرسة حُذفت من الدليل: لا استثناء.
+      service.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: clock.now,
+        features: const SchoolFeatureSwitches({'sheet_import': false}),
+      );
+      await offline.refresh();
+      service.info = null;
+      await offline.refresh();
+      expect(offline.features, SchoolFeatureSwitches.none);
     });
 
     test('للأبد: لا شيء يظهر ولا يُحجب', () async {

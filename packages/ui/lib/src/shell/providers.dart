@@ -212,6 +212,11 @@ final StreamProvider<SchoolSettings> schoolSettingsProvider =
       (ref) => ref.watch(settingsServiceProvider).watch(),
     );
 
+/// مفاتيح الميزات التي ضبطها المطوّر لهذه المدرسة من الدليل. دون ترخيص مقروء: كل ميزة على قيمتها الافتراضية.
+/// يستبدلها الإقلاع بما يقرؤه متابع الترخيص ويتابع تغيّرها.
+final Provider<SchoolFeatureSwitches> schoolFeatureSwitchesProvider =
+    Provider<SchoolFeatureSwitches>((ref) => SchoolFeatureSwitches.none);
+
 /// أنواع الدراسة المفعّلة (أفواج الدعم وأقسام المدرسة الخاصة). أثناء التحميل كل شيء ظاهر كي لا تومض
 /// التبويبات.
 final Provider<FeatureFlags> featureFlagsProvider = Provider<FeatureFlags>((

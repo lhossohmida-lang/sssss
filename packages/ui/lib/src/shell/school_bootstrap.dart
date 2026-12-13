@@ -794,6 +794,13 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
           overrides: [
             runtimeProvider.overrideWithValue(runtime),
             initialLoginErrorProvider.overrideWithValue(_loginError),
+            if (license != null)
+              schoolFeatureSwitchesProvider.overrideWith((ref) {
+                void changed() => ref.invalidateSelf();
+                license.addListener(changed);
+                ref.onDispose(() => license.removeListener(changed));
+                return license.features;
+              }),
             if (widget.cameraFactory != null)
               qrCameraFactoryProvider.overrideWithValue(widget.cameraFactory),
             ...widget.overrides,

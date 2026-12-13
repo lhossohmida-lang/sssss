@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_assistant/school_assistant.dart';
 
-import 'package:school_core/school_core.dart' show tr;
+import 'package:school_core/school_core.dart' show SchoolFeatureKeys, tr;
 
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
@@ -60,6 +60,23 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // أوقفه المطوّر لهذه المدرسة (رابط قديم إلى الشاشة مثلاً).
+    if (!ref
+        .watch(schoolFeatureSwitchesProvider)
+        .isOn(SchoolFeatureKeys.assistant)) {
+      return Scaffold(
+        appBar: ClayAppBar(title: tr('مساعد المدرسة'), showBack: true),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+            child: Text(
+              tr('المساعد غير مفعّل في هذه المدرسة.'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
     final voice = _voiceSupported ? ref.watch(assistantVoiceProvider) : null;
     if (voice == null) return _buildPage(context, null);
     return ListenableBuilder(

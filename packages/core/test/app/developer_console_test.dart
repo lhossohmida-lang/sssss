@@ -22,6 +22,7 @@ Map<String, Object?> _school({
   String state = 'deposit',
   String? until = '2026-12-01T10:00:00Z',
   int paid = 9000,
+  Map<String, Object?>? features,
 }) => {
   'slug': 'athena',
   'name': 'أكاديمية أثينة',
@@ -32,6 +33,7 @@ Map<String, Object?> _school({
   'license_state': state,
   'license_until': until,
   'paid': paid,
+  'features': ?features,
   'payments': [
     {
       'id': 'p1',
@@ -215,6 +217,54 @@ void main() {
       expect(school.expiredAt(DateTime(2030)), isFalse);
       expect(school.paid, 45000);
     });
+
+    test(
+      'مفتاح ميزة لمدرسة: يرسل اسمها وقيمتها ويعيد المدرسة بمفاتيحها',
+      () async {
+        final sent = <Map<String, Object?>>[];
+        final console = DeveloperConsole(
+          _config,
+          client: MockClient((request) async {
+            expect(request.url.path, '/rest/v1/rpc/dev_set_feature');
+            final body = jsonDecode(request.body) as Map<String, Object?>;
+            sent.add(body);
+            return _json({
+              'ok': true,
+              'school': _school(
+                features: body['p_value'] == null
+                    ? const {}
+                    : {'assistant': body['p_value']},
+              ),
+            });
+          }),
+        );
+        final off = await console.setFeature(
+          'developer-secret',
+          slug: 'athena',
+          feature: SchoolFeatureKeys.assistant,
+          value: false,
+        );
+        expect(sent.last, {
+          'p_key': 'developer-secret',
+          'p_slug': 'athena',
+          'p_feature': 'assistant',
+          'p_value': false,
+        });
+        expect(off.features.isOn(SchoolFeatureKeys.assistant), isFalse);
+        expect(off.features.isOverridden(SchoolFeatureKeys.assistant), isTrue);
+        expect(off.features.isOn(SchoolFeatureKeys.sheetImport), isTrue);
+
+        final reset = await console.setFeature(
+          'developer-secret',
+          slug: 'athena',
+          feature: SchoolFeatureKeys.assistant,
+          value: null,
+        );
+        expect(sent.last['p_value'], isNull);
+        expect(sent.last.containsKey('p_value'), isTrue);
+        expect(reset.features, SchoolFeatureSwitches.none);
+      },
+    );
 
     test('رفض كلمة السر وكثرة المحاولات وانقطاع الاتصال', () async {
       Future<void> expectFailure(

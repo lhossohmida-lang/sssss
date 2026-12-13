@@ -197,6 +197,39 @@ void main() {
     });
   });
 
+  group('مفاتيح الميزات', () {
+    appTest('تصل من الدليل مع الترخيص ويُعلَم بتغيّرها', (tester) async {
+      final clock = TestClock();
+      final service = FakeLicenseService()
+        ..info = LicenseInfo(
+          kind: LicenseKind.perpetual,
+          serverNow: clock.now,
+          features: const SchoolFeatureSwitches({'assistant': false}),
+        );
+      final controller = _school(clock, service);
+      var notified = 0;
+      controller.addListener(() => notified++);
+      expect(controller.features, SchoolFeatureSwitches.none);
+      await controller.start();
+      await tester.pump();
+      await tester.pump();
+      expect(controller.features.isOn(SchoolFeatureKeys.assistant), isFalse);
+      expect(controller.snapshot, LicenseSnapshot.none);
+      expect(notified, greaterThan(0));
+
+      // المطوّر أعادها إلى الافتراضي: يصل في الفحص التالي.
+      service.info = LicenseInfo(
+        kind: LicenseKind.perpetual,
+        serverNow: clock.now,
+      );
+      final before = notified;
+      expect(await controller.refresh(), isTrue);
+      expect(controller.features, SchoolFeatureSwitches.none);
+      expect(notified, before + 1);
+      await disposeAfter(tester, controller);
+    });
+  });
+
   group('طلب واتساب', () {
     appTest('إن تعذّر فتح واتساب تُعرض الرسالة والرقم لنسخها', (tester) async {
       final clock = TestClock();

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import '../domain/phone.dart';
 import 'local_state.dart';
 import 'school_directory.dart';
+import 'school_feature_keys.dart';
 
 /// ثمن البرنامج وشروط التجربة والعربون.
 ///
@@ -374,9 +375,14 @@ enum LicenseKind {
   perpetual,
 }
 
-/// ما يعيده الدليل لمدرسة: النوع وموعد الانتهاء ووقت الدليل.
+/// ما يعيده الدليل لمدرسة: النوع وموعد الانتهاء ووقت الدليل، ومفاتيح ميزاتها.
 class LicenseInfo {
-  const LicenseInfo({required this.kind, this.until, required this.serverNow});
+  const LicenseInfo({
+    required this.kind,
+    this.until,
+    required this.serverNow,
+    this.features = SchoolFeatureSwitches.none,
+  });
 
   /// يقرأ ردّ `school_license`، أو يعيد `null` لتالف أو لـ`null` (خادم غير مسجَّل: لا قيد عليه).
   static LicenseInfo? tryParse(Object? json) {
@@ -392,12 +398,20 @@ class LicenseInfo {
     final until = untilRaw is String ? DateTime.tryParse(untilRaw) : null;
     // عربون بلا موعد ردّ تالف لا يُحجب به أحد.
     if (kind == LicenseKind.deposit && until == null) return null;
-    return LicenseInfo(kind: kind, until: until, serverNow: now);
+    return LicenseInfo(
+      kind: kind,
+      until: until,
+      serverNow: now,
+      features: SchoolFeatureSwitches.parse(json['features']),
+    );
   }
 
   final LicenseKind kind;
   final DateTime? until;
   final DateTime serverNow;
+
+  /// ما غيّره المطوّر لهذه المدرسة من الميزات (دليل قديم لا يعيدها: لا استثناء).
+  final SchoolFeatureSwitches features;
 }
 
 /// يقرأ ترخيص مدرسة من الدليل بعنوان خادمها.
@@ -586,6 +600,10 @@ class LicenseKeeper {
   int _offsetMs = 0;
   int _seenMs = 0;
   bool _restored = false;
+  SchoolFeatureSwitches _features = SchoolFeatureSwitches.none;
+
+  /// مفاتيح ميزات المدرسة كما قرأها الجهاز آخر مرة من الدليل (تبقى دون إنترنت).
+  SchoolFeatureSwitches get features => _features;
 
   /// يقرأ المحفوظ ويعيد وضعه، أو `null` إن لم يُعرف ترخيص (جهاز لم يقرأه بعد: لا قيد).
   Future<LicenseStanding?> restore() async {
@@ -601,6 +619,7 @@ class LicenseKeeper {
     final offset = map?['o'];
     final seen = map?['s'];
     if (kind == null || offset is! int || seen is! int) return null;
+    _features = SchoolFeatureSwitches.parse(map?['f']);
     if (kind == LicenseKind.deposit && until is! int) return null;
     _kind = kind;
     _untilMs = until is int ? until : null;
@@ -618,6 +637,7 @@ class LicenseKeeper {
     if (info == null) {
       _kind = null;
       _untilMs = null;
+      _features = SchoolFeatureSwitches.none;
       await box.write(const {});
       return null;
     }
@@ -626,6 +646,7 @@ class LicenseKeeper {
     _untilMs = info.until?.millisecondsSinceEpoch;
     _offsetMs = info.serverNow.millisecondsSinceEpoch - device;
     _seenMs = info.serverNow.millisecondsSinceEpoch;
+    _features = info.features;
     await _save();
     return standing();
   }
@@ -653,5 +674,6 @@ class LicenseKeeper {
     'u': _untilMs,
     'o': _offsetMs,
     's': _seenMs,
+    if (_features.overrides.isNotEmpty) 'f': _features.toJson(),
   });
 }

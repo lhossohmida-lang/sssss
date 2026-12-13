@@ -218,6 +218,9 @@ class ShellPage extends ConsumerWidget {
     final chatUnread = hasChat
         ? ref.watch(chatUnreadCountProvider).value ?? 0
         : 0;
+    final assistantOn = ref
+        .watch(schoolFeatureSwitchesProvider)
+        .isOn(SchoolFeatureKeys.assistant);
     final p = context.palette;
     final text = Theme.of(context).textTheme;
 
@@ -257,11 +260,12 @@ class ShellPage extends ConsumerWidget {
             ),
             onPressed: () => context.push(AppRoutes.notifications),
           ),
-          IconButton(
-            tooltip: tr('المساعد'),
-            icon: Icon(ClayIcons.assistant, color: p.text),
-            onPressed: () => context.push(AppRoutes.assistant),
-          ),
+          if (assistantOn)
+            IconButton(
+              tooltip: tr('المساعد'),
+              icon: Icon(ClayIcons.assistant, color: p.text),
+              onPressed: () => context.push(AppRoutes.assistant),
+            ),
           HelpButton(tabPath: tab.path),
         ],
       ),

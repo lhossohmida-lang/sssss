@@ -10,6 +10,7 @@ export 'src/app/local_state.dart';
 export 'src/app/platform_path.dart';
 export 'src/app/release_housekeeping.dart';
 export 'src/app/school_directory.dart';
+export 'src/app/school_feature_keys.dart';
 export 'src/app/school_license.dart';
 export 'src/app/school_pairing.dart';
 export 'src/app/school_reset.dart';

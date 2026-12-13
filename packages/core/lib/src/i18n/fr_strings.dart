@@ -2785,4 +2785,21 @@ const Map<String, String> frenchStrings = {
   'المعاينة تتأخر في هذا المتصفح. افتح الملف لتراه وتطبعه أو تحفظه.': 'L\'aperçu tarde dans ce navigateur. Ouvrez le fichier pour le voir, l\'imprimer ou l\'enregistrer.',
   'وليّ التلميذ': 'Parent de l\'élève',
   'صاحب المدرسة': 'Propriétaire de l\'école',
+  'المساعد الذكي': 'Assistant intelligent',
+  'زر المساعد في أعلى الشاشات في التطبيقات الثلاثة':
+      'Le bouton de l\'assistant en haut des écrans des trois applications',
+  'الإدخال من صورة ورقة الحضور':
+      'Saisie depuis une photo de la feuille de présence',
+  'زر إدخال تلاميذ فوج فارغ وحضورهم من صورة الورقة': 'Le bouton qui saisit les élèves d\'un groupe vide et leurs présences depuis une photo de la feuille',
+  'المساعد غير مفعّل في هذه المدرسة.':
+      'L\'assistant n\'est pas activé dans cette école.',
+  'حُفظت ميزات المدرسة. تصل تطبيقاتها عند فتحها التالي.': 'Fonctionnalités de l\'école enregistrées. Ses applications les recevront à leur prochaine ouverture.',
+  'ميزات خاصة: {0}': 'Fonctionnalités particulières : {0}',
+  'مشغّلة': 'Activée',
+  'موقوفة': 'Désactivée',
+  'ميزات المدرسة': 'Fonctionnalités de l\'école',
+  'ميزات {0}': 'Fonctionnalités de {0}',
+  'النسخة واحدة لكل المدارس. ما تغيّره هنا يخصّ هذه المدرسة وحدها، ويصل تطبيقاتها عند فتحها التالي وهي متصلة بالإنترنت.': 'La version est la même pour toutes les écoles. Ce que vous changez ici ne concerne que cette école et atteint ses applications à leur prochaine ouverture avec Internet.',
+  'افتراضي (مشغّلة)': 'Par défaut (activée)',
+  'افتراضي (موقوفة)': 'Par défaut (désactivée)',
 };
