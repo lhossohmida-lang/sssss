@@ -14,6 +14,7 @@ enum PermissionModule {
   rooms('rooms', 'القاعات'),
   groups('groups', 'أفواج الدعم'),
   classes('classes', 'أقسام المدرسة الخاصة'),
+  events('events', 'النشاطات والفعاليات'),
   attendance('attendance', 'الحضور'),
   waiting('waiting', 'قوائم الانتظار'),
   payments('payments', 'المدفوعات'),

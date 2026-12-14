@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -21,6 +22,7 @@ import 'providers.dart';
 import 'pwa_install.dart';
 import 'qr_scanning.dart';
 import 'school_app.dart';
+import 'trial_link.dart';
 import 'undo_action_scope.dart';
 import 'web_error_view.dart';
 
@@ -91,7 +93,10 @@ class SchoolBootstrap extends StatefulWidget {
     this.licenseService,
     this.trialClaims,
     this.trialContacts,
+    this.trialLinks,
     this.deviceHash,
+    this.deviceIdentity,
+    this.newTrialAllowed,
     this.importTrial,
     this.jsonBoxFor,
     this.urlOpener = launchExternal,
@@ -141,8 +146,17 @@ class SchoolBootstrap extends StatefulWidget {
   /// إرسال اسم صاحب التجربة ورقمه إلى الدليل؛ الافتراضي دليل البناء، ودونه لا يُسألان.
   final TrialContactService? trialContacts;
 
+  /// ربط تجارب الأجهزة برمز عند الدليل (تطبيق الإدارة)؛ الافتراضي دليل البناء، ودونه لا يظهر الربط.
+  final TrialLinkService? trialLinks;
+
   /// بصمة هذا الجهاز لتسجيل التجربة ([trialDeviceHash])، أو `null` حيث لا معرّف ثابت للجهاز (المتصفح).
   final Future<String?> Function()? deviceHash;
+
+  /// بصمات هذا الجهاز كاملة (البصمة الأولى وبصمات العتاد ووصفه)، أو `null` حيث لا معرّف ثابت. تُفضَّل على [deviceHash].
+  final Future<TrialDeviceIdentity?> Function()? deviceIdentity;
+
+  /// هل يبدأ هذا الجهاز تجربة جديدة؟ الافتراضي: كل المنصات عدا المتصفح (لا معرّف ثابت له، فيكفيه الربط برمز).
+  final bool? newTrialAllowed;
 
   /// ينقل بيانات التجربة إلى مدرسة حقيقية جديدة؛ الافتراضي ينقل قاعدة التجربة على الجهاز (الاختبارات تستبدله).
   final Future<TrialTransferResult> Function(AppRuntime runtime)? importTrial;
@@ -216,6 +230,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   TrialStore? _trialStore;
   TrialOffer? _trialOffer;
 
+  /// ربط تجارب الأجهزة (تطبيق الإدارة مع دليل)، أو `null`.
+  TrialLinkController? _link;
+
   /// انتهت التجربة ولم يترك صاحبها اسمه ورقمه: تسألهما شاشة الانتهاء.
   bool _endedNeedsContact = false;
 
@@ -259,6 +276,23 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _contacts = widget.app == AppIdentity.admin
         ? widget.trialContacts ?? _environmentContacts()
         : null;
+    final links = widget.app == AppIdentity.admin
+        ? widget.trialLinks ?? _environmentLinks()
+        : null;
+    if (links != null) {
+      _link = TrialLinkController(
+        service: links,
+        identity: _deviceOrLocalIdentity,
+        onLinked: _onLinked,
+        refreshClaim: _refreshLinkedClaim,
+        promptBox: () => _boxFor('trial_link_prompt_${widget.app.name}'),
+        canCreate: _newTrialAllowed,
+        ensureTrial: _ensureTrialForLink,
+        afterCreate: _startTrial,
+        openSchoolSignIn: _openSchoolSignIn,
+        clock: widget.clock,
+      );
+    }
     unawaited(_loadLanguage());
     unawaited(_boot());
   }
@@ -272,6 +306,65 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     }
   }
 
+  /// ربط التجارب عند الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير.
+  static TrialLinkService? _environmentLinks() {
+    final config = DirectoryConfig.fromEnvironment();
+    return config.isConfigured ? HttpTrialLinkService(config) : null;
+  }
+
+  /// رُبط هذا الجهاز برمز كتبه: يتبنّى حساب التجربة (الأقدم) ثم يذهب إلى وجهته.
+  Future<void> _onLinked(TrialClaim claim) async {
+    await _noteClaim(claim);
+    final store = await _trialStoreOf();
+    final status = await store.adopt(claim.startedAt!, days: claim.days);
+    if (!mounted) return;
+    if (_phase == _Phase.running) {
+      await _license?.refresh();
+      return;
+    }
+    final epoch = ++_epoch;
+    if (claim.converted != null) {
+      // مدرسته الحقيقية جاهزة: شاشة الدخول ببطاقتها.
+      await _showEntry(epoch);
+      return;
+    }
+    if (status.phase == TrialPhase.ended) {
+      await _showTrialEnded(epoch);
+      return;
+    }
+    if (await _needsContact()) {
+      if (mounted && epoch == _epoch) {
+        setState(() => _phase = _Phase.trialContact);
+      }
+      return;
+    }
+    _pairing = null;
+    await _start(null, epoch);
+  }
+
+  /// استُعمل رمز أنشأه هذا الجهاز: يُسأل الدليل فيتبنّى الجهاز الحساب الأقدم وعدد أجهزته.
+  Future<void> _refreshLinkedClaim() async {
+    final claim = await _claimDevice(start: false);
+    if (claim == null) return;
+    await (await _trialStoreOf()).adopt(claim.startedAt!, days: claim.days);
+    await _license?.refresh();
+  }
+
+  /// «إنشاء رمز» من شاشة الدخول على جهاز بلا تجربة: تبدأ بشروطها المعتادة دون الدخول إليها بعد.
+  Future<void> _ensureTrialForLink() async {
+    final status = await _beginTrial();
+    _link?.hasTrial = status.phase != TrialPhase.none;
+  }
+
+  /// «الدخول إلى مدرستي»: يغلق التجربة الجارية أو شاشة انتهائها ويعرض دخول الدليل.
+  Future<void> _openSchoolSignIn() async {
+    if (_phase == _Phase.running) {
+      await leaveSchool();
+      return;
+    }
+    await _showEntry(++_epoch);
+  }
+
   /// إرسال أسماء من يجرّب إلى الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير (لا يُسألون).
   static TrialContactService? _environmentContacts() {
     final config = DirectoryConfig.fromEnvironment();
@@ -281,9 +374,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   Future<TrialContactStore> _contactStoreOf() async => _contactStore ??=
       TrialContactStore(await _boxFor('trial_contact_${widget.app.name}'));
 
-  /// هل يُسأل صاحب التجربة عن اسمه ورقمه؟ مرة واحدة، وحيث يوجد دليل يصلانه.
+  /// هل يُسأل صاحب التجربة عن اسمه ورقمه؟ مرة واحدة، وحيث يوجد دليل يصلانه، وما لم يعرفهما الدليل من جهاز مربوط.
   Future<bool> _needsContact() async =>
-      _contacts != null && await (await _contactStoreOf()).read() == null;
+      _contacts != null && !await (await _contactStoreOf()).isKnown();
 
   Future<void>? _sending;
 
@@ -298,9 +391,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       final store = await _contactStoreOf();
       final contact = await store.read();
       if (contact == null || contact.sent) return;
-      final hash = widget.deviceHash;
-      final device =
-          (hash == null ? null : await hash()) ?? await store.localId();
+      final identity = await _deviceIdentity();
+      final device = identity?.primary ?? await store.localId();
       if (await service.send(
         device: device,
         name: contact.name,
@@ -367,28 +459,95 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     if (transfer != null) unawaited(transfer.dispose());
   }
 
-  /// تجربة هذا الجهاز عند الدليل: وقت أول بدء سجّله (الآن إن كانت أول مرة) ومدتها بالأيام (يغيّرها المطوّر لصاحبها)، أو
-  /// `null` إن لم تُعرف (لا إنترنت، لا معرّف جهاز، دليل بلا دالة التجارب): فالعجز عن السؤال لا يمنع التجربة، ويُعاد السؤال
-  /// كلما شُغّلت.
-  Future<TrialClaim?> _claimDevice() async {
-    final claims = _claims;
-    final hash = widget.deviceHash;
-    if (claims == null || hash == null) return null;
+  /// بصمات هذا الجهاز ([SchoolBootstrap.deviceIdentity] ثم [SchoolBootstrap.deviceHash])، أو `null` حيث لا معرّف ثابت.
+  Future<TrialDeviceIdentity?> _deviceIdentity() async {
     try {
-      final device = await hash();
-      if (device == null) return null;
-      return await claims.claim(device);
+      final read = widget.deviceIdentity;
+      if (read != null) {
+        final identity = await read();
+        if (identity != null) return identity;
+      }
+      final hash = widget.deviceHash;
+      if (hash != null) {
+        final device = await hash();
+        if (device != null) {
+          return TrialDeviceIdentity(primary: device, platform: _platformName);
+        }
+      }
+    } on Object {
+      // لا معرّف.
+    }
+    return null;
+  }
+
+  /// بصمات الجهاز، أو معرّف عشوائي محفوظ عليه حيث لا معرّف ثابت (المتصفح): يكفي للربط برمز ولسؤال الدليل.
+  Future<TrialDeviceIdentity> _deviceOrLocalIdentity() async =>
+      await _deviceIdentity() ??
+      TrialDeviceIdentity(
+        primary: await (await _contactStoreOf()).localId(),
+        platform: _platformName,
+      );
+
+  /// هل يبدأ هذا الجهاز تجربة جديدة (ق2: لا في المتصفح)؟
+  bool get _newTrialAllowed => widget.newTrialAllowed ?? !kIsWeb;
+
+  /// ما يُرسل مع السؤال عن تجربة جارية: أعداد قاعدتها واسم مدرستها (واجهة المطوّر).
+  TrialSnapshot? _snapshot;
+
+  /// يسأل الدليل عن حساب تجربة هذا الجهاز ([start]: يبدؤه إن لم يجده). يرمي [DirectoryException] عند تعذّر الاتصال،
+  /// ويعيد `null` حيث لا دليل أو لا يدعم الدليل ذلك.
+  Future<TrialClaim?> _askDirectory({required bool start}) async {
+    final claims = _claims;
+    if (claims == null) return null;
+    final identity = await _deviceOrLocalIdentity();
+    final snapshot = _snapshot;
+    return claims.claim(
+      identity,
+      start: start,
+      schoolName: snapshot?.schoolName,
+      stats: snapshot?.stats,
+    );
+  }
+
+  /// حساب تجربة هذا الجهاز عند الدليل، أو `null` إن لم يُعرف (لا إنترنت، دليل بلا دالة التجارب، لا تجربة له): فالعجز عن
+  /// السؤال لا يوقف تجربة جارية، ويُعاد السؤال كلما شُغّلت. [start] = `false` يسأل دون أن يبدأ تجربة.
+  Future<TrialClaim?> _claimDevice({bool start = true}) async {
+    try {
+      final claim = await _askDirectory(start: start);
+      if (claim == null || !claim.isTrial) return null;
+      await _noteClaim(claim);
+      return claim;
     } on Object {
       return null;
     }
   }
 
+  /// ما يحفظه الجهاز من ردّ الدليل غير الوقت: الاسم والرقم معروفان عنده.
+  Future<void> _noteClaim(TrialClaim claim) async {
+    _link?.noteClaim(claim);
+    if (claim.contactKnown) {
+      await (await _contactStoreOf()).markKnownRemotely();
+    }
+  }
+
+  /// اسم المنصة كما يحفظه الدليل لجهاز التجربة.
+  static String get _platformName => kIsWeb
+      ? 'web'
+      : switch (defaultTargetPlatform) {
+          TargetPlatform.iOS => 'ios',
+          TargetPlatform.macOS => 'macos',
+          final other => other.name,
+        };
+
   /// تجربة جارية بدأت دون أن يعرف الدليل جهازها (دون إنترنت وقتها، أو أعيد تثبيت التطبيق): يُسجَّل الآن، وإن كان أقدم بدءاً
   /// فتُقبل به فتنتهي في موعدها الحقيقي.
-  Future<void> _reclaimTrial(int epoch) async {
+  Future<void> _reclaimTrial(int epoch, AppRuntime runtime) async {
+    _snapshot = await TrialSnapshot.read(runtime.db) ?? _snapshot;
+    if (!mounted || epoch != _epoch) return;
     final claim = await _claimDevice();
     if (claim == null || !mounted || epoch != _epoch) return;
-    await (await _trialStoreOf()).adopt(claim.startedAt, days: claim.days);
+    await (await _trialStoreOf()).adopt(claim.startedAt!, days: claim.days);
+    await _license?.refresh();
   }
 
   /// يهيّئ ناقل بيانات التجربة لمدرسة حقيقية جديدة على هذا الجهاز (تطبيق الإدارة في بناء غير مضمَّن).
@@ -448,6 +607,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         service: service,
         box: await _boxFor('license_${widget.app.name}_${config.schoolKey}'),
         schoolUrl: config.supabaseUrl,
+        // آخر ظهور هذا التطبيق للمدرسة عند الدليل (واجهة المطوّر).
+        app: widget.app.name,
         clock: widget.clock,
       ),
       app: widget.app,
@@ -465,6 +626,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
 
   @override
   void dispose() {
+    _link?.dispose();
     _epoch++;
     final runtime = _runtime;
     _runtime = null;
@@ -509,7 +671,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
           final claim = await _claimDevice();
           if (claim != null) {
             final store = await _trialStoreOf();
-            trial = await store.adopt(claim.startedAt, days: claim.days);
+            trial = await store.adopt(claim.startedAt!, days: claim.days);
           }
           if (trial.phase == TrialPhase.active) {
             if (await _needsContact()) {
@@ -526,9 +688,29 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         }
       }
       await _showEntry(epoch);
+      if (widget.app == AppIdentity.admin) {
+        unawaited(_adoptForgottenTrial(epoch));
+      }
     } on Object {
       _fail(epoch);
     }
+  }
+
+  /// جهاز بلا ملف تجربة (أول تثبيت، أو أعيد تثبيته، أو فُرمت): يسأل الدليل بصمت دون أن يبدأ تجربة، فإن عرف جهازه أو عتاده
+  /// تبنّى تجربته القديمة فيظهر «متابعة التجربة» أو «انتهت أيام التجربة» بدل «تجريب البرنامج».
+  Future<void> _adoptForgottenTrial(int epoch) async {
+    if (_claims == null) return;
+    final store = await _trialStoreOf();
+    if ((await store.status()).phase != TrialPhase.none) return;
+    final claim = await _claimDevice(start: false);
+    if (claim == null || !mounted || epoch != _epoch) return;
+    final status = await store.adopt(claim.startedAt!, days: claim.days);
+    if (!mounted || epoch != _epoch) return;
+    setState(
+      () => _trialOffer = status.phase == TrialPhase.active
+          ? TrialOffer.resume
+          : TrialOffer.ended,
+    );
   }
 
   /// أول شاشة بلا مدرسة: دخول الإدارة بالهاتف، أو قائمة المدارس للأستاذ والتلميذ،
@@ -541,6 +723,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         TrialPhase.active => TrialOffer.resume,
         TrialPhase.ended => TrialOffer.ended,
       };
+      _link?.hasTrial = status.phase != TrialPhase.none;
     }
     if (!mounted || epoch != _epoch) return;
     setState(
@@ -591,7 +774,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _blocked = license?.snapshot.blocked ?? false;
     if (config == null) {
       // تجربة جارية: يعرف الدليل جهازها فلا تتجدد بإعادة التثبيت، ويصله اسم صاحبها ورقمه إن لم يصلاه.
-      unawaited(_reclaimTrial(epoch));
+      unawaited(_reclaimTrial(epoch, runtime));
       unawaited(_sendContact());
     } else {
       _watchTrialTransfer(config, runtime);
@@ -647,19 +830,58 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   }
 
   /// «تجريب البرنامج»: تبدأ التجربة المحلية (مرة واحدة على الجهاز) أو تُتابَع، وإن انتهت فشاشة انتهائها.
-  Future<void> _startTrial() async {
-    final epoch = ++_epoch;
-    // الدليل يعرف إن جُرِّب البرنامج على هذا الجهاز من قبل (ولو أعيد تثبيته) فيرجع بوقت أول بدء.
-    final claim = await _claimDevice();
+  ///
+  /// بدء تجربة جديدة يلزمه جواب الدليل حين يكون مضمَّناً (ق2)، وإلا يكفي قطع الإنترنت لتجربة ثانية بعد الفورمات؛ ولا يبدأ
+  /// المتصفح تجربة جديدة. يرمي [TrialStartRefused] برسالة تعرضها شاشة الدخول.
+  Future<TrialStatus> _beginTrial() async {
     final store = await _trialStoreOf();
+    final fresh = (await store.status()).phase == TrialPhase.none;
+    TrialClaim? claim;
+    if (fresh) {
+      if (!_newTrialAllowed && _claims != null) {
+        throw TrialStartRefused(
+          tr(
+            'التجربة الجديدة متاحة في تطبيق Android أو Windows. إن كنت تجرّب على جهاز آخر فاربط هذا المتصفح بتجربتك: «ربط تجربة الجهاز» ← «إدخال رمز».',
+          ),
+        );
+      }
+      if (_claims != null) {
+        try {
+          claim = await _askDirectory(start: true);
+        } on DirectoryException catch (e) {
+          throw TrialStartRefused(
+            e.failure == DirectoryFailure.rateLimited
+                ? e.message
+                : _trialNeedsInternet,
+          );
+        } on Object {
+          throw TrialStartRefused(_trialNeedsInternet);
+        }
+        if (claim != null && claim.isTrial) {
+          await _noteClaim(claim);
+        } else {
+          claim = null;
+        }
+      }
+    } else {
+      // الدليل يعرف إن جُرِّب البرنامج على هذا الجهاز من قبل (ولو أعيد تثبيته) فيرجع بوقت أول بدء.
+      claim = await _claimDevice();
+    }
     var status = await store.start(
       firstStart: claim?.startedAt,
       days: claim?.days,
     );
     // تجربة جارية أو منتهية قد غيّر المطوّر مدتها: يطبّقها الجهاز الآن.
     if (claim != null) {
-      status = await store.adopt(claim.startedAt, days: claim.days);
+      status = await store.adopt(claim.startedAt!, days: claim.days);
     }
+    return status;
+  }
+
+  /// يبدأ التجربة أو يتابعها ([_beginTrial]) ثم يدخلها، أو شاشة انتهائها، أو يسأل الاسم والرقم أولاً.
+  Future<void> _startTrial() async {
+    final epoch = ++_epoch;
+    final status = await _beginTrial();
     if (!mounted || epoch != _epoch) return;
     if (status.phase == TrialPhase.ended) {
       await _showTrialEnded(epoch);
@@ -674,6 +896,10 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _pairing = null;
     await _start(null, epoch);
   }
+
+  static String get _trialNeedsInternet => tr(
+    'يلزم اتصال بالإنترنت لبدء التجربة أول مرة. أعد المحاولة بعد الاتصال.',
+  );
 
   Future<void> _retry() async {
     if (!_hasLastConfig) {
@@ -747,8 +973,16 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<AppLanguage>(
     valueListenable: AppLanguage.notifier,
-    builder: (context, language, _) =>
-        KeyedSubtree(key: ValueKey(language), child: _buildApp(context)),
+    builder: (context, language, _) {
+      final link = _link;
+      final app = _buildApp(context);
+      return KeyedSubtree(
+        key: ValueKey(language),
+        child: link == null
+            ? app
+            : TrialLinkScope(controller: link, child: app),
+      );
+    },
   );
 
   Widget _buildApp(BuildContext context) {
@@ -824,6 +1058,10 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
           trialOffer: widget.app == AppIdentity.admin ? _trialOffer : null,
           onTrial: widget.app == AppIdentity.admin ? _startTrial : null,
           cameraFactory: widget.cameraFactory,
+          header: _link == null
+              ? null
+              : const TrialConvertedNotice(withButton: false),
+          trialLink: _link == null ? null : const TrialLinkEntry(),
         ),
         _Phase.directorySignIn => DirectorySignInScreen(
           app: widget.app,
@@ -831,6 +1069,10 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
           onSignIn: _directorySignIn,
           trialOffer: _trialOffer,
           onTrial: _startTrial,
+          header: _link == null
+              ? null
+              : const TrialConvertedNotice(withButton: false),
+          trialLink: _link == null ? null : const TrialLinkEntry(),
         ),
         _Phase.schoolPicker => SchoolPickerScreen(
           app: widget.app,

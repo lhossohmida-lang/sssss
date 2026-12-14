@@ -139,6 +139,118 @@ void main() {
     expect(report.netAmount, 400);
   });
 
+  test('مال الفعاليات بند مستقل لا يغيّر المجاميع القائمة', () async {
+    await env.student();
+    final db = env.db;
+    final before = await reports.load('2026-02');
+    await db
+        .into(db.schoolEvents)
+        .insert(
+          SchoolEventsCompanion.insert(
+            id: 'e1',
+            createdAt: 1,
+            updatedAt: 1,
+            title: 'رحلة',
+            startDate: '2026-02-20',
+            fee: 2000,
+            createdBy: 'u-owner',
+          ),
+        );
+    await db
+        .into(db.eventParticipants)
+        .insert(
+          EventParticipantsCompanion.insert(
+            id: 'ep1',
+            createdAt: 1,
+            updatedAt: 1,
+            eventId: 'e1',
+            studentId: 's1',
+            status: 'confirmed',
+            source: 'admin',
+            feeDue: 2000,
+          ),
+        );
+    Future<void> pay(String id, int amount, DateTime at, {int? deleted}) => db
+        .into(db.eventPayments)
+        .insert(
+          EventPaymentsCompanion.insert(
+            id: id,
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: Value(deleted),
+            eventId: 'e1',
+            participantId: 'ep1',
+            studentId: 's1',
+            amount: amount,
+            receiptNumber: 'EVT-$id',
+            paidAt: at.millisecondsSinceEpoch,
+            paidBy: 'u-owner',
+          ),
+        );
+    Future<void> spend(String id, int amount, String date, {int? deleted}) => db
+        .into(db.eventExpenses)
+        .insert(
+          EventExpensesCompanion.insert(
+            id: id,
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: Value(deleted),
+            eventId: 'e1',
+            amount: amount,
+            date: date,
+            note: 'الحافلة',
+            createdBy: 'u-owner',
+          ),
+        );
+    await pay('a', 1500, DateTime(2026, 2, 3, 9));
+    await pay('b', 500, DateTime(2026, 2, 28, 23));
+    await pay('c', 700, DateTime(2026, 3, 1));
+    await pay('d', 900, DateTime(2026, 2, 10), deleted: 5);
+    await spend('x', 1200, '2026-02-20');
+    await spend('y', 300, '2026-01-31');
+    await spend('z', 400, '2026-02-21', deleted: 5);
+
+    final report = await reports.load('2026-02');
+    expect(report.hasEvents, isTrue);
+    expect(report.eventIncomeAmount, 2000);
+    expect(report.eventIncomeCount, 2);
+    expect(report.eventExpenseAmount, 1200);
+    expect(report.eventExpenseCount, 1);
+    expect(report.eventNetAmount, 800);
+    // المجاميع القائمة لا تتغير.
+    expect(report.receivedAmount, before.receivedAmount);
+    expect(report.receiptCount, before.receiptCount);
+    expect(report.expenseAmount, before.expenseAmount);
+    expect(report.outgoingAmount, before.outgoingAmount);
+    expect(report.netAmount, before.netAmount);
+    expect(report.netWithEvents, before.netAmount + 800);
+
+    final march = await reports.load('2026-03');
+    expect(march.eventIncomeAmount, 700);
+    expect(march.eventExpenseCount, 0);
+    expect((await reports.load('2026-04')).hasEvents, isFalse);
+
+    // التقرير الحي يتبع دفتر الفعاليات.
+    final live = reports.watch('2026-02');
+    expect((await live.first).eventExpenseAmount, 1200);
+    await spend('w', 100, '2026-02-22');
+    expect((await reports.watch('2026-02').first).eventExpenseAmount, 1300);
+
+    final bytes = await MonthlyFinanceReportPdf.build(
+      MonthlyFinanceReportPdfData(
+        report: report,
+        schoolName: 'مدرسة النجاح',
+        schoolAddress: '',
+        schoolPhone: '',
+        generatedAt: DateTime(2026, 3, 1),
+      ),
+      fontData: cairo(),
+    );
+    final text = latin1.decode(bytes, allowInvalid: true);
+    expect(text.startsWith('%PDF-'), isTrue);
+    expect(text.trimRight().endsWith('%%EOF'), isTrue);
+  });
+
   test('يتحدث التقرير مع تغيّر القيود المحلية', () async {
     final category = await ExpenseService(
       env.db,

@@ -1990,7 +1990,8 @@ class _StudentPickerState extends ConsumerState<_StudentPicker> {
                         title: student.fullName,
                         subtitle: [
                           student.levelName,
-                          student.student.parentPhone,
+                          if (student.student.parentPhone.isNotEmpty)
+                            student.student.parentPhone,
                         ].whereType<String>().join(' · '),
                         onTap: () => Navigator.of(context).pop(student),
                       );

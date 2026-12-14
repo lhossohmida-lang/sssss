@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaDrm
 import android.net.Uri
 import android.os.Build
 import android.telephony.SmsManager
@@ -19,6 +20,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
+import java.util.UUID
 
 class MainActivity : FlutterActivity() {
     private var permissionResult: MethodChannel.Result? = null
@@ -44,6 +46,13 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "scan" -> scanWithSystemScanner(result)
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TRIAL_CHANNEL_NAME)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "signals" -> result.success(trialSignals())
                     else -> result.notImplemented()
                 }
             }
@@ -106,6 +115,39 @@ class MainActivity : FlutterActivity() {
         } catch (error: RuntimeException) {
             result.error("scanner_unavailable", error.message ?: "ماسح الهاتف غير متاح", null)
         }
+    }
+
+    /**
+     * قيم عتاد هذا الهاتف لتجربة البرنامج مرة واحدة: معرّف Widevine (يبقى غالباً بعد ضبط المصنع) ووصف الطراز.
+     * القيم الخام تُجزّأ في Dart ولا يغادر شيء منها الجهاز. أي استثناء يعني «لا بصمة» فقط.
+     */
+    private fun trialSignals(): Map<String, String?> {
+        var widevine: String? = null
+        var drm: MediaDrm? = null
+        try {
+            drm = MediaDrm(WIDEVINE_UUID)
+            val id = drm.getPropertyByteArray(MediaDrm.PROPERTY_DEVICE_UNIQUE_ID)
+            if (id.isNotEmpty()) {
+                widevine = id.joinToString("") { "%02x".format(it) }
+            }
+        } catch (error: Exception) {
+            widevine = null
+        } finally {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    drm?.close()
+                } else {
+                    @Suppress("DEPRECATION")
+                    drm?.release()
+                }
+            } catch (error: Exception) {
+                // لا شيء.
+            }
+        }
+        return mapOf(
+            "widevine" to widevine,
+            "label" to "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+        )
     }
 
     private fun speak(call: MethodCall, result: MethodChannel.Result) {
@@ -342,6 +384,8 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL_NAME = "dz.school.admin/sms"
         private const val TTS_CHANNEL_NAME = "dz.school.assistant/tts"
         private const val SCANNER_CHANNEL_NAME = "dz.school.admin/system_scanner"
+        private const val TRIAL_CHANNEL_NAME = "dz.school.admin/trial_signals"
+        private val WIDEVINE_UUID = UUID.fromString("edef8ba9-79d6-4ace-a3c8-27dcd51d21ed")
         private const val SMS_PERMISSION_REQUEST = 7201
         private const val SENT_ACTION = "dz.school.admin.SMS_SENT"
         private val PHONE_PATTERN = Regex("^\\+213[567][0-9]{8}$")

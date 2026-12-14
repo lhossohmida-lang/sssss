@@ -28,6 +28,7 @@ Future<Opened> openForm(
   TestAccount account = owner,
   int registrationFee = 0,
   bool open = true,
+  FakePdfPresenter? presenter,
 }) async {
   final provisioner = FakeAccountProvisioner();
   final runtime = await bootApp(
@@ -37,6 +38,7 @@ Future<Opened> openForm(
     accounts: [account],
     pages: adminPages,
     provisioner: provisioner,
+    pdfPresenter: presenter,
   );
   await loginWith(tester, account.email, account.password);
   await runDb(tester, () async {
@@ -355,11 +357,58 @@ void main() {
     await submit(tester);
     expect(find.text('أدخل الاسم'), findsOneWidget);
     expect(find.text('أدخل اللقب'), findsOneWidget);
-    expect(find.text('أدخل اسم الوليّ'), findsOneWidget);
-    expect(find.textContaining('يبدأ بـ 05'), findsOneWidget);
+    // الوليّ اختياري: فراغ الحقلين معاً تلميذ بلا حساب، فلا خطأ عندهما.
+    expect(find.text('أدخل اسم الوليّ'), findsNothing);
+    expect(find.textContaining('يبدأ بـ 05'), findsNothing);
     expect(find.text('اختر مادة واحدة على الأقل'), findsOneWidget);
     expect(o.provisioner.created, isEmpty);
     expect(find.text('تسجيل تلميذ'), findsOneWidget);
+
+    // اسم الوليّ دون هاتفه: يُطلب الهاتف أو مسح الاسم.
+    await tester.enterText(fieldOf('اسم الوليّ'), 'علي بن علي');
+    await submit(tester);
+    expect(find.textContaining('امسح اسمه'), findsOneWidget);
+    expect(o.provisioner.created, isEmpty);
+  });
+
+  appTest('دون اسم وليّ ولا هاتف: بلا حساب، وتُطبع بطاقته', (tester) async {
+    final presenter = FakePdfPresenter();
+    final o = await openForm(tester, presenter: presenter);
+    await tester.enterText(fieldOf('الاسم'), 'أحمد');
+    await tester.enterText(fieldOf('اللقب'), 'بن علي');
+    await pickSubject(tester, 'رياضيات');
+    await pick(tester, 'الفوج', 'الفوج 1 · كمال (0 تلميذ)');
+    await submit(tester);
+
+    // لا بيانات دخول: عرض طباعة البطاقة.
+    expect(find.textContaining('بيانات دخول'), findsNothing);
+    expect(find.text('سُجّل دون حساب'), findsOneWidget);
+    expect(o.provisioner.created, isEmpty);
+    await tester.tap(find.widgetWithText(ClayButton, 'طباعة البطاقة'));
+    // بناء الملف يعمل في الزمن الحقيقي (قراءة الخط).
+    for (var i = 0; i < 40 && presenter.shown.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(presenter.shown, hasLength(1));
+    expect(presenter.shown.single.title, 'بطاقة أحمد بن علي');
+    expect(String.fromCharCodes(presenter.shown.single.bytes.take(5)), '%PDF-');
+
+    // عاد إلى القائمة: التلميذ «بلا وليّ».
+    expect(find.text('أحمد بن علي'), findsOneWidget);
+    expect(find.text('بلا وليّ'), findsOneWidget);
+    final db = o.runtime.db;
+    final student = await runDb(
+      tester,
+      () => db.select(db.students).getSingle(),
+    );
+    expect(student.parentPhone, '');
+    expect(student.parentAccountId, isNull);
+    expect(await runDb(tester, () => db.select(db.parents).get()), isEmpty);
+    expect(await runDb(tester, () => db.select(db.smsQueue).get()), isEmpty);
   });
 
   appTest('التخفيض يغيّر المبلغ المعروض ويُحفظ', (tester) async {

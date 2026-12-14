@@ -45,12 +45,14 @@ select
       'guardian_students', 'activities', 'join_requests',
       'school_classes', 'class_periods', 'class_students', 'class_sessions', 'class_attendance',
       'class_fee_periods', 'class_fee_payments', 'teacher_pay_rules', 'class_teacher_payments',
-      'student_notes')) as tabs,
+      'student_notes', 'school_events', 'event_participants', 'event_payments',
+      'event_expenses')) as tabs,
   (select count(*) from pg_proc
     where proname in ('sync_login_email', 'login_by_name_ready',
-      'public_catalog', 'submit_visit_request')) as funcs
+      'public_catalog', 'submit_visit_request', 'register_event_hold',
+      'cancel_event_hold', 'event_seats_left')) as funcs
 """
-EXPECTED_VERIFY = "10|16|4"
+EXPECTED_VERIFY = "10|20|7"
 
 
 def version_of(path: pathlib.Path) -> tuple[str, str]:

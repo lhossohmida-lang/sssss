@@ -6,6 +6,7 @@ import 'package:school_ui/school_ui.dart';
 import 'admin_tabs.dart';
 import 'developer/developer_screen.dart';
 import 'screens/drive_screen.dart';
+import 'screens/events/event_expiry_lifecycle.dart';
 import 'screens/global_scan_host.dart';
 import 'screens/sms_auto_sender.dart';
 import 'trial_device.dart';
@@ -18,6 +19,8 @@ Future<void> main() async {
     SchoolBootstrap(
       app: AppIdentity.admin,
       // «تجريب البرنامج» مرة واحدة لكل جهاز ولو أعيد تثبيت التطبيق.
+      // بصمات العتاد تبقى بعد الفورمات حيث أمكن (Widevine في Android، اللوحة الأم والقرص في Windows، Keychain في iPhone).
+      deviceIdentity: trialDeviceIdentity,
       deviceHash: trialDeviceFingerprint,
       tabs: adminTabs,
       pages: adminPages,
@@ -25,9 +28,12 @@ Future<void> main() async {
       cameraFactory: cameraScanningSupported ? MobileScannerSource.new : null,
       // قارئ الباركود (USB أو Bluetooth) يعمل في كل الشاشات، وبطاقة المسح فوق الشاشة الحالية.
       appOverlay: const GlobalScanHost(),
-      // النسخ الاحتياطي لـDrive، وإرسال الرسائل القصيرة تلقائياً من هاتف Android.
-      wrapApp: (app) =>
-          DriveBackupLifecycle(child: SmsAutoSenderLifecycle(child: app)),
+      // النسخ الاحتياطي لـDrive، وإرسال الرسائل القصيرة تلقائياً من هاتف Android، وكنس مهل الفعاليات.
+      wrapApp: (app) => DriveBackupLifecycle(
+        child: SmsAutoSenderLifecycle(
+          child: EventExpirySweeperLifecycle(child: app),
+        ),
+      ),
       // «إعادة تعيين بيانات الجهاز» تمسح أيضاً رموز Drive المحفوظة في التخزين الآمن.
       wipeData: (app) async {
         try {

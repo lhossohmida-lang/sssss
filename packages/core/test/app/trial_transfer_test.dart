@@ -176,6 +176,96 @@ void main() {
     expect(byTable['students']!.read<String>('row_id'), 's1');
   });
 
+  test(
+    'الفعاليات ومشاركوها ودفعاتها ومصاريفها تُنقل مع بقية البيانات',
+    () async {
+      await seedTrial();
+      final trial = openAppDatabase(File(trialPath));
+      await trial
+          .into(trial.schoolEvents)
+          .insert(
+            SchoolEventsCompanion.insert(
+              id: 'ev1',
+              createdAt: 1,
+              updatedAt: 2,
+              title: 'رحلة التجربة',
+              startDate: '2027-01-10',
+              fee: 1000,
+              createdBy: 'u1',
+            ),
+          );
+      await trial
+          .into(trial.eventParticipants)
+          .insert(
+            EventParticipantsCompanion.insert(
+              id: 'ep1',
+              createdAt: 1,
+              updatedAt: 2,
+              eventId: 'ev1',
+              studentId: 's1',
+              status: 'confirmed',
+              source: 'admin',
+              feeDue: 1000,
+            ),
+          );
+      await trial
+          .into(trial.eventPayments)
+          .insert(
+            EventPaymentsCompanion.insert(
+              id: 'ey1',
+              createdAt: 1,
+              updatedAt: 2,
+              eventId: 'ev1',
+              participantId: 'ep1',
+              studentId: 's1',
+              amount: 1000,
+              receiptNumber: 'ABC-E000001',
+              paidAt: 2,
+              paidBy: 'u1',
+            ),
+          );
+      await trial
+          .into(trial.eventExpenses)
+          .insert(
+            EventExpensesCompanion.insert(
+              id: 'ex1',
+              createdAt: 1,
+              updatedAt: 2,
+              eventId: 'ev1',
+              amount: 300,
+              date: '2026-12-20',
+              note: 'حافلة',
+              createdBy: 'u1',
+            ),
+          );
+      await trial.close();
+
+      final result = await TrialTransfer.run(
+        target,
+        trialDatabasePath: trialPath,
+      );
+
+      expect(result.outcome, TrialTransferOutcome.transferred);
+      expect(result.rows, 5 + 4);
+      expect(
+        (await target.select(target.schoolEvents).getSingle()).title,
+        'رحلة التجربة',
+      );
+      expect(await target.select(target.eventParticipants).get(), hasLength(1));
+      expect(await target.select(target.eventPayments).get(), hasLength(1));
+      expect(await target.select(target.eventExpenses).get(), hasLength(1));
+      final tables = [
+        for (final row in await outbox()) row.read<String>('target_table'),
+      ];
+      expect(tables.sublist(tables.length - 4), [
+        'school_events',
+        'event_participants',
+        'event_payments',
+        'event_expenses',
+      ]);
+    },
+  );
+
   test('لا ينقل إلى مدرسة فيها بيانات', () async {
     await seedTrial();
     await target
@@ -336,7 +426,7 @@ class _Licenses implements LicenseService {
   final List<String> urls = [];
 
   @override
-  Future<LicenseInfo?> fetch(String schoolUrl) async {
+  Future<LicenseInfo?> fetch(String schoolUrl, {String? app}) async {
     urls.add(schoolUrl);
     final failure = this.failure;
     if (failure != null) throw failure;

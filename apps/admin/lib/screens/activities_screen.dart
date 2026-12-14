@@ -16,9 +16,14 @@ final activitiesProvider = StreamProvider.autoDispose<List<ActivityRow>>(
   (ref) => ref.watch(activityServiceProvider).watch(),
 );
 
-/// النشاطات التي يراها الأولياء والزوار في تطبيق التلميذ.
-class ActivitiesScreen extends ConsumerWidget {
-  const ActivitiesScreen({super.key});
+/// «النشاطات المدرسية»: ما يراه الأولياء والزوار في تطبيق التلميذ. تبويب في «النشاطات والفعاليات»،
+/// يديره من له صلاحية الفعاليات أو الأفواج (كما كان قبل الفعاليات).
+class ActivitiesTab extends ConsumerWidget {
+  const ActivitiesTab({super.key});
+
+  static bool _can(WidgetRef ref, PermissionAction action) =>
+      ref.can(PermissionModule.events, action) ||
+      ref.can(PermissionModule.groups, action);
 
   Future<void> _edit(BuildContext context, [ActivityRow? activity]) =>
       showDialog<void>(
@@ -44,63 +49,60 @@ class ActivitiesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canAdd = ref.can(PermissionModule.groups, PermissionAction.add);
-    final canEdit = ref.can(PermissionModule.groups, PermissionAction.edit);
-    final canDelete = ref.can(PermissionModule.groups, PermissionAction.delete);
+    final canAdd = _can(ref, PermissionAction.add);
+    final canEdit = _can(ref, PermissionAction.edit);
+    final canDelete = _can(ref, PermissionAction.delete);
     final activities = ref.watch(activitiesProvider);
-    return Scaffold(
-      appBar: ClayAppBar(title: tr('النشاطات'), showBack: true),
-      body: activities.when(
-        loading: () => const ClaySkeletonList(),
-        error: (_, _) => ClayErrorView(
-          message: tr('تعذّرت قراءة النشاطات'),
-          onRetry: () => ref.invalidate(activitiesProvider),
-        ),
-        data: (items) => ListView(
-          padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-          children: [
-            if (canAdd) ...[
-              ClayButton(
-                label: tr('إضافة نشاط'),
-                icon: ClayIcons.add,
-                expand: true,
-                onPressed: () => _edit(context),
-              ),
-              const SizedBox(height: ClaySpacing.md),
-            ],
-            if (items.isEmpty)
-              SizedBox(
-                height: 260,
-                child: ClayEmptyView(
-                  title: tr('لا نشاطات بعد'),
-                  message: tr('ما تضيفه هنا يظهر للأولياء والزوار'),
-                ),
-              ),
-            for (final activity in items)
-              ActivityCard(
-                title: activity.title,
-                body: activity.body,
-                date: activity.eventDate,
-                image: activity.image == null
-                    ? null
-                    : MemoryImage(base64Decode(activity.image!)),
-                actions: [
-                  if (canEdit)
-                    ClayButton(
-                      label: tr('تعديل'),
-                      kind: ClayButtonKind.secondary,
-                      onPressed: () => _edit(context, activity),
-                    ),
-                  if (canDelete)
-                    ClayButton(
-                      label: tr('حذف'),
-                      kind: ClayButtonKind.secondary,
-                      onPressed: () => _delete(context, ref, activity),
-                    ),
-                ],
-              ),
+    return activities.when(
+      loading: () => const ClaySkeletonList(),
+      error: (_, _) => ClayErrorView(
+        message: tr('تعذّرت قراءة النشاطات'),
+        onRetry: () => ref.invalidate(activitiesProvider),
+      ),
+      data: (items) => ListView(
+        padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+        children: [
+          if (canAdd) ...[
+            ClayButton(
+              label: tr('إضافة نشاط'),
+              icon: ClayIcons.add,
+              expand: true,
+              onPressed: () => _edit(context),
+            ),
+            const SizedBox(height: ClaySpacing.md),
           ],
-        ),
+          if (items.isEmpty)
+            SizedBox(
+              height: 260,
+              child: ClayEmptyView(
+                title: tr('لا نشاطات بعد'),
+                message: tr('ما تضيفه هنا يظهر للأولياء والزوار'),
+              ),
+            ),
+          for (final activity in items)
+            ActivityCard(
+              title: activity.title,
+              body: activity.body,
+              date: activity.eventDate,
+              image: activity.image == null
+                  ? null
+                  : MemoryImage(base64Decode(activity.image!)),
+              actions: [
+                if (canEdit)
+                  ClayButton(
+                    label: tr('تعديل'),
+                    kind: ClayButtonKind.secondary,
+                    onPressed: () => _edit(context, activity),
+                  ),
+                if (canDelete)
+                  ClayButton(
+                    label: tr('حذف'),
+                    kind: ClayButtonKind.secondary,
+                    onPressed: () => _delete(context, ref, activity),
+                  ),
+              ],
+            ),
+        ],
       ),
     );
   }

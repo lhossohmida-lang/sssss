@@ -142,6 +142,17 @@ void main() {
     'القاعات': () => RoomService(db, writer).watchAll(),
     'المستويات': () => LevelService(db, writer).watchAll(),
     'النشاطات': () => ActivityService(db, writer).watch(),
+    'الفعاليات': () => EventService(db, writer).watchAll(),
+    'فعاليات الوليّ': () =>
+        EventService(db, writer).watchForParent(['perf-student-0']),
+    'مشاركو الفعالية': () =>
+        EventParticipantService(db, writer).watchParticipants('perf-event'),
+    'ملخص الفعالية': () =>
+        EventParticipantService(db, writer).watchSummary('perf-event'),
+    'دفعات الفعالية': () =>
+        EventParticipantService(db, writer).watchPayments('perf-event'),
+    'مصاريف الفعالية': () =>
+        EventExpenseService(db, writer).watch('perf-event'),
     'نقاط التلميذ': () => GradeService(
       db,
       writer,

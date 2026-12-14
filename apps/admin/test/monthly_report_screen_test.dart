@@ -1,5 +1,6 @@
 import 'package:admin/admin_tabs.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide Column;
+import 'package:flutter/widgets.dart' show ListView, Offset;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
@@ -75,6 +76,36 @@ void main() {
     expect(find.text(Money.format(250)), findsWidgets);
     expect(find.text(Money.format(450)), findsOneWidget);
     expect(find.text('قرطاسية'), findsOneWidget);
+    expect(find.text('الفعاليات'), findsNothing);
+
+    // مال الفعاليات بند مستقل: لا يغيّر الصافي، ويظهر معه «الصافي مع الفعاليات».
+    await runDb(tester, () async {
+      final event = await EventService(
+        runtime.db,
+        runtime.writer,
+      ).save(title: 'رحلة', startDate: DateKey.of(now), fee: 1000);
+      final participants = EventParticipantService(runtime.db, runtime.writer);
+      await participants.addStudents(event, ['s-report']);
+      await participants.recordPayment(
+        StableId.eventParticipant(event, 's-report'),
+        1000,
+      );
+      await EventExpenseService(
+        runtime.db,
+        runtime.writer,
+      ).add(eventId: event, amount: 300, date: DateKey.of(now), note: 'حافلة');
+    });
+    await tester.pumpAndSettle();
+    expect(find.text(Money.format(450)), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('الصافي مع الفعاليات'),
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('حقوق الفعاليات المحصَّلة'), findsOneWidget);
+    expect(find.text(Money.format(700)), findsWidgets);
+    expect(find.text(Money.format(1150)), findsOneWidget);
 
     await tester.tap(find.byTooltip('تصدير التقرير PDF'));
     await tester.pumpAndSettle();

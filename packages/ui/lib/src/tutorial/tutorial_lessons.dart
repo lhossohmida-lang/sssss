@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:school_core/school_core.dart';
 
@@ -490,6 +491,32 @@ abstract final class TutorialCatalog {
       ],
     ),
     TutorialLesson(
+      id: 'events',
+      title: tr('فعالية ورحلة'),
+      summary: tr('مجموعة مشاركين بحقوقها ومصاريفها وفائدتها'),
+      icon: Icons.celebration_outlined,
+      steps: [
+        TutorialStep(
+          tr('أنشئ الفعالية'),
+          tr(
+            'من «المزيد ← النشاطات والفعاليات ← الفعاليات» اضغط «فعالية جديدة»: العنوان والتاريخ والحقوق وعدد الأماكن، وفعّل «التسجيل من تطبيق التلميذ» مع مهلة التسجيل المؤقت إن أردت أن يسجّل الأولياء أبناءهم.',
+          ),
+        ),
+        TutorialStep(
+          tr('المشاركون والدفع'),
+          tr(
+            'أضف التلاميذ من «المشاركون»، وسجّل دفع كل واحد بوصل. المسجَّل مؤقتاً يُحذف تلقائياً إن لم يدفع شيئاً قبل انتهاء المهلة.',
+          ),
+        ),
+        TutorialStep(
+          tr('المصاريف والفائدة'),
+          tr(
+            'سجّل مصاريف الفعالية (كراء الحافلة، التذاكر…) بملاحظة لكل مصروف، فتظهر في الأعلى الفائدة الآن والفائدة المتوقعة.',
+          ),
+        ),
+      ],
+    ),
+    TutorialLesson(
       id: 'backup',
       title: tr('النسخ الاحتياطي التلقائي'),
       summary: tr('PDF وExcel كل يوم على الجهاز وفي Google Drive'),
@@ -768,6 +795,20 @@ abstract final class TutorialCatalog {
         TutorialStep(
           tr('الوصولات'),
           tr('تحت «الدفعات» كل ما دُفع؛ اضغط دفعة لتفتح وصلها بمبلغه ورقمه.'),
+        ),
+      ],
+    ),
+    TutorialLesson(
+      id: 'events',
+      title: tr('رحلات المدرسة وحفلاتها'),
+      summary: tr('تسجيل ابنك مؤقتاً ثم الدفع في المدرسة'),
+      icon: Icons.celebration_outlined,
+      steps: [
+        TutorialStep(
+          tr('الفعاليات'),
+          tr(
+            'اضغط «الفعاليات» في «الرئيسية» لترى ما نشرته المدرسة؛ «تسجيل مؤقت» يحجز مكان ابنك مدة تحددها المدرسة، فادفع الحقوق في المدرسة قبل انتهائها وإلا يُحذف اسمه تلقائياً.',
+          ),
         ),
       ],
     ),

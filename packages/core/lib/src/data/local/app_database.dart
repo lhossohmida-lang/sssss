@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'tables/class_tables.dart';
+import 'tables/event_tables.dart';
 import 'tables/finance_tables.dart';
 import 'tables/messaging_tables.dart';
 import 'tables/people_tables.dart';
@@ -74,13 +75,17 @@ part 'app_database.g.dart';
     TeacherPayRules,
     ClassTeacherPayments,
     StudentNotes,
+    SchoolEvents,
+    EventParticipants,
+    EventPayments,
+    EventExpenses,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -245,6 +250,38 @@ class AppDatabase extends _$AppDatabase {
           idxStudentNotesStudent,
           idxStudentNotesTeacher,
           idxStudentNotesUpdated,
+        ]) {
+          final exists = await customSelect(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+            variables: [Variable.withString(index.entityName)],
+          ).get();
+          if (exists.isEmpty) await m.createIndex(index);
+        }
+      }
+      // 15: الفعاليات (الترحيل 0023 على الخادم). جداول جديدة فقط.
+      if (from < 15 && to >= 15) {
+        for (final table in <TableInfo<Table, Object?>>[
+          schoolEvents,
+          eventParticipants,
+          eventPayments,
+          eventExpenses,
+        ]) {
+          await m.createTable(table);
+        }
+        for (final index in [
+          idxSchoolEventsDate,
+          idxSchoolEventsUpdated,
+          idxEventParticipantsPair,
+          idxEventParticipantsStudent,
+          idxEventParticipantsStatus,
+          idxEventParticipantsUpdated,
+          idxEventPaymentsEvent,
+          idxEventPaymentsParticipant,
+          idxEventPaymentsStudent,
+          idxEventPaymentsReceipt,
+          idxEventPaymentsUpdated,
+          idxEventExpensesEvent,
+          idxEventExpensesUpdated,
         ]) {
           final exists = await customSelect(
             "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",

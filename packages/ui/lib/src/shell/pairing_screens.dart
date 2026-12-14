@@ -28,6 +28,8 @@ class PairingScreen extends StatefulWidget {
     this.trialOffer,
     this.onTrial,
     this.cameraFactory,
+    this.header,
+    this.trialLink,
     super.key,
   });
 
@@ -42,6 +44,12 @@ class PairingScreen extends StatefulWidget {
 
   /// كاميرا المسح؛ `null` يخفي زر المسح (Windows).
   final QrCodeSource Function()? cameraFactory;
+
+  /// فوق الحقول (بطاقة «مدرستك جاهزة»).
+  final Widget? header;
+
+  /// تحت «تجريب البرنامج» («ربط تجربة الجهاز»).
+  final Widget? trialLink;
 
   @override
   State<PairingScreen> createState() => _PairingScreenState();
@@ -113,6 +121,8 @@ class _PairingScreenState extends State<PairingScreen> {
     setState(() => _busy = true);
     try {
       await action();
+    } on TrialStartRefused catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } on Object {
       if (mounted) setState(() => _error = _connectFailure);
     } finally {
@@ -133,6 +143,7 @@ class _PairingScreenState extends State<PairingScreen> {
         'الصق رمز الربط الذي سلّمته لك إدارة المدرسة، أو امسح رمز QR الخاص بها. تُربط هذه الخطوة مرة واحدة فقط.',
       ),
       children: [
+        ?widget.header,
         ClayTextField(
           controller: _code,
           label: tr('رمز الربط'),
@@ -174,6 +185,7 @@ class _PairingScreenState extends State<PairingScreen> {
           const SizedBox(height: ClaySpacing.xl),
           TrialEntry(offer: widget.trialOffer!, busy: _busy, onStart: _trial),
         ],
+        if (widget.onTrial != null) ?widget.trialLink,
       ],
     );
   }

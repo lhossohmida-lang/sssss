@@ -92,7 +92,7 @@ void main() {
         );
 
         expect(result.student.firstName, 'أحمد');
-        expect(result.parentAccount.created, isTrue);
+        expect(result.parentAccount!.created, isTrue);
         expect(result.paidNow, 0);
         expect(result.remaining, 2000);
         expect(result.payment, isNull);
@@ -220,11 +220,11 @@ void main() {
         input(first: 'سعاد'),
         settings: settings,
       );
-      expect(first.parentAccount.created, isTrue);
-      expect(second.parentAccount.created, isTrue);
+      expect(first.parentAccount!.created, isTrue);
+      expect(second.parentAccount!.created, isTrue);
       expect(
-        second.parentAccount.accountId,
-        isNot(first.parentAccount.accountId),
+        second.parentAccount!.accountId,
+        isNot(first.parentAccount!.accountId),
       );
       expect(provisioner.created, hasLength(2));
     });

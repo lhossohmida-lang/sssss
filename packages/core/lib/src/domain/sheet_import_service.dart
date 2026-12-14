@@ -65,7 +65,9 @@ class SheetImportService {
       final s = reading.students[i];
       if (s.firstName.trim().isEmpty || s.lastName.trim().isEmpty) {
         errors[i] = 'أدخل الاسم واللقب';
-      } else if (!RegExp(r'^0[567]\d{8}$').hasMatch(s.phone)) {
+      } else if (s.phone.isNotEmpty &&
+          !RegExp(r'^0[567]\d{8}$').hasMatch(s.phone)) {
+        // دون هاتف يُضاف التلميذ بلا وليّ ولا حساب (يدخل ببطاقته).
         errors[i] = 'رقم هاتف الوليّ 10 أرقام يبدأ بـ05 أو 06 أو 07';
       } else if (s.transport &&
           (s.transportPrice <= 0 || s.transportPrice % 10 != 0)) {
@@ -117,7 +119,7 @@ class SheetImportService {
           GroupSetupStudent(
             firstName: s.firstName.trim(),
             lastName: s.lastName.trim(),
-            parentName: 'وليّ ${s.name}',
+            parentName: s.phone.isEmpty ? '' : 'وليّ ${s.name}',
             parentPhone: s.phone,
             payment: canPay && sessions > 0
                 ? CyclePaymentChoice.sessions

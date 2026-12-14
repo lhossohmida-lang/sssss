@@ -70,10 +70,16 @@ class RegistrationRequest {
 
   final String firstName;
   final String lastName;
+
+  /// اسم الوليّ وهاتفه: يُتركان فارغين معاً لتلميذ بلا وليّ ولا حساب (يدخل ببطاقته فقط).
   final String parentName;
   final String parentPhone;
   final String? levelId;
   final List<SubjectChoice> choices;
+
+  /// كُتب شيء من بيانات الوليّ فيُنشأ له حساب؛ `false` تلميذ بلا وليّ.
+  bool get hasGuardian =>
+      parentName.trim().isNotEmpty || parentPhone.trim().isNotEmpty;
 
   /// تاريخ التسجيل `YYYY-MM-DD` (يحدد فترة حقوق التسجيل).
   final String date;
@@ -84,7 +90,7 @@ class RegistrationRequest {
   final String? transportLineId;
 }
 
-/// نتيجة التسجيل: التلميذ، حساب وليّه، وما تم في المواد.
+/// نتيجة التسجيل: التلميذ، حساب وليّه إن كان له وليّ، وما تم في المواد.
 class RegistrationResult {
   const RegistrationResult({
     required this.student,
@@ -96,8 +102,11 @@ class RegistrationResult {
 
   final StudentRow student;
 
-  /// حساب الوليّ: جديد (ببيانات دخوله) أو موجود رُبط به.
-  final ProvisionedAccount parentAccount;
+  /// حساب الوليّ: جديد (ببيانات دخوله) أو موجود رُبط به؛ `null` لتلميذ سُجِّل بلا وليّ ولا هاتف.
+  final ProvisionedAccount? parentAccount;
+
+  /// سُجِّل بلا وليّ: لا حساب ولا رسائل، ويدخل ببطاقته (رمز QR) فقط.
+  bool get withoutGuardian => parentAccount == null;
   final List<String> enrolledGroupIds;
   final List<String> waitingListIds;
 
@@ -106,7 +115,8 @@ class RegistrationResult {
 }
 
 /// تسجيل تلميذ جديد: بياناته، رمز QR، حساب وليّه (جديد أو قائم بنفس الهاتف)،
-/// انتسابه إلى المجموعات أو قوائم الانتظار، النقل، وحقوق التسجيل.
+/// انتسابه إلى المجموعات أو قوائم الانتظار، النقل، وحقوق التسجيل. دون اسم وليّ ولا هاتف يُسجَّل
+/// التلميذ بلا حساب، ويدخل ببطاقته التي تُطبع من تطبيق الإدارة.
 class RegistrationService {
   RegistrationService(
     this.db,
@@ -129,6 +139,18 @@ class RegistrationService {
   static const String fieldSubjects = 'subjects';
   static const String fieldTransport = 'transport';
 
+  /// أخطاء اسم الوليّ وهاتفه حين يُطلب حساب له.
+  static Map<String, String> guardianErrors(String name, String phone) => {
+    if (name.trim().isEmpty)
+      fieldParentName: phone.trim().isEmpty
+          ? 'أدخل اسم الوليّ'
+          : 'أدخل اسم الوليّ، أو امسح الهاتف ليُسجَّل دون حساب',
+    if (!PhoneNumbers.isValid(phone))
+      fieldPhone: phone.trim().isEmpty
+          ? 'أدخل هاتف الوليّ، أو امسح اسمه ليُسجَّل دون حساب'
+          : 'رقم الهاتف يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام',
+  };
+
   /// حقل خطأ المادة رقم [index] (من صفر): `choice:0:price` مثلاً.
   static String choiceField(int index, String field) => 'choice:$index:$field';
 
@@ -145,11 +167,12 @@ class RegistrationService {
       );
       if (taken != null) errors[fieldFirstName] = taken;
     }
-    if (r.parentName.trim().isEmpty) {
-      errors[fieldParentName] = 'أدخل اسم الوليّ';
-    }
-    if (!PhoneNumbers.isValid(r.parentPhone)) {
-      errors[fieldPhone] = 'رقم الهاتف يبدأ بـ 05 أو 06 أو 07 ويتبعه 8 أرقام';
+    // الحقلان فارغان معاً: تلميذ بلا وليّ ولا حساب. وإن كُتب أحدهما لزم الآخر.
+    if (r.hasGuardian) {
+      guardianErrors(
+        r.parentName,
+        r.parentPhone,
+      ).forEach((field, message) => errors[field] = message);
     }
     if (r.choices.isEmpty) {
       errors[fieldSubjects] = 'اختر مادة واحدة على الأقل';
@@ -220,26 +243,32 @@ class RegistrationService {
     final errors = await validate(r);
     if (errors.isNotEmpty) throw ValidationException(errors);
 
-    final phone = PhoneNumbers.normalize(r.parentPhone);
+    final guardian = r.hasGuardian;
+    // تلميذ بلا وليّ: هاتف فارغ ولا حساب، فلا تصله رسائل ولا يدخل تطبيق الأولياء.
+    final phone = guardian ? PhoneNumbers.normalize(r.parentPhone) : '';
     final parentName = r.parentName.trim();
     // حساب لكل تلميذ باسمه (R28)؛ هاتف الوليّ للرسائل ويقبل التكرار (R29).
-    final parentId = writer.newId();
-    final account = await accounts.create(
-      role: UserRole.parent,
-      entityId: parentId,
-      displayName: '${r.firstName.trim()} ${r.lastName.trim()}',
-      phone: phone,
-    );
+    final parentId = guardian ? writer.newId() : null;
+    final account = parentId == null
+        ? null
+        : await accounts.create(
+            role: UserRole.parent,
+            entityId: parentId,
+            displayName: '${r.firstName.trim()} ${r.lastName.trim()}',
+            phone: phone,
+          );
     final qr = await _uniqueQr();
     final studentId = writer.newId();
 
     return db.transaction(() async {
-      await accounts.saveParent(
-        id: parentId,
-        phone: phone,
-        name: parentName,
-        account: account,
-      );
+      if (parentId != null && account != null) {
+        await accounts.saveParent(
+          id: parentId,
+          phone: phone,
+          name: parentName,
+          account: account,
+        );
+      }
       await writer.save(
         db.students,
         StudentsCompanion.insert(
@@ -305,6 +334,57 @@ class RegistrationService {
         registrationFee: fee,
       );
     });
+  }
+
+  /// يضيف وليّاً لتلميذ سُجِّل بلا وليّ: يحفظ اسمه وهاتفه وينشئ للتلميذ حساباً باسمه كما عند
+  /// التسجيل، فتصل بيانات الدخول إلى الهاتف برسالة. يرمي [ValidationException] إن كانت البيانات
+  /// غير صالحة، أو لم يوجد التلميذ، أو كان له حساب من قبل.
+  Future<ProvisionedAccount> addGuardian(
+    String studentId, {
+    required String parentName,
+    required String parentPhone,
+  }) async {
+    final errors = guardianErrors(parentName, parentPhone);
+    if (errors.isNotEmpty) throw ValidationException(errors);
+    final student =
+        await (db.select(db.students)..where(
+              (s) =>
+                  s.id.equals(studentId) &
+                  s.deletedAt.isNull() &
+                  s.singleUse.equals(false),
+            ))
+            .getSingleOrNull();
+    if (student == null) {
+      throw ValidationException.field(fieldParentName, 'التلميذ غير موجود');
+    }
+    if (student.parentAccountId != null) {
+      throw ValidationException.field(
+        fieldParentName,
+        'لهذا التلميذ حساب وليّ من قبل',
+      );
+    }
+    final phone = PhoneNumbers.normalize(parentPhone);
+    final parentId = writer.newId();
+    final account = await accounts.create(
+      role: UserRole.parent,
+      entityId: parentId,
+      displayName: '${student.firstName} ${student.lastName}',
+      phone: phone,
+    );
+    await db.transaction(() async {
+      await accounts.saveParent(
+        id: parentId,
+        phone: phone,
+        name: parentName.trim(),
+        account: account,
+      );
+      await writer.patch(
+        db.students,
+        key: {'id': studentId},
+        values: {'parent_phone': phone, 'parent_account_id': parentId},
+      );
+    });
+    return account;
   }
 
   /// رمز QR غير مستعمل للتلميذ.

@@ -560,7 +560,9 @@ class _StudentPicker extends ConsumerWidget {
                   return ClayListTile(
                     leading: ClayAvatar(name: item.fullName),
                     title: item.fullName,
-                    subtitle: item.student.parentPhone,
+                    subtitle: item.student.parentPhone.isEmpty
+                        ? tr('بلا وليّ')
+                        : item.student.parentPhone,
                     onTap: () => onPick(item),
                   );
                 },

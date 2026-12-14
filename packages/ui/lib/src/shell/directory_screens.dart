@@ -24,6 +24,8 @@ class DirectorySignInScreen extends StatefulWidget {
     required this.onSignIn,
     this.trialOffer,
     this.onTrial,
+    this.header,
+    this.trialLink,
     super.key,
   });
 
@@ -42,6 +44,12 @@ class DirectorySignInScreen extends StatefulWidget {
   /// «تجريب البرنامج»؛ `null` يخفي الزر.
   final TrialOffer? trialOffer;
   final Future<void> Function()? onTrial;
+
+  /// فوق الحقول (بطاقة «مدرستك جاهزة» لمن حُوِّلت تجربته).
+  final Widget? header;
+
+  /// تحت «تجريب البرنامج» («ربط تجربة الجهاز»).
+  final Widget? trialLink;
 
   @override
   State<DirectorySignInScreen> createState() => _DirectorySignInScreenState();
@@ -143,6 +151,8 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
     setState(() => _busy = true);
     try {
       await action();
+    } on TrialStartRefused catch (e) {
+      if (mounted) setState(() => _formError = e.message);
     } on Object {
       if (mounted) setState(() => _formError = _connectFailure);
     } finally {
@@ -158,6 +168,7 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
       title: tr('تسجيل الدخول'),
       subtitle: tr('أدخل اسمك وكلمة السر. صاحب المدرسة يكتب رقم هاتفه.'),
       children: [
+        ?widget.header,
         ClayTextField(
           controller: _phone,
           label: tr('الاسم'),
@@ -199,6 +210,7 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
           const SizedBox(height: ClaySpacing.lg),
           TrialEntry(offer: widget.trialOffer!, busy: _busy, onStart: _trial),
         ],
+        if (widget.onTrial != null) ?widget.trialLink,
       ],
     );
   }

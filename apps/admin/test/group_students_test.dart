@@ -165,6 +165,34 @@ void main() {
     expect(await payments(tester, page.runtime), isEmpty);
   });
 
+  appTest('تلميذ جديد بلا وليّ ولا هاتف: بلا حساب، وزر «طباعة البطاقة»', (
+    tester,
+  ) async {
+    final page = await openGroupPage(tester);
+    await openNewStudent(tester);
+    await tester.enterText(fieldOf('اسم الوليّ'), '');
+    await tester.enterText(fieldOf('هاتف الوليّ'), '');
+    await save(tester);
+    expect(find.textContaining('دون وليّ ولا حساب'), findsOneWidget);
+    expect(page.provisioner.created, isEmpty);
+    final db = page.runtime.db;
+    final student = await runDb(
+      tester,
+      () => db.select(db.students).getSingle(),
+    );
+    expect(student.parentPhone, '');
+    expect(student.parentAccountId, isNull);
+
+    await tester.tap(find.text('طباعة البطاقة'));
+    for (var i = 0; i < 40 && page.presenter.shown.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+    expect(page.presenter.shown.single.title, 'بطاقة أحمد بن علي');
+  });
+
   appTest('R6/R11/R13: يسدّد الشهر عند تسجيله: «طباعة الوصل» يفتح المعاينة', (
     tester,
   ) async {

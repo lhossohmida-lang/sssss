@@ -1,856 +1,718 @@
-# خطة التنفيذ التالية (للتنفيذ دون اجتهاد) — preview-36
+# خطة التنفيذ التالية (للتنفيذ دون اجتهاد) — preview-40: «النشاطات والفعاليات» + ربط التجارب بين الأجهزة + التجربة مرة واحدة للأبد + آخر ظهور + معالج تحويل التجربة إلى مدرسة
 
-> **لمن ينفّذ (Codex أو Claude):** اقرأ `HANDOFF.md` ثم هذا الملف كاملاً قبل أي سطر كود. نفّذ البنود بالترتيب
-> (حسب جدول الترتيب في §0)، وكل بند بخطواته ورموز ملفاته كما هي. لا تُغيّر قراراً مكتوباً هنا؛ إن
-> وجدت تعارضاً مع الكود الفعلي فاكتب ملاحظة في آخر هذا الملف (قسم «انحرافات») ثم تابع بأقرب حل.
-> كل التعليقات والنصوص الظاهرة للمستخدم بالعربية، وأسماء الرموز بالإنجليزية، وتتبع نمط الكود القائم.
+> **التنفيذ (2026-12-14):** نُفّذت المراحل أ–ح على الفرع `ccr-cc2e6f3f-wnhe44` (طلب دمج إلى `main`)، والانحرافات في §9. لم يُطبَّق
+> أي ترحيل ولم يُنشر إصدار.
+>
+> **الحالة عند كتابة الخطة (2026-12-14):** الخطة السابقة (preview-36: تحديث Windows الذي يمسح النسخة السابقة، حذف الماسح من
+> الرئيسية، تأكيد دفع الأستاذ من الفوج، PDF أوراق الحضور إلى Drive، أقسام المدرسة الخاصة بملحقاتها) **منجزة بنجاح** بتأكيد صاحب
+> المشروع، ونصها كاملاً في تاريخ git: `git show d8a9c00:NEXT_PLAN.md`. هذه الخطة تحل محلها.
+> `main` على `a58e793` (دمج طلب الدمج رقم 6: الفرنسية، مفاتيح الميزات لكل مدرسة، فتح واجهة المطوّر قبل ربط المدرسة). آخر إصدار
+> منشور **`preview-39`** من الفرع `claude/project-thread-g56fvy` (`b35afa9`)، و`RELEASE_VERSION` على `main` يبقى `preview-36` عمداً
+> حتى لا يعيد الدمج بناء إصدار (انظر `0845770`). الإصدار القادم بعد هذه الخطة **`preview-40`** وبإذن صاحب المشروع فقط، على طريقة
+> `preview-38` (`2f18a52` ثم `0845770`). كل ما في §0.1 مقروء من الكود على `a58e793`.
 
-الطلب الأصلي من صاحب المشروع (مختصراً، بنوده الأربعة):
-
-1. في واجهة الفوج، الدفع للأستاذ يعرض اليوم «كم يؤخذ» والحضور فقط؛ المطلوب **تأكيد الدفع للأستاذ من هناك**
-   (كم دُفع له)، فينقص من **رصيد الأستاذ**، وتظهر **ورقة طباعة الوصل**.
-2. النسخة المرسلة إلى Google Drive: تُرسل أيضاً **PDF لورقة الحضور لكل فوج، نسخة محدَّثة كل يوم**.
-3. حذف زر «الماسح» من الرئيسية.
-5. (أُضيف 2026-12-11) **عند تحديث التطبيق تُحذف كل معلومات النسخة السابقة وبياناتها**: على حاسوب ثُبّت فيه التطبيق
-   يصل التحديث ويُثبَّت، لكن بعد التثبيت لا يظهر أي فرق عن النسخة السابقة. التفاصيل في **§0.1** (يُنفَّذ أولاً).
-4. ميزة جديدة تُفعَّل/تُعطَّل من الإعدادات: **أقسام المدرسة الخاصة** (تشمل: خلاص الأساتذة بكل نماذجه، حقوق التسجيل ورسوم الفترات، الحضور بالماسح، رسائل SMS، تطبيقا الأستاذ والتلميذ، ملاحظات الأستاذ لوليّ الأمر) (دراسة يومية كالمدرسة العادية، عطلة الجمعة والسبت،
-   عدة مواد في اليوم): السنة الدراسية ← القسم ← تبويبان: «برنامج الدراسة» و«التلاميذ»؛ وسؤال عند التجربة:
-   «مدرسة خاصة أم مدرسة دروس دعم (أو كلاهما)»؛ وإعادة تسمية «الأفواج» إلى «أفواج الدعم».
-
----
-
-## 0. ترتيب العمل والتسليم
-
-| # | العمل | الأثر على القاعدة | ملاحظة |
-|---|-------|------------------|--------|
-| 0 | البند 5 (التحديث يمسح النسخة السابقة ويُطبَّق فعلاً) | لا | §0.1؛ مُنجَز 2026-12-11 |
-| 1 | البند 3 (حذف الماسح من الرئيسية) | لا | مُنجَز 2026-12-11 |
-| 2 | البند 1 (تأكيد دفع الأستاذ من الفوج) | لا | مُنجَز 2026-12-11 (انظر §8) |
-| 3 | البند 2 (PDF أوراق الحضور إلى Drive) | لا | مُنجَز 2026-12-11 (انظر §8)؛ لم يُجرَّب مع Drive حقيقي |
-| 4 | البند 4 (أقسام المدرسة الخاصة بكل ملحقاتها: خلاص الأساتذة، رسوم/حقوق، ماسح QR، SMS، تطبيقا الأستاذ والتلميذ، ملاحظات الأولياء) | **نعم**: Drift v14 + ترحيل Supabase `0021` + `0001` المُولَّد | الأكبر؛ مراحله 4أ…4ك في **§4.17** (§4.11–§4.16 تفاصيل ملحقاته) |
-| 5 | الوثائق + الإصدار | — | `RELEASE_VERSION` ← `preview-36` |
-
-قواعد عامة لكل المراحل:
-- بعد كل مرحلة: `flutter analyze` و`flutter test` في الحزم المتأثرة (`packages/core`, `packages/ui`, `apps/admin`)؛ لا تنتقل
-  والتحليل غير نظيف.
-- الأسطر المحذوفة/المضافة في ملفات الاختبار التي تبحث عن نصوص بالعربية (`find.text('الأفواج')`...) تُحدَّث مع التغيير.
-- لا تلمس `founder/` (غير متتبَّع ويبقى كذلك). لا تضف أسراراً. الدفع بـ `git push upstream HEAD:ccr-c8bf7c2f-275xsh`
-  (لا `origin`). commit السجلّ الأخير على `main` بـ `[skip ci]` كما في ما سبق (انظر §6).
-- الهوية في الـ commit: كما في `HANDOFF.md` (هوية لمرة واحدة بالأمر، لا تعدّل git config).
+> **لمن ينفّذ (Claude Code أو Codex) — انسخ هذا الملف كله كبرومبت:**
+> أنت تواصل مشروعاً قائماً (monorepo Flutter: `apps/admin` و`apps/teacher` و`apps/student`، والحزم `packages/core` و`packages/ui`
+> و`packages/sms` و`packages/chat` و`packages/assistant`، وخادم كل مدرسة في `supabase/`، و«دليل المدارس» المشترك للمطوّر في
+> `directory/supabase/`). **اقرأ `HANDOFF.md` ثم هذا الملف كاملاً قبل أي سطر كود**، ونفّذ المراحل بترتيب §0.4، وكل مرحلة commit
+> مستقل، ولا تنتقل إلى التالية والتحليل أو الاختبارات غير نظيفة. لا تغيّر قراراً مكتوباً هنا (§0.3 قرارات افتراضية يجوز لصاحب
+> المشروع وحده تغييرها). إن وجدت تعارضاً مع الكود الفعلي فاكتبه في §9 «انحرافات» وتابع بأقرب حل. كل النصوص الظاهرة للمستخدم
+> والتعليقات بالعربية (وتُضاف ترجمتها في `packages/core/lib/src/i18n/fr_strings.dart`)، وأسماء الرموز بالإنجليزية، واتبع نمط الكود
+> القائم حرفياً (خدمات `(db, writer)`، `SyncWriter`، `runUndoGroup`، `ClayCard`/`ClayButton`، `tr()`...).
+>
+> **أوامر التحقق بعد كل مرحلة:** `dart format .` ثم `flutter analyze --fatal-infos --fatal-warnings` ثم اختبارات الحزم المتأثرة
+> (`dart run melos exec --concurrency=1 --dir-exists=test -- "flutter test"` عند البطء)، و`tool/pg_test.sh` إن مسّت المرحلة SQL
+> المدرسة، واختبارات الدليل (`directory/supabase/tests`) إن مسّت الدليل. بعد تعديل جداول Drift: `dart run build_runner build
+> --delete-conflicting-outputs` داخل `packages/core` ثم `UPDATE_SCHEMA=1 flutter test test/data/supabase_schema_test.dart` لتوليد
+> `supabase/migrations/0001_schema.sql` (لا يُعدَّل يدوياً).
+>
+> **ممنوع دون إذن صريح من صاحب المشروع:** تطبيق أي ترحيل على خادم حقيقي (`supabase-migrate-db`، `directory-deploy`)، أو رفع
+> `RELEASE_VERSION`، أو الدفع إلى `main`. ادفع إلى فرع العمل المذكور في تعليمات الجلسة فقط.
 
 ---
 
-## 0.1 البند 5 — التحديث يحذف ما يخص النسخة السابقة ويُطبَّق فعلاً (مُنجَز 2026-12-11)
+## 0. الطلب الأصلي (نص صاحب المشروع، لا يُختصر)
 
-### 0.1.1 الشكوى
-على حاسوب ثُبّت فيه تطبيق الإدارة يظهر «نسخة جديدة جاهزة للتثبيت» فيضغط «تثبيت الآن»، يُغلق التطبيق ويُفتح، لكن لا فرق
-عن النسخة السابقة. والطلب: عند التحديث تُحذف كل معلومات النسخة السابقة وبياناتها.
+> **النشاطات:** بدّل اسم الخانة إلى «النشاطات والفعاليات»، وقسّم الخانة لجزأين: «النشاطات المدرسية» وهي النشاطات الحالية،
+> و«الفعاليات» وهي فعاليات للتلاميذ مثل الرحلات وما شابهها. ويمكن إنشاء مجموعة للفعالية تضيف إليها تلاميذ وتكتب إن دفعوا حق
+> الفعالية، حيث لكل فعالية حقوقها، ويمكن حساب مصاريف تلك الفعالية وملاحظة لكل مصروف، وفي الأعلى تجد الفائدة في تلك المجموعة
+> للفعالية. ويمكن تسجيل مؤقت لتلميذ في مجموعة الفعالية من تطبيق التلميذ مع مدة معينة لحذف اسمه من المجموعة تلقائياً إن لم يدفع
+> حقوقه، وتلك المدة يسجّلها المدير عند إنشاء مجموعة الفعالية.
+>
+> يمكن في الوضع التجريبي ربط وضعين تجريبيين أو أكثر، فمثلاً شخص يجرّب التطبيق على الحاسوب والهاتف، وذلك بربط التجربة على
+> الحاسوب بالتجربة على الهاتف، ويمكن ربط حاسوبين أو أكثر أيضاً تحت نفس حساب التجربة لكل الأجهزة، ويكون ذلك الحساب حساب التجربة
+> الأول الذي أُنشئ أي الأقدم. وذلك يكون عبر بطاقة تظهر عندما تكون في وضع التجربة وتدخل إلى التطبيق، فتظهر رسالة إنشاء رمز من 6
+> أرقام لربط التجربة بجهاز الكمبيوتر أو جهاز آخر؛ إن وافق يظهر رمز الربط. وفي الجهاز الآخر في الواجهة تظهر خانة «ربط تجربة
+> الجهاز»، عند الضغط عليها يظهر زرّان: واحد لإنشاء رمز والآخر لإدخال رمز. عند ربط التجارب يتغير حسابها فيصبح واحداً وهو الحساب
+> الأقدم بينهم.
+>
+> لا يمكن إعادة التجربة على نفس الجهاز مهما حاول الشخص، حتى ولو تم عمل فورمات للجهاز.
+>
+> يمكن من لوحة الإدارة رؤية آخر مرة دخل فيها الحساب، سواء حساب مسجّل أو تجربة.
+>
+> في لوحة الإدارة الخاصة بالمطوّر ضع نظاماً لتحويل حسابات التجربة إلى حسابات نشطة، حيث تريني ماذا أفعل كمطوّر كي أنشئ له حساباً،
+> عبر أزرار اختصارات تأخذني إلى وجهتي، وتريني بالتفصيل كيف أحوّل حساب التجربة لحساب نشط.
 
-### 0.1.2 الأسباب (مقروءة من الكود؛ لم تُعَد على الحاسوب نفسه)
-1. **المثبّت يكتب في مجلد غير الذي يُفتح منه التطبيق.** `WindowsSetupInstaller` كان يشغّل
-   `school-admin-setup.exe /VERYSILENT …` **دون `/DIR`**، فيثبّت Inno Setup في المجلد الافتراضي `{autopf}\School Admin`
-   (أو المجلد المسجَّل لتثبيت سابق بالنمط نفسه). فإن كانت النسخة التي يفتحها المستخدم:
-   - **النسخة المحمولة** (`school-admin-windows.zip` مفكوكة على سطح المكتب مثلاً)، أو
-   - مثبّتة **«لكل المستخدمين»** في `Program Files` (المثبّت يتيح الاختيار: `PrivilegesRequiredOverridesAllowed=dialog`)
-     بينما التحديث الصامت يجري بنمط المستخدم الواحد،
-   فإن النسخة الجديدة تُثبَّت **بجانبها** في `%LOCALAPPDATA%\Programs\School Admin`، ويبقى اختصار سطح المكتب أو الملف
-   المحمول يفتح النسخة القديمة. والفحص في CI (`windows-package`) لم يكتشف ذلك: كان يتحقق أن «عملية admin.exe» أُعيد
-   تشغيلها، لا أنها من المجلد نفسه ولا أن ملفاتها تغيّرت. وهذا يفسّر ملاحظة 10.39 («يُرجَّح أنه يشغّل نسخة أقدم»).
-2. **لا تحقّق من أن التحديث طُبِّق.** إن أُلغيت نافذة UAC (تثبيت لكل المستخدمين) أو تعذّر استبدال ملف مقفل، يعود
-   المستخدم إلى النسخة القديمة دون أي رسالة (التثبيت صامت تماماً: `/VERYSILENT /SUPPRESSMSGBOXES`، ولا سجلّ).
-3. **ملفات النسخة السابقة لا تُحذف**: المثبّت ينسخ فوقها فقط (`ignoreversion`)، فما حُذف أو أُعيدت تسميته في الإصدار
-   الجديد يبقى في المجلد، وملفات المثبّت المنزَّلة تبقى في مجلد `updates` حتى الفحص التالي.
+البنود المرقّمة في هذا الملف:
 
-### 0.1.3 القرارات
-- «بيانات النسخة السابقة» = **ملفات البرنامج القديمة** (`admin.exe` والمكتبات ومجلد `data\` بأصول Flutter) و**ما نُزِّل
-  للتحديث** (المثبّت وسجلّاته في `updates`). تُحذف كلها.
-- **بيانات المدرسة ليست من النسخة**: القاعدة المحلية والصور وربط المدرسة وجلسة الدخول تبقى (في `%APPDATA%\dz.school\…`
-  خارج مجلد البرنامج). مسحها مع كل تحديث يُضيع ما لم يُزامَن بعد وكل بيانات «تجريب البرنامج» المحلية. يبقى مسحها
-  بزر «مسح بيانات هذا الجهاز» القائم (`DeviceDataWiper`). **قرار صاحب المشروع (2026-12-11): لا تُمسح بيانات المدرسة
-  من الحاسوب عند التحديث.**
-
-### 0.1.4 التنفيذ
-1. `packages/ui/lib/src/shell/app_updater.dart`:
-   - `windowsSetupArguments({installDir, allUsers, log, visible})`: `/DIR=<مجلد admin.exe الذي يعمل>`
-     (`Platform.resolvedExecutable`) فيُستبدل **ما يفتحه المستخدم نفسه** أينما كان، و`/CURRENTUSER` أو `/ALLUSERS`
-     بحسب إمكان الكتابة في ذلك المجلد (Program Files ⇐ لكل المستخدمين)، و`/LOG=<updates>\install-<الوسم>.log`.
-   - بعد محاولة لم تُطبَّق يُشغَّل المثبّت **ظاهراً** (`/SILENT` دون `/SUPPRESSMSGBOXES`) ليرى المستخدم أي رسالة خطأ.
-   - بطاقة جديدة `UpdateNotApplied`: «لم تُثبَّت النسخة X — ما زالت النسخة Y تعمل»، وزر «تثبيت من جديد» ومسار السجلّ.
-2. `packages/core/lib/src/app/release_housekeeping.dart` (`ReleaseHousekeeping`): ملف `release_state_<app>.json` بجانب
-   القاعدة يحفظ آخر نسخة عملت والتحديث الذي بدأ تثبيته. عند الفتح: إن تغيّرت النسخة يُفرَّغ مجلد `updates`؛ وإن كانت
-   النسخة التي تعمل أقدم من التي بدأ تثبيتها ⇐ `UpdateNotApplied` (مرة واحدة لكل محاولة). `UpdateController` يستدعيه
-   في `start()` و`markInstalling` قبل كل تثبيت؛ والفحص الدوري لا يخفي الرسالة.
-3. `tool/installer/admin.iss`: `[InstallDelete]` يحذف `{app}\data` و`{app}\*.dll` و`{app}\admin.exe` قبل نسخ الجديدة.
-4. `.github/actions/windows-package/action.yml`: فحص التحديث يمرّر وسائط التطبيق نفسها، ويضع ملفاً «من النسخة السابقة» في
-   `data\` ويفشل إن بقي، ويفشل إن أُعيد تشغيل admin.exe من مجلد آخر.
-5. الاختبارات: `packages/core/test/app/release_housekeeping_test.dart`، و`windowsSetupArguments` وبطاقة
-   `UpdateNotApplied` في `packages/ui/test/shell/app_updater_test.dart`.
-
-### 0.1.5 ما بقي للتحقق على الحاسوب
-- **التحديث من `preview-35` إلى `preview-36` نفسه** يجري بالشيفرة القديمة (المثبَّتة الآن)، فلا يستفيد من `/DIR`. إن
-  بقيت النسخة القديمة بعده: ثبّت `school-admin-setup.exe` من صفحة الإصدار **يدوياً مرة واحدة**، واحذف النسخة المحمولة
-  القديمة أو اختصارها إن وُجدت. بعدها كل تحديث يستبدل النسخة التي تُفتح.
-- يتأكد صاحب المشروع من سطر «الإصدار preview-N» في الرئيسية بعد التحديث.
+| # | البند | أين |
+|---|-------|-----|
+| ب1 | «النشاطات والفعاليات»: تبويبان، ومجموعات الفعاليات بحقوقها ودفعاتها ومصاريفها وفائدتها، والتسجيل المؤقت من تطبيق التلميذ | §2 |
+| ب2 | ربط تجارب عدة أجهزة بحساب تجربة واحد (الأقدم) برمز من 6 أرقام | §4 |
+| ب3 | التجربة مرة واحدة لكل جهاز ولو بعد الفورمات | §3 |
+| ب4 | آخر ظهور: للمدارس المسجّلة ولحسابات التجربة وأجهزتها في واجهة المطوّر | §5 |
+| ب5 | معالج «تحويل التجربة إلى مدرسة نشطة» في واجهة المطوّر بأزرار اختصار وشرح مفصّل | §6 |
 
 ---
 
-## 1. البند 3 — حذف «الماسح» من الرئيسية (الأسهل)
+## 0.1 ما وُجد في الكود اليوم (مقروء، لا مفترض)
 
-الملف: `apps/admin/lib/screens/dashboard_screen.dart`.
+**النشاطات:**
+- الجدول المحلي `Activities` في `packages/core/lib/src/data/local/tables/people_tables.dart:260` (title, body, eventDate, image Base64)،
+  وخدمته `packages/core/lib/src/domain/activity_service.dart` (`watch`/`save`/`remove`/`encodeImage`)، وشاشته
+  `apps/admin/lib/screens/activities_screen.dart` (`ActivitiesScreen` + `_ActivityDialog`)، وبطاقته المشتركة `ActivityCard` في
+  `packages/ui/lib/src/shell/catalog_screens.dart`.
+- الوصول: `MoreEntry(label: 'النشاطات', path: '/activities', section: team, requires: groups, features: {supportGroups})` في
+  `apps/admin/lib/screens/more_page.dart:204`، و`AppPage('/activities', requires: groups, feature: supportGroups)` في
+  `apps/admin/lib/admin_tabs.dart:133`. **ملاحظة:** مدرسة «أقسام خاصة فقط» لا ترى النشاطات أصلاً (مربوطة بـ`supportGroups`).
+- الخادم: الجدول `activities` في `supabase/migrations/0018_guardians_join_requests.sql` بقاعدة `app.staff_rules('activities', 'groups')`،
+  والزائر والوليّ يرونها عبر الدالة العامة `public_catalog()` (آخر 20 نشاطاً).
+- تطبيق التلميذ: صفحة `/explore` («المواد والنشاطات») في `apps/student/lib/screens/explore_screen.dart` تعرض `CatalogView`.
+- آخر نسخة Drift: `schemaVersion => 14` (`packages/core/lib/src/data/local/app_database.dart:83`). آخر ترحيل مدرسة: `0021`.
+- أنماط جاهزة للاقتداء: رسوم الأقسام ودفعاتها بوصل (`class_fee_service.dart`، رقم الوصل `'${prefix}-C'+n` من
+  `nextReceiptNumber`)، المعرّفات المحسومة (`packages/core/lib/src/domain/stable_id.dart`، UUID v5)، طلبات الوليّ
+  (`join_request_service.dart` + RLS في 0018)، دالة عامة على الخادم بقيود وأقفال (`submit_visit_request` في 0018)، إشعار بمشغّل
+  (`app.notify_join_request`، `app.notify_student_note` في 0021)، ترتيب المزامنة وما يدفعه كل دور (`sync_profile.dart`)، التقرير
+  الشهري (`monthly_finance_report.dart` يضيف رسوم الأقسام كبند مستقل).
 
-1. في قائمة `quick` (≈ السطور 99–109) احذف العنصرين:
-   - `_Quick(icon: ClayIcons.scan, label: 'الماسح', path: '/scanner')` (والشرط `if (use(PermissionModule.scanner...))`).
-   - عنصر «ماسح الهاتف» (`/scanner?phone=1`) وشرطه المرتبط بـ `systemBarcodeScannerProvider`.
-   > قرار: الاثنان يُحذفان (كلاهما «ماسح»). الوصول للماسح يبقى من «المزيد» (`more_page.dart` المدخل `/scanner`) ومن
-   > `GlobalScanHost` (قارئ الجهاز الخارجي) — **لا تحذفهما**.
-2. احذف `import 'system_scanner.dart';` إن لم يعد مستعملاً في الملف (تحقّق بـ `flutter analyze`).
-3. الاختبارات: `apps/admin/test/dashboard_screen_test.dart` — احذف/عدّل أي توقّع لنص «الماسح» أو «ماسح الهاتف» على الرئيسية
-   (ابحث: `grep -n "الماسح\|ماسح الهاتف" apps/admin/test/dashboard_screen_test.dart`). أضف اختباراً: الرئيسية لا تعرض
-   «الماسح» حتى لمن يملك صلاحية `scanner.use`.
-4. إن كانت هناك لقطة golden للوحة (`apps/admin/test/goldens`) تتغير بسبب اختفاء الأزرار: أعد توليدها
-   `flutter test --update-goldens test/goldens` داخل `apps/admin` وراجع الصورة.
-5. مراجع نصية: `packages/assistant/lib/src/assistant_knowledge.dart` و`packages/ui/lib/src/tutorial/tutorial_lessons.dart` —
-   ابحث عن «من الرئيسية» + «الماسح» وصحّح الإرشاد إلى «من المزيد ← الماسح».
-
----
-
-## 2. البند 1 — تأكيد دفع الأستاذ من واجهة الفوج
-
-### 2.1 الوضع الحالي (مقروء من الكود)
-- `apps/admin/lib/screens/group_details_screen.dart:463-464`: داخل شريط الفوج يظهر (لمن `canSeePayouts`) `TeacherPayButton`
-  (**«دفع الأستاذ»**) و`PrintAttendanceButton` (**«طباعة الحضور»**).
-- `teacher_pay_dialog.dart` يحوي `TeacherPayDialog` الذي **فيه** حقل المبلغ وزر «دفع وطباعة الوصل» لكن **فقط** إذا
-  `canPay` (صلاحية `payouts` للإضافة **و**التعديل) **و** `account.remaining > 0`. وإلا يظهر «كم يؤخذ» وورقة الحضور فقط.
-- `PrintAttendanceButton` («طباعة الحضور») يفتح معاينة الورقة فقط ولا يؤكد دفعاً.
-- بطاقة «مال الفوج» (`group_details_screen.dart` ≈ السطور 625–730) تعرض: دفع التلاميذ، حق الأستاذ، حق المدرسة، لكن **لا تعرض
-  ما دُفع للأستاذ فعلاً ولا الباقي له، ولا زر تأكيد الدفع**.
-- `PayoutService.payTeacher(groupId, amount, receiptPrefix, note)` يتحقق `0 < amount ≤ remaining`، يخزّن `dueBefore`، يحفظ
-  `TeacherPaymentRow` برقم وصل `prefix-Tnnnnn`، ويستدعي `allocateTeacherPayments`. **رصيد الأستاذ** (`TeacherAccount.balance =
-  earned − paid`) ينقص تلقائياً. `printTeacherReceipt(...)` يطبع الوصل.
-
-### 2.2 التفسير المعتمد (غموض موثَّق)
-المستخدم يرى «ورقة الحضور» التي تظهر عند الدفع للأستاذ وفيها المبلغ والحضور فقط، ولا يجد «تأكيد الدفع». فيصير المطلوب:
-**(أ)** تأكيد الدفع متاحاً مباشرةً من **بطاقة مال الفوج** و**معاينة ورقة الحضور** (لا فقط داخل حوار مخفي)،
-**(ب)** يُظهر كم دُفع للأستاذ وكم بقي له، **(ج)** بعد التأكيد يُنقَص من رصيده ويُفتح وصل الطباعة تلقائياً.
-**(د)** إن لم يكن التأكيد ممكناً (لا صلاحية أو لا باقي) يُكتب السبب نصاً بدل إخفاء النموذج بصمت.
-
-### 2.3 التغييرات
-1. **`teacher_pay_dialog.dart`**
-   - استخرج نموذج الدفع (المبلغ + الملاحظة + زر التأكيد + استدعاء `payTeacher` + `printTeacherReceipt`) إلى ودجت عام
-     `TeacherPayForm({required GroupGrid grid, required TeacherAccount account, VoidCallback? onPaid})` داخل نفس الملف،
-     ويستعمله `TeacherPayDialog` بدل الشيفرة المضمَّنة.
-   - عنوان الزر: **«تأكيد الدفع للأستاذ وطباعة الوصل»** (key: `teacher-pay-confirm`). المبلغ يُملأ مسبقاً بـ `account.remaining`.
-   - قبل التنفيذ: `showClayConfirm` بنص «سيُدفع للأستاذ {الاسم} مبلغ {المبلغ}، ويصير الباقي له {الباقي بعد}. تأكيد؟»
-     (يمنع الضغط الخاطئ لأنه يغيّر رصيداً).
-   - بعد النجاح: `ref.invalidate(teacherAccountProvider(...))` و`ref.invalidate(teacherAccountsProvider(teacherId))` و
-     `ref.invalidate(groupGridProvider(...))` (تحقق من أسماء المزوّدات الفعلية في الملف) ثم `printTeacherReceipt` ثم
-     `SnackBar` «سُجّل دفع {المبلغ} للأستاذ».
-   - إذا `!canPay`: اعرض نصاً «لا تملك صلاحية دفع الأساتذة (خلاص الأساتذة: إضافة + تعديل)». إذا `remaining == 0`: نص
-     «دُفع للأستاذ كل ما يستحقه حتى الآن».
-2. **`group_details_screen.dart` — بطاقة مال الفوج** (الودجت حول `group-money-details`):
-   - أضف سطرين تحت «حق الأستاذ»: **«دُفع للأستاذ»** (= `account.paid`) و**«الباقي للأستاذ»** (= `account.remaining`)،
-     من `teacherAccountProvider(groupId)` (أعد استعمال المزوّد في `teacher_pay_dialog.dart` أو انقله إلى ملف مشترك صغير).
-   - أضف زر **«تأكيد دفع الأستاذ»** (key: `group-money-pay-teacher`) أسفل البطاقة لمن `canSeePayouts`؛ يفتح `showClayBottomSheet`
-     يحوي `TeacherPayForm`. معطّل مع شرح (نص صغير) عند `remaining == 0`.
-3. **`PrintAttendanceButton` / معاينة الورقة**: بعد إغلاق معاينة PDF (`printGroupSheet(..., forTeacher: true)`) لا تفعل شيئاً جديداً؛
-   لكن في `TeacherPayDialog` أبقِ زر «ورقة الفوج (طباعة)». وأضف في أسفل `TeacherPayDialog` الزر نفسه «تأكيد الدفع…» (من
-   `TeacherPayForm`) ليكون التأكيد دائماً بجوار الورقة.
-4. **رصيد الأستاذ**: `TeacherBalanceCard` (`teacher_balance_card.dart`) يعمل بالفعل (يعيد الحساب عند الفتح). تأكد أن
-   `teacherAccountsProvider(teacherId)` يُبطَل بعد الدفع حتى يظهر النقص فور العودة لملف الأستاذ (اختبار يغطي ذلك).
-5. **الصلاحيات**: لا جديد. الواجهة تتبع `ref.can(PermissionModule.payouts, add/edit)` كما هو؛ الخادم يفرضها بـ `staff_rules`.
-
-### 2.4 الاختبارات (`apps/admin/test`)
-- `group_details_screen_test.dart` (أو ملف جديد `teacher_pay_confirm_test.dart`): فوج فيه تلميذان دفعا وحضرا ← البطاقة تعرض
-  «دُفع للأستاذ 0» و«الباقي للأستاذ X»؛ اضغط `group-money-pay-teacher` ← أكّد ← يظهر «دُفع للأستاذ X» ويصير الباقي 0
-  ويُفتَح عارض PDF (استعمل `pdfPresenterProvider` المزيَّف الموجود في الاختبارات المشابهة).
-- مستخدم بلا صلاحية `payouts.add`: النموذج غير مُتاح والنص التوضيحي ظاهر.
-- اختبار تكامل في `packages/core/test/domain/payout_service_test.dart` موجود لـ `payTeacher`؛ لا تغيير فيه.
-
-### 2.5 الوثائق
-- `DECISIONS.md`: أضف «قرار: تأكيد دفع الأستاذ في بطاقة الفوج».
-- `packages/assistant/lib/src/assistant_knowledge.dart` و`tutorial_lessons.dart`: أضف جملة «لدفع الأستاذ افتح الفوج ← تأكيد دفع الأستاذ».
+**التجربة والدليل:**
+- التجربة محلية بالكامل (قاعدة على الجهاز، بلا خادم)، تطبيق الإدارة وحده. منطقها في `packages/core/lib/src/app/school_license.dart`
+  (`TrialStore` بملف JSON خارج القاعدة، `TrialClaimService`/`HttpTrialClaimService` → دالة الدليل `claim_trial`، `TrialContactStore`
+  /`HttpTrialContactService` → `trial_contact`)، وتدفقها في `packages/ui/lib/src/shell/school_bootstrap.dart` (`_boot`، `_startTrial`،
+  `_reclaimTrial`، `_claimDevice`، `_submitTrialContact`، `_showTrialEnded`)، وواجهتها في `packages/ui/lib/src/shell/license_gate.dart`
+  (`TrialEntry`، `TrialContactScreen`، `TrialEndedScreen`، `LicenseBanner`).
+- بصمة الجهاز: `apps/admin/lib/trial_device.dart` → `trialDeviceHash(platform, deviceId)` = SHA-256 لـ`ANDROID_ID` (Android) أو
+  `windowsInfo.deviceId` (Windows، من السجل) أو `identifierForVendor` (iOS)، و`null` في الويب (فيُستعمل معرّف عشوائي محلي
+  `TrialContactStore.localId`). **كل هذه المعرّفات تتغير بإعادة ضبط المصنع/إعادة تثبيت Windows**، والويب يتجدد بمسح المتصفح،
+  وبدء التجربة دون إنترنت مسموح (الفشل مفتوح) — لذلك ب3 غير محقَّق اليوم (موثَّق في `OPERATIONS.md` §15 «حدود»).
+- الدليل: `directory/supabase/migrations/0001…0008`. الجدول `trial_devices(device_hash pk, started_at, contact_name, contact_phone,
+  contact_at, followed, trial_days)`، والدوال `claim_trial(p_device)` (آخر نسخة في 0007)، `trial_contact(p_device,p_name,p_phone)`
+  (0006)، `dev_overview(p_key)` (آخر نسخة في 0007، مفتاحها `trials` صف لكل جهاز)، `dev_follow_trial`، `dev_set_trial_days`،
+  `school_license(p_url)` (آخر نسخة في 0008 تعيد `features`)، `app.throttle(n)`، `app.developer_check(p_key)`.
+- واجهة المطوّر: `apps/admin/lib/developer/developer_screen.dart` (تبويبات: المدارس، كلمات السر، التجارب) وعميلها
+  `packages/core/lib/src/app/developer_console.dart` (`DeveloperOverview`، `TrialLead`، `DeveloperSchool`...). **لا يوجد أي «آخر
+  ظهور»** في الكود ولا في الدليل ولا في جدول `user_accounts`.
+- نقل بيانات التجربة إلى المدرسة الحقيقية: `trial_transfer_native.dart` (`TrialTransfer.run` ينقل كل جداول `SyncProfile.tableNames`
+  عدا المستثناة، ولا ينقل إلى مدرسة فيها بيانات) + `TrialTransferWatcher`.
+- خطوات إنشاء مدرسة اليوم يدوية بالكامل: `OPERATIONS.md` §2 و§14 و§15 (حساب Supabase، مشروع، رمز وصول، Environment في GitHub
+  بمتغيراته وأسراره، `preflight`، `supabase-deploy` الذي يسجّل المدرسة في الدليل بشهر عربون).
+- **ملاحظة (يبدو غير مقصود، يُعالَج في §6.3):** `register_school` يعطي المدرسة الجديدة شهراً، ثم `dev_record_payment(kind='deposit')`
+  يضيف شهراً آخر (`greatest(until, now) + 1 month`)، فمدرسة جديدة سُجّل عربونها من واجهة المطوّر يوم إنشائها تأخذ شهرين.
 
 ---
 
-## 3. البند 2 — إرسال PDF أوراق الحضور إلى Google Drive يومياً
+## 0.2 المصطلحات (مُلزِمة في الكود والواجهة)
 
-### 3.1 الوضع الحالي
-- `drive_screen.dart` (`GoogleDriveController`): مؤقّت كل ساعة `_maybeCreateDailyBackup()` ينشئ لقطة SQLite باسم
-  `school_admin_YYYY-MM-DD.sqlite` ويضعها في طابور `DriveQueueService` (مجلد `النسخ الاحتياطية`)، ويرفعها جهاز المالك
-  (`UploadWorker.processPending`). الرفع إلى **المسار المنطقي نفسه يستبدل الملف** (`GoogleDriveFileStore._replaceFile`).
-- `DriveUploadKind` ثلاثة أنواع: `file`، `attendanceExcel`، `backup` (`drive_queue_service.dart`).
-- `GroupSheetPdf.build(GroupSheetData, fontData:)` ينتج ورقة الفوج (A4 أفقي). `collectGroupSheet(WidgetRef ref, GroupGrid grid)` في
-  `teacher_pay_dialog.dart` يجمع بياناتها لكنه مربوط بـ `WidgetRef` و`groupItemProvider`.
-
-### 3.2 القرارات
-- **المحتوى:** ورقة الفوج **الكاملة** (`teacherCopy()` غير مستعملة) للدورة الجارية لكل فوج **نشط غير مؤرشف** له حصص.
-- **«كصور»:** تُفسَّر بأنها نسخة PDF مطابقة لورقة الحضور المطبوعة (الجدول بخلاياه الملونة كما في الورقة). **لا** تحويل نقطي
-  إلزامي؛ إن وُجد `Printing.raster` في الحزمة الحالية يُترك الخيار لما بعد (ملاحظة في DECISIONS فقط).
-- **المسار على Drive:** `أوراق الحضور/فوج {رقم} - {المادة}.pdf` (اسم ثابت لكل فوج → كل رفع يستبدل الملف، فيحوي Drive دائماً
-  **أحدث نسخة**؛ نحو «نسخة محدَّثة كل يوم»). لا أرشيف يومي (يتضاعف عدد الملفات)؛ قرار قابل للتغيير لاحقاً.
-- **متى:** على المؤقّت الساعي نفسه (بعد `_maybeCreateDailyBackup`) + عند فتح التطبيق + زر يدوي «رفع أوراق الحضور الآن».
-  لتفادي الرفع الزائد: يُبنى PDF فقط إذا تغيّر «بصمة» الفوج (أقصى `updated_at` عبر: `sessions`, `attendance`, `payments`,
-  `group_students`, `teacher_payments` للفوج + رقم الدورة)، وتُحفظ آخر بصمة لكل فوج في `DevicePreferences` (مفتاح
-  `drive_sheet_fp_{groupId}`). وإن تغيّر PDF بايتاً فقط يُرفع (مفتاح التكرار `dedupeKey` يشمل بصمة المحتوى فعلاً).
-- **حتمية PDF:** تأكد أن `GroupSheetPdf` لا يكتب وقتاً حالياً داخل الصفحة (`grep DateTime.now packages/core/lib/src/domain/group_sheet_pdf.dart`
-  فارغ حالياً). أي إضافة مستقبلية لتاريخ الطباعة تكسر منع التكرار.
-- **أي جهاز:** يمكن لأي جهاز إدارة إنشاء العنصر في الطابور (لا يحتاج Google)؛ المالك يرفع. الأجهزة المتعددة تنتج PDF متطابقاً
-  فلا تكرار (نفس `dedupeKey`).
-- **زر التبديل:** مفتاح جهاز في `DevicePreferences`: `driveSheetPdfEnabled` (افتراضي: **مفعّل**)، مفتاح في `DriveScreen`.
-
-### 3.3 الخطوات
-1. `packages/core/lib/src/domain/drive_queue_service.dart`: أضف
-   `attendanceSheets('attendance_sheet', 'أوراق الحضور')` إلى `DriveUploadKind` (قيمة `code` جديدة؛ تأكد أن
-   `upload_queue` لا يقيّد `kind` بقائمة — `grep -rn "drive_file\|attendance_excel" packages/core/lib supabase` ويُحدَّث أي
-   قيد). أضف دالة `enqueueBytes({required Uint8List bytes, required String fileName, required DriveUploadKind kind})` تكتب
-   إلى ملف مؤقت في `stagingDirectory` وتستدعي `enqueueFile` (تعيد `false` عند التكرار).
-2. استخرج جمع بيانات الورقة من الواجهة: أنشئ `apps/admin/lib/screens/group_sheet_collector.dart` فيه
-   `Future<GroupSheetData> collectGroupSheetData(Ref/ProviderContainer read, GroupGrid grid)` بنفس منطق `collectGroupSheet`
-   الحالي ولكن يقبل **`Ref`/`ProviderContainer`** بدل `WidgetRef`، ويقرأ الفوج من `GroupService` مباشرة بدل
-   `groupItemProvider` عند غياب الودجت. يصير `collectGroupSheet(WidgetRef, grid)` غلافاً رفيعاً عليه (يجب ألا يتغير سلوك
-   الطباعة؛ اختبارات `group_sheet_pdf_test.dart` وطباعة الفوج تغطيه).
-3. أنشئ `apps/admin/lib/screens/drive_sheets.dart`:
-   `class DriveSheetsUploader { DriveSheetsUploader(this.container, this.queue, this.prefs); Future<int> run({bool force=false}); }`
-   - يجلب الأفواج النشطة (`GroupService`/`groupsProvider` غير المؤرشفة) ولكل فوج: يحسب البصمة، يتخطى إن لم تتغير (إلا `force`)،
-     يبني الشبكة (`groupGridProvider` لا يصلح خارج الودجت؛ استعمل خدمة الشبكة التي يقرأ منها المزوّد — `GroupGridService` أو
-     ما يقابلها — اقرأ `groupGridProvider` لتعرف) ثم `collectGroupSheetData` ثم `GroupSheetPdf.build` (الخط:
-     `rootBundle.load('packages/school_ui/assets/fonts/Cairo.ttf')` مرة واحدة)، ثم `queue.enqueueBytes`.
-   - بين فوج وآخر `await Future<void>.delayed(Duration.zero)` لعدم تجميد الواجهة. يعيد عدد الملفات التي أُضيفت.
-   - اسم الملف: نظّف عبر `_safeFileName` الداخلي (يحذف `\/:*?"<>|`). الفوج بلا مادة: `فوج {رقم}.pdf`.
-4. `drive_screen.dart` (`GoogleDriveController`):
-   - في `_initialize()` وفي المؤقّت الساعي: بعد `_maybeCreateDailyBackup()` استدعِ `_maybeEnqueueSheets()` (يحترم
-     `driveSheetPdfEnabled`، يلتقط الأخطاء إلى `_setBackupStatus('تعذّر تجهيز أوراق الحضور: …')` ولا يوقف النسخة الاحتياطية).
-   - أضف إلى الواجهة `DriveController` الدالة `Future<int> enqueueAttendanceSheets({bool force = false})`.
-   - `DriveScreen`: بطاقة «أوراق الحضور PDF» فيها مفتاح التفعيل + زر «رفع أوراق الحضور الآن» + سطر الحالة (عدد المرفوع/المنتظر
-     من `watchQueue` بنوع `attendance_sheet`).
-   - **تنبيه:** `_uploadAndRetain` يمرّر `buckets: {DriveQueueService.bucket}` فقط، فلا حاجة لتعديل العامل؛ تحقق أن
-     `cleanupUploadedBackupFiles` لا يحذف ملفات PDF (يفلتر على `kind == backup` فقط، صحيح).
-5. الاحتفاظ: ملفات PDF تُستبدل بمسارها، فلا تنظيف. لكن ملفات الطابور المنتهية (`done`) في `drive_uploads` تتراكم: أضف في
-   `DriveQueueService` دالة `cleanupUploadedSheetFiles()` تحذف الملف المحلي (وصف الطابور يبقى لمنع إعادة رفع النسخة نفسها
-   بعد إعادة التشغيل — **مثل النسخ الاحتياطية**) واستدعها بعد `processPending`.
-6. اختبارات:
-   - `packages/core/test/domain/drive_queue_service_test.dart`: `enqueueBytes` يخزّن، تكراره بالبايتات نفسها يعيد `false`،
-     وتغيير البايتات يعيد `true` (مسار منطقي واحد).
-   - `apps/admin/test/drive_sheets_test.dart` (جديد): قاعدة بذاكرة فيها فوجان؛ `DriveSheetsUploader.run` ينتج عنصرين؛ التشغيل
-     الثاني دون تغيير ينتج صفراً؛ بعد تسجيل حضور جديد ينتج واحداً؛ `force: true` يعيد البناء. استعمل `queue` حقيقي على
-     مجلد مؤقت.
-7. الوثائق: `OPERATIONS.md` (قسم Drive): المجلد `أوراق الحضور` وطريقة الإيقاف؛ `DECISIONS.md`: قرارا الاسم الثابت وعدم الأرشفة اليومية.
+| بالعربية في الواجهة | في الكود | المعنى |
+|---|---|---|
+| النشاطات والفعاليات | — | اسم الخانة الجديد في «المزيد» وعنوان الصفحة |
+| النشاطات المدرسية | `Activities` (قائم) | المنشورات الحالية كما هي |
+| الفعالية / مجموعة الفعالية | `SchoolEvents` (`school_events`) | رحلة أو خرجة أو حفل… **الفعالية هي المجموعة نفسها** (قائمة مشارِكين واحدة لكل فعالية) |
+| المشارك | `EventParticipants` (`event_participants`) | تلميذ في مجموعة الفعالية |
+| حقوق الفعالية | `school_events.fee` و`event_participants.fee_due` | المبلغ على كل مشارك (يُنسخ من الفعالية ويقبل التخفيض لمشارك) |
+| تسجيل مؤقت / مهلة الدفع | `status = 'pending'` + `expires_at` | يُحجز المكان مدة `hold_hours` التي يحددها المدير، ثم يُحذف الاسم تلقائياً إن لم يُدفع |
+| مصروف الفعالية | `EventExpenses` (`event_expenses`) | مبلغ + تاريخ + **ملاحظة إلزامية** |
+| الفائدة | محسوبة | المحصَّل − المصاريف (والمتوقعة: المستحق − المصاريف) |
+| حساب التجربة | `trial_accounts` (دليل) | شخص واحد يجرّب على جهاز أو أكثر؛ له وقت بدء ومدة واسم ورقم |
+| جهاز التجربة | `trial_devices` (قائم، يُوسَّع) | جهاز ينتمي إلى حساب تجربة |
+| بصمات الجهاز | `trial_signals` (دليل) | تجزئات SHA-256 لمعرّفات عتاد الجهاز (لا المعرّفات نفسها) |
+| رمز الربط | `trial_link_codes` (دليل) | 6 أرقام صالحة 10 دقائق ولمرة واحدة |
+| آخر ظهور | `last_seen_at` | آخر وقت فتح فيه تطبيقٌ المدرسةَ أو التجربةَ (لا «آخر إدخال كلمة سر») |
 
 ---
 
-## 4. البند 4 — أقسام المدرسة الخاصة (الأكبر)
+## 0.3 قرارات افتراضية (تُنفَّذ كما هي ما لم يغيّرها صاحب المشروع)
 
-### 4.0 المفاهيم والقرارات (مُلزِمة)
-- **السنة الدراسية** في طلب المستخدم = **المستوى الدراسي** (جدول `levels` القائم: ابتدائي 1–5، متوسط 1–4، ثانوي 1–3). **لا جدول
-  جديد للسنوات**: يُعاد استعمال `Levels` (`LevelService` يديرها في الإعدادات).
-- **القسم** (`school_classes`): مثل «1 متوسط – قسم أ»، ينتمي لمستوى واحد.
-- **أيام الدراسة:** الأحد→الخميس (`weekday` 7،1،2،3،4 بترقيم `DateTime.weekday`: الاثنين=1 … الأحد=7). **العطلة الجمعة (5) والسبت (6)**
-  ثابتتان في الكود (`ClassTimetable.offWeekdays = {5, 6}`)، ويُرفض إنشاء حصة فيهما. (لا إعداد للتعديل في هذه النسخة.)
-- **الحصة في البرنامج** (`class_periods`): قسم + يوم + وقت بداية/نهاية (بالدقائق من منتصف الليل كباقي النظام) + مادة + أستاذ
-  (+ قاعة اختيارية). عدة مواد في اليوم = عدة صفوف.
-- **التعارض:** يُرفض الحفظ إذا (أ) الأستاذ نفسه عنده حصة قسم آخر **أو حصة فوج دعم** (`group_slots`) تتقاطع زمنياً في اليوم نفسه،
-  (ب) القاعة نفسها (إن حُدِّدت) محجوزة كذلك، (ج) القسم نفسه عنده حصة أخرى تتقاطع. التقاطع = `aStart < bEnd && bStart < aEnd`
-  (نهاية حصة = بداية أخرى **ليست** تعارضاً). ويُطبَّق **العكس** أيضاً: إضافة خانة فوج دعم يجب أن تفحص `class_periods`
-  (تعديل `ScheduleService.slotConflicts`/`dateConflicts`).
-- **الحضور:** لكل **حدوث** حصة (حصة + تاريخ) سجل لكل تلاميذ القسم: `present` / `absent` / `excused`. النقر على مربع الحصة في
-  البرنامج يفتح قائمة حضور وغياب كل تلاميذ القسم لتاريخ ذلك اليوم (يُختار التاريخ؛ الافتراضي: آخر تاريخ ≤ اليوم يوافق يوم الحصة).
-- **الدفع في الأقسام:** لا دورات حصص. يُسجَّل لكل تلميذ **فترة رسوم**: من تاريخ إلى تاريخ بمبلغ محدد، ثم دفعات (جزئية ممكنة)
-  عليها بوصل. **المتأخر** = يوجد فترة رسوم باقيها > 0 **و** `اليوم > fromDate + مهلة` (مهلة افتراضية **7 أيام**، مفتاح
-  `class_fee_grace_days`، قابل للتعديل في الإعدادات ← قسم الأقسام).
-- **أستاذ الأقسام:** له خلاص بكل نماذج الأجر (بالحصة/الساعة/التلميذ/الشرائح/راتب شهري/نسبة…) — انظر **§4.11**.
-- **حقوق التسجيل ورسوم القسم:** §4.12. **الحضور بالماسح:** §4.13. **SMS:** §4.14. **الأستاذ يرسل ملاحظة للولي بلا موافقة:** §4.16.
-- **تطبيقا الأستاذ والتلميذ/الوليّ:** يتغيران (§4.15) مع RLS مفصّلة للأقسام والملاحظات.
-- **سنة جديدة (`new_year_service`)** لا تمس الأقسام في هذه النسخة (توثَّق).
-- **حذف:** كل الحذف ناعم (`deleted_at`) عبر `SyncWriter.softDelete` ويدخل في `runUndoGroup` للتراجع. لا `purge`.
-
-### 4.1 الإعدادات والمفاتيح (core)
-1. `packages/core/lib/src/domain/setting_keys.dart`: أضف
-   `featureSupportGroups = 'feature_support_groups'`، `featurePrivateClasses = 'feature_private_classes'`،
-   `featuresChosen = 'features_chosen'`، `classFeeGraceDays = 'class_fee_grace_days'`.
-2. `school_settings.dart` (`SchoolSettings`): حقول
-   `supportGroupsEnabled` (افتراضي **true**)، `privateClassesEnabled` (افتراضي **false**)، `featuresChosen` (افتراضي false)،
-   `classFeeGraceDays` (افتراضي 7)؛ حدّث `copyWith`/`fromMap`/`toMap`/`==`/`validate()`:
-   - يجب أن يبقى **أحد الخيارين على الأقل** مفعّلاً (خطأ تحقق نصه «فعّل أفواج الدعم أو أقسام المدرسة الخاصة على الأقل»).
-   - `classFeeGraceDays` بين 0 و60.
-   - غياب المفتاح = الافتراضي (مدرسة قديمة تبقى أفواج دعم فقط، **لا يتغير سلوك أي مدرسة قائمة**).
-3. `FeatureFlags` صغير في core (`packages/core/lib/src/domain/feature_flags.dart`):
-   `class FeatureFlags { final bool supportGroups; final bool privateClasses; static const all=...; }` + تصدير من
-   `school_core.dart` + مزوّد `featureFlagsProvider` (StreamProvider من `settingsServiceProvider.watch()`، يعطي `FeatureFlags.all`
-   أثناء التحميل كي لا تومض التبويبات). يوضع حيث تُعرَّف مزوّدات الإعدادات (`grep -rn "settingsServiceProvider" packages`).
-4. اختبارات: `packages/core/test/domain/school_settings_test.dart` (الافتراضيات، الذهاب والإياب، رفض الإطفاء المزدوج، مدرسة
-   قديمة بلا مفاتيح = أفواج دعم فقط).
-
-### 4.2 قاعدة البيانات المحلية (Drift) — `packages/core/lib/src/data/local`
-
-> **تحديث:** إلى جانب الجداول السبعة أدناه تُضاف: `TeacherPayRules`, `ClassTeacherPayments`, `StudentNotes` (تفاصيلها في §4.11.2 و§4.16)، وأعمدة إضافية على
-> `ClassSessions` (`teacherStatus`, `teacherLateMinutes`, `substituteTeacherId`, `heldAt`, `closedAt`، و`periodId` nullable)، و`SchoolClasses`
-> (`monthlyFee`, `feeSchedule`, `registrationFee`, `academicYear`)، و`ClassAttendance` (`lateMinutes`)، و`ClassFeePeriods` (`discountType`, `discountValue`, `dueAmount`).
-> المجموع **10 جداول جديدة**. أضف أسماءها كلها إلى `sync_profile.dart` وإلى فحص `supabase/tests/001_schema.sql`.
-ملف جديد `tables/class_tables.dart` (يستورد `sync_columns.dart` مثل `teaching_tables.dart`)، كل الجداول `with SyncColumns`
-(id, createdAt, updatedAt, deletedAt, syncedAt…— اقرأ `sync_columns.dart`):
-
-1. **`SchoolClasses`** (`@DataClassName('SchoolClassRow')`، فهارس `idx_school_classes_level(levelId)`, `_updated(updatedAt)`)
-   - `levelId` text references `Levels` (not null) · `name` text · `roomId` text nullable references `Rooms` · `sortOrder` int default 0 ·
-     `archivedAt` int nullable.
-2. **`ClassPeriods`** (`ClassPeriodRow`، فهارس `(classId, weekday)`, `(teacherId, weekday)`, `(roomId, weekday)`, `(updatedAt)`)
-   - `classId` → `SchoolClasses` · `weekday` int (1–7) · `startMinutes` int · `endMinutes` int · `subjectId` → `Subjects` ·
-     `teacherId` → `Teachers` · `roomId` nullable → `Rooms`.
-3. **`ClassStudents`** (`ClassStudentRow`، **فهرس فريد** `(classId, studentId)` + `(studentId)` + `(updatedAt)`)
-   - `classId`, `studentId` · `joinedAt` int · `leftAt` int nullable. (التلميذ **ينتسب لقسم نشط واحد فقط** — تفرضه الخدمة.)
-4. **`ClassSessions`** (`ClassSessionRow`، **فريد** `(periodId, date)` + `(classId, date)` + `(updatedAt)`)
-   - `periodId`, `classId`, `date` text `YYYY-MM-DD`, `startMinutes`, `endMinutes`, `subjectId`, `teacherId` (نسخة وقت الحدوث حتى لا
-     يتغير التاريخ القديم بتعديل البرنامج لاحقاً) · `status` text default `'normal'` (`normal`/`cancelled`).
-   - **المعرّف حتمي**: `StableId.classSession(periodId, date)` (أضف إلى `stable_id.dart` بنفس أسلوب `defaultLevel` — UUID v5 أو
-     hash ثابت) كي يلتقي جهازان على الصف نفسه ولا يتكرر عند المزامنة.
-5. **`ClassAttendance`** (`ClassAttendanceRow`، **فريد** `(sessionId, studentId)` + `(studentId, status)` + `(updatedAt)`)
-   - `sessionId`, `studentId`, `status` text (`present`/`absent`/`excused`), `method` text default `'manual'`, `markedBy` text.
-6. **`ClassFeePeriods`** (`ClassFeePeriodRow`، فهارس `(studentId)`, `(classId)`, `(updatedAt)`)
-   - `classId`, `studentId`, `fromDate` text, `toDate` text, `amount` int (دينار صحيح كباقي النظام — `Money`), `note` text default ''.
-7. **`ClassFeePayments`** (`ClassFeePaymentRow`، فهارس `(feeId)`, `(studentId)`, `(updatedAt)`، **فريد** `(receiptNumber)`)
-   - `feeId` → `ClassFeePeriods`, `studentId`, `amount` int, `receiptNumber` text, `paidAt` int, `paidBy` text, `note` text default ''.
-
-الربط:
-- `app_database.dart`: أضف الجداول السبعة إلى `@DriftDatabase(tables: [...])` (بعد آخر جدول مدرسي) و`part`/import، ثم
-  `schemaVersion => 14` وفي `onUpgrade`: `if (from < 14) { await m.createTable(schoolClasses); … createTable لكل جدول؛ ثم createIndex لكل فهرس مُعرَّف بـ @TableIndex }`
-  (اتبع أسلوب `from < 3` الموجود: `createIndex(idx…)`). ثم `dart run build_runner build --delete-conflicting-outputs` داخل
-  `packages/core` لتوليد `app_database.g.dart` (يُلتزم به).
-- `sync_profile.dart` (`_order`): أضف بعد `'join_requests'`:
-  `'school_classes', 'class_periods', 'class_students', 'class_sessions', 'class_attendance', 'class_fee_periods', 'class_fee_payments'`
-  مع تعليق «الترحيل 0021». (الأمان: خادم لم يطبَّق عليه 0021 يفشل سحبها وحدها ولا يوقف ما قبلها لأنها في آخر القائمة — كما
-  هو موثَّق في التعليق الحالي فوقها.)
-- لا حاجة لـ `SyncWriter.purgeable` (حذف ناعم فقط). `unaudited` لا يشملها (تُسجَّل في سجل العمليات).
-
-### 4.3 الترحيل على Supabase (`supabase/migrations`)
-
-> **تحديث:** الجداول الإضافية (`teacher_pay_rules`, `class_teacher_payments`, `student_notes`) والأعمدة الإضافية (§4.11.2، `class_attendance.late_minutes`،
-> `class_fee_periods` التخفيض) تدخل ضمن `0021` نفسه. و**صلاحيات الجداول الأخرى للأستاذ والوليّ تُكتب كما في جدول §4.15** (بدل `staff_rules(...)` المجردة المذكورة أدناه، التي تكفي فقط للإدارة والعمال).
-1. ولِّد `0001_schema.sql` من القاعدة المحلية: `UPDATE_SCHEMA=1 flutter test test/data/supabase_schema_test.dart` (داخل
-   `packages/core`) — **لا تعدّله يدوياً**.
-2. أنشئ `supabase/migrations/0021_private_school_classes.sql` على نمط `0014_teacher_payments.sql` بالحرف: لكل جدول من السبعة
-   `create table if not exists public."…"` بأعمدته (`id,created_at,updated_at,deleted_at,…,synced_at bigint not null default 0`)،
-   الفهارس `create index if not exists`، الزناد `trg_sync_stamp`، **وإضافة `unique` لفهارس الفرادة**، ثم الصلاحيات:
-   ```sql
-   select app.staff_rules('school_classes',     'classes');
-   select app.staff_rules('class_periods',      'classes');
-   select app.staff_rules('class_students',     'classes');
-   select app.staff_rules('class_sessions',     'classes');
-   select app.staff_rules('class_attendance',   'classes');
-   select app.staff_rules('class_fee_periods',  'classes');
-   select app.staff_rules('class_fee_payments', 'classes');
-   revoke all on public."…" from anon;  grant select, insert, update on public."…" to authenticated;
-   ```
-   (كل جدول) + كتلة `do $$ … alter publication supabase_realtime add table … $$` كما في 0014 لكل جدول. **آمن عند التكرار.**
-   ملاحظة: `app.can(module, action)` يقرأ `workers.permissions` JSONB فلا حاجة لتعديل دوال الصلاحيات؛ الوحدة الجديدة اسمها `classes`.
-3. `supabase/tests/001_schema.sql`: أضف فحص وجود الجداول السبعة (اتبع نمط فحص `teacher_payments`). وأضف اختبار RLS
-   (`supabase/tests/0NN_classes_rls.sql` — انظر أرقام الملفات الموجودة): مدير يقرأ ويكتب، عامل بلا `classes.view` يقرأ صفراً،
-   أستاذ/وليّ لا يقرأ شيئاً. (تُشغَّل في CI بـ `tool/pg_test.sh`؛ لا `psql` محلياً.)
-4. `tool/db_apply_migrations.py`: لا تعديل (يطبّق الملفات بالترتيب).
-5. **التطبيق على الخوادم:** يتم بتشغيل workflow `supabase-deploy` بعد الدمج (يطبّق ترحيلات المدارس بما فيها المدرسة التجريبية).
-   الدليل (`directory`) **لا يتغير** → لا `directory-deploy`.
-
-### 4.4 الصلاحيات (`packages/core/lib/src/auth/permissions.dart`)
-- أضف إلى `PermissionModule`: `classes('classes', 'أقسام المدرسة الخاصة')` (بعد `groups`). أفعاله الافتراضية = القائمة العامة
-  (view/add/edit/delete) — لا حالة خاصة في `actions`.
-- ابحث عن كل `switch`/قوائم شاملة على `PermissionModule` (`grep -rn "PermissionModule\." packages apps --include=*.dart | grep -n "switch\|values"`)
-  وأضف الوحدة: شاشة صلاحيات العامل، قوالب الصلاحيات الجاهزة إن وُجدت، اختبارات `permissions_test.dart`.
-- تغيير تسمية `groups`: `'الأفواج'` → `'أفواج الدعم'` (التسمية فقط، `code` يبقى `groups`). حدّث الاختبارات التي تطابق النص.
-
-### 4.5 الخدمات (core/domain) — ملف لكل خدمة، تتبع نمط `GroupService`/`PayoutService` (مُنشئ `(db, writer)`)
-
-**`class_service.dart` — `ClassService`**
-- `Stream<List<ClassItem>> watchByLevel(String levelId)` و`watchAll()`؛ `ClassItem` = صف + `levelName` + `studentCount` + `periodCount`
-  (استعلام SQL مخصّص واحد على نمط `GroupService.watchAll` كي تتحدث الواجهة فور التغيير).
-- `create({levelId, name, roomId})`, `update(...)`, `archive(id)`, `delete(id)` (ناعم؛ يرفض الحذف إن كان فيه تلاميذ نشطون
-  برسالة «انقل التلاميذ أو احذفهم أولاً»).
-- التحقق: الاسم غير فارغ ومميز داخل المستوى (`ValidationException.field('name', …)`).
-
-**`class_timetable_service.dart` — `ClassTimetableService`**
-- `static const Set<int> offWeekdays = {5, 6};` · `static const List<int> studyWeekdays = [7, 1, 2, 3, 4];` (ترتيب العرض: الأحد أولاً).
-- `Stream<List<ClassPeriodItem>> watchPeriods(String classId)` (مع اسم المادة والأستاذ والقاعة).
-- `Future<List<ScheduleConflict>> conflicts({classId, weekday, startMinutes, endMinutes, teacherId, roomId, excludePeriodId})`:
-  يستعلم `class_periods` (بنوعي التعارض: `teacher`, `room`) **و** `group_slots` للأفواج النشطة (يعيد استعمال `ScheduleService`
-  الموجود: أضف إليه دالة `slotOccupancyForClasses`، وعدّل `ConflictKind` بإضافة `classSelf('القسم مشغول')`) ويضيف تعارض
-  القسم مع نفسه. الرسالة: `الأستاذ مشغول: القسم {اسم} من 10:00 إلى 12:00` أو «… الفوج N …».
-- `add/update/remove` الحصة: داخل `db.transaction` + `writer.runUndoGroup('برنامج القسم')`؛ يرفض (يرمي `ValidationException`) أيام العطلة،
-  `end <= start`، تعارضاً (رسالة التعارض الأولى)، أستاذاً لا يدرّس المادة؟ **لا يُرفض** (تحذير واجهة فقط؛ `TeacherSubjects` تُستعمل لتصفية القائمة ولا
-  تُلزم).
-- **تعديل الربط العكسي:** `ScheduleService.slotConflicts` و`dateConflicts` (التي تفحص `group_slots`/`sessions`) تفحص الآن أيضاً
-  `class_periods` للأستاذ نفسه (نفس اليوم/الوقت) فلا يُدخل مدير خانة فوج دعم فوق حصة قسم. اختبارات حالتي العكس.
-
-**`class_attendance_service.dart` — `ClassAttendanceService`**
-- `Future<ClassSessionRow> sessionFor({periodId, date})` — get-or-create بالمعرّف الحتمي؛ يتحقق أن `date` يوافق `weekday` الحصة.
-- `Stream<List<ClassAttendanceItem>> watchRoster(sessionId)`: كل تلاميذ القسم الذين كانوا منتسبين وقت الحصة
-  (`joinedAt <= endOfDay(date)` و`leftAt` null أو `>` بداية اليوم) مع حالتهم (قد تكون «لم تُسجَّل»).
-- `mark({sessionId, studentId, status})` (upsert بالمفتاح الفريد) و`markAll(sessionId, status)` (للتلاميذ غير المسجلين فقط)،
-  `clear(sessionId, studentId)` (حذف ناعم). كلها `runUndoGroup`.
-- `Future<ClassAbsenceSummary> absencesOf(studentId, {from, to})`: عدد الغياب (`absent`) والغياب بعذر (`excused`) ومجموع الحصص المسجلة.
-- `Stream<Map<String,int>> watchAbsenceCounts(classId)`: غيابات كل تلميذ (للتبويب «التلاميذ»).
-- الحضور بالماسح (QR) للأقسام **داخل النطاق**: §4.13 (مسح التلميذ والأستاذ والإغلاق التلقائي). ما سبق في هذه الخدمة هو الحضور اليدوي وما يشترك فيه.
-
-**`class_roster_service.dart` — `ClassRosterService`**
-- `addStudent(classId, studentId)` يرفض إن كان التلميذ منتسباً لقسم **آخر** نشط (رسالة باسم القسم)، ويستأنف سطراً قديماً
-  محذوفاً/خارجاً بنفس الزوج بدل إنشاء جديد (فهرس الفرادة)؛ `removeStudent` يضع `leftAt` (لا يحذف السجل كي يبقى تاريخ الحضور والدفع).
-- `Stream<List<ClassStudentItem>> watchStudents(classId)` مع الاسم والهاتف.
-
-**`class_fee_service.dart` — `ClassFeeService`**
-- `addFeePeriod({classId, studentId, fromDate, toDate, amount, note})`: يتحقق `from <= to`، `amount > 0`، **وعدم تقاطع** فترة
-  رسوم أخرى للتلميذ نفسه (رسالة «تتقاطع مع فترة {from}–{to}»).
-- `Stream<List<ClassFeeStatus>> watchStatuses(classId)`: لكل تلميذ: أحدث/كل فترات الرسوم، `paid` (مجموع الدفعات غير المحذوفة)،
-  `remaining`، `status` ∈ {`paid`,`partial`,`unpaid`,`late`} حيث `late` = `remaining > 0 && today > fromDate + graceDays`.
-  `today` قابلة للحقن (`clock`) للاختبار.
-- `Stream<List<LateStudent>> watchLate({String? classId})` للقائمة العامة «المتأخرون» (كل الأقسام) ولعداد الرئيسية.
-- `pay({feePeriodId, amount, note, receiptPrefix})` يرفض `amount <= 0` أو `> remaining`؛ رقم الوصل: `nextReceipt(prefix)` على غرار
-  `PayoutService.nextTeacherReceipt` بصيغة **`{prefix}-C00001`** (استعلام MAX على `class_fee_payments` **بما فيها المحذوفة ناعماً** فلا يُعاد
-  استعمال رقم). `deletePayment(id)` حذف ناعم بصلاحية `classes.delete`.
-- الوصل: `ReceiptData` العادي (الباني الأول) بـ `studentName`، و`description` = «رسوم القسم {اسم} من {from} إلى {to}»،
-  `remaining` بعد الدفع، `labels` الافتراضية للتلميذ. الطباعة عبر `ReceiptPdf.build` و`pdfPresenterProvider.show` كما في
-  `printTeacherReceipt`.
-
-مزوّدات Riverpod: ملف `apps/admin/lib/screens/classes/class_providers.dart` (أو في core إن كانت تُعرَّف هناك — اتبع مكان
-`groupServiceProvider`): `classServiceProvider`, `classTimetableServiceProvider`, `classAttendanceServiceProvider`,
-`classRosterServiceProvider`, `classFeeServiceProvider`, ومزوّدات `StreamProvider.autoDispose.family` للقوائم.
-
-### 4.6 الواجهة (admin) — مجلد جديد `apps/admin/lib/screens/classes/`
-
-المسارات (تُسجَّل في `adminPages` بصلاحية `PermissionModule.classes` — أفعال: view للقراءة، add/edit للتعديل):
-| المسار | الشاشة | ملاحظة |
-|--------|--------|--------|
-| `/classes` | `ClassesScreen` | اختيار **السنة الدراسية** ثم قائمة أقسامها |
-| `/classes/:id` | `ClassDetailsScreen` | تبويبان: «برنامج الدراسة» · «التلاميذ» |
-| `/classes/:id/period/:periodId` | `ClassAttendanceScreen` | `?date=YYYY-MM-DD` اختياري |
-| `/classes/late` | `LateStudentsScreen` | المتأخرون في كل الأقسام |
-
-1. **`ClassesScreen`**: شريط أفقي من رقاقات المستويات (`LevelService` — الترتيب بـ `sortOrder`) يتذكر آخر مستوى؛ تحته بطاقات
-   الأقسام (`ClayCard`): الاسم، عدد التلاميذ، عدد الحصص الأسبوعية، شارة حمراء «N متأخر». زر عائم/شريط «+ قسم» (صلاحية add)
-   يفتح `showClayBottomSheet` (الاسم + المستوى المختار + القاعة الافتراضية اختياري). زر «المتأخرون» في الشريط العلوي.
-   حالة فارغة نصها «لا أقسام في هذه السنة بعد».
-2. **`ClassDetailsScreen`**: `ClayAppBar` باسم القسم والمستوى، `TabBar` بتبويبين. قائمة الإجراءات (تعديل الاسم/أرشفة/حذف).
-   - **تبويب «برنامج الدراسة»**: عرض أسبوعي: عمود لكل يوم دراسة بالترتيب الأحد→الخميس (في الشاشات العريضة: أعمدة؛ في الضيقة:
-     أقسام عمودية مطوية لكل يوم). كل حصة بطاقة (`key: ValueKey('period-{id}')`) تعرض «المادة — الأستاذ» و«10:00–12:00» والقاعة.
-     **ضغطة** على البطاقة ← `ClassAttendanceScreen`. **ضغطة مطوّلة/زر ⋮** ← تعديل/حذف (صلاحيتا edit/delete).
-     زر «+ حصة» لكل يوم (key `add-period-{weekday}`) يفتح نموذج: اليوم (قائمة الأيام الدراسية فقط)، من/إلى (`showTimePicker`
-     بمنسق 24 ساعة)، المادة (قائمة `Subjects` للمستوى أولاً ثم الباقي)، الأستاذ (قائمة مرتبة: من يدرّس المادة أولاً ثم الباقي)،
-     القاعة اختياري. عند «حفظ» يستدعي `conflicts(...)`؛ إن وُجد تعارض يُعرض نصه الأحمر **داخل** النموذج ولا يُغلق.
-     تحت الجدول سطر «عطلة: الجمعة والسبت».
-   - **تبويب «التلاميذ»**: بحث بالاسم؛ صف لكل تلميذ: الاسم، «غيابات: N» (+ «بعذر: M»)، شارة الرسوم (مدفوع أخضر / جزئي برتقالي / غير مدفوع
-     رمادي / **متأخر أحمر**) وتحتها «الباقي X دج». رقاقة تصفية «المتأخرون فقط». زر «+ إضافة تلميذ» يفتح منتقياً من التلاميذ غير المنتسبين لقسم.
-     ضغطة على الصف ← `showClayBottomSheet` «حساب التلميذ»: قائمة فترات الرسوم (من–إلى، المبلغ، المدفوع، الباقي)، زر «+ فترة رسوم»
-     (تاريخان بـ `showDatePicker` ومبلغ) ، زر «دفع» لكل فترة (مبلغ ≤ الباقي، ملاحظة؛ بعد الحفظ يفتح الوصل تلقائياً)،
-     قائمة الدفعات مع طباعة وحذف (صلاحية)، وقائمة آخر الغيابات بتواريخها. زر «إخراج من القسم».
-3. **`ClassAttendanceScreen`**: عنوان «{المادة} · {القسم}» وسطر «{اليوم} {التاريخ} · {من}–{إلى}». أسهم/منتقي تاريخ يقفز بين
-   الأسابيع (نفس اليوم). قائمة كل تلاميذ القسم، لكل تلميذ ثلاثة أزرار (حاضر/غائب/بعذر) أو ضغطة تدوّر الحالة؛ ألوان كما في
-   شبكة الأفواج (حاضر أزرق، غائب أحمر، بعذر برتقالي). أزرار: «الكل حاضر»، «الكل غائب». ملخص أعلى الشاشة (حاضرون/غائبون/لم يُسجَّلوا).
-   تحديث لحظي: يتبع `ref.invalidate`/Stream وليس إعادة فتح (درس السابق: الخلية يجب أن تتلون فوراً). **للقراءة فقط** إن لم تتوفر `classes.edit`.
-4. **`LateStudentsScreen`**: قائمة (القسم · التلميذ · الفترة · الباقي · أيام التأخر) مرتبة بأقدمية التأخر؛ ضغطة تفتح حساب التلميذ.
-   زر «اتصال/رسالة» اختياري؛ **لا** إرسال SMS تلقائي في هذه النسخة.
-
-### 4.7 التنقل والتسمية والإخفاء حسب الإعداد
-1. `packages/ui/lib/src/shell/app_tab.dart` و`app_page.dart`: أضف حقلاً اختيارياً `SchoolFeature? feature` (enum في core:
-   `supportGroups`, `privateClasses`) وعدّل `visibleTo(AccessPolicy policy, {FeatureFlags flags = FeatureFlags.all})` ليرفض
-   عند تعطّل الميزة. `school_app.dart` (السطور ≈80، 104، 108، 191) يقرأ `featureFlagsProvider` ويمرّره (يُعاد بناء الـ router
-   حيث لزم؛ اقرأ الملف قبل التعديل — التبويبات تُحسب من `session.policy` الآن).
-2. `admin_tabs.dart`:
-   - تبويب `'/groups'`: التسمية **«أفواج الدعم»**، `feature: supportGroups`.
-   - تبويب جديد `'/classes'` بتسمية **«الأقسام»** وأيقونة `ClayIcons.students` (أو `Icons.class_outlined`)، `requires: classes`،
-     `feature: privateClasses`، و**يظهر كتبويب فقط إذا كانت أفواج الدعم معطَّلة** (حدّ الشريط السفلي 5 وجهات:
-     `clay_navigation.dart:69`). إن فُعِّلت الميزتان معاً: لا تبويب «الأقسام»؛ بدلاً منه مدخل «الأقسام» في
-     «المزيد» (قسم التعليم، `MoreEntry(path: '/classes', requires: classes, feature: privateClasses)`) وزر سريع في الرئيسية.
-     طبّق ذلك بحقل `AppTab.showOnlyWhenOff: SchoolFeature?` أو بمنطق في `school_app.dart` — المهم النتيجة:
-     | الأفواج | الأقسام | شريط التنقّل |
-     |---|---|---|
-     | ✔ | ✘ | الرئيسية، التلاميذ، **أفواج الدعم**، المدفوعات، المزيد (كما اليوم) |
-     | ✘ | ✔ | الرئيسية، التلاميذ، **الأقسام**، المدفوعات، المزيد |
-     | ✔ | ✔ | الرئيسية، التلاميذ، **أفواج الدعم**، المدفوعات، المزيد + «الأقسام» في المزيد والرئيسية |
-   - صفحات `/groups/*`, `/schedule`, `/activities`, `/waiting` (مرتبطة بالأفواج) تُوسَم `feature: supportGroups` وكذلك مداخلها في
-     `more_page.dart` (`MoreEntry.feature`). ما ليس مرتبطاً بالأفواج (التلاميذ، المدفوعات، المستحقات…) يبقى ظاهراً.
-   - مسار ممنوع (ميزة معطَّلة) ← إعادة توجيه إلى `/dashboard` (نمط `AppPage.visibleTo` القائم).
-3. **إعادة التسمية «الأفواج» ← «أفواج الدعم»** في تطبيق الإدارة فقط: شغّل `grep -rn "الأفواج" apps/admin/lib packages/ui/lib packages/assistant/lib --include=*.dart`
-   (≈39 موضعاً) وحدّد كل موضع ظاهر للمستخدم: عنوان `GroupsScreen`، بطاقة الرئيسية («N فوج نشط» ← «N فوج دعم نشط»)، المزيد، الإحصاءات، نصوص
-   المساعد والدروس. **لا** تغيّر تطبيقي الأستاذ والتلميذ. حدّث الاختبارات والـ goldens (`--update-goldens` ثم مراجعة بصرية).
-4. الرئيسية (`dashboard_screen.dart`): إذا `privateClasses` مفعّلة وللمستخدم صلاحية `classes.view`: زر سريع «الأقسام» (`/classes`)
-   وبطاقة مؤشر «متأخرو الأقسام: N» (`/classes/late`). وإذا `supportGroups` معطَّلة تُخفى بطاقات «حصص اليوم/عدد الأفواج»
-   المرتبطة بالأفواج (`_Kpi` الخاص بالحضور والأفواج) ويبقى التلاميذ/الأساتذة/العمال.
-
-### 4.8 الإعدادات + سؤال التجربة
-1. **`settings_screen.dart`**: بطاقة جديدة «أنواع الدراسة في المدرسة» (قبل «المستويات»): مفتاحان
-   `SwitchListTile`: **«أفواج الدعم»** (مفتاح `feature-support-groups`) و**«أقسام المدرسة الخاصة»** (`feature-private-classes`) + حقل
-   «مهلة التأخر عن رسوم الأقسام (أيام)» (يظهر عند تفعيل الأقسام). الحفظ عبر `SettingsService.save` (نفس زر الحفظ الحالي أو فوري —
-   اتبع نمط الشاشة). منع إطفاء الاثنين (رسالة التحقق). عند **إطفاء** ميزة: `showClayConfirm` «ستختفي من التطبيق ولا تُحذف بياناتها،
-   ويمكن إعادة تفعيلها هنا في أي وقت». صلاحية `settings.edit`.
-2. **سؤال أول مرة** — ودجت `SchoolKindDialog` في `apps/admin/lib/screens/school_kind_dialog.dart`:
-   - يُعرض مرة واحدة من `DashboardScreen` (post-frame في `initState`) عندما: `!settings.featuresChosen` **و** لا توجد أفواج دعم ولا
-     أقسام في قاعدة هذا الجهاز (مدرسة جديدة/تجربة). **التجربة** تدخل هنا حتماً لأنها قاعدة فارغة.
-   - إن وُجدت أفواج دعم مسبقاً (مدرسة قائمة): **يُكتب `featuresChosen=true` بصمت** مع `supportGroupsEnabled=true`،
-     `privateClassesEnabled=false`، ولا يُسأل أحد (لا تغيير لسلوك المدارس الحالية).
-   - الحوار غير قابل للإغلاق بالنقر خارجه: عنوان «ما نوع مدرستك؟»، مربعا اختيار (يمكن الاثنان): **«مدرسة خاصة (أقسام وبرنامج يومي)»** و
-     **«مدرسة دروس دعم (أفواج)»**؛ زر «متابعة» معطّل حتى يُختار واحد على الأقل. التفعيل: الخاصة ← `privateClassesEnabled=true`؛ الدعم ←
-     `supportGroupsEnabled=true`؛ **ما لم يُختر يُطفأ** (فمن اختار الخاصة فقط تُخفى عنه الأفواج، ويعيد تفعيلها من الإعدادات).
-   - يحفظ `featuresChosen=true` + المفتاحين في معاملة واحدة عبر `SettingsService.save`، ثم يعيد التوجيه (التبويبات تتبدل تلقائياً
-     من `featureFlagsProvider`).
-   - للعامل بلا `settings.edit`: لا يُعرض الحوار (يعرضه المدير عند أول دخول له).
-3. اختبارات: `settings_screen_test.dart` (مفتاحان، رفض إطفاء الاثنين، تأكيد الإطفاء، حفظ المهلة)، `school_kind_dialog_test.dart`
-   (قاعدة فارغة ← يظهر؛ اختيار «دعم» فقط ← أقسام مخفية وأفواج ظاهرة؛ «خاصة» فقط ← العكس؛ «كلاهما»؛ قاعدة فيها فوج ← لا يظهر
-   وتُكتب القيم الافتراضية؛ لا يظهر ثانيةً بعد `featuresChosen`).
-
-### 4.9 الاختبارات (core) — بنية `packages/core/test/domain`
-- `class_service_test.dart`، `class_timetable_service_test.dart` (تعارض أستاذ مع قسم آخر، مع فوج دعم، العكس، قاعة، القسم نفسه،
-  حافة النهاية=البداية مسموحة، يوما الجمعة والسبت مرفوضان)، `class_attendance_service_test.dart` (إنشاء الحدوث حتمياً — جهازان يلتقيان على
-  المعرّف نفسه، تاريخ لا يوافق اليوم مرفوض، upsert لا يكرر، roster يحترم `joinedAt/leftAt`، عدّ الغياب)، `class_roster_service_test.dart`
-  (قسم واحد نشط للتلميذ)، `class_fee_service_test.dart` (تقاطع الفترات، دفع جزئي، دفع أكثر من الباقي مرفوض، `late` بالمهلة بحقن الساعة،
-  رقم الوصل `-C00001` يتزايد ولا يعود بعد الحذف الناعم).
-- `packages/core/test/data/supabase_schema_test.dart` يمر بعد توليد 0001؛ `sync_profile_test` (إن وُجد) يضم الجداول الجديدة؛
-  اختبار ترقية القاعدة v13→v14 (على نمط اختبارات الترقية الموجودة إن وُجدت، وإلا `app_database_test`: إنشاء قاعدة v13 يدوياً ثم فتحها).
-- واجهة (`apps/admin/test/classes_*_test.dart`): الشاشات الثلاث + اختبار التبويبات الثلاثة في جدول §4.7 + goldens لـ
-  `ClassDetailsScreen` (نور/ظلام × سطح مكتب فقط كالنمط الحالي) إن كان نمط goldens يغطي شاشات مشابهة.
-
-### 4.10 الوثائق والمساعد
-- أضف إلى DECISIONS.md قرارات §4.11–§4.16 (نماذج الأجر، تعريف الحصة المنعقدة، أولوية القواعد، الملاحظات بلا موافقة، إعادة استعمال القوالب).
-- `DECISIONS.md`: قرارات §4.0 كلها (السنة=المستوى، العطلة ثابتة، المهلة، سنة جديدة لا تمسها).
-- `OPERATIONS.md`: خطوة نشر «تشغيل supabase-deploy بعد دمج 0021»، وقائمة فحص ميداني §11: (1) إنشاء قسم وحصتين متقاطعتين تُرفضان،
-  (2) تسجيل غياب وظهوره في تبويب التلاميذ، (3) فترة رسوم + دفع + وصل + متأخر.
-- `assistant_knowledge.dart` و`tutorial_lessons.dart`: فقرة لـ«أقسام المدرسة الخاصة» وإعدادات الأنواع.
-- `HANDOFF.md`/`PROGRESS.md`: حدّثهما بعد الإصدار.
+| رقم | القرار | لماذا | البديل إن رفضه صاحب المشروع |
+|---|---|---|---|
+| ق1 | ربط التجارب **يوحّد الحساب** (وقت البدء الأقدم، المدة، الاسم والرقم، المتابعة، التحويل) **ولا يزامن البيانات** بين الأجهزة: كل جهاز يبقى بقاعدة تجربته المحلية | التجربة بلا خادم أصلاً؛ مزامنة بيانات التجارب تحتاج خادماً مشتركاً للتجارب وكلفة وأماناً منفصلين | «تجربة سحابية»: مشروع Supabase مشترك للتجارب بعزل لكل حساب — مشروع كبير مستقل، يُخطَّط له وحده |
+| ق2 | **بدء تجربة جديدة يتطلب إنترنت** مرة واحدة (يجب أن ينجح `claim_trial_v2`) في البناء المضمَّن فيه الدليل؛ متابعة تجربة جارية دون إنترنت تبقى مسموحة. **الويب لا يبدأ تجربة جديدة**، ويستطيع الانضمام إلى تجربة قائمة برمز الربط فقط | بلا هذا يكفي قطع الإنترنت لتجربة جديدة بعد الفورمات؛ والمتصفح بلا معرّف ثابت | إبقاء الفشل المفتوح (يضعف ب3) |
+| ق3 | **أي دفعة** (كاملة أو جزئية) تُسجَّل للمشارك المؤقت تجعله «مؤكداً» وتلغي المهلة، والباقي يظهر ديناً عليه؛ وللمدير «تأكيد دون دفع» و«تمديد المهلة» | الإدارة قبلت مالاً فلا يُحذف الاسم | التأكيد بالدفع الكامل فقط |
+| ق4 | مال الفعاليات **دفتر مستقل** (لا يُكتب في `expenses` ولا `payments`)، ويظهر في التقرير الشهري **بنداً مستقلاً** دون تغيير مجاميع البنود القائمة، مع سطر جديد «الصافي مع الفعاليات» | لا تختلط فائدة الرحلات بمال الدروس، ولا تنكسر تقارير/اختبارات قائمة | دمجها في المصاريف العامة |
+| ق5 | «آخر ظهور» في **واجهة المطوّر** (للمدرسة بحسب التطبيق: الإدارة/الأستاذ/الوليّ، ولكل حساب تجربة ولكل جهاز فيه). «آخر ظهور» لكل حساب داخل المدرسة (يراه المالك) **اختياري** §5.4 لا يُنفَّذ إلا بطلب | عبارة «حساب مسجّل أو تجربة» تخص المطوّر (المالك لا يرى التجارب) | تنفيذ §5.4 أيضاً |
+| ق6 | التسجيل المؤقت من تطبيق التلميذ **يتطلب إنترنت** (دالة خادم `register_event_hold`)، ولا يُكتب في طابور الإرسال | الأماكن محدودة والمهلة زمنية: يلزم جواب فوري (ممتلئة/مغلقة/مسجَّل) | كتابة محلية ومزامنة (رفض متأخر غامض للوليّ) |
+| ق7 | الوليّ يعيد التسجيل المؤقت لنفس الابن في نفس الفعالية **مرتين على الأكثر** (`hold_count ≤ 2`)، ولا يستطيع تمديد المهلة | منع حجز المكان بلا نهاية | رقم آخر |
+| ق8 | الحذف التلقائي **ناعم**: الحالة تصير `expired` (يبقى السجل للتاريخ ويظهر للمدير مطويّاً «حُذفوا تلقائياً لعدم الدفع»)، ولا يُحذف أي سجل نهائياً | السجلّ والتراجع وتطابق الأجهزة | — |
+| ق9 | مع أجهزة تجربة مربوطة، **تنتقل إلى المدرسة الحقيقية بيانات أول جهاز يدخل إليها** (السلوك القائم: لا نقل إلى مدرسة فيها بيانات)؛ يعرض المعالج §6 عدد تلاميذ كل جهاز ليُطلب من الزبون الدخول أولاً من الجهاز الأغنى | دمج قواعد تجارب منفصلة يكرّر التلاميذ | دمج آلي (غير مقترح) |
 
 ---
 
-### 4.11 خلاص أساتذة الأقسام (كل نماذج الأجر الممكنة)
+## 0.4 ترتيب العمل (كل مرحلة commit، والتحليل والاختبارات نظيفة قبل التالية)
 
-> **تصحيح من صاحب المشروع:** للأقسام حقوق تسجيل وخلاص للأساتذة، والأجر قد يكون على التلميذ أو الحصة أو الحصة حسب عدد التلاميذ.
-> هذا القسم يحل محل أي عبارة سابقة تقول «لا خلاص للأقسام». الأفواج القائمة (`TeacherPayouts`/`TeacherPayments`) **لا تُمس**.
+| المرحلة | العمل | الأثر على القواعد | المراجع |
+|---|---|---|---|
+| أ | الفعاليات: الجداول والخدمات والصلاحيات (core) | **Drift v15** + ترحيل مدرسة **`0022_school_events.sql`** + `0001` المولَّد | §2.1–§2.5 |
+| ب | الفعاليات: واجهة الإدارة (التبويبان، الفعالية، المشاركون، الدفع والوصل، المصاريف، الفائدة، الكانس) | — | §2.6–§2.8 |
+| ج | الفعاليات: تطبيق التلميذ + دالة التسجيل المؤقت + الإشعارات + التقرير الشهري | (ضمن 0022) | §2.9–§2.12 |
+| د | الدليل: حسابات التجربة والبصمات والربط وآخر الظهور (SQL + عملاء core) | ترحيل دليل **`0009_trial_accounts.sql`** | §3.2، §4.2، §5.1 |
+| هـ | بصمات العتاد على الأجهزة (Kotlin لـAndroid، PowerShell/CIM لـWindows، Keychain لـiOS) وفرض ق2 | — | §3.1، §3.3 |
+| و | واجهة الربط: بطاقة داخل التجربة، وخانة «ربط تجربة الجهاز» في شاشة الدخول، و«مدرستك جاهزة» | — | §4.3–§4.5 |
+| ز | واجهة المطوّر: حسابات التجربة بأجهزتها، آخر الظهور، الدمج، **معالج التحويل** | (ضمن 0009) | §5.2–§5.3، §6 |
+| ح | الوثائق والمساعد والدروس والترجمة الفرنسية والتحقق النهائي | — | §7، §8 |
 
-**الفكرة:** لكل أستاذ **قاعدة أجر** (أو أكثر) تُحدد كيف يُحسب ما يستحقه من حصص الأقسام. يُحسب المستحق آلياً من الحصص المنعقدة
-فعلاً، ثم يُدفع للأستاذ بوصل (دفعة كاملة أو جزء) فينقص رصيده، تماماً كما في «دفع الأستاذ» للأفواج.
-
-#### 4.11.1 نماذج الأجر (`TeacherPayModel`) — الكل مدعوم، ويُختار واحد (+ أساس ثابت اختياري) لكل قاعدة
-| الرمز | الاسم في الواجهة | الصيغة لكل **حصة منعقدة** أو لكل **شهر** |
-|-------|-------------------|---------------------------------------------|
-| `monthlySalary` | راتب شهري ثابت | `baseAmount` لكل شهر (يُخفَّض بالغياب §4.11.3؛ شهر جزئي ← بنسبة أيام الدراسة المتبقية) |
-| `perHour` | بالساعة | `rate × (نهاية − بداية)/60` لكل حصة |
-| `perSession` | بالحصة | `rate` ثابت لكل حصة |
-| `perStudentPerSession` | على كل تلميذ في كل حصة | `rate × عدد التلاميذ` حيث العدد = الحاضرون (`countBasis=present`) أو المنتسبون (`enrolled`) |
-| `perSessionByCount` | بالحصة حسب عدد التلاميذ (شرائح) | مبلغ الشريحة التي يقع فيها العدد: `tiersJson = [{"from":1,"to":10,"amount":1500},{"from":11,"to":20,"amount":2500},{"from":21,"to":null,"amount":3500}]` (العدد حاضرون أو منتسبون كما سبق) |
-| `perStudentPerMonth` | على كل تلميذ في الشهر | `rate × عدد المنتسبين للقسم في الشهر` (كأفواج الدعم: `ratePerStudent`)؛ إن شاركه أستاذ آخر في القسم يُوزَّع بنسبة ساعاته (`weightByHours=true`) |
-| `percentOfFees` | نسبة من الرسوم المحصَّلة | `percent% × ما دُفع فعلاً` (من `class_fee_payments` في الشهر) لتلاميذ أقسامه، موزعاً بنسبة ساعات الأستاذ من ساعات القسم |
-| (إضافة) `baseAmount` | أساس ثابت شهري | يُضاف إلى أي نموذج أعلاه (مثلاً: 20000 + 600 بالساعة) |
-| (إضافة) `absenceDeduction` | خصم عن كل حصة غاب عنها | مبلغ يُخصم لكل حصة غياب بلا بديل |
-| (إضافة) `lateDeductionPerMinute` | خصم عن كل دقيقة تأخر | يُحسب من `class_sessions.teacherLateMinutes` |
-| (إضافة) `minimumPerSession` / `maximumPerSession` | حدّ أدنى/أعلى للحصة | اختياري |
-
-الحالات المتفرعة المطلوب دعمها صراحةً (كل واحدة باختبار):
-1. أستاذ واحد يدرّس ماداتين في قسمين بأجرين مختلفين ← قاعدتان بنطاقين (`classId`/`subjectId`).
-2. نفس الأستاذ براتب ثابت لقسم وبالساعة لقسم آخر.
-3. شرائح العدد بالمنتسبين (مستقرة) مقابل الحاضرين (تتغير يومياً) — الاثنان.
-4. حصة غُيِّر أستاذها يوماً واحداً (بديل) ← يُحسب لـ `substituteTeacherId` بقاعدة البديل، ولا يُخصم على الأصلي إن كان الغياب بإذن
-   (`teacherStatus='excused'`).
-5. حصة ملغاة (`status='cancelled'`) أو عطلة ← لا تُحسب.
-6. حصة تعويضية (`makeup`) تُحسب كحصة عادية.
-7. تغيير القاعدة في منتصف الشهر ← تسري القاعدة التي `validFrom ≤ تاريخ الحصة` (لكل حصة قاعدتها)، وأجر الراتب الثابت يُقسَّم على جزأي الشهر بنسبة الأيام.
-
-#### 4.11.2 الجداول (تُضاف إلى Drift v14 و`0021`)
-- **`TeacherPayRules`** (`teacher_pay_rules`): `teacherId`، `classId` nullable، `subjectId` nullable، `model` text، `rate` int default 0،
-  `countBasis` text default `'present'`، `tiersJson` text nullable، `percent` int nullable، `baseAmount` int default 0، `absenceDeduction` int
-  default 0، `lateDeductionPerMinute` int default 0، `minPerSession` int nullable، `maxPerSession` int nullable، `weightByHours` bool default true،
-  `validFrom` text (`YYYY-MM-DD`)، `validTo` text nullable، `note` text default ''. فهارس `(teacherId, validFrom)`, `(classId)`.
-  **أولوية الاختيار** لحصة: القاعدة الأخص (`classId`+`subjectId`) ثم `classId` ثم `subjectId` ثم العامة، وبين المتساويتين الأحدث `validFrom ≤ التاريخ`.
-- **`ClassTeacherPayments`** (`class_teacher_payments`): `teacherId`، `amount`، `receiptNumber` (`{prefix}-K00001`)، `dueBefore`، `paidAt`، `paidBy`، `note`،
-  `details` (لقطة JSON كما في `TeacherPayments.details`: الأشهر المغطاة والبنود وقت الدفع)، `periodKey` text nullable (`2026-09` إن دُفع عن شهر بعينه).
-  لا `groupId`. فريد على `receiptNumber`. حذف ناعم، ورقم الوصل لا يُعاد استعماله (استعلام MAX يشمل المحذوف ناعماً).
-- أعمدة إضافية على **`ClassSessions`**: `teacherStatus` text default `'scheduled'` (`scheduled`/`present`/`late`/`absent`/`excused`/`substitute`)،
-  `teacherLateMinutes` int default 0، `substituteTeacherId` text nullable، `heldAt` int nullable (وقت اعتماد انعقاد الحصة)،
-  `closedAt` int nullable، `periodId` يصير **nullable** (حصة تعويضية/إضافية بلا خانة أسبوعية).
-- أعمدة إضافية على **`SchoolClasses`**: `monthlyFee` int default 0، `feeSchedule` text default `'monthly'` (`monthly`/`trimester`/`yearly`)،
-  `registrationFee` int nullable (يتجاوز إعداد المدرسة العام)، `academicYear` text default '' (مثل `2026-2027`).
-
-#### 4.11.3 الحساب — `ClassPayoutService` (core/domain/class_payout_service.dart)
-- **الحصة المنعقدة** = `status='normal'` (أو `makeup`) **و** (`heldAt` غير فارغ **أو** فيها سجل حضور واحد على الأقل). تُعتمد تلقائياً عند أول تسجيل
-  حضور، أو يدوياً بزر «انعقدت الحصة» (حصة بلا تلاميذ حضروا لكن الأستاذ حضر).
-- `Future<ClassPayStatement> statement(teacherId, {from, to})` يعيد بنوداً (قسم، مادة، عدد الحصص، الساعات، العدد المعتمد، النموذج، المبلغ) +
-  الخصومات + المجموع. **حتمي ومخبَّأ**: لا يغيّر شيئاً، ويقبل `today` محقوناً.
-- `Future<ClassTeacherAccount> account(teacherId)`: `earned` (كل الأشهر منذ أول قاعدة)، `paid` (مجموع الدفعات غير المحذوفة)، `remaining`، `balance`،
-  `byMonth` (خريطة شهر ← مستحق). نفس واجهة `TeacherAccount` ليعاد استعمال الودجتات.
-- `Future<ClassTeacherPaymentRow> pay({teacherId, amount, note, receiptPrefix, periodKey})`: يرفض `amount ≤ 0` أو `> remaining`
-  (`ValidationException.field('amount', …)`)، ينشئ الوصل، يخزّن `dueBefore` و`details`، داخل `runUndoGroup('دفع أستاذ القسم')`.
-  `deletePayment` حذف ناعم بصلاحية `payouts.delete`+`payouts.edit` (مثل `deleteTeacherPayment`).
-- ديون/سلف الأستاذ: يُعرض `StaffDebts` القائم (سلفة سابقة) كسطر معلوماتي في الكشف، **ولا** يُخصم تلقائياً (قرار يتخذه المدير عند الدفع بكتابة ملاحظة)؛
-  خيار «خصم سلفة» كاقتراح لاحق (§4.18).
-- إدراج في التقرير المالي الشهري (`monthly_finance_report.dart`) و`statistics_service.dart`: «رسوم الأقسام المحصَّلة» في الإيرادات و«أجور أساتذة الأقسام» في المصروفات،
-  ويُقسَّم عرضها «أفواج الدعم / الأقسام». عدّل اختبارات التقرير.
-
-#### 4.11.4 الواجهة
-- **ملف الأستاذ (admin)**: بطاقة «أجر الأستاذ في الأقسام» تعرض قواعده الحالية وزر «+ قاعدة أجر»؛ نموذج متغير الحقول حسب النموذج
-  (مثلاً `perSessionByCount` يعرض جدول شرائح قابلاً للإضافة والحذف مع تحقق: لا فجوات ولا تداخل، الأولى تبدأ من 1)، ونطاق (كل الأقسام / قسم / مادة)،
-  وتاريخ السريان. زر «محاكاة هذا الشهر» يعرض المستحق التقديري قبل الحفظ.
-- **«خلاص الأساتذة» (`/payouts`)**: تبويب/قسم جديد «أقسام المدرسة»: كل أستاذ وله رصيد؛ ضغطة تفتح **كشف الأستاذ الشهري** (بنود لكل قسم/مادة) وزر
-  «تأكيد الدفع للأستاذ» (تأكيد ثم وصل مطبوع، كما §2). `ReceiptData.teacher` مع وصف «أجر شهر {شهر} — أقسام المدرسة».
-- **تطبيق الأستاذ، تبويب «خلاصي»**: يضيف قسماً «أقسامي» بكشف الشهر والدفعات (قراءة فقط) — انظر §4.15.
-
-### 4.12 حقوق التسجيل ورسوم الأقسام (تفصيل)
-1. **حقوق التسجيل**: تُعاد استعمال جدول `RegistrationFees` وإعدادَي `registrationFee`/`registrationFeePeriod` وشاشة `/fees` كما هي. عند **انتساب تلميذ لقسم**
-   (`ClassRosterService.addStudent`) يُنشأ له سطر حقوق للفترة الحالية إن لم يكن موجوداً (الفهرس الفريد `(studentId, periodKey)` يمنع التكرار مع أفواج الدعم:
-   تلميذ في فوج وقسم يدفع حقوقاً **مرة واحدة**). المبلغ = `SchoolClasses.registrationFee ?? settings.registrationFee`. صفر ← لا سطر.
-2. **رسوم الدراسة** (`class_fee_periods`): يضاف إليها `discountType`/`discountValue`/`dueAmount` (بعد التخفيض). `DiscountType` القائم (`none/percent/fixed/exempt`).
-   - **مولّد الفترات**: زر «توليد رسوم القسم» يأخذ: التلاميذ (الكل/المحددون)، الجدول (`monthly`/`trimester`/`yearly`)، تاريخ البداية والنهاية للسنة، المبلغ لكل فترة
-     (افتراضي `SchoolClasses.monthlyFee`)، وعدد الأقساط للسنوي. ينشئ فترات متجاورة بلا تقاطع ويتخطى ما هو موجود. يعرض معاينة قبل الحفظ.
-   - **تخفيض الإخوة/الأيتام/الإعفاء**: بحقل التخفيض لكل فترة (ولكل تلميذ عند التوليد). اقتراح الخصم العائلي تلقائياً: §4.18.
-3. **المتأخرون**: تعريف §4.0؛ مرتَّبون بالأقدم، مع «اتصال» (يفتح تطبيق الهاتف عبر `url_launcher` إن كان الحزمة موجودة) و«تذكير SMS» (§4.14).
-4. **وصل الدفع**: `ReceiptData` للتلميذ بالوصف والفترة. وصل **كشف حساب التلميذ** (طباعة PDF بكل فتراته ودفعاته وما بقي) زر في «حساب التلميذ».
-5. دفع جزئي ← يبقى `partial`. دفع مقدّم لفترات لاحقة: يُسجَّل على الفترة المختارة فقط (لا توزيع تلقائي في هذه النسخة).
-6. المبالغ دنانير صحيحة (`Money`).
-
-### 4.13 الحضور بالماسح (QR) للأقسام
-> **تصحيح:** الحضور بالماسح هو أفضل ما في التطبيق ويجب أن يعمل مع الأقسام كما مع الأفواج، على كل التلاميذ وكل الحصص.
-
-1. `ScanService._scanStudent` (`packages/core/lib/src/domain/scan_service.dart` ≈ السطر 259): إضافة مسار الأقسام **قبل** الرجوع إلى «ضيف/في مكان آخر»:
-   - تحميل أقسام التلميذ النشطة (`class_students` غير المحذوفة و`left_at IS NULL`، القسم غير مؤرشف).
-   - البحث عن حصة قسم جارية الآن: `class_periods` ليوم اليوم بحيث `start − scanMarginMinutes ≤ الآن ≤ end` (ثم get-or-create لـ`class_sessions` بالمعرّف
-     الحتمي)، أو حصة تعويضية بلا `periodId` في الوقت نفسه.
-   - **تسجيل حاضر** بـ`method='qr'` و`scannedAt`، و**التأخر**: بعد `start + graceMinutes` يُعاد `lateMinutes` في النتيجة (يُخزَّن في `class_attendance.lateMinutes`
-     عمود جديد int default 0، لتقارير التأخر). مسح مكرر ← «مسجّل سابقاً» دون تغيير.
-   - إن تقاطع مع حصة فوج دعم جارية (تلميذ في الاثنين): تُقدَّم الأقرب بداية، والأخرى لا تُسجَّل، وتُعاد النتيجة بوسم واضح.
-2. `ScanResult` يزداد حقل `className` (واسم المادة يُملأ في `subjectName`)، ويستعمله `scanner_screen.dart` وبطاقة `GlobalScanHost` لعرض «حضر في {المادة} — {القسم}».
-3. مسح **أستاذ** (`_scanTeacher`): إن كانت له حصة قسم جارية يُسجَّل `class_sessions.teacherStatus='present'` أو `'late'` مع `teacherLateMinutes` بحسب مهلة السماح،
-   ويعيّن `heldAt`. يؤثر مباشرة على الأجر (§4.11).
-4. **الإغلاق التلقائي**: `ClassAttendanceService.closeDueSessions(DateTime now)` على غرار `AttendanceService.closeDueSessions` (≈السطر 469): للحصص التي انتهت ولم تُغلق،
-   كل تلميذ في الـroster بلا سجل ← `absent` بـ`method='auto'`، ثم `closedAt`، وتُستدعى من `packages/ui/lib/src/shell/session_closer.dart` (الذي يستدعي حالياً
-   إغلاق الأفواج) بجانب الأفواج، حين `privateClasses` مفعّلة. بعد الإغلاق تُوضع رسائل الغياب (§4.14).
-5. تصحيح الحضور بعد الإغلاق (من الإدارة أو الأستاذ) ← إلغاء رسالة الغياب المؤجلة إن لم تُرسل (نفس منطق `cancelPendingAbsence` لمفتاح الحدث الجديد).
-6. شاشة `ClassAttendanceScreen` يدوية **بالإضافة** إلى الماسح (تصحيح، أو حصة بلا بطاقة).
-7. بطاقات QR وطباعتها لا تتغير (الرمز لتلميذ لا لفوج).
-8. اختبارات: مسح داخل الهامش، قبله بأكثر من الهامش ← «لا حصة»، متأخر، مكرر، تلميذ بحصتي قسم متتاليتين (يُسجَّل الجارية)، تقاطع مع فوج دعم، مسح أستاذ، إغلاق تلقائي
-   يغيّب غير الممسوحين ولا يمس الممسوحين.
-
-### 4.14 رسائل SMS للأقسام
-> **تصحيح:** رسائل SMS هي أفضل ما في التطبيق وتنطبق على كل التلاميذ وكل الحصص. تعمل بمنظومة `SmsEventService` + `packages/sms` القائمة (طابور محلي، جهاز مرسل واحد،
-> ساعات هدوء، منع تكرار بـ`eventKey`، إيقاف الأنواع بـ`SmsKindPolicy`).
-
-أحداث تُضاف إلى `SmsEventService` (كلها تمر عبر `_enqueueTemplate` فتحترم الإيقاف والهدوء والتكرار):
-| الحدث | الدالة | `eventKey` | القالب | متى |
-|-------|--------|-----------|--------|------|
-| غياب تلميذ عن حصة قسم | `classAbsent(sessionId, studentIds)` | `class_absent:{sessionId}:{studentId}` | يُعاد استعمال `attendanceAbsent` (`{subject}`=المادة) | بعد نهاية الحصة + 15 دقيقة (`absenceDelay`) كالأفواج؛ يُلغى إن صُحّح |
-| تأخر تلميذ (اختياري، مفتاح تفعيل) | `classLate(...)` | `class_late:{sessionId}:{studentId}` | **جديد** `classLate` : «{school}: تأخر {name} عن حصة {subject} يوم {date} بـ {minutes} دقيقة.» | عند المسح المتأخر |
-| وصل دفع رسوم القسم | `classPaymentReceipt(ClassFeePaymentRow)` | `class_payment:{paymentId}` | يُعاد استعمال `paymentReceipt` | فور الدفع |
-| تذكير بالتأخر في الرسوم | `classFeeReminders()` | `class_fee_reminder:{feeId}:{yyyy-MM-dd}` | يُعاد استعمال `paymentReminder` | يدوياً من «المتأخرون» (زر «تذكير الكل/المحدد») + اختياري آلي أسبوعي (مفتاح `class_fee_auto_reminder`، افتراضي مطفأ) |
-| إلغاء/نقل حصة ليوم | `classScheduleChange(sessionId)` | `class_schedule:{sessionId}:{revision}` | يُعاد استعمال `scheduleChange` | عند إلغاء حصة أو تعويضها (لكل أولياء القسم) |
-| غياب الأستاذ وتأجيل الحصة (اختياري) | ضمن الحدث السابق | | | |
-| ملاحظة أستاذ لولي | `teacherNote(noteId)` | `teacher_note:{noteId}` | **جديد** `teacherNote` : «{school}: ملاحظة من الأستاذ {teacher} عن {name}: {note}» | §4.16 |
-| رسالة جماعية لأولياء قسم | يُوسَّع `broadcast` ليستهدف «قسماً» | | | شاشة الرسائل: اختيار القسم هدفاً (مثل اختيار فوج) |
-
-- مفاتيح قوالب جديدة في `sms_templates.dart` (`SmsTemplateKeys`): `classLate`، `teacherNote` مع الافتراضيات أعلاه، وتظهر في شاشة قوالب الرسائل وإيقاف الأنواع تلقائياً
-  (تحقق أنها تُستخرج من `SmsTemplateKeys.defaults`). الأنواع التي أُعيد استعمالها يسري إيقافها على الأفواج والأقسام معاً (قرار موثَّق).
-- شاشة `sms_screen.dart`: اختيار هدف رسالة جماعية «قسم» و«المتأخرون في الأقسام».
-- اختبارات `sms_event_service_test.dart`: غياب قسم يُؤجَّل ويُلغى بالتصحيح؛ لا تكرار؛ إيقاف النوع يمنع؛ مفتاح تفعيل «التأخر».
-
-### 4.15 تطبيقا الأستاذ والتلميذ/الوليّ — يتغيران
-> **تصحيح:** يتغيران وفق التغييرات السابقة (تسمية «الأفواج»، الإخفاء بالإعدادات، الأقسام).
-
-**مشترك:** يقرأ التطبيقان `featureFlagsProvider` (جدول `settings` مقروء لكل مستخدم: `staff_rules('settings','settings','true')`) فيُظهران/يُخفيان الأفواج والأقسام.
-أعد تسمية «الأفواج» إلى «أفواج الدعم» في نصوص التطبيقين حيث يظهر المعنى العام (أما تبويب الأستاذ «أفواجي» فيبقى «أفواجي» إن كانت الأقسام معطّلة، ويصير «أفواج الدعم»
-عند تفعيل الأقسام ليتميّز عن «أقسامي»). حدّ التبويبات 5 كالإدارة: نفس قاعدة §4.7 (إن اجتمعتا يكون «أقسامي» مدخلاً داخل «الرئيسية» لا تبويباً).
-
-**تطبيق الأستاذ (`apps/teacher`):**
-- `home_screens.dart`: «حصص اليوم» تدمج حصص الأقسام (من `class_periods`/`class_sessions`) مع حصص الأفواج مرتبة بالوقت.
-- شاشات جديدة `apps/teacher/lib/screens/classes_screens.dart`: `TeacherClassesScreen` (`/classes`: أقسامه)، `TeacherClassDetailsScreen` (`/classes/:id`: جدوله الأسبوعي في القسم وتلاميذه)،
-  `TeacherClassRoster` (`/classes/:id/period/:periodId?date=`: تسجيل الحضور/الغياب/بعذر لتلاميذ حصته — **صلاحياته كصلاحيات `TeacherSessionRoster` القائمة**، وانظر
-  RLS أدناه) مع زر «ملاحظة لولي الأمر» لكل تلميذ.
-- «خلاصي» (`payout_screens.dart`): قسم «أقسامي» بالكشف الشهري والدفعات (قراءة فقط، وفق `ClassPayoutService.statement/account` والـRLS).
-- طلباته (`requests`): طلب تغيير/إلغاء حصة قسم يحتاج موافقة الإدارة — **خارج هذه النسخة** (اقتراح §4.18)؛ لكن «غياب الأستاذ مسبقاً» يُسجَّل بإبلاغ الإدارة عبر الدردشة القائمة.
-- الدردشة والملفات والعلامات (`grades`) للأفواج فقط حالياً (§4.18 للأقسام).
-
-**تطبيق التلميذ/الوليّ (`apps/student`):**
-- `schedule_screen.dart`: الجدول الأسبوعي للقسم (الأحد→الخميس) بالمادة والأستاذ والوقت لمن هو في قسم؛ ويبقى جدول الأفواج لمن هو فيها (قد يجمع الاثنين).
-- `attendance_screen.dart`: سجل حضور القسم (حاضر/غائب/بعذر/تأخر بالدقائق) وعدد الغيابات.
-- `payments_screen.dart`: فترات رسوم القسم، المدفوع والباقي، **شارة «متأخر»** والوصولات (عرض فقط)، وحقوق التسجيل.
-- `home_screen.dart`: «حصصه اليوم» تشمل القسم، وبطاقة تنبيه إن كان متأخراً في الرسوم.
-- قسم جديد «ملاحظات الأساتذة» (من `student_notes`، §4.16) في الرئيسية/الحساب مع عداد غير المقروء.
-- لكل ما سبق **عند وجود أكثر من ابن** يتبع الاختيار الحالي للتلميذ (`guardian_students`).
-
-**الخادم (RLS، في `0021`) — يجب أن يُكتب بالتفصيل:**
-- دوال مساعدة (security definer، نمط `app.teaches_group`/`app.parent_in_group`):
-  `app.teaches_class(cid)` = الدور أستاذ وله سطر في `class_periods` غير محذوف للقسم؛
-  `app.parent_in_class(cid)` = الدور وليّ ولأحد أبنائه (`app.account_has_student`) سطر نشط في `class_students` للقسم؛
-  `app.class_of_session(sid)` لاستخراج القسم من حصة.
-- القواعد (بدل `staff_rules('…','classes')` المجردة ننادي `staff_rules` بوسيطات extra):
-  | الجدول | select للأستاذ/الوليّ | insert/update للأستاذ |
-  |--------|-----------------------|------------------------|
-  | `school_classes` | `teaches_class(id)` أو `parent_in_class(id)` | لا |
-  | `class_periods` | `teaches_class(class_id)` أو `parent_in_class(class_id)` | لا |
-  | `class_students` | `teaches_class(class_id)` أو `parent_of(student_id)` | لا |
-  | `class_sessions` | `teaches_class(class_id)` أو `parent_in_class(class_id)` | insert/update إذا `teaches_class(class_id)` (مع حارس يمنع تغيير `date/start/end/periodId` كما يحرس جدول `sessions` في أسفل `0002_rls.sql`) |
-  | `class_attendance` | `teaches_class(app.class_of_session(session_id))` أو `parent_of(student_id)` | insert/update إذا `teaches_class(class_of_session(session_id))` |
-  | `class_fee_periods`، `class_fee_payments` | `parent_of(student_id)` فقط | لا (مال) |
-  | `teacher_pay_rules` | الأستاذ يقرأ قواعده: `teacher_id = app.entity_id()` | لا |
-  | `class_teacher_payments` | الأستاذ يقرأ دفعاته: `teacher_id = app.entity_id()` | لا |
-  | `student_notes` | الأستاذ: ما كتبه؛ الوليّ: `parent_of(student_id)` | الأستاذ insert/update (حذف ناعم) لملاحظاته إذا يدرّس التلميذ (§4.16) |
-- **الأعمدة المالية** (أجر الأستاذ، رسوم التلميذ) لا تصل إلى غير أصحابها — راجع كيف حُجب `teachers` عن الوليّ بعرض `teacher_cards` وطبّق نفس الأسلوب إن لزم عرض أسماء الأساتذة للوليّ
-  (يُعاد استعمال `teacher_cards` كما هو).
-- `SyncProfile.forRole`: للأستاذ والوليّ الجداول الجديدة تُسحب بأسمائها (لا عروض)، والدفع (push) مسموح فقط للأستاذ في `class_sessions`, `class_attendance`, `student_notes`
-  (تعطيل `push` لبقية الجداول لهذين الدورين كما هو مفعّل لـ`teachers`/`groups` للوليّ في الشيفرة: `SyncTable(..., push: false)`).
-- اختبارات SQL في `supabase/tests`: أستاذ يرى أقسامه فقط، لا يرى رسوماً، لا يكتب حضور قسم لا يدرّسه؛ وليّ يرى ابنه فقط؛ أستاذ لا يغيّر تاريخ حصة.
-
-### 4.16 ملاحظات الأستاذ لولي الأمر (بلا موافقة الإدارة)
-- جدول **`StudentNotes`** (`student_notes`): `studentId`، `teacherId`، `groupId` nullable، `classId` nullable، `kind` text (`study`/`behavior`/`praise`/`homework`/`other`)،
-  `body` text (≤ 500 حرفاً)، `readAt` int nullable (قراءة الوليّ)، `hiddenAt` int nullable (إخفاء إداري). فهارس `(studentId, createdAt)`, `(teacherId)`. حذف ناعم.
-- **لا موافقة**: الأستاذ يُدرج فيصل فوراً إلى الوليّ؛ الإدارة **تراقب بعد الإرسال** (شاشة `/notes` في «المزيد»: كل الملاحظات مع الأستاذ والتلميذ والتاريخ، زر «إخفاء» يضع `hiddenAt` ويُحذف أثره من
-  تطبيق الوليّ، وسجل العمليات يحفظ كل إدراج). صلاحية الشاشة `students.view`، والإخفاء `students.edit`.
-- القيد: الأستاذ لا يكتب إلا عن تلميذ **يدرّسه** (تلميذ في فوج له `app.teaches_group` أو قسم `app.teaches_class`) — يُفرض بـRLS لا بالواجهة وحدها.
-- **وصول الوليّ**: (أ) صف في `student_notes` يظهر في تطبيق الوليّ؛ (ب) **إشعار داخل التطبيق** `notifications(kind='teacher_note')` — يُنشأ بـ**زناد على الخادم** عند الإدراج
-  (دالة security definer تجد حساب الوليّ/الأولياء `user_accounts` وتدرج الإشعار)، لأن الأستاذ لا يملك إدراج إشعار لغيره؛ راجع كيف تُنشأ إشعارات الوليّ الحالية
-  (`grep -rn "Notifications\|notifications" packages/core/lib/src/domain`) وطابق الصيغة؛ (ج) **SMS** عبر `SmsEventService.teacherNote(noteId)`: **مراقب على جهاز الإدارة المرسل**
-  (`StudentNoteSmsWatcher` ضمن `SmsAutoSenderLifecycle` في `packages/sms`) يفحص كل دقيقة الملاحظات الجديدة (آخر 48 ساعة، غير المخفية) ويضعها في الطابور؛ يمنع التكرار `eventKey='teacher_note:{id}'`.
-  نوع SMS يظهر في «إيقاف الأنواع» (افتراضي **مفعّل**). لا تأكيد من الإدارة في أي خطوة.
-- **واجهة الأستاذ**: زر «ملاحظة لولي الأمر» في صف التلميذ (قائمة الفوج وقائمة القسم) ← نافذة: النوع + النص + إرسال؛ وسجل «ملاحظاتي لهذا التلميذ». تحديد معدل:
-  25 ملاحظة/أستاذ/يوم (فحص في الواجهة + زناد خادم يرفض الزيادة) ضد الإساءة.
-- **واجهة الوليّ**: قائمة بتاريخها واسم الأستاذ، عداد غير المقروء، تعليم «مقروء» (`readAt`) عند الفتح، وزر «مراسلة الأستاذ» يفتح الدردشة القائمة.
-- اختبارات: أستاذ يدرج لتلميذه ينجح، لغير تلميذه يُرفض (SQL)، الوليّ يرى ملاحظات ابنه فقط، الإخفاء يخفيها، SMS يوضع مرة واحدة، تجاوز الحد اليومي يُرفض.
-
-### 4.17 مراحل التنفيذ المقترحة للبند 4 (كل مرحلة commit مستقل، والتحليل والاختبارات نظيفة قبل التالية)
-| المرحلة | المحتوى |
-|---------|---------|
-| 4أ | §4.1 الإعدادات + `FeatureFlags` + §4.4 صلاحية `classes` + إعادة التسمية §4.7(3) + إخفاء التبويبات حسب الإعدادات + شاشة الإعدادات §4.8 (بدون جداول جديدة) |
-| 4ب | §4.2 الجداول والأعمدة الإضافية كلها (تشمل §4.11.2 و§4.13 `lateMinutes` و§4.16) + Drift v14 + `build_runner` + `sync_profile` + `0021` + توليد `0001` + اختبارات السكيما |
-| 4ج | خدمات: `ClassService`, `ClassTimetableService` (+ تعديل `ScheduleService`), `ClassRosterService`, `ClassAttendanceService` + اختباراتها |
-| 4د | واجهة الإدارة §4.6: الأقسام، البرنامج، الحضور اليدوي، التلاميذ |
-| 4هـ | الرسوم §4.12 (`ClassFeeService` + مولّد الفترات + حقوق التسجيل + المتأخرون + الوصل) + واجهتها |
-| 4و | الحضور بالماسح والإغلاق التلقائي §4.13 |
-| 4ز | SMS §4.14 |
-| 4ح | خلاص أساتذة الأقسام §4.11 (القواعد، الحساب، الدفع، الواجهة، التقرير المالي) |
-| 4ط | ملاحظات الأولياء §4.16 + RLS الأستاذ والوليّ §4.15 (الخادم) |
-| 4ي | تطبيقا الأستاذ والتلميذ §4.15 (الواجهات) + سؤال الأول مرة §4.8(2) |
-| 4ك | وثائق §4.10 + قائمة الفحص الميداني |
-ملاحظة: مرحلة 4ب تُنشر كاملة (حتى الجداول التي لا تستعملها المراحل الأولى) كي لا تحتاج الإصدارات اللاحقة إلى ترحيل جديد؛ ويُطبَّق `0021` مرة واحدة.
-
-### 4.18 اقتراحات لخصائص إضافية (غير مُلزِمة؛ لا تُنفَّذ إلا بطلب صريح من صاحب المشروع)
-> ملاحظة: بحثتُ على الويب عن ممارسات المدارس الخاصة (الأجور والرسوم) فلم أجد مصادر حديثة كافية؛ ما يلي مبني على الممارسة الشائعة في المدارس الخاصة ومنظومات إدارتها،
-> وأبرز ما وجدته أن المدارس الجزائرية الخاصة تأخذ حقوق تسجيل سنوية وتسبيقاً على السنة، وتأجر الأستاذ غالباً بالساعة (مصدر صحفي قديم). تحقق من أعراف زبائنك الفعليين.
-
-**مالية:**
-1. خصم الإخوة التلقائي (نسبة على الابن الثاني فما فوق) وإعفاء الأيتام/الحالات الاجتماعية بتوصية.
-2. جدولة أقساط متعددة للسنة (مثلاً 3 أقساط) مع تنبيه قبل الاستحقاق بـ3 أيام.
-3. غرامة تأخير اختيارية (نسبة أو مبلغ ثابت بعد X يوم).
-4. خدمات إضافية بسعر: النقل (موجود)، المطعم، الكتب والأدوات، التأمين المدرسي، الأنشطة والرحلات — «بنود رسوم» قابلة للإضافة على فترة الرسوم.
-5. إيصال مجمّع سنوي وبيان حساب لكل تلميذ، وشهادة «دفع كامل» لمن أنهى سداده.
-6. سلف الأساتذة وخصمها آلياً من الخلاص، وبيان رواتب شهري قابل للطباعة لكل الأساتذة معاً، وتصدير Excel للمحاسب.
-7. ميزانية الأقسام: إيراد القسم ناقص أجور أساتذته = ربحية القسم (لوحة).
-8. إقفال شهري مالي يمنع تعديل شهر مضى دون صلاحية.
-
-**أكاديمية:**
-9. دفتر النقاط والفروض والامتحانات للأقسام (الجدول `grades` موجود للأفواج) + كشف نقط فصلي وحساب المعدل بمعاملات المواد + طباعة الكشف PDF.
-10. بيان الغياب والتأخر الفصلي، وإنذار عند تجاوز نسبة غياب (3 غيابات متتالية ← رسالة تلقائية للولي).
-11. جدول الامتحانات والعطل الرسمية (إغلاق أيام تُستثنى من حساب الحضور والأجور) — **مهم**: العطل الرسمية والأعياد تلغي الحصص دفعة واحدة.
-12. واجبات منزلية يضيفها الأستاذ فيراها الولي، وملفات الدروس (المعمول به للأفواج `group_files`).
-13. توزيع الأقسام على قاعات وفحص السعة (`Rooms.capacity`).
-14. حصة تعويضية مجدولة لغياب الأستاذ مع إشعار الأولياء.
-
-**تواصل:**
-15. نشرة/إعلانات المدرسة لكل الأولياء أو لقسم (تطبيق + SMS) مع تأكيد القراءة.
-16. اجتماع أولياء: موعد وتأكيد حضور.
-17. استبيان رضا الأولياء ربع سنوي.
-18. ملاحظات الأستاذ (§4.16) + ردّ الوليّ المحدود.
-
-**إدارية:**
-19. استمارة التسجيل الإلكترونية للأولياء (موجودة جزئياً بـ`join_requests`) + مرفقات (شهادة ميلاد، صورة، شهادة طبية).
-20. إخراج التلميذ بوقت محدد وتفويض من يستلمه (أمان) مع مسح QR للمستلم.
-21. شهادات مدرسية PDF (شهادة تمدرس) بتوقيع وختم من الإعدادات.
-22. سجل صحي مبسط (حساسية، أدوية) يظهر للإدارة فقط.
-23. تقارير: نسبة الحضور لكل قسم/مادة/أستاذ، الأكثر غياباً، الأكثر تأخراً في الدفع، ربحية الأقسام.
-24. تقويم العام الدراسي (فصول موجودة في الإعدادات) واستعمالها في توليد الرسوم والعطل.
-25. ترقية سنة: نقل تلاميذ الأقسام إلى المستوى التالي بأقسام جديدة بنقرة (يتعارض مع قرار «سنة جديدة لا تمس الأقسام» ← يُنفَّذ كخطوة منفصلة).
-
-## 5. حالات حدّية يجب أن تغطيها الاختبارات أو التحقق اليدوي
-
-1. مدرسة قائمة تحدّث التطبيق: لا مفاتيح ← أفواج الدعم فقط، لا حوار، لا تبويب «الأقسام»، لا ظهور لزر الأقسام.
-2. تعطيل «أفواج الدعم» ثم إعادة تفعيلها: البيانات سليمة (إخفاء فقط).
-3. أجهزة متعددة تفتح حصة القسم نفسها في اليوم نفسه: صف `class_sessions` واحد بفضل المعرّف الحتمي؛ سجلات الحضور تُدمج بـ«آخر
-   تعديل يفوز».
-4. خادم لم يطبَّق عليه 0021: الدفع (push) لجداول الأقسام يفشل ويُعاد لاحقاً دون كسر بقية المزامنة (هي في آخر `_order`). تأكد من
-   سلوك `SyncCoordinator` عند فشل جدول واحد (اقرأ التعليق في `sync_profile.dart` أعلى القائمة المتأخرة) وأضف اختباراً إن لزم.
-5. حذف تلميذ له سجلات قسم: يبقى السجل (حذف ناعم) ويُعرض «تلميذ محذوف» بدل الانهيار في الواجهات الجديدة.
-6. تغيير أستاذ/مادة حصة في البرنامج لا يغيّر `class_sessions` القديمة (نسخة وقت الحدوث).
-7. المنطقة الزمنية/اللغة: التواريخ `YYYY-MM-DD` عبر `DateKey`، الأرقام الغربية كباقي التطبيق.
+ترتيب النشر لاحقاً (بإذن صاحب المشروع، **بعد** الدمج وقبل توزيع التطبيقات): `directory-deploy` (يطبّق 0009) ثم
+`supabase-migrate-db` لكل مدرسة (يطبّق 0022) ثم البناء والإصدار. التطبيقات الجديدة يجب أن تتحمل دليلاً/خادماً لم يُحدَّث بعد
+(§8.3).
 
 ---
 
-## 6. الإصدار والتسليم (آخر خطوة)
+## 1. قواعد عامة لكل المراحل
 
-1. `flutter analyze` + `flutter test` في `packages/core`, `packages/ui`, `apps/admin` (+ `apps/teacher`, `apps/student` لأن
-   `school_core` تغيّر)، و`PYTHONIOENCODING=utf-8 python -m unittest preflight_test directory_developer_test directory_setup_test`
-   داخل `tool/`.
-2. حدّث `RELEASE_VERSION` إلى `preview-36` (انظر الملف في الجذر)، commit، `git push upstream HEAD:ccr-c8bf7c2f-275xsh`.
-3. راقب workflow `build` (إعادة الفاشل بـ `gh run rerun <id> --failed` عند فشل متقطع)، ثم:
-   `GITHUB_REPOSITORY=lhossohmida-lang/sssss GITHUB_TOKEN=$(gh auth token) python -I tool/release_check.py preview-36`.
-4. شغّل workflow `supabase-deploy` (يطبّق 0021 على المدارس). المفتاح/الرمز **لا يُطبع** أبداً.
-5. commit تسجيل الإصدار في `HANDOFF.md`/`PROGRESS.md` بـ `[skip ci]` إلى الفرع و`main` في دفعة واحدة.
-6. أبلغ المستخدم بالعربية (يقرأ عبر Remote Control فاجعل الرد الختامي كاملاً): ما تغيّر، وما لم يُتحقق منه على أجهزة حقيقية
-   (المستخدم ليس لديه هواتف — الحاسوب والمحاكي فقط؛ انظر `OPERATIONS.md` §11).
+- كل حذف ناعم عبر `SyncWriter.softDelete`، وكل عملية متعددة الصفوف داخل `writer.runUndoGroup('<وصف عربي>', ...)` لتظهر في التراجع.
+- المبالغ أعداد صحيحة بالدينار (`Money.format` للعرض). التواريخ `YYYY-MM-DD` (`DateKey`)، والأوقات ميلي ثانية UTC.
+- الجداول الجديدة تُضاف إلى: `@DriftDatabase(tables:)`، خطوة `onUpgrade`، `SyncProfile._order` (آخر القائمة مع تعليق «الترحيل 0022»)،
+  `school_data_workbook.dart` (تسميات عربية)، `packages/assistant/lib/src/schema_catalog.dart`، `tool/db_apply_migrations.py`
+  (`VERIFY_SQL` و`EXPECTED_VERIFY` واختباره)، `supabase/tests/001_schema.sql`، `packages/core/test/data/purge_test.dart`.
+- الاختبارات التي تبحث عن نص عربي (`find.text('النشاطات')`...) تُحدَّث مع تغيير النص.
+- لا أسرار في المستودع ولا في التطبيقات ولا في الدليل (المعالج §6 لا يحفظ كلمات سر ولا رموز وصول أبداً).
 
 ---
 
-## 7. افتراضات وغموض معلن (للمراجعة مع صاحب المشروع)
+## 2. ب1 — «النشاطات والفعاليات»
 
-| # | الافتراض | البديل لو أراده |
-|---|----------|-----------------|
-| 1 | «تأكيد الدفع» = زر/حوار في بطاقة الفوج يستدعي `payTeacher` ويفتح الوصل (لا شيء جديد في الخادم) | دفع مباشر من ورقة الحضور نفسها |
-| 2 | «PDF كصور» = ورقة الفوج PDF (متجهية) تستبدل نسختها اليومية على Drive | تحويل الصفحات إلى صور مدمجة؛ أو أرشيف بتاريخ كل يوم |
-| 3 | حذف الماسح من الرئيسية يشمل «ماسح الهاتف» أيضاً | إبقاء ماسح الهاتف |
-| 4 | «السنة الدراسية» = المستوى (Levels) | جدول سنوات (2026/2027) فوق المستويات |
-| 5 | العطلة ثابتة (الجمعة/السبت) | إعداد قابل للتعديل |
-| 6 | رسوم القسم: فترة (من–إلى) بمبلغ، دفع جزئي، مهلة تأخر 7 أيام | تأخر من أول يوم؛ أو دفع على أقساط مجدولة |
-| 7 | (مُصحَّح) للأقسام خلاص أساتذة بكل النماذج §4.11، حقوق تسجيل §4.12، ماسح QR §4.13، SMS §4.14، تطبيقا الأستاذ والتلميذ §4.15، ملاحظات §4.16 | — |
-| 10 | الحصة تُحسب «منعقدة» إذا سُجّل فيها حضور أو اعتُمدت يدوياً؛ الأستاذ الغائب بلا إذن لا يُدفع له عنها | احتساب كل الحصص المبرمجة |
-| 11 | تلميذ في فوج وقسم يدفع حقوق التسجيل مرة واحدة للفترة | حقوق لكل منهما |
-| 12 | إعادة استعمال قوالب SMS القائمة (غياب/وصل/تذكير/تغيير موعد) للأقسام، وإيقافها يسري على النوعين | قوالب منفصلة للأقسام |
-| 13 | ملاحظة الأستاذ تصل فوراً دون موافقة، والإدارة تراقب وتُخفي بعد الإرسال؛ SMS تُنشأ من جهاز الإدارة المرسل | SMS من جهاز الأستاذ (غير ممكن: لا شريحة) |
-| 14 | أجر الأفواج القائم لا يتغير؛ كشف الأقسام منفصل عنه | توحيد الاثنين |
-| 8 | الحوار الأول يظهر لأي مدرسة جديدة بلا أفواج (تجربة أو مدفوعة) | للتجربة فقط |
-| 9 | عند تفعيل الميزتين معاً يبقى تبويب «أفواج الدعم» وتنتقل «الأقسام» إلى المزيد (حدّ 5 تبويبات) | تبويب «الأقسام» وأفواج الدعم في المزيد |
+### 2.1 Drift (`packages/core/lib/src/data/local/tables/event_tables.dart` — ملف جديد)
+
+كل الجداول `with SyncColumns`، وفهارسها بـ`@TableIndex` كما في `class_tables.dart`:
+
+1. **`SchoolEvents`** — `@DataClassName('SchoolEventRow')`، فهارس `idx_school_events_date(startDate)`, `idx_school_events_updated(updatedAt)`:
+   `title` text · `description` text default '' · `image` text nullable (Base64 بنفس `ActivityService.encodeImage`) ·
+   `startDate` text · `endDate` text nullable · `startMinutes` int nullable (ساعة الانطلاق) · `location` text default '' ·
+   `fee` int (≥ 0) · `capacity` int nullable (فارغ = بلا حد) · `holdHours` int default 48 (1–720) · `registrationDeadline` text
+   nullable (آخر يوم يقبل التسجيل من التطبيق) · `levelIds` text nullable (JSON لمصفوفة معرّفات مستويات؛ فارغ = الكل) ·
+   `published` bool default false (تظهر للأولياء ويُسمح بالتسجيل المؤقت) · `status` text default 'open'
+   (`open`/`closed`/`finished`/`cancelled`) · `createdBy` text.
+2. **`EventParticipants`** — `EventParticipantRow`، **فريد** `idx_event_participants_pair(eventId, studentId)`، و`(studentId)`، و`(eventId, status)`،
+   و`(updatedAt)`: `eventId` → SchoolEvents · `studentId` → Students · `status` text (`pending`/`confirmed`/`cancelled`/`expired`) ·
+   `source` text (`admin`/`parent`) · `requestedBy` text nullable (معرّف الوليّ) · `expiresAt` int nullable · `feeDue` int ·
+   `holdCount` int default 0 · `note` text default '' · `confirmedAt` int nullable · `endedAt` int nullable (وقت الإلغاء/الانتهاء).
+   **المعرّف محسوم:** أضف إلى `stable_id.dart`: `static String eventParticipant(String eventId, String studentId) =>
+   _of('event_participant', [eventId, studentId]);` — فيلتقي سجل المدير وسجل الوليّ على صف واحد.
+3. **`EventPayments`** — `EventPaymentRow`، فهارس `(eventId)`, `(participantId)`, `(studentId)`, **فريد** `(receiptNumber)`, `(updatedAt)`:
+   `eventId` · `participantId` · `studentId` · `amount` int (> 0) · `receiptNumber` text · `paidAt` int · `paidBy` text · `note` text default ''.
+4. **`EventExpenses`** — `EventExpenseRow`، فهارس `(eventId, date)`, `(updatedAt)`:
+   `eventId` · `amount` int (> 0) · `date` text · `note` text (**إلزامية**، 2–300 حرف) · `createdBy` text.
+
+الربط في `app_database.dart`: أضف الأربعة إلى قائمة الجداول بعد `StudentNotes`، و`schemaVersion => 15`، وخطوة:
+`if (from < 15 && to >= 15) { createTable ×4; ثم كل فهرس بفحص وجوده في sqlite_master كما في خطوة 14 }` بتعليق «15: الفعاليات
+(الترحيل 0022 على الخادم). جداول جديدة فقط». اختبار ترقية v14→v15 على نمط `packages/core/test/data/class_migration_test.dart`.
+
+### 2.2 ترحيل الخادم `supabase/migrations/0022_school_events.sql`
+
+على نمط `0021` بالحرف (رأس عربي يشرح، «إضافات فقط، آمن عند التكرار، انشر الخادم قبل التطبيقات»):
+1. `create table if not exists` للأربعة بأعمدتها + `synced_at bigint not null default 0`، والفهارس (و`unique` لـ`(event_id, student_id)`
+   و`receipt_number`)، ومشغّل `trg_sync_stamp`، وإضافتها إلى `supabase_realtime`.
+2. **الصلاحيات:**
+   - `select app.staff_rules('school_events', 'events', $$app.role() = 'parent' and published and deleted_at is null$$);`
+   - `select app.staff_rules('event_participants', 'events', 'app.parent_of(student_id)');` — **لا إدراج ولا تعديل للوليّ** (الدالة §2.9 وحدها).
+   - `select app.staff_rules('event_payments', 'events', 'app.parent_of(student_id)');`
+   - `select app.staff_rules('event_expenses', 'events');`
+   - **النشاطات تقبل الوحدتين** (إضافة لا سحب): أعد `app.staff_rules('activities', 'events', extra_select => $$app.can('groups','view')$$,
+     extra_insert => $$app.can('groups','add')$$, extra_update => $$app.can('groups','edit') or app.can('groups','delete')$$)`
+     فيبقى من له صلاحية «أفواج الدعم» على النشاطات كما كان.
+   - `revoke all … from anon; grant select, insert, update … to authenticated;` للأربعة.
+3. مشغّل حماية `app.guard_event_participant()` (before insert/update، على نمط `app.guard_student_note`): يرفض `fee_due < 0`،
+   وحالة خارج الأربع، ويمنع أي دور غير الموظفين من الكتابة المباشرة.
+4. الإشعارات (على نمط `app.notify_join_request`، دون أسماء في نص الدفع):
+   - بعد إدراج/تحديث مشارك إلى `pending` من `source='parent'`: إشعار للمالك «تسجيل مؤقت في فعالية {عنوان}».
+   - عند تغيّر الحالة إلى `confirmed` أو `expired` أو `cancelled`: إشعار لحساب الوليّ (أو حسابات أولياء الابن عبر
+     `app.account_has_student`) «تأكّد تسجيل ابنك في {عنوان}» / «انتهت مهلة الدفع فحُذف ابنك من {عنوان}» / «أُلغي تسجيل…».
+5. الدالتان العامتان §2.9 (`register_event_hold`، `cancel_event_hold`).
+6. `supabase/tests/011_events.sql`: المدير يقرأ ويكتب؛ عامل بلا `events.view` يقرأ صفراً؛ عامل بـ`groups` فقط يدير النشاطات ولا يرى
+   الفعاليات؛ الأستاذ لا يرى شيئاً؛ الوليّ يرى الفعاليات المنشورة فقط ومشاركات أبنائه ودفعاتهم، ولا يرى المصاريف، ولا يُدرج مباشرة؛
+   كل نتائج الدالة (§2.9)؛ `expires_at` يُحسب بوقت الخادم؛ مشغّلات الإشعار.
+
+### 2.3 الصلاحيات (`packages/core/lib/src/auth/permissions.dart`)
+
+- أضف `events('events', 'النشاطات والفعاليات')` بعد `classes` (أفعال افتراضية view/add/edit/delete). المالك يملك كل شيء تلقائياً.
+- حدّث كل `switch`/قائمة شاملة على `PermissionModule` (`grep -rn "PermissionModule\." packages apps --include=*.dart`)، وشاشة صلاحيات
+  العامل، و`apps/admin/test/permissions_matrix_test.dart` و`packages/core/test/auth/permissions_test.dart`.
+- تسجيل دفعة فعالية يشترط `events.edit` **و**`receive_money.use` (كبقية استلام المال)، ومصاريف الفعالية `events.edit`.
+
+### 2.4 الخدمات (`packages/core/lib/src/domain/`)
+
+**`event_service.dart` — `EventService(db, writer)`**
+- ثوابت حقول التحقق: `fieldTitle`, `fieldDate`, `fieldFee`, `fieldCapacity`, `fieldHold`, `fieldDeadline`.
+- `Stream<List<EventListItem>> watchAll({bool includeFinished = true})` — لكل فعالية: العدادات والمحصَّل والمصاريف والفائدة (استعلام SQL
+  واحد بـ`customSelect` و`readsFrom` الجداول الأربعة؛ لا N+1).
+- `Future<String> save({String? id, required title, description, startDate, endDate, startMinutes, location, required int fee,
+  int? capacity, required int holdHours, registrationDeadline, List<String>? levelIds, bool published, String? image})` — تحقق:
+  عنوان غير فارغ ≤ 120؛ `startDate` صالح؛ `endDate ≥ startDate`؛ `fee ≥ 0`؛ `capacity` فارغ أو ≥ 1 و**لا يقل عن عدد المؤكدين + المؤقتين
+  الساريين**؛ `holdHours` 1–720؛ `registrationDeadline ≤ startDate`. تعديل الحقوق لا يغيّر `fee_due` للمشاركين الحاليين (يُعرض
+  تنبيه في الواجهة: «الحقوق الجديدة للمشاركين الجدد فقط»).
+- `setStatus(id, status)`؛ `remove(id)`: يُرفض إن كان للفعالية دفعات أو مصاريف («ألغِ الفعالية بدل حذفها»).
+- `Stream<EventSummary> watchSummary(eventId)` — `EventSummary`: `fee`، `confirmed`، `pendingActive`، `expired`، `cancelled`،
+  `seatsLeft?`، `expectedTotal` (Σ fee_due للمؤكدين والمؤقتين الساريين)، `collected` (Σ الدفعات)، `outstanding`
+  (Σ max(0, fee_due − مدفوع) للمؤكدين)، `expenses` (Σ المصاريف)، `profitNow = collected − expenses`،
+  `profitExpected = expectedTotal − expenses`، `paidFully`، `paidPartly`، `unpaid`.
+
+**`event_participant_service.dart` — `EventParticipantService(db, writer, PaymentService device)`**
+- **الحالة الفعلية** (دالة خالصة مختبَرة، تُستعمل في كل استعلام وواجهة):
+  `EventParticipantState effective({status, expiresAt, paid, nowMs})`: `paid > 0` ⇒ `confirmed` دائماً (ولو كانت المخزَّنة `expired`)؛
+  `pending` و`expiresAt <= now` ⇒ `expired`؛ وإلا المخزَّنة.
+- `addStudents(eventId, studentIds)` — للمدير: `status='confirmed'`, `source='admin'`, `feeDue = event.fee`, المعرّف
+  `StableId.eventParticipant`. يُرفض تجاوز السعة. تلميذ له صف `cancelled`/`expired` يُعاد إلى `confirmed` (الصف نفسه).
+- `recordPayment(participantId, amount, {note})` → رقم وصل `'${await device.receiptPrefix()}-E'+n` (نسخ `nextReceiptNumber` من
+  `class_fee_service.dart:687` على جدول `event_payments`)، ثم تأكيد المشارك وإلغاء مهلته (ق3)، داخل `runUndoGroup('دفع حقوق الفعالية $receipt')`.
+  يُرفض `amount ≤ 0`؛ ويُسمح بأكثر من الباقي؟ **لا**: الحد = الباقي (رسالة «المبلغ أكبر من الباقي {n} دج»).
+- `deletePayment(paymentId)` (تراجع)، `confirmWithoutPayment(id)`، `extendHold(id, hours)` (للمدير وحده، يحسب من الآن)،
+  `setFeeDue(id, amount)` (تخفيض/إعفاء، ≥ المدفوع)، `cancel(id)` (`status='cancelled'`, `endedAt`)،
+  `watchParticipants(eventId)` → `EventParticipantItem` (الاسم، المستوى، هاتف الوليّ، المدفوع، الحالة الفعلية، الوقت المتبقي).
+
+**`event_expense_service.dart` — `EventExpenseService(db, writer)`**: `add/update/remove` (الملاحظة إلزامية)، `watch(eventId)`.
+
+**`event_expiry_service.dart` — `EventExpiryService(db, writer)`**
+- `Future<int> sweep(int nowMs)`: (1) كل `pending` منتهٍ **بلا أي دفعة** ⇒ `status='expired'`, `endedAt=now`؛ (2) **إصلاح السباق:** كل
+  `expired` له دفعة ⇒ `confirmed` (دفعة سُجّلت دون إنترنت قبل الموعد ووصلت بعده). داخل `runUndoGroup('انتهاء مهل الفعاليات')`، ويعيد العدد.
+- يُشغَّل من تطبيق الإدارة فقط (§2.8). الخادم لا يكتب `expired` أبداً؛ يحسب الحالة الفعلية في دالته وحسب.
+
+صدّر الكل من `packages/core/lib/school_core.dart`. ومزوّدات Riverpod في ملف الشاشة كما في `activities_screen.dart`.
+
+### 2.5 ما يُحدَّث أيضاً في core
+- `SyncProfile`: الجداول الأربعة آخر `_order`، وفي `forRole`: للوليّ والأستاذ `SyncTable(name, push: false)` للأربعة (الوليّ يكتب
+  بالدالة فقط).
+- `TrialTransfer`: لا تغيير (الجداول تُنقل تلقائياً لأنها في `SyncProfile.tableNames`) — أضف حالة إلى `trial_transfer_test.dart` تثبت ذلك.
+- `MonthlyFinanceReports` (ق4): `eventIncomeAmount/Count` (من `event_payments` بـ`paid_at` في الشهر) و`eventExpenseAmount/Count`
+  (من `event_expenses` بـ`date` في الشهر) و`netWithEvents`؛ وفي PDF التقرير قسم «الفعاليات». **لا يتغير أي مجموع قائم.**
+- `school_data_workbook.dart`: `'school_events': 'الفعاليات'`, `'event_participants': 'المشاركون في الفعاليات'`,
+  `'event_payments': 'دفعات الفعاليات'`, `'event_expenses': 'مصاريف الفعاليات'`.
+
+### 2.6 واجهة الإدارة — التسمية والتبويبان
+
+- `more_page.dart`: المدخل يصير `label: tr('النشاطات والفعاليات')`، `icon: Icons.celebration_outlined`، **بلا** `features`،
+  وبدل `requires: groups`: `anyPermissions: {PermissionModule.events: view, PermissionModule.groups: view}`.
+- `admin_tabs.dart`: `AppPage('/activities')` بلا `feature`، و`anyPermissions` نفسها؛ تبني `ActivitiesAndEventsScreen(initialTab:
+  state.uri.queryParameters['tab'] == 'events' ? 1 : 0)`. وصفحات جديدة: `/events/new` (events/add)، `/events/:id` (events/view)،
+  `/events/:id/edit` (events/edit) — **`/events/new` قبل `/events/:id`** كما في بقية المسارات.
+- مجلد جديد `apps/admin/lib/screens/events/`:
+  - `activities_and_events_screen.dart`: `ClayAppBar(title: 'النشاطات والفعاليات')` + `TabBar`: «النشاطات المدرسية» (محتوى
+    `ActivitiesScreen` الحالي بعد نقله إلى ودجت `ActivitiesTab` دون تغيير سلوكه؛ صلاحياتها `events` **أو** `groups`) و«الفعاليات»
+    (يظهر لمن له `events.view` فقط؛ غيره يرى تبويباً واحداً).
+  - `events_tab.dart`: زر «فعالية جديدة» (events.add)، ورقائق تصفية «جارية / منتهية / ملغاة»، وبطاقة لكل فعالية: الصورة المصغرة،
+    العنوان، التاريخ والمكان، «الحقوق {fee} دج»، «مؤكد {n} · مؤقت {m}{ / السعة c}»، «المحصَّل {x} من {y}»، شارة الفائدة (خضراء
+    موجبة، حمراء سالبة)، شارة الحالة، وشارة «منشورة للأولياء».
+  - `event_form_screen.dart`: الحقول §2.1 بالترتيب: العنوان، الوصف، التاريخ (ومن-إلى اختياري)، ساعة الانطلاق، المكان، **حقوق
+    الفعالية**، السعة (اختياري)، **مهلة التسجيل المؤقت** (أزرار جاهزة: 12 ساعة، 24 ساعة، 48 ساعة، 3 أيام، 7 أيام، أو رقم بالساعات)
+    مع شرح «من يسجّل ابنه من تطبيق التلميذ يُحجز مكانه هذه المدة؛ إن لم تُدفع الحقوق خلالها يُحذف اسمه تلقائياً»، آخر يوم
+    للتسجيل (اختياري)، المستويات المعنية (اختياري، اختيار متعدد من `levels`)، مفتاح «تظهر للأولياء ويمكنهم التسجيل المؤقت»، والصورة.
+
+### 2.7 واجهة الإدارة — صفحة الفعالية (`event_details_screen.dart`)
+
+- **أعلى الصفحة (الفائدة):** `ClayCard` بأربع خانات على نمط `_KpiCard` في `apps/admin/lib/screens/dashboard_screen.dart:439` وبطاقة
+  مال الفوج `GroupMoneyCard` في `group_details_screen.dart:670` (لا يوجد ودجت `ClayStat`؛ إن احتجت ودجتاً مشتركاً فانقل `_KpiCard`
+  إلى `packages/ui` باسم `ClayKpiTile` دون تغيير شكله): «المحصَّل»، «المصاريف»،
+  **«الفائدة الآن»** (المحصَّل − المصاريف، ملوّنة)، «الفائدة المتوقعة» (المستحق − المصاريف)؛ وتحتها سطر: «مؤكد {n} · مؤقت {m} · الأماكن
+  الباقية {k} · الباقي على المشاركين {o} دج». وزرّا «تعديل» و«تغيير الحالة» (مفتوحة/مغلقة/انتهت/ملغاة).
+- تبويبان:
+  1. **«المشاركون»**: زر «إضافة تلاميذ» (`pickExistingStudents` من `apps/admin/lib/screens/student_picker.dart`، اختيار متعدد)، رقائق
+     تصفية (الكل، مؤكد، مؤقت، لم يدفع، دفع جزءاً، دفع كاملاً)، وصف لكل مشارك: الاسم والمستوى، شارة الحالة («مؤقت — يُحذف بعد 5 س
+     12 د» بعدّ تنازلي يتحدث كل دقيقة، «مؤكد»)، «دفع {p} من {fee_due}»، وأفعال: **«تسجيل دفع»** (حوار بمبلغ مقترح = الباقي، ثم
+     طباعة/مشاركة الوصل بنفس `receipt_action.dart`/`payment_receipt.dart` المستعمل لرسوم الأقسام)، «تأكيد دون دفع»، «تمديد المهلة»،
+     «تعديل الحقوق»، «إلغاء التسجيل»، «اتصال بالوليّ». وفي الأسفل قسم مطويّ **«حُذفوا تلقائياً لعدم الدفع ({n})»** و«ملغاة ({n})»
+     بزر «إعادة» (يعيد التلميذ مؤكداً).
+  2. **«المصاريف»**: زر «إضافة مصروف» (حوار: المبلغ، التاريخ، **الملاحظة** إلزامية بتلميح «مثال: كراء الحافلة، تذاكر الدخول، وجبات»)،
+     وقائمة المصاريف بملاحظاتها وتعديل/حذف، ومجموعها.
+- (اختياري ضمن المرحلة إن بقي وقت) زر «طباعة قائمة المشاركين» PDF بنمط `group_sheet_pdf.dart`.
+
+### 2.8 الكانس التلقائي (تطبيق الإدارة)
+
+`apps/admin/lib/screens/events/event_expiry_lifecycle.dart` — `EventExpirySweeperLifecycle` (على نمط `SmsAutoSenderLifecycle`
+و`DriveBackupLifecycle`) يُلفّ به التطبيق في `apps/admin/lib/main.dart` (`wrapApp`): يشغّل `EventExpiryService.sweep(now)` عند بدء
+الجلسة، وعند العودة للتطبيق (`AppLifecycleState.resumed`)، وكل 15 دقيقة، **فقط** لمستخدم له `events.edit` (أو المالك). الواجهة لا
+تنتظر الكانس: كل ما يُعرض يمرّ بـ`effective()`، فيختفي الاسم في وقته حتى دون كانس أو إنترنت.
+
+### 2.9 تطبيق التلميذ/الوليّ
+
+- الخادم (`0022`): `public.register_event_hold(p_event_id text, p_student_id text, p_participant_id text) returns text` (security
+  definer، `search_path = public`)، يعيد إحدى: `ok`، `confirmed` (فعالية مجانية: يُسجَّل مؤكداً مباشرة)، `exists` (مسجَّل مؤقتاً سارياً
+  أو مؤكد)، `full`، `closed` (غير منشورة/غير مفتوحة/فات آخر يوم/بدأت)، `level` (مستوى الابن خارج المستويات)، `limit` (ق7)، `denied`
+  (ليس ابنه). الخطوات: `app.role() = 'parent' and app.parent_of(p_student_id)`؛ قفل `pg_advisory_xact_lock(hashtext('event:'||p_event_id))`؛
+  السعة = المؤكدون + المؤقتون الساريون (`expires_at > now_ms`) + من لهم دفعة؛ صف قائم للزوج ⇒ يُحدَّث هو (ويُزاد `hold_count`)، وإلا
+  يُدرج بالمعرّف `p_participant_id` (يحسبه التطبيق بـ`StableId.eventParticipant`؛ يُرفض إن لم يكن UUID)؛ `fee_due = fee`؛
+  `expires_at = now_ms + hold_hours*3600000` **بوقت الخادم**؛ `source='parent'`, `requested_by = app.entity_id()`.
+  و`public.cancel_event_hold(p_event_id, p_student_id) returns text` (`ok`/`not_found`/`paid`): الوليّ يلغي تسجيلاً **مؤقتاً بلا دفعة** فقط.
+  `grant execute … to authenticated` فقط (لا anon).
+- core: `EventHoldService` (عميل HTTP للدالتين بجلسة المستخدم، على نمط `public_catalog.dart`/`password_recovery.dart`) يعيد
+  `EventHoldResult` (تعداد بالقيم أعلاه + `offline` + `unavailable` لخادم بلا 0022 أي 404)، ثم يطلب مزامنة فورية (`runtime.sync`) ليظهر الصف.
+- `apps/student/lib/screens/events_screen.dart` + `AppPage('/events')` في `student_tabs.dart`، وزر «الفعاليات» بجوار «المواد
+  والنشاطات» في الرئيسية (`_ExploreButton` → صف من زرّين) مع شارة بعدد الفعاليات المفتوحة. الصفحة: لكل فعالية منشورة بطاقة (الصورة،
+  العنوان، التاريخ والمكان، **الحقوق**، الأماكن الباقية إن حُدّدت سعة، آخر يوم للتسجيل، الوصف)، ولكل ابن سطر حالته: «غير مسجّل» بزر
+  **«تسجيل مؤقت»**، أو «مسجّل مؤقتاً — ادفع {fee} دج في المدرسة قبل {الموعد}» مع عدّ تنازلي وزر «إلغاء»، أو «مؤكد — دُفع {p} من {fee}»،
+  أو «انتهت المهلة فحُذف التسجيل».
+- حوار التأكيد قبل التسجيل (نص مُلزِم): «سيُحجز مكان {الابن} في «{الفعالية}» لمدة {المهلة}. ادفع حقوق الفعالية ({fee} دج) في المدرسة
+  خلال هذه المدة، وإلا يُحذف اسمه من المجموعة تلقائياً.» زرّان: «تسجيل مؤقت» و«إلغاء». رسائل النتائج: `full` «اكتملت الأماكن»،
+  `closed` «التسجيل مغلق في هذه الفعالية»، `limit` «لا يمكن حجز مكان جديد لهذا الابن في هذه الفعالية؛ تواصل مع المدرسة»، `offline`
+  «يلزم اتصال بالإنترنت للتسجيل»، `unavailable` «هذه الميزة غير متاحة بعد في مدرستك».
+- `apps/student/lib/screens/payments_screen.dart`: قسم «حقوق الفعاليات» (دفعات الابن ووصولاتها، قراءة فقط).
+- (اختياري، مرحلة لاحقة بطلب) رسائل SMS: أنواع `event_hold`/`event_confirmed`/`event_expired` في `sms_templates.dart` و`SmsKindPolicy`،
+  مطفأة افتراضياً.
+
+### 2.10 الحالات الحدّية التي يجب أن تغطيها الاختبارات
+
+- وليّان (أب وأم مربوطان بالابن نفسه) يسجّلانه في اللحظة نفسها ⇒ صف واحد (`exists` للثاني).
+- آخر مكان: وليّان مختلفان في اللحظة نفسها ⇒ واحد `ok` وواحد `full` (القفل).
+- المدير يضيف دون إنترنت تلميذاً سجّله وليّه مؤقتاً ⇒ المعرّف نفسه ⇒ يندمجان (آخر تعديل يفوز) ولا رفض من الخادم.
+- دفعة سُجّلت دون إنترنت قبل الموعد ووصلت بعد أن كنس جهاز آخر الصف ⇒ `effective` = مؤكد، والكانس التالي يصلح المخزَّن.
+- فعالية مجانية ⇒ تأكيد مباشر بلا مهلة. تعديل الحقوق بعد التسجيل ⇒ لا يمسّ `fee_due` القائم.
+- تقليل السعة تحت عدد الحاليين ⇒ رفض. حذف فعالية لها دفعات ⇒ رفض.
+- مدرسة «أقسام خاصة فقط» ترى «النشاطات والفعاليات».
+- نقل بيانات تجربة فيها فعاليات ⇒ تنتقل.
+
+### 2.11 الاختبارات (أسماء الملفات)
+
+core: `test/domain/event_service_test.dart` (التحقق، الملخص والفائدة بأرقام محسوبة يدوياً)، `event_participant_service_test.dart`
+(الإضافة، الدفع وأرقام `-E`، `effective`، التمديد، التخفيض، الإلغاء والإعادة، السعة)، `event_expiry_service_test.dart` (الكنس وإصلاح
+السباق)، `event_expense_service_test.dart`، `test/data/event_migration_test.dart` (v14→v15)، تحديث `purge_test.dart`
+و`watch_dependencies_test.dart` (المفتاح «النشاطات») و`monthly_finance_report_test.dart` و`trial_transfer_test.dart`
+و`supabase_schema_test.dart`. admin: `events_screens_test.dart` (التبويبان، الصلاحيات، إنشاء فعالية، الدفع والوصل، المصاريف، أرقام الفائدة،
+القسم المطويّ)، تحديث `permissions_matrix_test.dart` واختبارات «المزيد». student: `events_test.dart` (كل نتائج الدالة بمصدر وهمي،
+العدّ التنازلي، الإلغاء). SQL: `supabase/tests/011_events.sql`.
+
+### 2.12 معايير القبول (ب1)
+
+1. «المزيد» يعرض «النشاطات والفعاليات» لكل مدرسة، بتبويبين، والنشاطات القديمة كما هي.
+2. المدير ينشئ فعالية بحقوق ومهلة، يضيف تلاميذ، يسجّل دفعاتهم بوصل، ويضيف مصاريف بملاحظاتها، ويرى الفائدة أعلى الصفحة صحيحة.
+3. الوليّ يرى الفعالية المنشورة ويسجّل ابنه مؤقتاً؛ يصل المالكَ إشعار؛ إن لم يُدفع خلال المهلة يختفي الاسم من المجموعة في وقته
+   (ويصل الوليَّ إشعار)، وإن دُفع يصير مؤكداً.
 
 ---
 
-## 8. انحرافات (يملؤها المنفّذ)
+## 3. ب3 — التجربة مرة واحدة لكل جهاز ولو بعد الفورمات
 
-_(اكتب هنا كل ما خالفتَ فيه الخطة ولماذا.)_
+### 3.1 بصمات متعددة بأوزان (العميل)
 
-**جلسة 2026-12-11 (الفرع `claude/project-thread-rrbvfb`، طلب دمج للمراجعة، لم يُدمج ولم يُصدَر):**
-- الدفع إلى الفرع الذي عيّنته الجلسة ومن `origin`، لا `upstream HEAD:ccr-c8bf7c2f-275xsh`، وبطلب دمج إلى `main` للمراجعة.
-- البند 5: انظر §0.1؛ قاعدة المدرسة المحلية **لا تُحذف** مع التحديث، بقرار صاحب المشروع (2026-12-11، §0.1.3).
-- البند 1: `TeacherPayForm` يأخذ `onPaid(TeacherPaymentRow)` بدل `VoidCallback`، والمضيف (النافذة أو الورقة السفلية) يغلق ثم يعاين
-  الوصل من سياق الصفحة. بطاقة مال الفوج تقرأ حساب الأستاذ مع بقية مالها عند كل شبكة جديدة (`payoutService.teacherAccount`)
-  لا من `teacherAccountProvider`، لأن مراقبة المزوّد من البطاقة تبقيه حياً فتعرض نافذة «دفع الأستاذ» رصيداً قديماً بعد
-  تسجيل حضور. البطاقة لا تعرض سطري الأستاذ ولا زره لمن لا يملك صلاحية الدفع (النص التوضيحي في النموذج داخل النافذة).
-  لم يُكتب اختبار لمستخدم بلا صلاحية `payouts.add` (يلزمه حساب عامل بصلاحيات أفواج وتلاميذ في الاختبار).
-- البند 2: الجمع في `GroupSheetCollector` (خدمات لا `Ref`) بدل `collectGroupSheetData(Ref, …)`. البصمة sha256 لمحتوى
-  الورقة كله عدا تاريخ الطباعة، لا «أقصى `updated_at`»، لأن الورقة تحمل تاريخ طباعتها فلا تتطابق بايتاتها بين بناءين؛
-  فجهازان قد يرفعان الورقة نفسها مرتين (بالمسار نفسه فيُستبدل الملف، بلا ضرر). `cleanupUploadedSheetFiles` يُبقي لكل مسار
-  أحدث صف فقط (مرفوعاً أو منتظراً) ويحذف ملف ما رُفع، فلا تتراكم الصفوف على جهاز لا يرفع. التشغيل التلقائي لتطبيق بقاعدة على
-  القرص فقط (مثل النسخة اليومية). أُضيف `crypto` إلى `apps/admin/pubspec.yaml` (موجود في القفل من `school_core`).
-  اختبار `drive_sheets_test.dart` بلا واجهة لأن منطقة اختبار الواجهة الوهمية لا تُكمل الكتابة على القرص.
-  وأصلح `isExpanded` قائمة «المجلد» في شاشة Drive (كانت تفيض حين تُعطَّل أثناء عملية).
-- البند 4 لم يُبدأ (الأكبر؛ يلزمه ترحيل Drift v14 وSupabase `0021`).
+استبدل البصمة الواحدة بقائمة بصمات؛ كل بصمة = `sha256('school-trial|<kind>|<value>')` (المعرّف الخام لا يغادر الجهاز). ملف
+`apps/admin/lib/trial_device.dart` يصير يعيد `TrialDeviceIdentity { String primary; List<TrialSignal> signals; String platform; String label; }`
+حيث `primary` = البصمة القديمة نفسها (`trialDeviceHash(platform, deviceId)`) **للتوافق** مع الدليل والأجهزة القديمة.
 
-**جلسة 2026-12-12 (الفرع `claude/project-thread-nupsks`، طلب دمج للمراجعة، لم يُدمج ولم يُصدَر، ولم يُرحَّل خادم):**
-- **ما بُني من البند 4:** الجداول العشرة (Drift v14 وترحيل الخادم `0021` معاً، بما فيها جداول §4.11 و§4.16 كي لا يلزم ترحيل ثانٍ)،
-  المفاتيح والإعدادات (§4.1، §4.8)، الصلاحية `classes` وتسمية «أفواج الدعم» (§4.4)، الخدمات (§4.5)، شاشات الإدارة (§4.6)،
-  التنقل والإخفاء (§4.7)، سؤال نوع المدرسة في الرئيسية، فقرة المساعد (§4.10).
-- **أُكمل بعدها في الفرع نفسه (طلب الدمج 4):** الرسوم وحقوق التسجيل والتخفيض والمولّد والوصل (§4.12)، الماسح والإغلاق التلقائي
-  (§4.13)، رسائل SMS (§4.14)، أجر أساتذة الأقسام (§4.11)، ملاحظات الأولياء وصلاحيات الخادم (§4.16، §4.15)، تطبيقا الأستاذ والوليّ
-  (§4.15)، سؤال أول مرة (§4.8(2))، والوثائق والدروس وقائمة الفحص (§4.10). قرارات كل مرحلة في `DECISIONS.md`.
-- **ما لم يُبنَ:** أرشفة القسم (العمود `archived_at` موجود ويُحترم في الاستعلامات، ولا زر له؛ الحذف الناعم يكفي الآن)، واقتراحات
-  §4.18 كلها (غير مطلوبة).
-- **تطبيقا الأستاذ والوليّ (§4.15):** الاستعلامات في `ClassViewQueries` (core) لا في كل تطبيق. الأستاذ يسجّل حضور حصصه هو
-  فقط، والبديل يرى حصة الاستخلاف في الرئيسية ولا يفتحها. «طلباتي» تُخفى بلا أفواج لأن الطلبات للأفواج وحدها. الوليّ يرى
-  القسم والأفواج بشريحتين في «الحضور» و«المدفوعات» حين يكون للابن الاثنان، والملاحظات صفحة `/notes` من بطاقة في الرئيسية
-  (لا تبويب، لحدّ الخمسة).
-- **سؤال أول مرة (§4.8(2)):** بقي بطاقة في الرئيسية لا `SchoolKindDialog` (الحوار المانع يحجب التطبيق قبل الاختيار ويكسر
-  اختبارات كثيرة تبدأ بقاعدة فارغة)، بأزرار ثلاثة بدل مربعي اختيار. المدرسة القائمة (أفواج أو أقسام) يُكتب `featuresChosen=true`
-  لها بصمت دون تغيير المفتاحين.
-- **الخدمات:** `ClassTimetableService` و`ClassRosterService` دُمجتا في `ClassService` (البرنامج والتلاميذ معاً) لأنهما تتقاسمان
-  التحقق نفسه. التعارض يمر عبر `ScheduleService` (`classPeriodConflicts`، ونوع `classSelf`)، والعكس مطبَّق في `slotConflicts`
-  و`freeRooms` و`dateOccupancy`. «الكل حاضر/غائب» صار «الباقون حاضرون» (`markRest`) لأن الكتابة فوق ما سُجِّل يدوياً تُضيّعه.
-- **الواجهة:** ملف واحد `apps/admin/lib/screens/classes_screens.dart` بدل مجلد. البرنامج قائمة أيام عمودية في كل الشاشات
-  (لا أعمدة في العريضة). إضافة القسم نافذة (`ClayDialog`) لا ورقة سفلية. حساب التلميذ يعرض الرسوم والدفع والإخراج؛ قائمة
-  آخر الغيابات بتواريخها لم تُضف (العدد يظهر في الصف).
-- **التنقل:** حقل `AppTab.onlyWhenOff` (تبويب «الأقسام» حين تُعطَّل الأفواج)، و`MoreEntry.isTab` لمدخل «أقسام المدرسة» في
-  «المزيد» حين تُفعَّل الميزتان. بطاقة «متأخرو الأقسام» في الرئيسية صارت زراً في شريط شاشة الأقسام بعدد المتأخرين.
-- **سؤال التجربة:** بطاقة في الرئيسية (لا حوار) لمن يملك تعديل الإعدادات حين لا جواب ولا أفواج ولا أقسام؛ المدرسة القائمة
-  التي لها أفواج لا تراه أبداً.
+| المنصة | النوع `kind` | المصدر | الوزن | يبقى بعد الفورمات؟ |
+|---|---|---|---|---|
+| Android | `android_id` | `AndroidId().getId()` (قائم) | 2 | لا (يتغير بضبط المصنع) |
+| Android | `widevine` | `MediaDrm(WIDEVINE_UUID).getPropertyByteArray(PROPERTY_DEVICE_UNIQUE_ID)` عبر MethodChannel جديد `dz.school.admin/trial_signals` في `MainActivity.kt` (UUID Widevine `edef8ba9-79d6-4ace-a3c8-27dcd51d21ed`، `close()`/`release()` في finally، أي استثناء ⇒ لا بصمة) | 2 | **نعم** في أغلب الأجهزة (يُتحقق على جهاز حقيقي ويُسجَّل في §9) |
+| Windows | `win_machine` | `windowsInfo.deviceId` (قائم، من السجل) | 2 | لا |
+| Windows | `smbios_uuid` | `Win32_ComputerSystemProduct.UUID` | 1 | **نعم** (اللوحة الأم) |
+| Windows | `board_serial` | `Win32_BaseBoard.SerialNumber` | 1 | نعم |
+| Windows | `bios_serial` | `Win32_BIOS.SerialNumber` | 1 | نعم |
+| Windows | `disk_serial` | الرقم التسلسلي لقرص `C:` (`(Get-Partition -DriveLetter C \| Get-Disk).SerialNumber`) | 1 | نعم ما لم يُبدَّل القرص |
+| iOS | `ios_vendor` | `identifierForVendor` (قائم) | 2 | لا |
+| iOS | `keychain` | UUID عشوائي يُحفظ مرة في Keychain عبر `flutter_secure_storage` (`KeychainAccessibility.first_unlock`) | 2 | يبقى بعد إعادة التثبيت (لا بعد مسح الجهاز) |
+| الويب | `web_local` | `TrialContactStore.localId` (قائم) | 0 | لا — ولا يبدأ تجربة جديدة (ق2) |
 
+- قراءة Windows: **PowerShell CIM** (لا `wmic` فقد أُزيل من Windows 11 الحديث): `Process.run('powershell', ['-NoProfile',
+  '-NonInteractive', '-Command', '<سكربت يطبع JSON بالحقول الأربعة>'])` بمهلة 8 ثوانٍ، ونافذة مخفية؛ وتُخزَّن النتيجة في `JsonBox`
+  (`trial_signals_admin`) فلا يُشغَّل PowerShell في كل فتح. أي فشل ⇒ البصمات المتاحة فقط.
+- **مرشِّح القيم الوهمية** (دالة خالصة `TrialSignals.clean(kind, raw)` في core، مختبَرة): يرفض الفارغ، وما كله `0` أو `F`،
+  و`03000200-0400-0500-0006-000700080009`، و`00000000-0000-0000-0000-000000000000`، و`FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF`، و(بلا
+  حساسية لحالة الأحرف) `Default string`، `To be filled by O.E.M.`، `To Be Filled By O.E.M.`، `None`، `Not Applicable`، `System Serial
+  Number`، `Base Board Serial Number`، `0`، `123456789`، `Chassis Serial Number`، وأي قيمة أقصر من 4 رموز.
+- `label` للعرض في واجهة المطوّر: Android `"${Build.MANUFACTURER} ${Build.MODEL}"`، Windows `"<اسم الحاسوب> · <الصانع> <الطراز>"`،
+  iOS اسم الطراز. **لا يُرسل أي معرّف خام.**
+
+### 3.2 المطابقة في الدليل (`directory/supabase/migrations/0009_trial_accounts.sql`)
+
+(الترحيل نفسه يحمل §4.2 و§5.1؛ كله آمن عند التكرار، و**إضافات فقط** مع ترحيل بيانات `trial_devices` القائمة.)
+
+1. جداول جديدة (مغلقة بالمفتاح العام، `enable row level security` و`revoke all` من public/anon/authenticated):
+   - `public.trial_accounts(id uuid pk default gen_random_uuid(), started_at timestamptz not null, trial_days int check 1..365 null,
+     contact_name text, contact_phone text, contact_at timestamptz, followed bool not null default false, school_name text check ≤ 80,
+     last_seen_at timestamptz, converted_school_id uuid null references schools(id) on delete set null, converted_at timestamptz,
+     conversion jsonb not null default '{}', merged_into uuid null references trial_accounts(id), created_at timestamptz not null default now())`
+     + فهرس `(contact_phone) where merged_into is null`.
+   - أعمدة جديدة في `public.trial_devices`: `account_id uuid references trial_accounts(id)`, `platform text`, `label text check ≤ 120`,
+     `first_seen_at timestamptz default now()`, `last_seen_at timestamptz`, `app_version text check ≤ 40`, `stats jsonb` (أعداد فقط:
+     `{"students":n,"teachers":n,"groups":n}`).
+   - `public.trial_signals(signal_hash text pk check ~ '^[0-9a-f]{64}$', kind text not null, weight int not null, account_id uuid not null,
+     device_hash text not null, first_seen_at timestamptz default now())`.
+2. **ترحيل البيانات القائمة:** لكل صف `trial_devices` بلا `account_id`: أنشئ `trial_accounts` بنسخ `started_at`، `trial_days`،
+   `contact_*`، `followed`؛ واربط الجهاز به؛ وأدرج بصمة `kind='legacy'`, `weight=2` بـ`device_hash` نفسه. (اختبار يثبت أن عدد الحسابات =
+   عدد الأجهزة القديمة وأن `dev_overview` القديم يعطي النتيجة نفسها.)
+3. `app.weight_of(kind text) returns int`: `legacy/android_id/widevine/win_machine/ios_vendor/keychain` = 2؛
+   `smbios_uuid/board_serial/bios_serial/disk_serial` = 1؛ غير ذلك 0 (لا يُخزَّن).
+4. `app.find_trial_account(p_device text, p_signals jsonb) returns uuid`: الحساب الحيّ (`merged_into is null`، يُتبع `merged_into`
+   إلى الجذر) لجهاز بنفس `device_hash`، وإلا الحساب الذي **مجموع أوزان** بصماته المطابقة ≥ 2 (أعلى مجموع، ثم الأقدم). بصمة واحدة
+   بوزن 1 لا تكفي وحدها (حماية من قيمة عتاد مكرّرة لم يمسكها المرشّح).
+5. `public.claim_trial_v2(p_device text, p_signals jsonb, p_platform text, p_label text, p_app_version text, p_school_name text,
+   p_stats jsonb, p_start boolean) returns jsonb` — `app.throttle(60)`؛ يتحقق من الصيغ (بصمات hex64، `kind` معروف، ≤ 12 بصمة)؛
+   يجد الحساب (4)؛ **إن لم يوجد و`p_start` = false يعيد `{"state":"none"}` دون إنشاء شيء** (فتح التطبيق لا يستهلك تجربة)، وإن
+   `p_start` = true ينشئ حساباً بوقت `now()`؛ يربط الجهاز ويضيف البصمات الجديدة إلى الحساب (`on conflict do nothing`)؛ يحدّث
+   `last_seen_at` للجهاز والحساب، و`label/platform/app_version/stats/school_name` إن أُرسلت؛ ويعيد:
+   `{"state":"trial","started_at","now","days":coalesce(trial_days,3),"devices":<عدد>,"contact_known":<bool>,
+     "converted":null | {"school":<اسم المدرسة>,"phone_hint":"05•••••368"}}`.
+6. `claim_trial(p_device)` القديم يبقى (لإصدارات منشورة): يصير غلافاً لـ`claim_trial_v2(p_device, '[]', null, null, null, null, null,
+   true)` ويعيد الشكل القديم `{started_at, now, days}`.
+7. `trial_contact(p_device, p_name, p_phone)` (التوقيع نفسه، يعيد boolean كما هو): بعد الحفظ في الحساب، **إن وُجد حساب حيّ آخر بنفس
+   الرقم يُدمج الحسابان** (`app.merge_trial_accounts`، §4.2) فيبقى الأقدم. (التطبيق الجديد يعيد `claim_trial_v2` بعد إرسال الاسم والرقم
+   فيتبنّى الوقت الأقدم فوراً.)
+8. اختبارات `directory/supabase/tests/008_trial_accounts.sql`: الترحيل القديم؛ جهاز بعد «فورمات Windows» (يتغير `win_machine` وتبقى
+   `smbios_uuid`+`board_serial`) ⇒ الحساب نفسه؛ بصمة عتاد واحدة مشتركة بين جهازين مختلفين ⇒ حسابان؛ Android بعد ضبط المصنع (`widevine`
+   نفسه، `android_id` جديد) ⇒ الحساب نفسه؛ `p_start=false` لا ينشئ؛ الرقم نفسه ⇒ دمج والأقدم يبقى؛ `claim_trial` القديم ما زال يعمل.
+
+### 3.3 العميل وفرض ق2
+
+- core `school_license.dart`: `TrialClaimService.claim(TrialDeviceIdentity id, {required bool start, String? schoolName,
+  Map<String,int>? stats})` → `TrialClaim` يضيف `devices`، `contactKnown`، `converted (TrialConversion? {school, phoneHint})`،
+  و`TrialClaimState {none, trial}`. `HttpTrialClaimService` ينادي `claim_trial_v2`، و**عند 404** يرجع إلى `claim_trial` القديم (دليل لم
+  يُحدَّث) فيبقى السلوك القديم.
+- `school_bootstrap.dart`:
+  - `deviceHash` يبقى (توافق الاختبارات) ويُضاف `deviceIdentity: Future<TrialDeviceIdentity?> Function()?`؛ `apps/admin/lib/main.dart`
+    يمرّر الاثنين.
+  - `_startTrial`: إن كان الدليل مضبوطاً (`_claims != null`): **يلزم نجاح** `claim(start: true)`؛ عند فشل الاتصال تظهر رسالة «يلزم
+    اتصال بالإنترنت لبدء التجربة أول مرة. أعد المحاولة بعد الاتصال.» ولا تبدأ التجربة. في الويب (`kIsWeb`) زر «تجريب البرنامج» لا يبدأ
+    تجربة جديدة: يعرض «التجربة الجديدة متاحة في تطبيق Android أو Windows. إن كنت تجرّب على جهاز آخر فاربط هذا المتصفح بتجربتك:
+    «ربط تجربة الجهاز» ← «إدخال رمز».» (التجربة الجارية القديمة في متصفح تبقى تعمل.)
+  - `_boot` عند `TrialPhase.none` على جهاز بلا ملف تجربة: يسأل `claim(start: false)` بصمت؛ إن أعاد `trial` (جهاز جرّب ثم فُرمت)
+    يتبنّاه (`TrialStore.adopt`) فيظهر الزر «متابعة التجربة» أو «انتهت أيام التجربة» بدل «تجريب البرنامج».
+  - `_reclaimTrial` يرسل `stats` (عدّ `students`/`teachers`/`groups` من قاعدة التجربة) و`schoolName` (إعداد `school_name`) و`label`.
+  - إن أعاد الدليل `contactKnown: true` لا تُعرض شاشة الاسم والرقم (`TrialContactStore.markKnownRemotely()`).
+- اختبارات: `packages/core/test/app/trial_claim_v2_test.dart` (التحليل، الرجوع إلى v1 عند 404، `state none`)، و`trial_signals_test.dart`
+  (المرشِّح والتجزئة)، و`packages/ui/test/shell/school_bootstrap_test.dart` (البدء دون إنترنت مرفوض مع دليل ومسموح دونه، جهاز مفرمت
+  يتبنّى تجربته المنتهية، الويب لا يبدأ تجربة).
+
+### 3.4 معايير القبول (ب3)
+- حذف التطبيق وإعادة تثبيته، أو مسح بياناته، أو فورمات Windows مع اللوحة الأم نفسها، أو ضبط مصنع Android (حيث يثبت Widevine)، أو
+  تجربة برقم هاتف سبق أن جرّب ⇒ لا تجربة جديدة (يعود الوقت الأول).
+- **حدود معلنة تُكتب في OPERATIONS:** تبديل اللوحة الأم والقرص معاً، أو هاتف لا يعطي Widevine، مع رقم هاتف جديد، قد يُعدّ جهازاً جديداً؛
+  وللمطوّر «احتمال تكرار» و«دمج» (§5.2) لهذه الحالات. المستودع علني فلا حماية مطلقة من مبرمج يعدّل التطبيق.
+
+---
+
+## 4. ب2 — ربط التجارب برمز من 6 أرقام
+
+### 4.1 التدفق كما يراه الزبون (مُلزِم)
+
+1. **في الجهاز الأول (داخل التجربة):** عند دخول التطبيق في وضع التجربة تظهر **بطاقة/حوار** «اربط تجربتك بجهاز آخر» بنص: «تجرّب
+   على الحاسوب والهاتف؟ أنشئ رمزاً من 6 أرقام واكتبه في الجهاز الآخر، فتصير الأجهزة كلها حساب تجربة واحداً.» وأزرار: **«إنشاء رمز
+   الربط»**، «لاحقاً»، «لا تُظهرها ثانية». تظهر مرة في اليوم على الأكثر ما دام للحساب جهاز واحد ولم يُخترْ «لا تُظهرها ثانية»
+   (يُحفظ في `JsonBox('trial_link_prompt_admin')`). وزر **«ربط جهاز»** دائم في `LicenseBanner` أثناء التجربة.
+2. **إن وافق:** يظهر الرمز بخط كبير `123 456` (أرقام لاتينية، اتجاه LTR) مع عدّ تنازلي «صالح 10:00»، وزر «نسخ»، وتعليمات: «في الجهاز
+   الآخر افتح تطبيق الإدارة ← «ربط تجربة الجهاز» ← «إدخال رمز» ← اكتب هذا الرمز.» تسأل الشاشة الدليل كل 6 ثوانٍ؛ حين يُستعمل الرمز:
+   «✓ رُبط {label}. صار حساب تجربتك واحداً على {n} أجهزة.» ثم يعيد الجهاز `claim` فيتبنّى الحساب الأقدم.
+3. **في الجهاز الآخر (شاشة الدخول، تطبيق الإدارة، والدليل مضبوط):** تحت «تجريب البرنامج» خانة **«ربط تجربة الجهاز»**؛ الضغط يفتح
+   ورقة بزرّين: **«إنشاء رمز»** و**«إدخال رمز»**.
+   - «إدخال رمز»: حقل 6 أرقام (لوحة أرقام، يقبل الأرقام العربية والهندية ويحوّلها) ← «ربط» ← النتيجة: تجربة سارية ⇒ يدخل التجربة مباشرة
+     (دون شاشة الاسم والرقم إن كانا معروفين)؛ منتهية ⇒ شاشة «انتهت أيام التجربة»؛ محوّلة ⇒ «مدرستك الحقيقية جاهزة» (§4.5)؛ خطأ ⇒ «الرمز
+     غير صحيح أو انتهت صلاحيته»؛ كثرة محاولات ⇒ «محاولات كثيرة، انتظر 10 دقائق».
+   - «إنشاء رمز» (الجهاز يريد أن يكون مصدر الرمز، كالجهاز الأقدم): إن لم تبدأ تجربة على هذا الجهاز يُسأل «ستبدأ التجربة على هذا الجهاز
+     ثم يظهر الرمز» (تدفق البدء المعتاد بشروطه §3.3) ثم يظهر الرمز كما في (2).
+4. **بعد الربط:** الحساب واحد = **الأقدم بدءاً** (عند التساوي الأقدم إنشاءً): وقت البدء الأقدم ومدته، والاسم والرقم (من الأقدم، وإلا من
+   الآخر)، و«تمّت المتابعة» إن عُلّمت في أيٍّ منهما. كل جهاز يتبنّى ذلك عند فتحه التالي (أو فوراً في الجهازين المعنيين). الربط لا يطيل
+   تجربة أبداً (الوقت الأقدم يفوز)، وبيانات كل جهاز تبقى عليه (ق1)، ونص `LicenseBanner` في التجربة يصير: «تجربة: بقي {n} · مرتبطة
+   بـ{d} أجهزة · بيانات كل جهاز عليه» حين `devices > 1`.
+
+### 4.2 الدليل (ضمن `0009_trial_accounts.sql`)
+
+1. `public.trial_link_codes(code_hash text pk, account_id uuid not null, created_by_device text not null, expires_at timestamptz not null,
+   used_at timestamptz, used_by_device text, created_at timestamptz default now())`، مغلق بالمفتاح العام. `code_hash =
+   encode(sha256(convert_to('trial-link|'||code,'UTF8')),'hex')`.
+2. `app.merge_trial_accounts(a uuid, b uuid) returns uuid`: الجذر لكلٍّ (اتباع `merged_into`)؛ إن تساويا يعيده؛ الباقي = الأقدم
+   `started_at` ثم `created_at`؛ ينقل `trial_devices.account_id` و`trial_signals.account_id` و`trial_link_codes.account_id` إلى الباقي؛
+   يملأ في الباقي ما كان فارغاً من `contact_*` و`school_name` و`trial_days` و`converted_*` من الآخر؛ `followed = s.followed or o.followed`؛
+   `last_seen_at = greatest(...)`؛ يضع `o.merged_into = s`. (لا حذف.)
+3. `public.trial_link_create(p_device text) returns jsonb` — `app.throttle(30)`؛ الجهاز يجب أن ينتمي إلى حساب حيّ (وإلا
+   `{"error":"no_trial"}`)؛ يلغي رموز الحساب غير المستعملة؛ يولّد رقماً عشوائياً من 6 خانات (`lpad((floor(random()*1000000))::int::text,6,'0')`
+   مع إعادة المحاولة عند التصادم مع رمز ساري)؛ صلاحية 10 دقائق؛ يعيد `{"code":"123456","expires_at":...,"now":...}`. (الرمز الخام
+   يُعاد مرة ولا يُخزَّن.)
+4. `public.trial_link_redeem(p_device text, p_code text, p_signals jsonb, p_platform text, p_label text, p_app_version text) returns jsonb` —
+   حدّ المحاولات الخاطئة **لكل عنوان IP: 10 في 10 دقائق** بجدول `app.lookup_attempts` ومفتاح `'link:'||app.client_key()` (على نمط
+   `app.developer_check`، دون رمي كي يُحفظ العدّ) ⇒ `{"error":"rate_limited"}`؛ رمز غير موجود/مستعمل/منتهٍ ⇒ `{"error":"invalid"}` ويُعدّ
+   محاولة خاطئة؛ صحيح ⇒ يعلّمه مستعملاً؛ إن لم يكن للجهاز حساب ⇒ يُربط الجهاز (وبصماته) بحساب الرمز **دون إنشاء تجربة جديدة**؛ إن كان له
+   حساب آخر ⇒ `merge_trial_accounts`؛ يعيد شكل `claim_trial_v2` نفسه + `"linked": true`.
+5. `public.trial_link_status(p_device text) returns jsonb` — `app.throttle(200)`؛ يعيد `{"devices":[{"platform","label","last_seen_at"}],
+   "code_used": <bool لآخر رمز أنشأه هذا الجهاز>}` لجهاز في حساب حيّ.
+6. `grant execute` للدوال الثلاث إلى `anon, authenticated` (كـ`claim_trial`)، و`revoke` من public.
+7. اختبارات في `008_trial_accounts.sql`: إنشاء/استعمال/انتهاء/إعادة استعمال؛ ربط جهاز جديد لا ينشئ تجربة؛ دمج يُبقي الأقدم وينقل الأجهزة
+   والبصمات؛ ثلاثة أجهزة بربطين ⇒ حساب واحد؛ ربط بتجربة منتهية ⇒ الجهاز الجديد منتهٍ؛ 11 محاولة خاطئة ⇒ `rate_limited`.
+
+### 4.3 core
+
+`packages/core/lib/src/app/trial_link.dart`: `TrialLinkService` (واجهة) + `HttpTrialLinkService(DirectoryConfig)` بالدوال الثلاث
+(نمط `HttpTrialContactService`: مهلة 15 ث، `DirectoryException` للانقطاع/الحد/عدم التوفر، 404 ⇒ `unavailable` فتُخفى أزرار الربط مع
+رسالة «ربط الأجهزة غير متاح بعد»). نماذج: `TrialLinkCode {code, expiresAt}`، `TrialLinkOutcome {linked(TrialClaim), invalid, rateLimited,
+offline, unavailable}`، `TrialLinkStatus {devices, codeUsed}`. دالة `normalizeLinkCode(String)` تحوّل الأرقام العربية/الهندية وتحذف المسافات
+وتقبل 6 أرقام فقط. اختبارات `packages/core/test/app/trial_link_test.dart`.
+
+### 4.4 ui (`packages/ui/lib/src/shell/trial_link.dart` — ملف جديد)
+
+- `TrialLinkScope` (InheritedWidget) يوفّره `SchoolBootstrap` حين الدليل مضبوط في تطبيق الإدارة: الخدمة، و`identity()`، و`onLinked(TrialClaim)`
+  (يتبنّى الوقت والمدة في `TrialStore`، ويعلّم الاسم والرقم معروفين، ويعيد تقييم المرحلة: تجربة/منتهية/محوّلة).
+- `TrialLinkPrompt`: يُركَّب داخل شجرة التطبيق في التجربة (بجوار `LicenseBanner`) ويعرض حوار §4.1(1) وفق شروطه.
+- `TrialLinkCodeDialog`: يعرض الرمز والعدّ والنسخ والسؤال كل 6 ثوانٍ (يتوقف عند الإغلاق أو الانتهاء أو الاستعمال).
+- `TrialLinkEntry`: خانة «ربط تجربة الجهاز» في شاشتي الدخول (تحت `TrialEntry`، تطبيق الإدارة فقط) وورقتها بالزرّين و`TrialLinkCodeField`.
+- `LicenseBanner`: زر ثانوي «ربط جهاز» في وضع التجربة، والنص §4.1(4).
+- اختبارات `packages/ui/test/shell/trial_link_test.dart`: الحوار مرة في اليوم و«لا تُظهرها ثانية»؛ الرمز والعدّ والنسخ؛ النتيجة «رُبط»؛ الإدخال
+  بنتائجه الخمس؛ الويب يرى «إدخال رمز» فقط.
+
+### 4.5 «مدرستك الحقيقية جاهزة»
+
+حين يعيد `claim` قيمة `converted` (المطوّر ربط الحساب بمدرسة §6): في شاشة الدخول وشاشة انتهاء التجربة و`LicenseBanner` بطاقة: «مدرستك
+الحقيقية «{school}» جاهزة. ادخل برقم هاتفك ({phoneHint}) وكلمة السر التي وصلتك؛ تنتقل بيانات تجربة هذا الجهاز إليها تلقائياً إن كانت
+المدرسة فارغة.» وزر «الدخول إلى مدرستي» يفتح دخول الدليل (`_Phase.directorySignIn`). بقية النقل يتولاه `TrialTransferWatcher` القائم.
+وعلى جهاز مربوط ثانٍ وجد المدرسة فيها بيانات (`TrialTransferOutcome.schoolHasData`): تنبيه مرة «بيانات تجربة هذا الجهاز لم تُنقل لأن
+مدرستك فيها بيانات من جهاز آخر».
+
+---
+
+## 5. ب4 — آخر ظهور
+
+### 5.1 الدليل (ضمن `0009`)
+
+- أعمدة في `public.schools`: `last_seen_at`, `last_seen_admin_at`, `last_seen_teacher_at`, `last_seen_student_at` (timestamptz).
+- **`school_license` يصير `school_license(p_url text, p_app text default null)`:** `drop function if exists public.school_license(text)`
+  ثم الإنشاء بالمعامل الثاني الافتراضي (فلا تلتبس PostgREST بنسختين، والتطبيقات القديمة التي ترسل `p_url` وحده تعمل)، وإعادة الصلاحيات.
+  يحدّث العمود العام وعمود التطبيق (`admin`/`teacher`/`student`، وغير ذلك يُتجاهل) **فقط إن مضت 5 دقائق** على القيمة المحفوظة (تقليل
+  الكتابة). باقي سلوكه وردّه كما في 0008 حرفياً.
+- حسابات وأجهزة التجربة: `claim_trial_v2`/`trial_link_*` تحدّث `last_seen_at` (§3.2).
+- `dev_overview(p_key)` نسخة جديدة: **يبقي كل مفاتيحه القديمة بشكلها** (`trials` صف لكل **حساب** بالحقول القديمة و`device` = أي جهاز منه،
+  فتعمل واجهة مطوّر قديمة)، ويضيف:
+  - في `app.developer_school`: `last_seen_at` و`last_seen` = `{admin, teacher, student}`.
+  - `trial_accounts`: لكل حساب حيّ له رقم: `id`, `name`, `phone`, `school_name`, `started_at`, `days`, `followed`, `contact_at`, `last_seen_at`,
+    `converted` (`{slug, name, at}` أو null)، `conversion` (المحفوظ §6)، `devices` (`[{device: أول 8 خانات فقط, platform, label, first_seen_at,
+    last_seen_at, app_version, stats}]`)، `suspects` (معرّفات حسابات حيّة أخرى تشاركه بصمة بوزن 1 أو `label` نفسه مع اسم متشابه).
+  - `anonymous_trials`: عدد الحسابات الحيّة بلا رقم.
+- `dev_follow_trial` و`dev_set_trial_days` (بمعرّف الجهاز، كما هما) يطبّقان على **حساب** الجهاز. وجديد: `dev_merge_trials(p_key, p_a uuid,
+  p_b uuid)` (يدوي، يُبقي الأقدم)، `dev_trial_conversion(p_key, p_account uuid, p_progress jsonb)` و`dev_convert_trial(p_key, p_account uuid,
+  p_slug text)` (§6.3).
+
+### 5.2 واجهة المطوّر (`developer_console.dart` + `developer_screen.dart`)
+
+- core: `DeveloperSchool.lastSeen` (`SchoolLastSeen {any, admin, teacher, student}`)، و`TrialAccount` (يحلّ في الواجهة محل `TrialLead`؛
+  `TrialLead` يبقى لقراءة `trials` من دليل قديم)، و`TrialDevice`، و`TrialConversionProgress`. التحليل يتحمّل غياب المفاتيح الجديدة
+  (دليل لم يُحدَّث ⇒ الواجهة القديمة كما هي). دوال `mergeTrials`، `saveConversion`، `convertTrial`. اختبارات
+  `packages/core/test/app/developer_console_test.dart` (الشكلان القديم والجديد).
+- **تبويب «المدارس»:** في كل بطاقة سطر «آخر نشاط: الإدارة {منذ…} · الأساتذة {منذ…} · الأولياء {منذ…}» بدالة نسبية مشتركة
+  («الآن»، «منذ 5 د»، «منذ 3 س»، «أمس»، «منذ 12 يوماً»، «لم يُرَ بعد»)، وشارة تحذير «لا نشاط منذ {n} يوماً» إن تجاوز 7 أيام. ترتيب اختياري
+  «الأحدث نشاطاً».
+- **تبويب «التجارب» → «حسابات التجربة»:** بطاقة لكل حساب: الاسم، الرقم، اسم المدرسة التجريبية، شارة («جارية حتى…»/«انتهت…»/«محوّلة إلى
+  {المدرسة}»)، **«آخر ظهور: منذ…»**، و«الأجهزة ({n})» مع صف لكل جهاز: أيقونة المنصة، `label`، «آخر ظهور»، «تلاميذ {s}». الأزرار القائمة
+  (واتساب، اتصال، مدة التجربة، تمّت المتابعة) + جديد: **«تحويل إلى مدرسة نشطة»** (أساسي؛ يصير «متابعة التحويل» إن بدأ، و«محوّلة ✓» بعده)،
+  و**«دمج»** حين `suspects` غير فارغة (حوار يعرض الحسابين ويؤكد «سيبقى الأقدم»). رقائق تصفية: الكل، جارية، منتهية، لم تُتابَع، محوّلة،
+  احتمال تكرار؛ وترتيب بآخر ظهور.
+- اختبارات `apps/admin/test/developer_screen_test.dart` تُحدَّث وتُوسَّع (البطاقات الجديدة، الدمج، فتح المعالج، تحمّل الشكل القديم).
+
+### 5.3 معايير القبول (ب4)
+- كل مدرسة في واجهة المطوّر تُظهر آخر نشاط لكل تطبيق (يتحدث بفتح أي تطبيق مربوط بها، بدقة 5 دقائق).
+- كل حساب تجربة يُظهر آخر ظهور، وكل جهاز فيه آخر ظهوره.
+
+### 5.4 (اختياري — لا يُنفَّذ إلا بطلب صاحب المشروع) آخر ظهور كل حساب داخل المدرسة للمالك
+ترحيل مدرسة صغير: `user_accounts.last_seen_at bigint` + دالة `public.touch_last_seen()` (security definer، تحدّث صف `auth.uid()` فقط إن
+مضت 10 دقائق) ينادِيها كل تطبيق عند الفتح وكل ساعة؛ ويعرض المالك «آخر ظهور» في صفحات الأستاذ والعامل وحسابات الأولياء.
+
+---
+
+## 6. ب5 — معالج «تحويل التجربة إلى مدرسة نشطة» (واجهة المطوّر)
+
+### 6.1 المبدأ
+
+شاشة كاملة `TrialConversionScreen(account)` تُفتح بـ`Navigator.push` من بطاقة الحساب (واجهة المطوّر تُفتح أحياناً دون جلسة، فلا مسار
+راوتر). خطوات مرقّمة (`Stepper` عمودي أو بطاقات متتالية)، لكل خطوة: **ماذا ولماذا** (فقرة قصيرة)، **أزرار اختصار** تفتح الوجهة
+(`developerUrlOpenerProvider`)، **أزرار نسخ** للقيم الجاهزة، حقل إدخال حين يلزم، وخانة «تمّت ✓». التقدم يُحفظ في الدليل
+(`dev_trial_conversion`) فيُستأنف من أي جهاز، **ولا تُحفظ أبداً كلمات سر ولا رموز وصول ولا مفاتيح سرّية** (تحذير ظاهر: «ما يُولَّد هنا
+من كلمات سر يُنسخ الآن إلى GitHub؛ لا يُحفظ في أي مكان»). الروابط ثوابت في `apps/admin/lib/developer/developer_links.dart`
+(`repo = 'lhossohmida-lang/sssss'`).
+
+### 6.2 الخطوات (النصوص مختصرة هنا، وتُكتب كاملة بالعربية في الواجهة)
+
+| # | الخطوة | الأزرار والقيم | تحقق آلي |
+|---|---|---|---|
+| 0 | **بيانات المدرسة** | حقول مملوءة مسبقاً: اسم المدرسة (`school_name` من التجربة، يُعدَّل)، **الاسم المختصر** (اقتراح لاتيني من الاسم، `^[a-z0-9-]{3,30}$`، يُفحص ألا يكون مستعملاً في `overview.schools`)، هاتف المالك (رقم التجربة، يُعدَّل ويُتحقق بـ`PhoneNumbers.isValid`)، «تظهر في قائمة المدارس» (نعم). عرض أجهزة التجربة بعدد تلاميذ كلٍّ، مع نص: «اطلب من الزبون أن يدخل أولاً من الجهاز الأغنى ({label})؛ بياناته وحده تنتقل» (ق9). | صيغ الحقول |
+| 1 | **العربون** | نص: «تأكد أن العربون ({LicenseTerms.deposit} دج) وصلك قبل أن تبدأ.» زر «واتساب الزبون» برسالة جاهزة لطلب العربون. | — |
+| 2 | **حساب Supabase للمدرسة** | «فتح صفحة التسجيل» → `https://supabase.com/dashboard/sign-up` ؛ نص: «سجّل ببريد خاص بالمدرسة (القسم 14)». | — |
+| 3 | **مشروع المدرسة** | «فتح مشروع جديد» → `https://supabase.com/dashboard/new` ؛ نسخ الاسم المختصر؛ «توليد كلمة سر قاعدة» (24 رمزاً عشوائياً آمناً، تظهر مرة مع «نسخ»)؛ المنطقة Europe. حقل: **معرّف المشروع** (20 حرفاً `^[a-z]{20}$`) ⇒ يشتق `https://<ref>.supabase.co`. | صيغة المعرّف |
+| 4 | **رمز وصول للنشر** | «فتح الرموز» → `https://supabase.com/dashboard/account/tokens` مع جدول الإعدادات (Name `school-deploy`، Never، Project ← مشروع المدرسة وحده، Full access). نص: «انسخه مباشرة إلى سرّ GitHub في الخطوة 6؛ لا تلصقه هنا». | — |
+| 5 | **المفتاح العام** | «فتح مفاتيح المشروع» → `https://supabase.com/dashboard/project/<ref>/settings/api-keys` ؛ حقل للصق `sb_publishable_…` (يُرفض `sb_secret_` و`service_role` برسالة صريحة). | البادئة |
+| 6 | **Environment في GitHub** | «إنشاء Environment» → `https://github.com/<repo>/settings/environments/new` (الاسم = الاسم المختصر، زر نسخ) ثم جدول بكل اسم وقيمته وزر نسخ لكلٍّ: متغيرات `SUPABASE_PROJECT_REF`، `SUPABASE_URL`، `SUPABASE_ANON_KEY`، `OWNER_PHONE`، `SCHOOL_NAME`، `SCHOOL_LISTED`؛ وأسرار `SUPABASE_ACCESS_TOKEN` (من الخطوة 4)، `SUPABASE_DB_PASSWORD` (المولَّدة في 3)، `OWNER_INITIAL_PASSWORD` (زر «توليد» 10 رموز سهلة القراءة، تظهر مرة). زر «فتح قائمة Environments» → `https://github.com/<repo>/settings/environments`. | — |
+| 7 | **فحص ما قبل النشر** | «فتح preflight» → `https://github.com/<repo>/actions/workflows/preflight.yml` ؛ نص: «Run workflow ← school = {slug} (نسخ) ← أصلح كل ❌». | — |
+| 8 | **النشر** | «فتح supabase-deploy» → `https://github.com/<repo>/actions/workflows/supabase-deploy.yml` ؛ school = {slug}. نص: «يطبّق الترحيلات وينشئ حساب المالك ويسجّل المدرسة في الدليل بشهر العربون». | — |
+| 9 | **تحقق التسجيل** | زر «تحقق الآن» يعيد `overview` ويبحث عن `slug` | ✓ «سُجّلت المدرسة: شهر العربون حتى {date}» أو «لم تُسجَّل بعد؛ راجع تعليقات directory-register» |
+| 10 | **ربط التجربة بالمدرسة** | زر «ربط حساب التجربة بهذه المدرسة» → `dev_convert_trial` | ✓ محوّلة؛ أجهزة الزبون ترى «مدرستك جاهزة» عند فتحها التالي (§4.5) |
+| 11 | **تسجيل العربون** | زر يفتح `_PaymentDialog` القائم على المدرسة الجديدة بـ{deposit} و`kind=deposit` **دون تمديد** (§6.3) | ✓ مدفوع {deposit} |
+| 12 | **التسليم** | «إرسال عبر واتساب» (رقم التجربة) برسالة جاهزة: رابط التحميل `https://github.com/<repo>/releases/latest`، الدخول = الهاتف، كلمة السر الأولية (إن وُلّدت في هذه الجلسة؛ وإلا «كلمة السر التي أرسلتها لك»)، «افتح التطبيق على الجهاز الذي جرّبت عليه أكثر وادخل برقمك فتنتقل بيانات التجربة، ثم غيّر كلمة السر». و«نسخ الرسالة». | — |
+| 13 | **متابعة الدخول** | يعرض «آخر نشاط» للمدرسة الجديدة (§5.2) | ✓ حين يظهر نشاط للإدارة: «دخل الزبون» |
+
+### 6.3 الدليل (ضمن `0009`)
+
+- `dev_trial_conversion(p_key, p_account, p_progress jsonb)`: يقبل مفاتيح مسموحة فقط (`slug`, `school_name`, `owner_phone`, `listed`,
+  `project_ref`, `publishable_key` إن بدأ بـ`sb_publishable_`، `steps` كائن `{رقم: true}`)، ويرفض أي مفتاح آخر أو قيمة تشبه سرّاً
+  (`sb_secret_`، `sbp_`، `eyJ`) بـ`{"error":"invalid"}`.
+- `dev_convert_trial(p_key, p_account, p_slug)`: المدرسة يجب أن توجد ⇒ `converted_school_id`, `converted_at`؛ وإلا `not_found`.
+- **إصلاح الشهر المزدوج:** `dev_record_payment(p_key, p_slug, p_amount, p_kind, p_note, p_extend boolean)` نسخة جديدة بستة معاملات
+  (تبقى الخماسية للتوافق وتنادي السداسية بـ`true`). `p_extend = false` مع `deposit` يسجّل الدفعة ولا يغيّر الموعد. المعالج يمرّر `false`
+  لأن `register_school` أعطى الشهر. (تنبيه في حوار الدفع اليدوي القائم: «مدرسة سُجّلت اليوم أخذت شهرها؛ تسجيل العربون هنا يضيف شهراً آخر»
+  مع مفتاح «دون تمديد».)
+- اختبارات في `008_trial_accounts.sql`: المفاتيح المرفوضة، التحويل، الدفع دون تمديد.
+
+### 6.4 اختبارات الواجهة
+`apps/admin/test/trial_conversion_test.dart`: كل خطوة تفتح الرابط الصحيح (فاتح روابط وهمي يسجّل)، النسخ، التحقق من الصيغ، رفض المفتاح
+السرّي، الاستئناف من تقدم محفوظ، الخطوة 9 بمدرسة موجودة/غير موجودة، الخطوة 11 تنادي `p_extend=false`، رسالة واتساب الخطوة 12.
+
+---
+
+## 7. الوثائق والمساعد والترجمة (المرحلة ح)
+
+- `OPERATIONS.md`: §15 يُعاد كتابة «التجربة مرة واحدة لكل جهاز» (البصمات والأوزان، الإنترنت عند البدء، الويب، الحدود المعلنة)، وفقرة
+  «ربط الأجهزة» (للزبون)، و«مدرستك جاهزة». §17: حسابات التجربة وأجهزتها، آخر الظهور، الدمج، **المعالج خطوة بخطوة** (نسخة نصية من §6.2
+  يرجع إليها المطوّر دون التطبيق). قسم جديد **§20 «النشاطات والفعاليات»** (للمالك: الإنشاء، المهلة، الدفع، المصاريف، الفائدة، ما يراه
+  الوليّ). وتحديث ترتيب النشر (§8.3).
+- `DECISIONS.md`: القرارات ق1–ق9 بتواريخها. `PROGRESS.md`: المهام **10.73** (الفعاليات)، **10.74** (التجربة مرة للأبد)، **10.75** (ربط
+  التجارب)، **10.76** (آخر الظهور)، **10.77** (معالج التحويل) بحالتها واختباراتها. `HANDOFF.md`: الحالة والأوامر.
+- `packages/assistant/lib/src/assistant_knowledge.dart` و`schema_catalog.dart` (الجداول الأربعة للموظفين فقط)،
+  و`packages/ui/lib/src/tutorial/tutorial_lessons.dart` (درس قصير «فعالية ورحلة» للإدارة، وسطر في درس الوليّ).
+- `fr_strings.dart`: ترجمة كل نص جديد (والاختبار `app_language_test.dart` «كل ترجمة تحفظ متغيرات نصها العربي» يجب أن يبقى أخضر).
+
+---
+
+## 8. التحقق والتوافق والنشر
+
+### 8.1 قبل كل commit
+التنسيق، والتحليل الصارم، واختبارات الحزم المتأثرة، و`tool/pg_test.sh` (مدرسة) واختبارات الدليل إن مُسّت، و`python3 -m unittest`
+لأدوات `tool/` المعدَّلة.
+
+### 8.2 قبل الإعلان عن الانتهاء
+كل الحزم الثماني خضراء، و`server-sql` و`analyze-and-test` في Actions خضراء على الفرع. **لا تدّعِ** تجربة على جهاز حقيقي لم تحدث؛ اكتب
+في `HANDOFF.md` ما بقي للتحقق اليدوي: (1) ثبات Widevine بعد ضبط المصنع على هاتف حقيقي، (2) قراءة PowerShell CIM على Windows 10 و11
+وبعد إعادة تثبيت Windows، (3) الربط بين هاتف وحاسوب فعلياً، (4) التسجيل المؤقت ثم الانتهاء على مدرسة demo.
+
+### 8.3 التوافق بين الإصدارات (مُلزِم)
+| الحالة | السلوك المطلوب |
+|---|---|
+| تطبيق إدارة قديم + دليل جديد | `claim_trial` و`trial_contact` و`school_license(p_url)` و`dev_overview` (مفتاح `trials`) تعمل كما كانت |
+| تطبيق جديد + دليل لم يُطبَّق عليه 0009 | `claim_trial_v2` 404 ⇒ الرجوع إلى `claim_trial`؛ أزرار الربط مخفية برسالة «غير متاح بعد»؛ **`school_license` بـ`p_app` يعيد 404 ⇒ أعد الطلب دون `p_app` فوراً** (وإلا يُرفع الحجب عن مدرسة منتهية لأن 404 يعني «لا قيد» في `HttpLicenseService`) — اختبار إلزامي |
+| تطبيق جديد + خادم مدرسة بلا 0022 | سحب جداول الفعاليات يفشل وحده (آخر الترتيب)؛ تبويب الفعاليات في الإدارة يعرض «حدّث خادم المدرسة» عند فشل الدفع؛ الوليّ يرى «غير متاح بعد» |
+| واجهة مطوّر قديمة + دليل جديد | تعرض المدارس والتجارب (صف لكل حساب) كما كانت |
+
+ترتيب النشر (بإذن صاحب المشروع): `directory-deploy` ⇒ `supabase-migrate-db` لكل مدرسة (0022) ⇒ البناء والإصدار.
+
+---
+
+## 9. انحرافات (يملؤها المنفّذ)
+
+| التاريخ | البند | ما وُجد في الكود | ما فُعل |
+|---|---|---|---|
+| 2026-12-14 | §2.2 | قاعدة الوليّ «`published and deleted_at is null`» تمنع وصول إلغاء النشر أو الحذف إلى جهازه بالمزامنة فتبقى الفعالية عنده قديمة | الوليّ يسحب كل صفوف `school_events` (`app.role() = 'parent'`) والتطبيق يعرض المنشورة وحدها |
+| 2026-12-14 | §2.9 | الوليّ لا يرى مشاركات غير أبنائه فلا يحسب الأماكن الباقية | دالة `event_seats_left(text[])` (security definer) تعيد الأماكن الباقية دون كشف المشاركين |
+| 2026-12-14 | §2.4 | عامل بصلاحية «إضافة» دون «تعديل» يسجّل دفعة، والخادم يرفض تعديله صف المشارك | `recordPayment(..., confirm:)`: يكتب التأكيد حين يملك التعديل فقط؛ المشارك يُعرض مؤكداً لأن له دفعة، والكانس يكتب التأكيد لاحقاً |
+| 2026-12-14 | §2.7 | المدفوعات والمصاريف في صفحة الفعالية | تبويب ثالث «الدفعات» في صفحة الفعالية بجانب المشاركين والمصاريف |
+| 2026-12-14 | §2.9 | وصل الفعالية مطلوب في الإدارة وفي تطبيق الوليّ | الوصل في `packages/ui` مشترك بين التطبيقين |
+| 2026-12-14 | §2.11 | التقرير الشهري يراقب التغييرات بـ`customSelect('SELECT 1', readsFrom: …).watch()`، وdrift يشارك المتدفقات بنص SQL فيبقى أول متدفق بجداوله | استعلام التقرير بنص خاص به فتصله كتابات الفعاليات. **النمط نفسه في خدمات أخرى** (`statistics_service` و`grade_service` و`payment_service` و`student_service` و`audit_log_service` و`child_attendance` و`providers.dart`): عطل كامن لم يُصلَح هنا، يُخبَر به صاحب المشروع |
+| 2026-12-14 | §3.2 | `trial_signals.signal_hash` مفتاح أساسي وحده يمنع أن تشترك بصمة عتاد بوزن 1 بين حسابين (قيمة مكرّرة لم يمسكها المرشّح) | المفتاح `(signal_hash, account_id)` |
+| 2026-12-14 | §3.2 | `kind` غير معروف في `p_signals` | يُتجاهل (وزنه 0) بدل رفض الطلب كله، فلا يكسر تطبيقٌ أحدث دليلاً أقدم |
+| 2026-12-14 | §4.2 | «✓ رُبط {label}» يحتاج وصف الجهاز الذي استعمل الرمز | `trial_link_status` يعيد `used_label` أيضاً |
+| 2026-12-14 | §5.1 | `dev_follow_trial` و`dev_set_trial_days` يأخذان بصمة الجهاز كاملة | `developer_trial` يعيد البصمة الكاملة لجهاز واحد (`device`) بجانب أول 8 خانات لكل جهاز في `devices` |
+| 2026-12-14 | §3.1 | `MediaDrm.close()` من API 28 | `close()` من Android P، و`release()` قبله؛ و`label` = `MANUFACTURER MODEL` |
+| 2026-12-14 | §3.3 | «تجربة بدأت دون إنترنت تُسجَّل لاحقاً» كانت تشمل البدء الأول | البدء الأول صار يلزمه الدليل (ق2)؛ والرجوع إلى `claim_trial` القديم عند 404 يبقى للبدء فقط (`p_start = true`) |
+| 2026-12-14 | §4.4 | `TrialLinkEntry` في شاشتي الدخول | أُضيفت إلى `DirectorySignInScreen` و`PairingScreen` (الثانية حين يُحقن الربط دون دليل، في الاختبارات) |
+| 2026-12-14 | §4.5 | تنبيه مرة «بيانات تجربة هذا الجهاز لم تُنقل لأن مدرستك فيها بيانات» على جهاز مربوط ثانٍ | **لم يُنفَّذ**: النتيجة تُحفظ في `trial_transfer_admin` (`outcome = schoolHasData`) ولا تظهر بعد؛ يُضاف عند الطلب |
+| 2026-12-14 | §6.2 الخطوة 11 | «يفتح `_PaymentDialog` القائم» | المعالج يسجّل العربون بحوار تأكيد مباشر بمبلغ العربون و`extend: false`؛ وحوار الدفع اليدوي القائم صار فيه «دون تمديد» مع التنبيه |
+| 2026-12-14 | §6.2 الخطوة 12 | رسالة التسليم | بالعربية دائماً (لغة الزبون) مهما كانت لغة واجهة المطوّر |
+| 2026-12-14 | §0.4 المرحلة أ | خادم demo سُجّل عليه إصدار `0022` (`0022_student_notes_guard_refresh.sql` لـpreview-37 من فرع `claude/project-thread-nupsks`، غير موجود في `main`)، و`tool/db_apply_migrations.py` يتخطى كل إصدار مسجَّل برقمه، فكان ترحيل الفعاليات سيُتخطى على demo | سُمّي الترحيل `0023_school_events.sql`؛ كل ذكر لـ«0022» في هذه الخطة يعني الآن 0023 |
+| 2026-12-14 | طلب جديد | طلب صاحب المشروع أثناء التنفيذ: تلميذ بلا اسم وليّ ولا هاتف | لا يُنشأ له حساب، وتُعرض بطاقته للطباعة (دخول برمز QR)، و«إضافة وليّ وحساب» لاحقاً من ملفه (`f559a17`) |
+| 2026-12-14 | §0.2 / ق2 | الدفعات إلى فرع العمل | كل دفعة بـ`[skip ci]` لأن `web.yml` ينشر نسخة الويب الحية (`--branch main`) من أي فرع يغيّر كود التطبيقات؛ فحوص طلب الدمج تجري على `pull_request` |

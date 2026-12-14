@@ -162,6 +162,14 @@ void main() {
           'student_notes',
         ])
           'DROP TABLE $table',
+        // ما أضافته النسخة 15.
+        for (final table in [
+          'event_expenses',
+          'event_payments',
+          'event_participants',
+          'school_events',
+        ])
+          'DROP TABLE $table',
         'PRAGMA user_version = 11',
       ]) {
         await db.customStatement(sql);

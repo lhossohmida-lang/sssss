@@ -5,6 +5,7 @@ import 'package:school_ui/school_ui.dart';
 
 import 'payment_receipt.dart';
 import 'registration_screen.dart' show ChoiceDraft, FreeModeField;
+import 'student_card_action.dart' show showStudentCardOf;
 import 'student_picker.dart';
 
 /// تلاميذ الفوج ووضع تسديد دورته الحالية (ويُعاد جلبه بعد كل إضافة أو دفعة).
@@ -26,11 +27,19 @@ final groupSetupPriceProvider = FutureProvider.autoDispose.family<int, String>(
 /// إضافة التلاميذ إلى الفوج من صفحته (R6): تلميذ جديد بأي نوع وأي طريقة دفع، أو تلاميذ مسجَّلون من قبل.
 abstract final class GroupStudentActions {
   /// رسالة قصيرة أسفل الصفحة؛ الأحدث تحل محل السابقة.
-  static void note(BuildContext context, String message) {
+  static void note(
+    BuildContext context,
+    String message, {
+    SnackBarAction? action,
+  }) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
+        SnackBar(
+          content: Text(message),
+          action: action,
+          duration: Duration(seconds: action == null ? 6 : 10),
+        ),
       );
   }
 
@@ -52,7 +61,18 @@ abstract final class GroupStudentActions {
           if (!context.mounted) return;
           final payment = result.payment;
           if (payment == null) {
-            note(context, addedMessage(result));
+            // بلا وليّ: يدخل ببطاقته، فتُعرض طباعتها مع الرسالة.
+            note(
+              context,
+              addedMessage(result),
+              action: result.parentAccount == null
+                  ? SnackBarAction(
+                      label: tr('طباعة البطاقة'),
+                      onPressed: () =>
+                          showStudentCardOf(context, ref, result.student.id),
+                    )
+                  : null,
+            );
           } else {
             announcePayments(context, [payment], message: addedMessage(result));
           }
@@ -63,7 +83,10 @@ abstract final class GroupStudentActions {
 
   static String addedMessage(GroupSetupResult result) {
     final name = '${result.student.firstName} ${result.student.lastName}';
-    final account = result.parentAccount.created
+    final parent = result.parentAccount;
+    final account = parent == null
+        ? tr('دون وليّ ولا حساب (يدخل ببطاقته)')
+        : parent.created
         ? tr('وأُرسلت بيانات دخوله برسالة')
         : '';
     final payment = result.paidNow > 0
@@ -323,7 +346,9 @@ class AddStudentFormState extends ConsumerState<AddStudentForm> {
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
             textInputAction: TextInputAction.next,
-            helper: tr('تصله رسالة ببيانات دخول حسابه تلقائياً'),
+            helper: tr(
+              'تصله رسالة ببيانات دخول حسابه تلقائياً. اترك الاسم والهاتف فارغين ليُضاف دون حساب ويدخل ببطاقته',
+            ),
           ),
           const SizedBox(height: ClaySpacing.lg),
           FreeModeField(draft: _draft, onChanged: () => setState(() {})),

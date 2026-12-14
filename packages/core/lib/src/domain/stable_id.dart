@@ -115,4 +115,8 @@ abstract final class StableId {
   /// انتساب تلميذ إلى قسم (سطر واحد للزوج يُستأنف عند العودة).
   static String classStudent(String classId, String studentId) =>
       _of('class_student', [classId, studentId]);
+
+  /// تلميذ في مجموعة فعالية: سجل المدير وتسجيل الوليّ المؤقت يلتقيان على صف واحد.
+  static String eventParticipant(String eventId, String studentId) =>
+      _of('event_participant', [eventId, studentId]);
 }

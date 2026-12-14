@@ -145,6 +145,12 @@ void main() {
       await oldAccount('acc-parent', 'parent', 'p-old');
       await student('s1', 'أمين', 'p-old');
       await student('s2', 'سارة', 'p-old');
+      // تلميذ سُجِّل بلا وليّ ولا هاتف: لا حساب له ولا يُعدّ متجاوَزاً.
+      await env.db.customStatement(
+        'INSERT INTO students (id, created_at, updated_at, first_name, '
+        "last_name, parent_phone, qr_code) VALUES ('s3', 1, 1, 'نادر', "
+        "'علي', '', 'S-s3')",
+      );
 
       final report = await accounts.convertToNameLogin();
       expect(report.staff, ['كمال']);
@@ -159,7 +165,14 @@ void main() {
         isNotNull,
       );
       final students = await env.db.select(env.db.students).get();
-      expect(students.map((s) => s.parentAccountId).toSet(), hasLength(2));
+      expect(
+        students
+            .where((s) => s.id != 's3')
+            .map((s) => s.parentAccountId)
+            .toSet(),
+        hasLength(2),
+      );
+      expect(students.singleWhere((s) => s.id == 's3').parentAccountId, isNull);
 
       // إعادة التشغيل لا تغيّر شيئاً.
       final again = await accounts.convertToNameLogin();

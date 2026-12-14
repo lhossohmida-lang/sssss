@@ -278,6 +278,13 @@ class DirectoryRegisterTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("schools", output)
 
+    def test_verify_probes_every_trial_table(self):
+        code, output = self.run_verify(self.verify_environ())
+        self.assertEqual(code, 0, output)
+        probed = {path.split("?")[0].rsplit("/", 1)[-1] for path, _, body in self.state.requests if body is None}
+        for table in ("schools", "trial_devices", "trial_accounts", "trial_signals", "trial_link_codes"):
+            self.assertIn(table, probed)
+
     def test_verify_fails_when_the_functions_are_missing_or_wrong(self):
         self.state.list = {"message": "not found"}
         code, output = self.run_verify(self.verify_environ())

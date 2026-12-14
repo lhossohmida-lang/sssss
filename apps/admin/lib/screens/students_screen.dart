@@ -165,7 +165,10 @@ class _StudentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phone = item.student.parentPhone;
+    // تلميذ بلا وليّ ولا هاتف: يدخل ببطاقته.
+    final phone = item.student.parentPhone.isEmpty
+        ? tr('بلا وليّ')
+        : item.student.parentPhone;
     return ClayListTile(
       leading: ClayAvatar(
         name: item.fullName,

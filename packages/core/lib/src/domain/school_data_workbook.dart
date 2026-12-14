@@ -106,6 +106,10 @@ class SchoolDataWorkbook {
     'teacher_pay_rules': 'قواعد أجر الأساتذة',
     'class_teacher_payments': 'أجر أساتذة الأقسام',
     'student_notes': 'ملاحظات التلاميذ',
+    'school_events': 'الفعاليات',
+    'event_participants': 'المشاركون في الفعاليات',
+    'event_payments': 'دفعات الفعاليات',
+    'event_expenses': 'مصاريف الفعاليات',
   };
 
   /// أعمدة لا تُصدَّر (معرّفات حسابات الدخول ورموز الدخول).

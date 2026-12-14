@@ -273,6 +273,36 @@ class _ReportBody extends StatelessWidget {
         totalLabel: tr('المجموع'),
         total: report.teacherPayoutAmount + report.classTeacherPayAmount,
       ),
+      if (report.hasEvents) ...[
+        const SizedBox(height: ClaySpacing.sm),
+        _BreakdownCard(
+          key: const ValueKey('report-events'),
+          title: tr('الفعاليات'),
+          emptyText: '',
+          rows: [
+            _BreakdownRow(
+              label: tr('حقوق الفعاليات المحصَّلة'),
+              amount: report.eventIncomeAmount,
+              count: report.eventIncomeCount,
+            ),
+            _BreakdownRow(
+              label: tr('مصاريف الفعاليات'),
+              amount: report.eventExpenseAmount,
+              count: report.eventExpenseCount,
+            ),
+          ],
+          totalLabel: tr('ربح الفعاليات'),
+          total: report.eventNetAmount,
+        ),
+        const SizedBox(height: ClaySpacing.sm),
+        _SummaryTile(
+          title: tr('الصافي مع الفعاليات'),
+          amount: report.netWithEvents,
+          subtitle: tr('مال الفعاليات دفتر مستقل خارج المجاميع أعلاه'),
+          icon: Icons.celebration_outlined,
+          tone: report.netWithEvents < 0 ? ClayTone.danger : ClayTone.info,
+        ),
+      ],
       const SizedBox(height: ClaySpacing.md),
       Text(
         tr(
@@ -336,6 +366,7 @@ class _BreakdownRow {
 
 class _BreakdownCard extends StatelessWidget {
   const _BreakdownCard({
+    super.key,
     required this.title,
     required this.emptyText,
     required this.rows,

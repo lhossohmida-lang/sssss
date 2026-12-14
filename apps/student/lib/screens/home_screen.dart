@@ -5,6 +5,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'class_views.dart';
+import 'events_screen.dart';
 
 /// رئيسية الوليّ: مبدّل الأبناء، وملخص الابن المختار (اسمه ومستواه وما
 /// بقي عليه)، وبطاقة لكل مادة ينتسب إليها بأستاذها وحضوره فيها. حساب الوليّ
@@ -137,17 +138,42 @@ class _ChildHome extends ConsumerWidget {
   }
 }
 
-class _ExploreButton extends StatelessWidget {
+/// «المواد والنشاطات» و«الفعاليات» (بشارة عدد الفعاليات المفتوحة للتسجيل).
+class _ExploreButton extends ConsumerWidget {
   const _ExploreButton();
 
   @override
-  Widget build(BuildContext context) => ClayButton(
-    label: tr('المواد والنشاطات'),
-    icon: ClayIcons.subjects,
-    kind: ClayButtonKind.secondary,
-    expand: true,
-    onPressed: () => context.push('/explore'),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(openEventsCountProvider);
+    return Row(
+      children: [
+        Expanded(
+          child: ClayButton(
+            label: tr('المواد والنشاطات'),
+            icon: ClayIcons.subjects,
+            kind: ClayButtonKind.secondary,
+            expand: true,
+            onPressed: () => context.push('/explore'),
+          ),
+        ),
+        const SizedBox(width: ClaySpacing.sm),
+        Expanded(
+          child: Badge(
+            isLabelVisible: open > 0,
+            label: Text('$open'),
+            child: ClayButton(
+              key: const ValueKey('home-events'),
+              label: tr('الفعاليات'),
+              icon: Icons.celebration_outlined,
+              kind: ClayButtonKind.secondary,
+              expand: true,
+              onPressed: () => context.push('/events'),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// كل أبناء الوليّ في مكان واحد: لكلٍّ مواده وما بقي عليه، والضغط يفتح تفاصيله.
