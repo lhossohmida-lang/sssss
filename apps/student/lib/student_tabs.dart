@@ -4,6 +4,7 @@ import 'package:school_ui/school_ui.dart';
 import 'screens/account_screen.dart';
 import 'screens/attendance_screen.dart';
 import 'screens/class_views.dart';
+import 'screens/events_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/payments_screen.dart';
@@ -60,6 +61,10 @@ final List<AppPage> studentPages = [
   ),
   AppPage(path: '/qr', builder: (context, state) => const ChildQrScreen()),
   AppPage(path: '/explore', builder: (context, state) => const ExploreScreen()),
+  AppPage(
+    path: '/events',
+    builder: (context, state) => const ParentEventsScreen(),
+  ),
   AppPage(
     path: '/notes',
     builder: (context, state) => const ChildNotesScreen(),

@@ -245,4 +245,68 @@ void main() {
       expect(rows, isEmpty);
     });
   });
+
+  test(
+    'ما يراه الوليّ: المنشورة الجارية، وما لابنه فيه تسجيل، بحالته الفعلية',
+    () async {
+      final open = await trip();
+      final hidden = await events.save(
+        title: 'غير منشورة',
+        startDate: '2027-01-05',
+        fee: 500,
+      );
+      final finished = await events.save(
+        title: 'انتهت',
+        startDate: '2026-12-01',
+        fee: 500,
+        published: true,
+      );
+      await events.setStatus(finished, SchoolEventStatus.finished);
+      final mine = await events.save(
+        title: 'سابقة لابني',
+        startDate: '2026-11-01',
+        fee: 1000,
+        published: true,
+      );
+      await participants.addStudents(mine, ['s1']);
+      await participants.recordPayment(
+        StableId.eventParticipant(mine, 's1'),
+        400,
+      );
+      await events.setStatus(mine, SchoolEventStatus.finished);
+      // تسجيل مؤقت فاتت مهلته لابن آخر.
+      await env.db
+          .into(env.db.eventParticipants)
+          .insert(
+            EventParticipantsCompanion.insert(
+              id: StableId.eventParticipant(open, 's2'),
+              createdAt: 1,
+              updatedAt: 1,
+              eventId: open,
+              studentId: 's2',
+              status: 'pending',
+              source: 'parent',
+              expiresAt: Value(now.millisecondsSinceEpoch - 1),
+              feeDue: 2000,
+            ),
+          );
+
+      final list = await events.watchForParent(['s1', 's2']).first;
+      expect(list.map((e) => e.event.title), [
+        'سابقة لابني',
+        'رحلة إلى تيمقاد',
+      ]);
+      expect(list.any((e) => e.event.id == hidden), isFalse);
+      expect(list.any((e) => e.event.id == finished), isFalse);
+      final past = list.first.children['s1']!;
+      expect(past.state, EventParticipantState.confirmed);
+      expect(past.paid, 400);
+      expect(past.remaining, 600);
+      expect(list.last.children['s2']!.state, EventParticipantState.expired);
+      // وليّ آخر لا يرى تسجيلات غير أبنائه.
+      final other = await events.watchForParent(['s3']).first;
+      expect(other.single.children, isEmpty);
+      expect(await events.watchForParent(const []).first, hasLength(1));
+    },
+  );
 }

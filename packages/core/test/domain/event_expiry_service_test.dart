@@ -95,7 +95,7 @@ void main() {
     // يظهر في سجل التراجع مجموعة واحدة.
     final undo = await env.db
         .customSelect(
-          "SELECT COUNT(DISTINCT operation_id) AS n FROM undo_entries "
+          'SELECT COUNT(DISTINCT operation_id) AS n FROM undo_entries '
           "WHERE label = 'انتهاء مهل الفعاليات'",
         )
         .getSingle();

@@ -467,6 +467,88 @@ void main() {
       );
     });
 
+    shellTest('إشعار الفعالية يفتح صفحتها حسب التطبيق', (tester) async {
+      Future<String?> destination(
+        AppIdentity app,
+        String kind,
+        String? entity,
+      ) => tester.runAsync<String?>(() async {
+        final runtime = await startTestRuntime(app: app, accounts: [owner]);
+        try {
+          final db = runtime.db;
+          // الصف وحده يكفي هنا: لا تلاميذ في هذه القاعدة.
+          await db.customStatement('PRAGMA foreign_keys = OFF');
+          await db
+              .into(db.schoolEvents)
+              .insert(
+                SchoolEventsCompanion.insert(
+                  id: 'e1',
+                  createdAt: 1,
+                  updatedAt: 1,
+                  title: 'رحلة',
+                  startDate: '2026-12-25',
+                  fee: 2000,
+                  createdBy: 'u-owner',
+                ),
+              );
+          await db
+              .into(db.eventParticipants)
+              .insert(
+                EventParticipantsCompanion.insert(
+                  id: 'ep1',
+                  createdAt: 1,
+                  updatedAt: 1,
+                  eventId: 'e1',
+                  studentId: 's1',
+                  status: 'pending',
+                  source: 'parent',
+                  feeDue: 2000,
+                ),
+              );
+          await db
+              .into(db.notifications)
+              .insert(
+                NotificationsCompanion.insert(
+                  id: 'n-$kind',
+                  createdAt: 1,
+                  updatedAt: 1,
+                  userId: 'u-owner',
+                  title: 'الفعاليات',
+                  body: '',
+                  kind: kind,
+                  entity: Value(entity == null ? null : 'event_participants'),
+                  entityId: Value(entity),
+                ),
+              );
+          final row = await (db.select(
+            db.notifications,
+          )..where((n) => n.id.equals('n-$kind'))).getSingle();
+          return await NotificationsScreen.destinationOf(runtime, row);
+        } finally {
+          await runtime.auth.dispose();
+          await runtime.db.close();
+        }
+      });
+
+      expect(
+        await destination(AppIdentity.admin, 'event_hold', 'ep1'),
+        '/events/e1',
+      );
+      expect(
+        await destination(AppIdentity.admin, 'event_expired', 'gone'),
+        '/activities?tab=events',
+      );
+      expect(
+        await destination(AppIdentity.student, 'event_confirmed', 'ep1'),
+        '/events',
+      );
+      expect(
+        await destination(AppIdentity.teacher, 'event_hold', 'ep1'),
+        isNull,
+      );
+      expect(await destination(AppIdentity.admin, 'test', null), isNull);
+    });
+
     shellTest('لا إشعارات: حالة فارغة، والرجوع إلى الرئيسية', (tester) async {
       await boot(tester, signedIn: true);
       await passSplash(tester);

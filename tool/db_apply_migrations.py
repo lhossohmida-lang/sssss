@@ -50,9 +50,9 @@ select
   (select count(*) from pg_proc
     where proname in ('sync_login_email', 'login_by_name_ready',
       'public_catalog', 'submit_visit_request', 'register_event_hold',
-      'cancel_event_hold')) as funcs
+      'cancel_event_hold', 'event_seats_left')) as funcs
 """
-EXPECTED_VERIFY = "10|20|6"
+EXPECTED_VERIFY = "10|20|7"
 
 
 def version_of(path: pathlib.Path) -> tuple[str, str]:

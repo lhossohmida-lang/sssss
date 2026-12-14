@@ -1,6 +1,6 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-
 import 'dart:math';
+
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
@@ -179,7 +179,33 @@ void main() {
     final mine = await participants.watchStudentPayments('s1').first;
     expect(mine, hasLength(2));
     expect(mine.first.eventTitle, 'رحلة');
+    // الوصل: ما بقي بعد كل دفعة بترتيبها (الثانية دُفعت ثم أُلغيت).
+    final receipt = (await participants.receiptOf(first))!;
+    expect(receipt.payment.amount, 500);
+    expect(receipt.eventTitle, 'رحلة');
+    expect(receipt.eventDate, '2027-01-10');
+    expect(receipt.remainingAfter, 1500);
+    expect((await participants.receiptOf(third))!.remainingAfter, 1400);
+    expect(await participants.receiptOf('nope'), isNull);
   });
+
+  test(
+    'عامل بلا «تعديل» يسجّل دفعة دون كتابة التأكيد، ويُعرض مؤكداً',
+    () async {
+      final id = await events.save(
+        title: 'رحلة',
+        startDate: '2027-01-10',
+        fee: 2000,
+      );
+      await parentHold(id, 's1');
+      final p = StableId.eventParticipant(id, 's1');
+      await participants.recordPayment(p, 500, confirm: false);
+      expect((await row(p)).status, 'pending');
+      final items = await participants.watchParticipants(id).first;
+      expect(items.single.state, EventParticipantState.confirmed);
+      expect(items.single.paid, 500);
+    },
+  );
 
   test('التمديد والتخفيض والتأكيد دون دفع', () async {
     final id = await events.save(

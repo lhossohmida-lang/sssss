@@ -192,12 +192,19 @@ select test.login('e-acc-p2');
 select test.expect_text(
   public.register_event_hold('e-ev1', 'e-s2', '00000000-0000-4000-8000-0000000000b1'),
   'full', 'اكتملت الأماكن');
+select test.expect_text(
+  public.event_seats_left(array['e-ev1', 'e-ev2']) ->> 'e-ev1', '0', 'الأماكن الباقية صفر');
+select test.expect_text(
+  coalesce(public.event_seats_left(array['e-ev2']) ->> 'e-ev2', 'لا شيء'), 'لا شيء',
+  'غير المنشورة لا تُعرض أماكنها');
 select test.logout();
 
 -- الوليّ يلغي تسجيله المؤقت فيتحرر المكان.
 select test.login('e-acc-p1');
 select test.expect_text(public.cancel_event_hold('e-ev1', 'e-s2'), 'not_found', 'لا يلغي لابن غيره');
 select test.expect_text(public.cancel_event_hold('e-ev1', 'e-s1'), 'ok', 'إلغاء التسجيل المؤقت');
+select test.expect_text(
+  public.event_seats_left(array['e-ev1']) ->> 'e-ev1', '1', 'الإلغاء يحرر المكان');
 select test.expect_text(public.cancel_event_hold('e-ev1', 'e-s1'), 'not_found', 'لا شيء يُلغى ثانية');
 select test.logout();
 

@@ -74,6 +74,7 @@ export 'src/domain/enrolment_service.dart';
 export 'src/domain/enums.dart';
 export 'src/domain/event_expense_service.dart';
 export 'src/domain/event_expiry_service.dart';
+export 'src/domain/event_hold_service.dart';
 export 'src/domain/event_models.dart';
 export 'src/domain/event_participant_service.dart';
 export 'src/domain/event_service.dart';

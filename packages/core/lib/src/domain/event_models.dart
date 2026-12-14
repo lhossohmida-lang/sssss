@@ -245,3 +245,52 @@ class EventSummary {
   /// الفائدة المتوقعة إن دفع الجميع.
   int get profitExpected => expectedTotal - expenses;
 }
+
+/// ما يلزم لوصل دفعة من حقوق فعالية.
+class EventPaymentReceipt {
+  const EventPaymentReceipt({
+    required this.payment,
+    required this.studentName,
+    required this.eventTitle,
+    required this.eventDate,
+    required this.remainingAfter,
+  });
+
+  final EventPaymentRow payment;
+  final String studentName;
+  final String eventTitle;
+  final String eventDate;
+
+  /// ما بقي على المشارك بعد هذه الدفعة (ودفعاته السابقة).
+  final int remainingAfter;
+}
+
+/// حالة ابن في فعالية كما يراها وليّه.
+class ParentEventChild {
+  const ParentEventChild({
+    required this.row,
+    required this.paid,
+    required this.state,
+  });
+
+  final EventParticipantRow row;
+  final int paid;
+
+  /// الحالة الفعلية الآن.
+  final EventParticipantState state;
+
+  int get feeDue => row.feeDue;
+  int get remaining => max(0, row.feeDue - paid);
+}
+
+/// فعالية في تطبيق الوليّ مع حالة كل ابن له فيها تسجيل.
+class ParentEventItem {
+  const ParentEventItem({required this.event, required this.children});
+
+  final SchoolEventRow event;
+
+  /// معرّف الابن ← حالته؛ الابن غير المسجّل غائب.
+  final Map<String, ParentEventChild> children;
+
+  SchoolEventStatus get status => SchoolEventStatus.fromCode(event.status);
+}

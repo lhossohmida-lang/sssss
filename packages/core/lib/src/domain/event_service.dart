@@ -38,7 +38,7 @@ class EventService {
   static const int maxHoldHours = 720;
 
   /// اختيارات المهلة الجاهزة في النموذج (بالساعات).
-  static const List<int> holdPresets = [24, 48, 72, 168];
+  static const List<int> holdPresets = [12, 24, 48, 72, 168];
 
   int get _nowMs => _clock().millisecondsSinceEpoch;
 
@@ -95,6 +95,65 @@ ORDER BY e.start_date DESC, e.created_at DESC, e.id
               ),
           ],
         );
+  }
+
+  /// الفعاليات كما يراها وليّ [studentIds]: المنشورة المفتوحة أو المغلقة التسجيل، وكل فعالية لابنٍ فيها
+  /// تسجيل (ولو أُلغيت أو انتهت)، الأقرب تاريخاً أولاً، مع حالة كل ابن الفعلية.
+  Stream<List<ParentEventItem>> watchForParent(Iterable<String> studentIds) {
+    final ids = studentIds.toSet().toList()..sort();
+    final marks = ids.isEmpty ? "''" : List.filled(ids.length, '?').join(', ');
+    return db
+        .customSelect(
+          '$eventParticipantStatesSql'
+          'WHERE p.deleted_at IS NULL AND p.student_id IN ($marks)',
+          variables: [for (final id in ids) Variable<String>(id)],
+          readsFrom: {db.eventParticipants, db.eventPayments, db.schoolEvents},
+        )
+        .watch()
+        .asyncMap((rows) async {
+          final now = _nowMs;
+          final byEvent = <String, Map<String, ParentEventChild>>{};
+          for (final row in rows) {
+            final participant = db.eventParticipants.map(row.data);
+            final paid = row.read<int>('paid');
+            (byEvent[participant.eventId] ??=
+                {})[participant.studentId] = ParentEventChild(
+              row: participant,
+              paid: paid,
+              state: EventParticipantState.effective(
+                status: participant.status,
+                expiresAt: participant.expiresAt,
+                paid: paid,
+                nowMs: now,
+              ),
+            );
+          }
+          final events =
+              await (db.select(db.schoolEvents)
+                    ..where(
+                      (e) =>
+                          e.deletedAt.isNull() &
+                          ((e.published.equals(true) &
+                                  e.status.isIn([
+                                    SchoolEventStatus.open.code,
+                                    SchoolEventStatus.closed.code,
+                                  ])) |
+                              e.id.isIn(byEvent.keys)),
+                    )
+                    ..orderBy([
+                      (e) => OrderingTerm.asc(e.startDate),
+                      (e) => OrderingTerm.asc(e.title),
+                      (e) => OrderingTerm.asc(e.id),
+                    ]))
+                  .get();
+          return [
+            for (final event in events)
+              ParentEventItem(
+                event: event,
+                children: byEvent[event.id] ?? const {},
+              ),
+          ];
+        });
   }
 
   /// فعالية واحدة (المحذوفة `null`).

@@ -185,6 +185,43 @@ void main() {
       expect(moreEntries.where((e) => e.path == '/classes'), isEmpty);
     });
 
+    test('«النشاطات والفعاليات» لكل مدرسة، لمن يملك الفعاليات أو الأفواج', () {
+      final page = adminPages.singleWhere((p) => p.path == '/activities');
+      final entry = moreEntries.singleWhere((e) => e.path == '/activities');
+      expect(entry.label, 'النشاطات والفعاليات');
+      expect(entry.features, isEmpty);
+      const classesOnly = FeatureFlags(
+        supportGroups: false,
+        privateClasses: true,
+      );
+      expect(page.visibleTo(owner, flags: classesOnly), isTrue);
+      for (final module in [PermissionModule.events, PermissionModule.groups]) {
+        final viewer = worker(
+          WorkerPermissions.none.withAction(
+            module,
+            PermissionAction.view,
+            allowed: true,
+          ),
+        );
+        expect(page.visibleTo(viewer), isTrue, reason: module.code);
+      }
+      expect(page.visibleTo(nobody), isFalse);
+      expect(page.visibleTo(parent), isFalse);
+      // صفحات الفعالية نفسها للفعاليات وحدها: الأفواج لا تكفي.
+      final groupsOnly = worker(
+        WorkerPermissions.none.withAction(
+          PermissionModule.groups,
+          PermissionAction.view,
+          allowed: true,
+        ),
+      );
+      for (final path in ['/events/new', '/events/:id', '/events/:id/edit']) {
+        final eventPage = adminPages.singleWhere((p) => p.path == path);
+        expect(eventPage.visibleTo(groupsOnly), isFalse, reason: path);
+        expect(eventPage.visibleTo(owner), isTrue, reason: path);
+      }
+    });
+
     test('الماسح تبويب على الهاتف فقط، وفي «المزيد» على الحاسوب فقط', () {
       final tab = adminTabs.singleWhere((t) => t.path == '/scan');
       expect(tab.phoneOnly, isTrue);

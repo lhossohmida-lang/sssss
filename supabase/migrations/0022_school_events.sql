@@ -368,6 +368,33 @@ $$;
 revoke all on function public.cancel_event_hold(text, text) from public;
 grant execute on function public.cancel_event_hold(text, text) to authenticated;
 
+-- الأماكن الباقية في فعاليات منشورة ذات سعة: الوليّ لا يسحب إلا صفوف أبنائه فلا يحسبها بنفسه. قراءة
+-- فقط، بالحساب نفسه الذي يرفض به `register_event_hold` («full»).
+create or replace function public.event_seats_left(p_event_ids text[])
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(jsonb_object_agg(e.id, greatest(0, e.capacity - (
+    select count(*) from event_participants x
+     where x.event_id = e.id and x.deleted_at is null
+       and (x.status = 'confirmed'
+            or (x.status = 'pending'
+                and coalesce(x.expires_at, 0)
+                    > (extract(epoch from clock_timestamp()) * 1000)::bigint)
+            or exists (select 1 from event_payments y
+                        where y.participant_id = x.id and y.deleted_at is null))
+  ))), '{}'::jsonb)
+  from school_events e
+  where e.id = any(coalesce(p_event_ids, array[]::text[]))
+    and e.deleted_at is null and e.published and e.capacity is not null
+    and app.role() is not null
+$$;
+revoke all on function public.event_seats_left(text[]) from public;
+grant execute on function public.event_seats_left(text[]) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- الامتيازات والبث اللحظي
 -- ---------------------------------------------------------------------------

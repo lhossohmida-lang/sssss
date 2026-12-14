@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:drift/drift.dart';
 
@@ -230,10 +231,14 @@ ORDER BY y.paid_at DESC, y.id
   }
 
   /// يسجّل دفعة من حقوق الفعالية ويعيد رقم الوصل. أي دفعة تؤكد المشارك وتلغي مهلته.
+  ///
+  /// [confirm] يكتب التأكيد في صف المشارك الآن؛ عامل بلا صلاحية «تعديل» يمرّر `false` (الخادم يرفض
+  /// تعديله)، والمشارك يُعرض مؤكداً على كل حال لأن له دفعة، ويكتب الكانس التأكيد لاحقاً.
   Future<String> recordPayment(
     String participantId,
     int amount, {
     String note = '',
+    bool confirm = true,
   }) async {
     final participant = await _participant(participantId);
     if (participant == null || participant.deletedAt != null) {
@@ -271,7 +276,7 @@ ORDER BY y.paid_at DESC, y.id
         ),
         key: {'id': id},
       );
-      await _confirm(participant);
+      if (confirm) await _confirm(participant);
     });
     return receipt;
   }
@@ -360,6 +365,44 @@ ORDER BY y.paid_at DESC, y.id
         },
       );
     });
+  }
+
+  /// بيانات وصل الدفعة [receiptNumber]؛ `null` إن لم توجد.
+  Future<EventPaymentReceipt?> receiptOf(String receiptNumber) async {
+    final row = await db
+        .customSelect(
+          '''
+SELECT y.*, s.first_name || ' ' || s.last_name AS student_name,
+  e.title AS event_title, e.start_date AS event_date, p.fee_due AS fee_due,
+  (SELECT COALESCE(SUM(z.amount), 0) FROM event_payments z
+   WHERE z.participant_id = y.participant_id AND z.deleted_at IS NULL
+     AND (z.paid_at < y.paid_at OR (z.paid_at = y.paid_at AND z.id <= y.id))) AS paid_until
+FROM event_payments y
+JOIN students s ON s.id = y.student_id
+JOIN school_events e ON e.id = y.event_id
+JOIN event_participants p ON p.id = y.participant_id
+WHERE y.receipt_number = ?
+''',
+          variables: [Variable<String>(receiptNumber)],
+          readsFrom: {
+            db.eventPayments,
+            db.students,
+            db.schoolEvents,
+            db.eventParticipants,
+          },
+        )
+        .getSingleOrNull();
+    if (row == null) return null;
+    return EventPaymentReceipt(
+      payment: db.eventPayments.map(row.data),
+      studentName: row.read<String>('student_name'),
+      eventTitle: row.read<String>('event_title'),
+      eventDate: row.read<String>('event_date'),
+      remainingAfter: max(
+        0,
+        row.read<int>('fee_due') - row.read<int>('paid_until'),
+      ),
+    );
   }
 
   /// رقم الوصل التالي لحقوق الفعاليات على هذا الجهاز: «ABC-E000001». الأرقام المحذوفة تبقى محسوبة.

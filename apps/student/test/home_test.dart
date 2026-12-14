@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
@@ -15,6 +16,7 @@ Future<AppRuntime> openParent(
   bool seed = true,
   bool secondChild = true,
   PdfPresenter? pdfPresenter,
+  List<Override> overrides = const [],
 }) async {
   final runtime = await bootApp(
     tester,
@@ -23,6 +25,7 @@ Future<AppRuntime> openParent(
     accounts: [parent],
     pages: studentPages,
     pdfPresenter: pdfPresenter,
+    overrides: overrides,
   );
   await loginWith(tester, parent.email, parent.password);
   if (!seed) return runtime;

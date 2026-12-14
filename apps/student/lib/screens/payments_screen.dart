@@ -4,6 +4,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'class_views.dart';
+import 'events_screen.dart';
 
 /// مدفوعات الابن: ما بقي عليه موزَّعاً على موادّه وحقوق التسجيل والنقل، ثم
 /// قائمة ما دُفع عنه بوصولاتها؛ والضغط على دفعة يعرض وصلها PDF.
@@ -48,6 +49,7 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
     return Column(
       children: [
         const ChildSwitcher(),
+        _EventFees(studentId: child.id),
         Expanded(
           child: ClassOrGroups(
             studentId: child.id,
@@ -124,6 +126,91 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+final _eventPaymentsProvider = StreamProvider.autoDispose
+    .family<List<({EventPaymentRow payment, String eventTitle})>, String>((
+      ref,
+      studentId,
+    ) {
+      final runtime = ref.watch(runtimeProvider);
+      return EventParticipantService(
+        runtime.db,
+        runtime.writer,
+      ).watchStudentPayments(studentId);
+    });
+
+/// «حقوق الفعاليات»: ما بقي على الابن في فعاليات مسجّل فيها، ودفعاته بوصولاتها (قراءة فقط). يُطوى، ولا
+/// يظهر لابن بلا فعاليات.
+class _EventFees extends ConsumerWidget {
+  const _EventFees({required this.studentId});
+
+  final String studentId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final payments =
+        ref.watch(_eventPaymentsProvider(studentId)).value ?? const [];
+    final events = ref.watch(parentEventsProvider).value ?? const [];
+    final owed = [
+      for (final item in events)
+        if (item.children[studentId] case final child?
+            when child.state.active && child.remaining > 0)
+          (title: item.event.title, amount: child.remaining),
+    ];
+    if (payments.isEmpty && owed.isEmpty) return const SizedBox.shrink();
+    final total = owed.fold<int>(0, (sum, x) => sum + x.amount);
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        ClaySpacing.screenPadding,
+        ClaySpacing.sm,
+        ClaySpacing.screenPadding,
+        0,
+      ),
+      child: ClayCard(
+        flat: true,
+        padding: EdgeInsets.zero,
+        child: ExpansionTile(
+          key: const ValueKey('event-fees'),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: const Icon(Icons.celebration_outlined),
+          title: Text(tr('حقوق الفعاليات')),
+          subtitle: Text(
+            owed.isEmpty
+                ? tr('{0} دفعة', [payments.length])
+                : tr('الباقي {0}', [Money.format(total)]),
+          ),
+          children: [
+            for (final line in owed)
+              ListTile(
+                title: Text(line.title),
+                subtitle: Text(tr('الباقي عليه')),
+                trailing: Text(
+                  Money.format(line.amount),
+                  style: text.titleSmall,
+                ),
+              ),
+            for (final (:payment, :eventTitle) in payments)
+              ListTile(
+                key: ValueKey('event-payment-${payment.receiptNumber}'),
+                leading: const Icon(ClayIcons.receipt),
+                title: Text(eventTitle),
+                subtitle: Text(
+                  '${payment.receiptNumber} · ${paymentDateText(payment.paidAt)}',
+                ),
+                trailing: Text(
+                  Money.format(payment.amount),
+                  style: text.titleSmall,
+                ),
+                onTap: () => showEventReceipt(context, payment.receiptNumber),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

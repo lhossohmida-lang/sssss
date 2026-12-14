@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 
 import '../clay/clay_container.dart';
@@ -11,7 +12,8 @@ import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'providers.dart';
 
-/// شاشة الإشعارات: الأحدث أولاً، والضغط على إشعار يعلّمه مقروءاً. لكل إشعار زر حذف، وفي الأعلى «حذف الكل».
+/// شاشة الإشعارات: الأحدث أولاً، والضغط على إشعار يعلّمه مقروءاً (وإشعار فعالية يفتح صفحتها). لكل إشعار زر
+/// حذف، وفي الأعلى «حذف الكل».
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
@@ -33,6 +35,41 @@ class NotificationsScreen extends ConsumerWidget {
       key: {'id': row.id},
       values: {'read_at': writer.now()},
     );
+  }
+
+  /// الصفحة التي يفتحها الضغط على [row]؛ `null` لإشعار يُقرأ في مكانه. إشعارات الفعاليات تفتح الفعالية في
+  /// الإدارة (من صف المشارك إن وصل، وإلا قائمة الفعاليات) و«الفعاليات» في تطبيق الوليّ.
+  static Future<String?> destinationOf(
+    AppRuntime runtime,
+    NotificationRow row,
+  ) async {
+    if (!row.kind.startsWith('event_')) return null;
+    switch (runtime.app) {
+      case AppIdentity.student:
+        return '/events';
+      case AppIdentity.admin:
+        final id = row.entityId;
+        final participant = id == null
+            ? null
+            : await (runtime.db.select(
+                runtime.db.eventParticipants,
+              )..where((p) => p.id.equals(id))).getSingleOrNull();
+        return participant == null
+            ? '/activities?tab=events'
+            : '/events/${participant.eventId}';
+      case AppIdentity.teacher:
+        return null;
+    }
+  }
+
+  Future<void> _open(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationRow row,
+  ) async {
+    await _markRead(ref, row);
+    final path = await destinationOf(ref.read(runtimeProvider), row);
+    if (path != null && context.mounted) await context.push(path);
   }
 
   /// حذف ناعم يُزامَن: يختفي من هذا الجهاز وبقية أجهزة الحساب.
@@ -102,7 +139,7 @@ class NotificationsScreen extends ConsumerWidget {
             itemExtent: 92,
             itemBuilder: (context, i) => _NotificationTile(
               row: rows[i],
-              onTap: () => _markRead(ref, rows[i]),
+              onTap: () => _open(context, ref, rows[i]),
               onDelete: () => _delete(ref, rows[i]),
             ),
           );

@@ -216,12 +216,14 @@ List<MoreEntry> get moreEntries => [
     requires: PermissionModule.students,
   ),
   MoreEntry(
-    label: tr('النشاطات'),
-    icon: ClayIcons.subjects,
+    label: tr('النشاطات والفعاليات'),
+    icon: Icons.celebration_outlined,
     path: '/activities',
     section: MoreSection.team,
-    requires: PermissionModule.groups,
-    features: {SchoolFeature.supportGroups},
+    anyPermissions: {
+      PermissionModule.events: PermissionAction.view,
+      PermissionModule.groups: PermissionAction.view,
+    },
   ),
   MoreEntry(
     label: tr('طلبات الأساتذة'),

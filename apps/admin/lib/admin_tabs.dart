@@ -4,7 +4,6 @@ import 'package:school_ui/school_ui.dart';
 
 import 'developer/developer_screen.dart';
 
-import 'screens/activities_screen.dart';
 import 'screens/attendance_screens.dart';
 import 'screens/audit_log_screen.dart';
 import 'screens/bulk_people_screen.dart';
@@ -15,6 +14,9 @@ import 'screens/contacts_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/drive_screen.dart';
 import 'screens/dues_screen.dart';
+import 'screens/events/activities_and_events_screen.dart';
+import 'screens/events/event_details_screen.dart';
+import 'screens/events/event_form_screen.dart';
 import 'screens/expenses_screen.dart';
 import 'screens/fees_screen.dart';
 import 'screens/group_details_screen.dart';
@@ -132,11 +134,38 @@ final List<AppPage> adminPages = [
     requires: PermissionModule.students,
     builder: (context, state) => const StudentNotesScreen(),
   ),
+  // «النشاطات والفعاليات» لكل مدرسة (لا تشترط الأفواج): النشاطات المدرسية لمن يملك الفعاليات أو
+  // الأفواج، وتبويب الفعاليات لمن يملك عرضها.
   AppPage(
     path: '/activities',
-    requires: PermissionModule.groups,
-    feature: SchoolFeature.supportGroups,
-    builder: (context, state) => const ActivitiesScreen(),
+    anyPermissions: {
+      PermissionModule.events: PermissionAction.view,
+      PermissionModule.groups: PermissionAction.view,
+    },
+    builder: (context, state) => ActivitiesAndEventsScreen(
+      initialTab: state.uri.queryParameters['tab'] == 'events' ? 1 : 0,
+    ),
+  ),
+  // `/events/new` قبل `/events/:id` حتى لا يُقرأ «new» معرّفاً.
+  AppPage(
+    path: '/events/new',
+    requires: PermissionModule.events,
+    action: PermissionAction.add,
+    builder: (context, state) => const EventFormScreen(),
+  ),
+  AppPage(
+    path: '/events/:id',
+    requires: PermissionModule.events,
+    action: PermissionAction.view,
+    builder: (context, state) =>
+        EventDetailsScreen(eventId: state.pathParameters['id']!),
+  ),
+  AppPage(
+    path: '/events/:id/edit',
+    requires: PermissionModule.events,
+    action: PermissionAction.edit,
+    builder: (context, state) =>
+        EventFormScreen(eventId: state.pathParameters['id']!),
   ),
   AppPage(
     path: '/requests',
