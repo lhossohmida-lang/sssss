@@ -24,6 +24,10 @@ class _Directory {
   final features = <String, bool>{};
   final featureCalls = <Map<String, Object?>>[];
 
+  /// دليل 0009: حسابات التجربة بأجهزتها وآخر الظهور.
+  bool accounts = false;
+  bool merged = false;
+
   Map<String, Object?> school() => {
     'slug': 'athena',
     'name': 'أكاديمية أثينة',
@@ -34,7 +38,62 @@ class _Directory {
     'paid': payments.fold<int>(0, (s, p) => s + (p['amount']! as int)),
     'payments': payments,
     'features': features,
+    if (accounts) 'last_seen_at': '2026-12-07T09:55:00Z',
+    if (accounts)
+      'last_seen': {
+        'admin': '2026-12-07T09:55:00Z',
+        'teacher': '2026-12-06T08:00:00Z',
+        'student': null,
+      },
   };
+
+  List<Map<String, Object?>> trialAccounts() => [
+    {
+      'id': 'acc-1',
+      'device': 'c' * 64,
+      'name': 'كريم بن علي',
+      'phone': '0550123456',
+      'school_name': 'مدرسة النور',
+      'started_at': '2026-12-06T08:00:00Z',
+      'days': trialDays,
+      'followed': followed,
+      'last_seen_at': '2026-12-07T09:30:00Z',
+      'converted': null,
+      'conversion': {},
+      'devices': [
+        {
+          'device': 'cccccccc',
+          'platform': 'windows',
+          'label': 'PC-KARIM · Dell Latitude',
+          'last_seen_at': '2026-12-07T09:30:00Z',
+          'stats': {'students': 42},
+        },
+        {
+          'device': 'eeeeeeee',
+          'platform': 'android',
+          'label': 'Samsung A51',
+          'last_seen_at': '2026-12-06T10:00:00Z',
+          'stats': {'students': 3},
+        },
+      ],
+      'suspects': [if (!merged) 'acc-2'],
+    },
+    if (!merged)
+      {
+        'id': 'acc-2',
+        'device': 'd' * 64,
+        'name': 'كريم',
+        'phone': '0661234567',
+        'started_at': '2026-11-20T08:00:00Z',
+        'days': 3,
+        'followed': false,
+        'last_seen_at': null,
+        'converted': null,
+        'conversion': {},
+        'devices': [],
+        'suspects': ['acc-1'],
+      },
+  ];
 
   http.Response reply(http.Request request) {
     final name = request.url.pathSegments.last;
@@ -90,7 +149,11 @@ class _Directory {
             },
           ],
           'anonymous_trials': 4,
+          if (accounts) 'trial_accounts': trialAccounts(),
         });
+      case 'dev_merge_trials':
+        merged = true;
+        return _json({'ok': true, 'account': trialAccounts().first});
       case 'dev_set_trial_days':
         if (body['p_device'] == 'c' * 64) trialDays = body['p_days']! as int;
         return _json({'ok': true});
@@ -145,11 +208,12 @@ Future<(_Directory, MemoryDeveloperKeyStore, List<Uri>)> _open(
   WidgetTester tester, {
   String? saved,
   String? deviceId = 'fid-developer-phone-1',
+  bool accounts = false,
 }) async {
   tester.view.physicalSize = const Size(1000, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final directory = _Directory();
+  final directory = _Directory()..accounts = accounts;
   final store = MemoryDeveloperKeyStore(saved);
   final opened = <Uri>[];
   final console = DeveloperConsole(
@@ -438,4 +502,91 @@ void main() {
       expect(find.byType(DeveloperScreen), findsOneWidget);
     },
   );
+
+  testWidgets('المدارس: آخر نشاط كل تطبيق، ولا شارة لمدرسة نشطة', (
+    tester,
+  ) async {
+    await _open(tester, saved: 'developer-secret', accounts: true);
+    await tester.tap(find.text('المدارس (1)'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'آخر نشاط: الإدارة منذ 5 د · الأساتذة أمس · الأولياء لم يُرَ بعد',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('لا نشاط'), findsNothing);
+  });
+
+  testWidgets('المدارس: دليل قديم بلا آخر ظهور يعرض «لم يُرَ بعد» وشارة', (
+    tester,
+  ) async {
+    await _open(tester, saved: 'developer-secret');
+    await tester.tap(find.text('المدارس (1)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الإدارة لم يُرَ بعد'), findsOneWidget);
+    expect(find.text('لا نشاط بعد'), findsOneWidget);
+  });
+
+  testWidgets('حسابات التجربة: الأجهزة وآخر الظهور والتصفية والدمج', (
+    tester,
+  ) async {
+    final (directory, _, _) = await _open(
+      tester,
+      saved: 'developer-secret',
+      accounts: true,
+    );
+    await tester.tap(find.text('التجارب (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('حسابات: 2'), findsOneWidget);
+    expect(find.text('الأجهزة (2)'), findsOneWidget);
+    expect(find.textContaining('PC-KARIM · Dell Latitude'), findsOneWidget);
+    expect(find.textContaining('تلاميذ 42'), findsOneWidget);
+    expect(find.text('آخر ظهور: منذ 30 د'), findsOneWidget);
+    expect(find.text('آخر ظهور: لم يُرَ بعد'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'منتهية'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('trial-account-acc-1')), findsNothing);
+    expect(find.byKey(const ValueKey('trial-account-acc-2')), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'الكل'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('trial-merge-acc-1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('سيبقى الأقدم'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('merge-acc-2')));
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_merge_trials'], {
+      'p_key': 'developer-secret',
+      'p_a': 'acc-1',
+      'p_b': 'acc-2',
+    });
+    expect(find.text('حسابات: 1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trial-merge-acc-1')), findsNothing);
+  });
+
+  testWidgets('حساب التجربة يفتح معالج التحويل', (tester) async {
+    await _open(tester, saved: 'developer-secret', accounts: true);
+    await tester.tap(find.text('التجارب (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('trial-convert-acc-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('تحويل التجربة إلى مدرسة نشطة'), findsOneWidget);
+    expect(find.text('مدرسة النور'), findsOneWidget);
+  });
+
+  testWidgets('العربون اليدوي «دون تمديد» يرسل p_extend=false', (tester) async {
+    final (directory, _, _) = await _open(tester, saved: 'developer-secret');
+    await tester.tap(find.text('المدارس (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تسجيل العربون (شهر)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('يضيف شهراً آخر'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('payment-no-extend')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'تسجيل'));
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_record_payment']?['p_extend'], isFalse);
+  });
 }

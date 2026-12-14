@@ -7,6 +7,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'developer_links.dart';
+import 'trial_conversion_screen.dart';
+
 /// مكان حفظ كلمة سر المطوّر على جهازه (التخزين الآمن)، فلا يكتبها كل مرة.
 abstract interface class DeveloperKeyStore {
   Future<String?> read();
@@ -281,7 +284,13 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
             tabs: [
               Tab(text: tr('المدارس ({0})', [overview.schools.length])),
               Tab(text: tr('كلمات السر ({0})', [recoveries.length])),
-              Tab(text: tr('التجارب ({0})', [overview.trials.length])),
+              Tab(
+                text: tr('التجارب ({0})', [
+                  overview.trialAccounts.isNotEmpty
+                      ? overview.trialAccounts.length
+                      : overview.trials.length,
+                ]),
+              ),
             ],
           ),
         ),
@@ -311,18 +320,33 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
             ),
             RefreshIndicator(
               onRefresh: _refresh,
-              child: _TrialsList(
-                overview: overview,
-                open: ref.read(developerUrlOpenerProvider),
-                onFollow: (lead) => _run(
-                  (console, password) => console.followTrial(
-                    password,
-                    lead.device,
-                    followed: !lead.followed,
-                  ),
-                ),
-                onDays: _trialDays,
-              ),
+              child: overview.trialAccounts.isNotEmpty
+                  ? _TrialAccountsList(
+                      overview: overview,
+                      open: ref.read(developerUrlOpenerProvider),
+                      onFollow: (account) => _run(
+                        (console, password) => console.followTrial(
+                          password,
+                          account.device,
+                          followed: !account.followed,
+                        ),
+                      ),
+                      onDays: (account) => _trialDays(account.lead),
+                      onConvert: _convertTrial,
+                      onMerge: _mergeTrials,
+                    )
+                  : _TrialsList(
+                      overview: overview,
+                      open: ref.read(developerUrlOpenerProvider),
+                      onFollow: (lead) => _run(
+                        (console, password) => console.followTrial(
+                          password,
+                          lead.device,
+                          followed: !lead.followed,
+                        ),
+                      ),
+                      onDays: _trialDays,
+                    ),
             ),
           ],
         ),
@@ -394,6 +418,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
         amount: entry.amount,
         kind: kind,
         note: entry.note,
+        extend: entry.extend,
       ),
       done: switch (kind) {
         PaymentKind.deposit => tr('سُجّل العربون: تعمل {0} شهراً.', [
@@ -436,6 +461,66 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     await _run(
       (console, password) => console.setTrialDays(password, lead.device, days),
       done: tr('صارت تجربة {0} {1} يوماً.', [lead.name, days]),
+    );
+  }
+
+  /// يفتح معالج تحويل حساب التجربة إلى مدرسة نشطة، ثم يحدّث الشاشة عند العودة.
+  Future<void> _convertTrial(TrialAccount account) async {
+    final password = _password;
+    final overview = _overview;
+    if (password == null || overview == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrialConversionScreen(
+          account: account,
+          overview: overview,
+          password: password,
+        ),
+      ),
+    );
+    await _refresh();
+  }
+
+  /// يدمج حساباً بآخر يُشتبه أنه الشخص نفسه: يبقى الأقدم بدءاً.
+  Future<void> _mergeTrials(TrialAccount account) async {
+    final others = [
+      for (final a in _overview?.trialAccounts ?? const <TrialAccount>[])
+        if (account.suspects.contains(a.id)) a,
+    ];
+    if (others.isEmpty) return;
+    final other = await showDialog<TrialAccount>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(tr('دمج حسابَي تجربة')),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.lg),
+            child: Text(
+              tr(
+                'سيبقى الأقدم بدءاً، وتنتقل إليه أجهزة الآخر وبصماته واسمه ورقمه إن لم يكونا فيه. لا يُحذف شيء.',
+              ),
+            ),
+          ),
+          for (final o in others)
+            SimpleDialogOption(
+              key: ValueKey('merge-${o.id}'),
+              onPressed: () => Navigator.of(context).pop(o),
+              child: Text(
+                tr('{0} مع {1} (بدأ {2})', [
+                  account.name ?? tr('بلا اسم'),
+                  o.name ?? tr('بلا اسم'),
+                  _day(o.startedAt),
+                ]),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (other == null) return;
+    await _run(
+      (console, password) =>
+          console.mergeTrials(password, account.id, other.id),
+      done: tr('دُمج الحسابان: بقي الأقدم.'),
     );
   }
 
@@ -626,6 +711,30 @@ class _SchoolCard extends StatelessWidget {
               ClayBadge(label: label, tone: tone),
             ],
           ),
+          const SizedBox(height: ClaySpacing.xs),
+          Text(
+            tr('آخر نشاط: الإدارة {0} · الأساتذة {1} · الأولياء {2}', [
+              lastSeenLabel(school.lastSeen.admin, now),
+              lastSeenLabel(school.lastSeen.teacher, now),
+              lastSeenLabel(school.lastSeen.student, now),
+            ]),
+            key: ValueKey('last-seen-${school.slug}'),
+          ),
+          if (school.lastSeen.idleSince(now))
+            Padding(
+              padding: const EdgeInsets.only(top: ClaySpacing.xs),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ClayBadge(
+                  label: school.lastSeen.any == null
+                      ? tr('لا نشاط بعد')
+                      : tr('لا نشاط منذ {0} يوماً', [
+                          now.difference(school.lastSeen.any!).inDays,
+                        ]),
+                  tone: ClayTone.warning,
+                ),
+              ),
+            ),
           const SizedBox(height: ClaySpacing.xs),
           Text(
             tr('دفعت {0} من {1}', [
@@ -1160,10 +1269,13 @@ enum _LicenseChoice {
 }
 
 class _PaymentEntry {
-  const _PaymentEntry(this.amount, this.note);
+  const _PaymentEntry(this.amount, this.note, {this.extend = true});
 
   final int amount;
   final String? note;
+
+  /// العربون يمدّ الموعد شهراً؟ `false` لمدرسة سُجّلت اليوم وأخذت شهرها.
+  final bool extend;
 }
 
 class _PaymentDialog extends StatefulWidget {
@@ -1187,6 +1299,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   );
   final _note = TextEditingController();
   String? _error;
+  bool _noExtend = false;
 
   @override
   void dispose() {
@@ -1202,8 +1315,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       return;
     }
     final note = _note.text.trim();
-    Navigator.of(context)
-        .pop(_PaymentEntry(amount, note.isEmpty ? null : note));
+    Navigator.of(context).pop(
+      _PaymentEntry(amount, note.isEmpty ? null : note, extend: !_noExtend),
+    );
   }
 
   @override
@@ -1233,6 +1347,21 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           ),
           const SizedBox(height: ClaySpacing.md),
           ClayTextField(controller: _note, label: tr('ملاحظة (اختيارية)')),
+          if (widget.kind == PaymentKind.deposit) ...[
+            const SizedBox(height: ClaySpacing.sm),
+            Text(
+              tr(
+                'مدرسة سُجّلت اليوم أخذت شهرها؛ تسجيل العربون هنا يضيف شهراً آخر.',
+              ),
+            ),
+            SwitchListTile(
+              key: const ValueKey('payment-no-extend'),
+              contentPadding: EdgeInsets.zero,
+              value: _noExtend,
+              title: Text(tr('دون تمديد')),
+              onChanged: (v) => setState(() => _noExtend = v),
+            ),
+          ],
         ],
       ),
       actions: [
@@ -1243,6 +1372,290 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
+    );
+  }
+}
+
+/// تصفية حسابات التجربة في واجهة المطوّر.
+enum _TrialFilter {
+  all('الكل'),
+  active('جارية'),
+  ended('منتهية'),
+  waiting('لم تُتابَع'),
+  converted('محوّلة'),
+  suspects('احتمال تكرار');
+
+  const _TrialFilter(this._label);
+
+  final String _label;
+
+  String get label => tr(_label);
+
+  bool test(TrialAccount a, DateTime now) => switch (this) {
+    _TrialFilter.all => true,
+    _TrialFilter.active => a.converted == null && a.activeAt(now),
+    _TrialFilter.ended => a.converted == null && !a.activeAt(now),
+    _TrialFilter.waiting => !a.followed,
+    _TrialFilter.converted => a.converted != null,
+    _TrialFilter.suspects => a.suspects.isNotEmpty,
+  };
+}
+
+/// حسابات التجربة بأجهزتها وآخر ظهورها (دليل 0009 فأحدث)، مع التحويل إلى مدرسة نشطة والدمج.
+class _TrialAccountsList extends StatefulWidget {
+  const _TrialAccountsList({
+    required this.overview,
+    required this.open,
+    required this.onFollow,
+    required this.onDays,
+    required this.onConvert,
+    required this.onMerge,
+  });
+
+  final DeveloperOverview overview;
+  final UrlOpener open;
+  final Future<void> Function(TrialAccount) onFollow;
+  final Future<void> Function(TrialAccount) onDays;
+  final Future<void> Function(TrialAccount) onConvert;
+  final Future<void> Function(TrialAccount) onMerge;
+
+  @override
+  State<_TrialAccountsList> createState() => _TrialAccountsListState();
+}
+
+class _TrialAccountsListState extends State<_TrialAccountsList> {
+  _TrialFilter _filter = _TrialFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final overview = widget.overview;
+    final now = overview.now;
+    final all = overview.trialAccounts;
+    final shown =
+        [
+          for (final a in all)
+            if (_filter.test(a, now)) a,
+        ]..sort((a, b) {
+          final x = a.lastSeenAt ?? a.startedAt;
+          final y = b.lastSeenAt ?? b.startedAt;
+          return y.compareTo(x);
+        });
+    return ListView(
+      padding: const EdgeInsets.all(ClaySpacing.lg),
+      children: [
+        ClayCard(
+          child: Wrap(
+            spacing: ClaySpacing.xl,
+            runSpacing: ClaySpacing.sm,
+            children: [
+              Text(tr('حسابات: {0}', [all.length])),
+              Text(
+                tr('جارية: {0}', [
+                  all.where((a) => _TrialFilter.active.test(a, now)).length,
+                ]),
+              ),
+              Text(
+                tr('لم تُتابَع: {0}', [all.where((a) => !a.followed).length]),
+              ),
+              Text(
+                tr('محوّلة: {0}', [
+                  all.where((a) => a.converted != null).length,
+                ]),
+              ),
+              Text(tr('بلا اسم: {0}', [overview.anonymousTrials])),
+            ],
+          ),
+        ),
+        const SizedBox(height: ClaySpacing.sm),
+        Wrap(
+          spacing: ClaySpacing.sm,
+          runSpacing: ClaySpacing.sm,
+          children: [
+            for (final f in _TrialFilter.values)
+              ChoiceChip(
+                label: Text(f.label),
+                selected: _filter == f,
+                onSelected: (_) => setState(() => _filter = f),
+              ),
+          ],
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(ClaySpacing.xl),
+            child: Text(
+              tr('لا حسابات تجربة هنا.'),
+              textAlign: TextAlign.center,
+              style: text.bodyMedium,
+            ),
+          ),
+        for (final account in shown) ...[
+          _TrialAccountCard(
+            account: account,
+            now: now,
+            open: widget.open,
+            onFollow: widget.onFollow,
+            onDays: widget.onDays,
+            onConvert: widget.onConvert,
+            onMerge: widget.onMerge,
+          ),
+          const SizedBox(height: ClaySpacing.md),
+        ],
+      ],
+    );
+  }
+}
+
+class _TrialAccountCard extends StatelessWidget {
+  const _TrialAccountCard({
+    required this.account,
+    required this.now,
+    required this.open,
+    required this.onFollow,
+    required this.onDays,
+    required this.onConvert,
+    required this.onMerge,
+  });
+
+  final TrialAccount account;
+  final DateTime now;
+  final UrlOpener open;
+  final Future<void> Function(TrialAccount) onFollow;
+  final Future<void> Function(TrialAccount) onDays;
+  final Future<void> Function(TrialAccount) onConvert;
+  final Future<void> Function(TrialAccount) onMerge;
+
+  static IconData _platformIcon(String? platform) => switch (platform) {
+    'android' || 'ios' => Icons.smartphone_rounded,
+    'windows' || 'macos' || 'linux' => Icons.computer_rounded,
+    'web' => Icons.public_rounded,
+    _ => Icons.devices_other_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final converted = account.converted;
+    final (label, tone) = converted != null
+        ? (tr('محوّلة إلى {0}', [converted.name]), ClayTone.success)
+        : account.activeAt(now)
+        ? (tr('جارية حتى {0}', [_day(account.endsAt)]), ClayTone.success)
+        : (tr('انتهت {0}', [_day(account.endsAt)]), ClayTone.warning);
+    final whatsapp = account.phone == null ? null : account.lead.whatsapp;
+    final convertLabel = converted != null
+        ? tr('محوّلة ✓')
+        : account.conversion.started
+        ? tr('متابعة التحويل')
+        : tr('تحويل إلى مدرسة نشطة');
+    return ClayCard(
+      key: ValueKey('trial-account-${account.id}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  account.name ?? tr('بلا اسم'),
+                  style: text.titleMedium,
+                ),
+              ),
+              ClayBadge(label: label, tone: tone),
+            ],
+          ),
+          if (account.phone != null)
+            Text(
+              account.phone!,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.end,
+            ),
+          if (account.schoolName != null)
+            Text(tr('المدرسة التجريبية: {0}', [account.schoolName])),
+          Text(tr('بدأ التجربة {0}', [_moment(account.startedAt)])),
+          Text(tr('مدة التجربة: {0} يوماً', [account.trialDays])),
+          Text(
+            tr('آخر ظهور: {0}', [lastSeenLabel(account.lastSeenAt, now)]),
+            key: ValueKey('trial-seen-${account.id}'),
+          ),
+          if (account.devices.isNotEmpty) ...[
+            const SizedBox(height: ClaySpacing.sm),
+            Text(
+              tr('الأجهزة ({0})', [account.devices.length]),
+              style: text.titleSmall,
+            ),
+            for (final d in account.devices)
+              Row(
+                children: [
+                  Icon(_platformIcon(d.platform), size: 18),
+                  const SizedBox(width: ClaySpacing.xs),
+                  Expanded(
+                    child: Text(
+                      [
+                        d.label ?? d.platform ?? d.device,
+                        tr('آخر ظهور {0}', [lastSeenLabel(d.lastSeenAt, now)]),
+                        if (d.students != null) tr('تلاميذ {0}', [d.students]),
+                      ].join(' · '),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+          if (account.suspects.isNotEmpty) ...[
+            const SizedBox(height: ClaySpacing.xs),
+            ClayBadge(label: tr('احتمال تكرار'), tone: ClayTone.warning),
+          ],
+          const SizedBox(height: ClaySpacing.sm),
+          Wrap(
+            spacing: ClaySpacing.sm,
+            runSpacing: ClaySpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ClayButton(
+                key: ValueKey('trial-convert-${account.id}'),
+                label: convertLabel,
+                icon: Icons.rocket_launch_rounded,
+                onPressed: () => unawaited(onConvert(account)),
+              ),
+              if (whatsapp != null)
+                ClayButton(
+                  label: tr('واتساب'),
+                  icon: Icons.chat_rounded,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () => unawaited(open(whatsapp)),
+                ),
+              if (account.phone != null)
+                ClayButton(
+                  label: tr('اتصال'),
+                  icon: Icons.call_rounded,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () =>
+                      unawaited(open(Uri(scheme: 'tel', path: account.phone))),
+                ),
+              ClayButton(
+                key: ValueKey('trial-days-${account.device}'),
+                label: tr('مدة التجربة'),
+                icon: Icons.timer_outlined,
+                kind: ClayButtonKind.secondary,
+                onPressed: () => unawaited(onDays(account)),
+              ),
+              if (account.suspects.isNotEmpty)
+                ClayButton(
+                  key: ValueKey('trial-merge-${account.id}'),
+                  label: tr('دمج'),
+                  icon: Icons.merge_rounded,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () => unawaited(onMerge(account)),
+                ),
+              FilterChip(
+                label: Text(tr('تمّت المتابعة')),
+                selected: account.followed,
+                onSelected: (_) => onFollow(account),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
