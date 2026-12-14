@@ -365,6 +365,7 @@ class TrialContactStore {
       'phone': PhoneNumbers.normalize(phone),
       'sent': false,
       if (map?['id'] is String) 'id': map!['id'],
+      if (map?['known'] == true) 'known': true,
     });
   }
 
@@ -372,6 +373,19 @@ class TrialContactStore {
     final map = await _box.read();
     if (map == null) return;
     await _box.write({...map, 'sent': true});
+  }
+
+  /// يعرف الدليل اسم صاحب التجربة ورقمه (تركهما من جهاز مربوط أو قبل الفورمات): لا يُسألان على هذا الجهاز.
+  Future<void> markKnownRemotely() async {
+    final map = await _box.read() ?? {};
+    if (map['known'] == true) return;
+    await _box.write({...map, 'v': 1, 'known': true});
+  }
+
+  /// هل الاسم والرقم محفوظان هنا أو معروفان عند الدليل؟
+  Future<bool> isKnown() async {
+    final map = await _box.read();
+    return map?['known'] == true || await read() != null;
   }
 
   /// معرّف ثابت لهذا الجهاز عند الدليل حين لا بصمة له (المتصفح): 64 خانة سداسية عشوائية تُحفظ مرة.

@@ -17,6 +17,7 @@ export 'src/app/school_reset.dart';
 export 'src/app/sheet_reader.dart';
 export 'src/app/trial_link.dart';
 export 'src/app/trial_signals.dart';
+export 'src/app/trial_stats.dart';
 export 'src/app/trial_transfer.dart';
 export 'src/app/trial_transfer_watcher.dart';
 export 'src/app_identity.dart';

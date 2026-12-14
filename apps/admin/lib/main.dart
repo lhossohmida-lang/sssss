@@ -19,6 +19,8 @@ Future<void> main() async {
     SchoolBootstrap(
       app: AppIdentity.admin,
       // «تجريب البرنامج» مرة واحدة لكل جهاز ولو أعيد تثبيت التطبيق.
+      // بصمات العتاد تبقى بعد الفورمات حيث أمكن (Widevine في Android، اللوحة الأم والقرص في Windows، Keychain في iPhone).
+      deviceIdentity: trialDeviceIdentity,
       deviceHash: trialDeviceFingerprint,
       tabs: adminTabs,
       pages: adminPages,

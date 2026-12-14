@@ -113,6 +113,8 @@ class _PairingScreenState extends State<PairingScreen> {
     setState(() => _busy = true);
     try {
       await action();
+    } on TrialStartRefused catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } on Object {
       if (mounted) setState(() => _error = _connectFailure);
     } finally {

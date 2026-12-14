@@ -60,6 +60,7 @@ class _Harness {
     this.licenses,
     this.claims,
     this.contacts,
+    this.newTrialAllowed,
     TestClock? clock,
     MemoryJsonBox? trialBox,
     Map<String, MemoryJsonBox>? boxes,
@@ -87,6 +88,9 @@ class _Harness {
 
   /// إرسال الاسم والرقم الوهمي؛ `null` = لا يُسألان.
   final FakeTrialContacts? contacts;
+
+  /// هل يبدأ الجهاز تجربة جديدة؟ `null` = الافتراضي (كل المنصات عدا المتصفح).
+  final bool? newTrialAllowed;
   final TestClock clock;
   final MemoryJsonBox trialBox;
   final Map<String, MemoryJsonBox> boxes;
@@ -122,6 +126,7 @@ class _Harness {
         trialClaims: claims,
         trialContacts: contacts,
         deviceHash: claims == null ? null : () async => 'a' * 64,
+        newTrialAllowed: newTrialAllowed,
         jsonBoxFor: (name) async => boxes.putIfAbsent(name, MemoryJsonBox.new),
         urlOpener: (uri) async {
           opened.add(uri);
@@ -791,14 +796,140 @@ void main() {
       expect(find.text('صفحة الرئيسية'), findsNothing);
     });
 
-    appTest('تعذّر الدليل عند البدء لا يمنع التجربة ويُسجَّل لاحقاً', (
+    appTest('بدء تجربة جديدة دون إنترنت مرفوض حين يكون الدليل مضمَّناً', (
       tester,
     ) async {
       final claims = FakeTrialClaims()..offline = true;
       final h = await startTrial(tester, claims: claims);
+      expect(h.started, isEmpty, reason: 'لا تجربة دون جواب الدليل');
+      expect(h.trialBox.value, isNull);
+      expect(
+        find.text(
+          'يلزم اتصال بالإنترنت لبدء التجربة أول مرة. أعد المحاولة بعد الاتصال.',
+        ),
+        findsOneWidget,
+      );
+
+      // بعد الاتصال تبدأ.
+      claims.offline = false;
+      final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(trial);
+      await tester.tap(trial);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
+      await settle(tester);
       expect(h.started.single, isNull);
-      expect(find.text('انتهت أيام التجربة'), findsNothing);
       expect(h.trialBox.value?['start'], isA<int>());
+    });
+
+    appTest('بلا دليل (بناء التطوير) تبدأ التجربة دون إنترنت كما كانت', (
+      tester,
+    ) async {
+      final h = await startTrial(tester);
+      expect(h.started.single, isNull);
+      expect(h.trialBox.value?['start'], isA<int>());
+    });
+
+    appTest('جهاز فُرمت بعد تجربة: يتبنّى تجربته المنتهية دون أن يضغط شيئاً', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final claims = FakeTrialClaims()
+        ..unknownDevice = false
+        ..firstStart = clock.now.subtract(const Duration(days: 10));
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        clock: clock,
+        claims: claims,
+      );
+      await h.mount();
+      await settle(tester);
+      expect(claims.calls.single.start, isFalse, reason: 'سؤال دون بدء');
+      expect(find.widgetWithText(ClayButton, 'تجريب البرنامج'), findsNothing);
+      expect(
+        find.widgetWithText(ClayButton, 'انتهت أيام التجربة'),
+        findsOneWidget,
+      );
+      expect(h.trialBox.value?['start'], isA<int>());
+      expect(h.started, isEmpty);
+    });
+
+    appTest('جهاز لم يجرّب: السؤال الصامت لا يبدأ تجربة', (tester) async {
+      final claims = FakeTrialClaims();
+      final h = _Harness(tester, app: AppIdentity.admin, claims: claims);
+      await h.mount();
+      await settle(tester);
+      expect(claims.calls.single.start, isFalse);
+      expect(h.trialBox.value, isNull);
+      expect(find.widgetWithText(ClayButton, 'تجريب البرنامج'), findsOneWidget);
+    });
+
+    appTest('المتصفح لا يبدأ تجربة جديدة ويُدلّ على ربط تجربة الجهاز', (
+      tester,
+    ) async {
+      final claims = FakeTrialClaims();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        claims: claims,
+        newTrialAllowed: false,
+      );
+      await h.mount();
+      await settle(tester);
+      final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(trial);
+      await tester.tap(trial);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
+      await settle(tester);
+      expect(h.started, isEmpty);
+      expect(h.trialBox.value, isNull);
+      expect(claims.calls.where((c) => c.start), isEmpty);
+      expect(find.textContaining('ربط تجربة الجهاز'), findsOneWidget);
+    });
+
+    appTest('الدليل يعرف الاسم والرقم من جهاز مربوط: لا يُسألان', (
+      tester,
+    ) async {
+      final contacts = FakeTrialContacts();
+      final claims = FakeTrialClaims()..contactKnown = true;
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        claims: claims,
+        contacts: contacts,
+      );
+      await h.mount();
+      final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(trial);
+      await tester.tap(trial);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
+      await settle(tester);
+      expect(find.text('قبل أن تجرّب'), findsNothing);
+      expect(h.started.single, isNull);
+      expect(contacts.sent, isEmpty);
+    });
+
+    appTest('التجربة الجارية ترسل أعداد قاعدتها واسم مدرستها للمطوّر', (
+      tester,
+    ) async {
+      final claims = FakeTrialClaims();
+      final h = await startTrial(tester, claims: claims);
+      expect(h.started.single, isNull);
+      await tester.runAsync(() async {
+        for (var i = 0; i < 20; i++) {
+          if (claims.calls.any((c) => c.stats != null)) break;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      final withStats = claims.calls.where((c) => c.stats != null);
+      expect(withStats, isNotEmpty);
+      expect(
+        withStats.last.stats!.keys,
+        containsAll(['students', 'teachers', 'groups']),
+      );
     });
 
     appTest('تجربة جارية يعرف الدليل أنها أقدم: تنتهي في موعدها الحقيقي', (

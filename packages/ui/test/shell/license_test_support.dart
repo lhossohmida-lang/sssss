@@ -36,8 +36,8 @@ class FakeTrialClaims implements TrialClaimService {
   int? days;
   bool offline = false;
 
-  /// جهاز لم يجرّب: السؤال دون بدء يعيد «لا تجربة».
-  bool unknownDevice = false;
+  /// جهاز لم يجرّب: السؤال دون بدء يعيد «لا تجربة» (الافتراضي). `false` = جهاز جرّب من قبل (ولو فُرمت).
+  bool unknownDevice = true;
 
   /// أجهزة الحساب ومعرفة الاسم والتحويل كما يعيدها الدليل.
   int devices = 1;

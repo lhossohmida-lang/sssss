@@ -375,6 +375,16 @@ class _DepositRequestFormState extends State<_DepositRequestForm> {
   }
 }
 
+/// رفض بدء التجربة برسالة للمستخدم (لا إنترنت عند أول بدء، أو متصفح لا يبدأ تجربة جديدة).
+class TrialStartRefused implements Exception {
+  const TrialStartRefused(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'TrialStartRefused($message)';
+}
+
 /// زر «تجريب البرنامج» في شاشتي الدخول (تطبيق الإدارة وحده) مع تعريفه.
 class TrialEntry extends StatelessWidget {
   const TrialEntry({

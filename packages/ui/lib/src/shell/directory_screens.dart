@@ -143,6 +143,8 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
     setState(() => _busy = true);
     try {
       await action();
+    } on TrialStartRefused catch (e) {
+      if (mounted) setState(() => _formError = e.message);
     } on Object {
       if (mounted) setState(() => _formError = _connectFailure);
     } finally {
