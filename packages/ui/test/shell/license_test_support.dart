@@ -103,3 +103,52 @@ class FakeTrialContacts implements TrialContactService {
     return true;
   }
 }
+
+/// ربط التجارب الوهمي عند الدليل.
+class FakeTrialLinks implements TrialLinkService {
+  /// ما يعيده «إدخال رمز»: الحساب الذي رُبط به الجهاز، أو سبب الفشل.
+  TrialLinkOutcome outcome = const TrialLinkOutcome.failed(
+    TrialLinkFailure.invalid,
+  );
+
+  /// هل استُعمل الرمز في الجهاز الآخر؟
+  bool used = false;
+  String? usedLabel = 'Samsung A51';
+  bool offline = false;
+
+  final List<String> created = [];
+  final List<String> redeemed = [];
+  int polled = 0;
+
+  @override
+  Future<TrialLinkCode> create(String device) async {
+    if (offline) throw const TrialLinkException(TrialLinkFailure.offline);
+    created.add(device);
+    final now = DateTime.now();
+    return TrialLinkCode(
+      code: '123456',
+      expiresAt: now.add(const Duration(minutes: 10)),
+      serverNow: now,
+    );
+  }
+
+  @override
+  Future<TrialLinkOutcome> redeem(
+    TrialDeviceIdentity identity,
+    String code, {
+    String? appVersion,
+  }) async {
+    redeemed.add(code);
+    return outcome;
+  }
+
+  @override
+  Future<TrialLinkStatus> status(String device) async {
+    polled++;
+    return TrialLinkStatus(
+      devices: const [],
+      codeUsed: used,
+      usedLabel: usedLabel,
+    );
+  }
+}

@@ -12,6 +12,7 @@ import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'auth_scaffold.dart';
+import 'trial_link.dart';
 
 /// يفتح رابطاً خارج التطبيق (واتساب)؛ يعيد `false` إن تعذّر.
 typedef UrlOpener = Future<bool> Function(Uri uri);
@@ -131,7 +132,11 @@ class LicenseController extends ChangeNotifier {
   /// يسأل الدليل الآن. يعيد `true` إن وصل الجواب (ولو لم يتغيّر شيء)، و`false` إن تعذّر الاتصال.
   Future<bool> refresh() async {
     final source = keeper;
-    if (source == null) return true;
+    if (source == null) {
+      // التجربة: يعاد حسابها الآن (تبنّى الجهاز وقتاً أقدم أو مدة جديدة من الدليل).
+      await _evaluate();
+      return true;
+    }
     _sinceRefresh = Duration.zero;
     try {
       await source.refresh();
@@ -604,6 +609,7 @@ class _TrialEndedScreenState extends State<TrialEndedScreen> {
         ],
       ),
       children: [
+        const TrialConvertedNotice(),
         if (onContact != null) ...[
           ClayCard(
             flat: true,
@@ -751,9 +757,22 @@ class LicenseBanner extends StatelessWidget {
         snapshot.mode == LicenseMode.deposit &&
         snapshot.daysLeft <= depositWarnDays;
     if (snapshot.blocked || !(trial || soon)) return const SizedBox.shrink();
+    final link = trial ? TrialLinkScope.maybeOf(context) : null;
+    if (link?.converted != null) {
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(
+          ClaySpacing.screenPadding,
+          ClaySpacing.sm,
+          ClaySpacing.screenPadding,
+          0,
+        ),
+        child: TrialConvertedNotice(),
+      );
+    }
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     final days = _days(snapshot.daysLeft);
+    final devices = link?.devices ?? 1;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         ClaySpacing.screenPadding,
@@ -766,6 +785,7 @@ class LicenseBanner extends StatelessWidget {
         padding: const EdgeInsets.all(ClaySpacing.md),
         child: Row(
           children: [
+            if (link != null) const TrialLinkPrompt(),
             Icon(
               trial ? Icons.science_rounded : Icons.hourglass_bottom_rounded,
               color: p.accent,
@@ -777,7 +797,12 @@ class LicenseBanner extends StatelessWidget {
                 children: [
                   Text(
                     trial
-                        ? tr('تجربة محلية: بقي {0}', [days])
+                        ? devices > 1
+                              ? tr(
+                                  'تجربة: بقي {0} · مرتبطة بـ{1} أجهزة · بيانات كل جهاز عليه',
+                                  [days, devices],
+                                )
+                              : tr('تجربة محلية: بقي {0}', [days])
                         : tr('ينتهي شهر العربون بعد {0}', [days]),
                     style: text.titleSmall,
                   ),
@@ -792,6 +817,15 @@ class LicenseBanner extends StatelessWidget {
                           ),
                     style: text.bodySmall,
                   ),
+                  if (link != null && link.canCreate)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.devices_rounded, size: 18),
+                        label: Text(tr('ربط جهاز')),
+                        onPressed: () => showTrialLinkCode(context, link),
+                      ),
+                    ),
                 ],
               ),
             ),
