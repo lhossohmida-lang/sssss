@@ -6,6 +6,9 @@
 --
 -- المخطط نفسه مولَّد في 0001_schema.sql للخوادم الجديدة؛ هذا الملف للخوادم المنشورة قبل هذه الجداول.
 -- كله آمن عند التكرار. انشر الخادم به **قبل** وصول التطبيقات التي ترسله.
+--
+-- رقمه 0023 لا 0022: خادم demo سُجّل عليه إصدار 0022 (`0022_student_notes_guard_refresh.sql` من فرع
+-- claude/project-thread-nupsks لـpreview-37)، و`tool/db_apply_migrations.py` يتخطى كل إصدار مسجَّل برقمه.
 
 create table if not exists public."school_events" (
   "id" text not null,

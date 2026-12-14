@@ -1,4 +1,4 @@
--- الفعاليات (0022). بيانات خاصة بهذا الملف: لا يعتمد على ما أبقته الملفات السابقة إلا حساب المالك.
+-- الفعاليات (0023). بيانات خاصة بهذا الملف: لا يعتمد على ما أبقته الملفات السابقة إلا حساب المالك.
 
 create or replace function test.expect_text(actual text, expected text, label text)
 returns void language plpgsql as $$
