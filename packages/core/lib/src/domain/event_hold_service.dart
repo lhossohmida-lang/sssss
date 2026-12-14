@@ -102,7 +102,7 @@ class EventHoldService {
       } on http.ClientException {
         throw const EventHoldFailure(EventHoldResult.offline);
       }
-      // 404: خادم لم يُرحَّل إلى 0022 بعد.
+      // 404: خادم لم يُرحَّل إلى 0023 بعد.
       if (response.statusCode != 200) {
         throw const EventHoldFailure(EventHoldResult.unavailable);
       }

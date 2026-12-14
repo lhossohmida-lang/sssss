@@ -85,7 +85,7 @@ abstract final class SyncProfile {
     'teacher_pay_rules',
     'class_teacher_payments',
     'student_notes',
-    // الترحيل 0022: الفعاليات. آخراً للسبب نفسه.
+    // الترحيل 0023: الفعاليات. آخراً للسبب نفسه.
     'school_events',
     'event_participants',
     'event_payments',

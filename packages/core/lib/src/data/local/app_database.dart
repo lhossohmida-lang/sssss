@@ -258,7 +258,7 @@ class AppDatabase extends _$AppDatabase {
           if (exists.isEmpty) await m.createIndex(index);
         }
       }
-      // 15: الفعاليات (الترحيل 0022 على الخادم). جداول جديدة فقط.
+      // 15: الفعاليات (الترحيل 0023 على الخادم). جداول جديدة فقط.
       if (from < 15 && to >= 15) {
         for (final table in <TableInfo<Table, Object?>>[
           schoolEvents,

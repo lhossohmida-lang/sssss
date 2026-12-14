@@ -138,7 +138,7 @@ void main() {
         'attendance': ['add', 'edit', 'view'],
         'audit': ['view'],
         'chat': ['delete', 'edit', 'view'],
-        // الترحيل 0022: الفعاليات والنشاطات.
+        // الترحيل 0023: الفعاليات والنشاطات.
         'events': ['add', 'delete', 'edit', 'view'],
         'groups': ['add', 'delete', 'edit', 'view'],
         'payments': ['add', 'delete', 'edit', 'view'],
