@@ -140,19 +140,32 @@ void main() {
         );
         final module = tab.requires;
         if (module == null) {
-          expect(tab.visibleTo(nobody, flags: flags), isTrue, reason: tab.path);
+          expect(
+            tab.visibleTo(nobody, flags: flags, wide: tab.wideOnly),
+            isTrue,
+            reason: tab.path,
+          );
           continue;
         }
-        expect(tab.visibleTo(nobody, flags: flags), isFalse, reason: tab.path);
+        expect(
+          tab.visibleTo(nobody, flags: flags, wide: tab.wideOnly),
+          isFalse,
+          reason: tab.path,
+        );
         expect(
           tab.visibleTo(
             worker(WorkerPermissions.none.withModule(module, allowed: true)),
             flags: flags,
+            wide: tab.wideOnly,
           ),
           isTrue,
           reason: tab.path,
         );
-        expect(tab.visibleTo(owner, flags: flags), isTrue, reason: tab.path);
+        expect(
+          tab.visibleTo(owner, flags: flags, wide: tab.wideOnly),
+          isTrue,
+          reason: tab.path,
+        );
       }
     });
 
@@ -179,6 +192,17 @@ void main() {
       expect(tab.visibleTo(owner, wide: true), isFalse);
       final entry = moreEntries.singleWhere((e) => e.path == '/scanner');
       expect(entry.wideOnly, isTrue);
+    });
+
+    test('المدفوعات في القائمة الجانبية للحاسوب، وفي «المزيد» على الهاتف', () {
+      final tab = adminTabs.singleWhere((t) => t.path == '/payments');
+      expect(tab.wideOnly, isTrue);
+      expect(tab.visibleTo(owner), isFalse);
+      expect(tab.visibleTo(owner, wide: true), isTrue);
+      expect(tab.reachableBy(owner), isTrue);
+      final entry = moreEntries.singleWhere((e) => e.path == '/payments');
+      expect(entry.phoneOnly, isTrue);
+      expect(entry.isTab, isTrue);
     });
 
     test('كل قسم في «المزيد» له صفحة بالشرط نفسه', () {

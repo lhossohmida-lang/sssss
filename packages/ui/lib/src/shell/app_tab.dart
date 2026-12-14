@@ -15,6 +15,7 @@ class AppTab {
     this.onlyWhenOff,
     this.labelWhenOn,
     this.phoneOnly = false,
+    this.wideOnly = false,
   });
 
   /// مسار التبويب، مثل `/students`.
@@ -41,6 +42,9 @@ class AppTab {
 
   /// يظهر في الشريط السفلي للهاتف فقط، لا في القائمة الجانبية للحاسوب (يبقى مساره مفتوحاً من «المزيد»).
   final bool phoneOnly;
+
+  /// يظهر في القائمة الجانبية للحاسوب فقط، لا في الشريط السفلي للهاتف (يبقى مساره مفتوحاً من «المزيد»).
+  final bool wideOnly;
 
   /// وجهة التبويب بالاسم الذي يناسب ميزات المدرسة.
   ClayDestination destinationFor(FeatureFlags flags) {
@@ -74,6 +78,7 @@ class AppTab {
     bool wide = false,
   }) {
     if (phoneOnly && wide) return false;
+    if (wideOnly && !wide) return false;
     final off = onlyWhenOff;
     if (off != null && flags.has(off)) return false;
     return reachableBy(policy, flags: flags);

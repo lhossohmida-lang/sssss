@@ -76,8 +76,17 @@ Future<AppRuntime> openPayments(
           ),
         );
   });
-  await tester.tap(find.text('المدفوعات').last);
-  await tester.pumpAndSettle();
+  // على الحاسوب «المدفوعات» في القائمة الجانبية، وعلى الهاتف في «المزيد».
+  final view = tester.view;
+  final wide =
+      view.physicalSize.width / view.devicePixelRatio >=
+      ClayBreakpoints.desktop;
+  if (wide) {
+    await tester.tap(find.text('المدفوعات').last);
+    await tester.pumpAndSettle();
+  } else {
+    await openMoreEntry(tester, 'المدفوعات');
+  }
   return runtime;
 }
 

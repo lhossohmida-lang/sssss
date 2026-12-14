@@ -81,6 +81,7 @@ final List<AppTab> adminTabs = [
     feature: SchoolFeature.privateClasses,
     builder: (_) => const ClassesScreen(),
   ),
+  // المدفوعات في القائمة الجانبية للحاسوب؛ على الهاتف تُفتح من «المزيد» (بطلب صاحب المشروع 2026-12-14).
   AppTab(
     path: '/payments',
     destination: ClayDestination(
@@ -88,6 +89,7 @@ final List<AppTab> adminTabs = [
       icon: ClayIcons.payments,
     ),
     requires: PermissionModule.payments,
+    wideOnly: true,
     builder: (_) => const PaymentsScreen(),
   ),
   // الماسح في شريط الهاتف (كاميرا الهاتف أو ماسحه)؛ على الحاسوب يُفتح من «المزيد».

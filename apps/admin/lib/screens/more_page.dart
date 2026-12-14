@@ -33,6 +33,7 @@ class MoreEntry {
     this.features = const {},
     this.isTab = false,
     this.wideOnly = false,
+    this.phoneOnly = false,
   });
 
   final String label;
@@ -67,6 +68,9 @@ class MoreEntry {
 
   /// يظهر على الشاشات العريضة فقط (على الهاتف له تبويب في الشريط).
   final bool wideOnly;
+
+  /// يظهر على الهاتف فقط (على الحاسوب له مكان في القائمة الجانبية).
+  final bool phoneOnly;
 }
 
 /// أقسام «المزيد» مجمّعة؛ كل مهمة لاحقة تضيف قسمها مع صفحته في `adminPages`.
@@ -117,6 +121,16 @@ List<MoreEntry> get moreEntries => [
     path: '/contacts',
     section: MoreSection.teaching,
     requires: PermissionModule.students,
+  ),
+  MoreEntry(
+    label: tr('المدفوعات'),
+    icon: ClayIcons.payments,
+    path: '/payments',
+    section: MoreSection.finance,
+    requires: PermissionModule.payments,
+    // على الحاسوب المدفوعات في القائمة الجانبية، فلا تتكرر هنا.
+    isTab: true,
+    phoneOnly: true,
   ),
   MoreEntry(
     label: tr('المستحقات'),
@@ -403,6 +417,7 @@ class MorePage extends ConsumerWidget {
           if (entry.section == section &&
               session != null &&
               (!entry.wideOnly || wide) &&
+              (!entry.phoneOnly || !wide) &&
               entry.features.every(flags.has) &&
               (!entry.ownerOnly || session.role == UserRole.owner) &&
               entry.requiredPermissions.entries.every(

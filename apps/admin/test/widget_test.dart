@@ -75,7 +75,7 @@ void main() {
       'الرئيسية',
       'التلاميذ',
       'أفواج الدعم',
-      'المدفوعات',
+      'الماسح',
       'المزيد',
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
@@ -91,8 +91,11 @@ void main() {
     );
     await loginWith(tester, receptionist.email, receptionist.password);
     expect(find.text('التلاميذ'), findsWidgets);
-    expect(find.text('المدفوعات'), findsWidgets);
     expect(find.text('أفواج الدعم'), findsNothing);
+    // على الهاتف «المدفوعات» في «المزيد» لا في الشريط.
+    await tester.tap(find.text('المزيد').last);
+    await tester.pumpAndSettle();
+    expect(find.text('المدفوعات'), findsWidgets);
   });
 
   appTest('عامل عرض المحادثات يفتح صندوق الإدارة دون إنشاء', (tester) async {
