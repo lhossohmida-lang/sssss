@@ -7,9 +7,11 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../domain/phone.dart';
+import 'directory_rpc.dart';
 import 'local_state.dart';
 import 'school_directory.dart';
 import 'school_feature_keys.dart';
+import 'trial_signals.dart';
 
 /// ثمن البرنامج وشروط التجربة والعربون.
 ///
@@ -201,22 +203,116 @@ class TrialStore {
 String trialDeviceHash({required String platform, required String deviceId}) =>
     sha256.convert(utf8.encode('school-trial|$platform|$deviceId')).toString();
 
-/// ما يعرفه الدليل عن تجربة جهاز: وقت أول بدء، ومدتها بالأيام (الافتراضية ثلاثة، ويغيّرها المطوّر لصاحبها).
-class TrialClaim {
-  const TrialClaim(this.startedAt, {this.days});
+/// هل للجهاز تجربة عند الدليل؟
+enum TrialClaimState {
+  /// لم يجرّب هذا الجهاز ولا شيء من عتاده (سؤال دون بدء).
+  none,
 
-  final DateTime startedAt;
+  /// له حساب تجربة (جارية أو منتهية).
+  trial,
+}
+
+/// مدرسة حقيقية ربط المطوّر بها حساب التجربة: اسمها وتلميح رقم صاحبها للدخول.
+class TrialConversion {
+  const TrialConversion({required this.school, this.phoneHint});
+
+  final String school;
+
+  /// `05•••••368`.
+  final String? phoneHint;
+}
+
+/// ما يعرفه الدليل عن حساب تجربة جهاز: وقت أول بدء، ومدتها بالأيام (الافتراضية ثلاثة، ويغيّرها المطوّر لصاحبها)، وعدد
+/// أجهزته المربوطة، وهل يعرف اسم صاحبه ورقمه، وهل حُوِّل إلى مدرسة حقيقية.
+class TrialClaim {
+  const TrialClaim(
+    DateTime this.startedAt, {
+    this.days,
+    this.serverNow,
+    this.devices = 1,
+    this.contactKnown = false,
+    this.converted,
+    this.linked = false,
+  }) : state = TrialClaimState.trial;
+
+  /// لا تجربة لهذا الجهاز عند الدليل (ولم يُطلب البدء).
+  const TrialClaim.none({this.serverNow})
+    : state = TrialClaimState.none,
+      startedAt = null,
+      days = null,
+      devices = 0,
+      contactKnown = false,
+      converted = null,
+      linked = false;
+
+  /// يقرأ ردّ `claim_trial_v2` (أو `claim_trial` القديم، أو `trial_link_redeem`)، أو `null` لتالف أو لـ`null`.
+  static TrialClaim? tryParse(Object? json) {
+    if (json is! Map || json['error'] != null) return null;
+    final now = DateTime.tryParse('${json['now']}');
+    if (json['state'] == 'none') return TrialClaim.none(serverNow: now);
+    final started = DateTime.tryParse('${json['started_at']}');
+    if (started == null) return null;
+    final days = json['days'];
+    final devices = json['devices'];
+    final converted = json['converted'];
+    final school = converted is Map ? converted['school'] : null;
+    final hint = converted is Map ? converted['phone_hint'] : null;
+    return TrialClaim(
+      started,
+      days: TrialStore.validDays(days is num ? days.toInt() : null),
+      serverNow: now,
+      devices: devices is num && devices >= 1 ? devices.toInt() : 1,
+      contactKnown: json['contact_known'] == true,
+      converted: school is String && school.trim().isNotEmpty
+          ? TrialConversion(
+              school: school.trim(),
+              phoneHint: hint is String && hint.isNotEmpty ? hint : null,
+            )
+          : null,
+      linked: json['linked'] == true,
+    );
+  }
+
+  final TrialClaimState state;
+
+  /// أول بدء للتجربة؛ `null` حين [state] = [TrialClaimState.none].
+  final DateTime? startedAt;
 
   /// مدة التجربة بالأيام عند الدليل، أو `null` لدليل لا يعيدها (فالمحفوظ أو الافتراضية).
   final int? days;
+
+  /// وقت الدليل عند الردّ (دليل قديم قد لا يعيده).
+  final DateTime? serverNow;
+
+  /// عدد الأجهزة المربوطة بالحساب.
+  final int devices;
+
+  /// يعرف الدليل اسم صاحب التجربة ورقمه (من هذا الجهاز أو جهاز مربوط): لا تُسأل عنهما.
+  final bool contactKnown;
+
+  /// المدرسة الحقيقية التي حُوِّل إليها الحساب، أو `null`.
+  final TrialConversion? converted;
+
+  /// جاء من ربط برمز.
+  final bool linked;
+
+  bool get isTrial => state == TrialClaimState.trial && startedAt != null;
 }
 
-/// يسجّل بدء التجربة على جهاز عند الدليل، ويعيد وقت أول بدء له ومدة تجربته.
+/// يسأل الدليل عن تجربة جهاز ويسجّل بدءها، ويعيد وقت أول بدء لحسابه ومدته.
 abstract interface class TrialClaimService {
-  /// تجربة هذه البصمة (وقتها الآن إن كانت أول مرة)، أو `null` إن لم يدعم الدليل ذلك (فلا قيد).
+  /// حساب تجربة هذا الجهاز ([identity]: بصمته الأولى وبصمات عتاده). [start] = `true` يبدأ تجربة إن لم يجد حساباً
+  /// (وقتها الآن)؛ و`false` يسأل فقط فيعيد [TrialClaim.none] إن لم يجد. [schoolName] و[stats] (أعداد فقط) لواجهة المطوّر.
+  /// يعيد `null` إن لم يدعم الدليل ذلك (فلا قيد).
   ///
   /// يرمي [DirectoryException] عند تعذّر الاتصال.
-  Future<TrialClaim?> claim(String deviceHash);
+  Future<TrialClaim?> claim(
+    TrialDeviceIdentity identity, {
+    required bool start,
+    String? schoolName,
+    Map<String, int>? stats,
+    String? appVersion,
+  });
 }
 
 /// اسم صاحب التجربة ورقمه، يتركهما مرة واحدة فيراهما المطوّر في واجهته ويتصل به (10.69).
@@ -416,10 +512,11 @@ class LicenseInfo {
 
 /// يقرأ ترخيص مدرسة من الدليل بعنوان خادمها.
 abstract interface class LicenseService {
-  /// ترخيص المدرسة، أو `null` إن لم تُسجَّل في الدليل (فلا قيد عليها).
+  /// ترخيص المدرسة، أو `null` إن لم تُسجَّل في الدليل (فلا قيد عليها). [app] (`admin`/`teacher`/`student`) يسجّل
+  /// عند الدليل آخر ظهور هذا التطبيق للمدرسة.
   ///
   /// يرمي [DirectoryException] عند تعذّر الاتصال.
-  Future<LicenseInfo?> fetch(String schoolUrl);
+  Future<LicenseInfo?> fetch(String schoolUrl, {String? app});
 }
 
 /// الدالة `school_license` عبر REST بالمفتاح العام للدليل.
@@ -435,53 +532,34 @@ class HttpLicenseService implements LicenseService {
   final http.Client _client;
 
   @override
-  Future<LicenseInfo?> fetch(String schoolUrl) async {
-    final http.Response response;
-    try {
-      response = await _client
-          .post(
-            Uri.parse(
-              '${config.url.replaceAll(RegExp(r'/+$'), '')}'
-              '/rest/v1/rpc/school_license',
-            ),
-            headers: {
-              'apikey': config.key,
-              if (config.key.startsWith('eyJ'))
-                'Authorization': 'Bearer ${config.key}',
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({'p_url': schoolUrl}),
-          )
-          .timeout(timeout);
-    } on TimeoutException {
-      throw const DirectoryException(DirectoryFailure.offline);
-    } on SocketException {
-      throw const DirectoryException(DirectoryFailure.offline);
-    } on http.ClientException {
-      throw const DirectoryException(DirectoryFailure.offline);
+  Future<LicenseInfo?> fetch(String schoolUrl, {String? app}) async {
+    var response = await directoryRpc(_client, config, 'school_license', {
+      'p_url': schoolUrl,
+      'p_app': ?app,
+    }, timeout: timeout);
+    if (response.statusCode == 404 && app != null) {
+      // دليل قبل 0009 لا يعرف p_app: يُعاد السؤال بالعنوان وحده فلا يضيع الترخيص.
+      response = await directoryRpc(_client, config, 'school_license', {
+        'p_url': schoolUrl,
+      }, timeout: timeout);
     }
     if (response.statusCode == 404) {
       // دليل لم يُطبَّق عليه ترخيص بعد: لا قيد.
       return null;
     }
-    if (response.statusCode == 429 || response.body.contains('rate_limited')) {
+    if (directoryRateLimited(response)) {
       throw const DirectoryException(DirectoryFailure.rateLimited);
     }
     if (response.statusCode != 200) {
       throw const DirectoryException(DirectoryFailure.unavailable);
     }
-    try {
-      return LicenseInfo.tryParse(jsonDecode(utf8.decode(response.bodyBytes)));
-    } on FormatException {
-      throw const DirectoryException(DirectoryFailure.unavailable);
-    }
+    return LicenseInfo.tryParse(directoryJson(response));
   }
 
   void close() => _client.close();
 }
 
-/// الدالة `claim_trial` عبر REST بالمفتاح العام للدليل.
+/// الدالة `claim_trial_v2` عبر REST بالمفتاح العام للدليل، و`claim_trial` القديمة لدليل لم يُحدَّث.
 class HttpTrialClaimService implements TrialClaimService {
   HttpTrialClaimService(
     this.config, {
@@ -494,52 +572,46 @@ class HttpTrialClaimService implements TrialClaimService {
   final http.Client _client;
 
   @override
-  Future<TrialClaim?> claim(String deviceHash) async {
-    final http.Response response;
-    try {
-      response = await _client
-          .post(
-            Uri.parse(
-              '${config.url.replaceAll(RegExp(r'/+$'), '')}'
-              '/rest/v1/rpc/claim_trial',
-            ),
-            headers: {
-              'apikey': config.key,
-              if (config.key.startsWith('eyJ'))
-                'Authorization': 'Bearer ${config.key}',
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({'p_device': deviceHash}),
-          )
-          .timeout(timeout);
-    } on TimeoutException {
-      throw const DirectoryException(DirectoryFailure.offline);
-    } on SocketException {
-      throw const DirectoryException(DirectoryFailure.offline);
-    } on http.ClientException {
-      throw const DirectoryException(DirectoryFailure.offline);
+  Future<TrialClaim?> claim(
+    TrialDeviceIdentity identity, {
+    required bool start,
+    String? schoolName,
+    Map<String, int>? stats,
+    String? appVersion,
+  }) async {
+    final response = await directoryRpc(_client, config, 'claim_trial_v2', {
+      'p_device': identity.primary,
+      'p_signals': identity.signalsJson(),
+      'p_platform': identity.platform,
+      'p_label': identity.label,
+      'p_app_version': appVersion,
+      'p_school_name': schoolName,
+      'p_stats': stats,
+      'p_start': start,
+    }, timeout: timeout);
+    if (response.statusCode == 404) {
+      // دليل قبل 0009: الدالة القديمة تبدأ التجربة دائماً، فلا تُسأل إلا عند البدء.
+      return start ? _claimV1(identity.primary) : null;
     }
+    return _read(response);
+  }
+
+  Future<TrialClaim?> _claimV1(String device) async {
+    final response = await directoryRpc(_client, config, 'claim_trial', {
+      'p_device': device,
+    }, timeout: timeout);
     if (response.statusCode == 404) return null;
-    if (response.statusCode == 429 || response.body.contains('rate_limited')) {
+    return _read(response);
+  }
+
+  static TrialClaim? _read(http.Response response) {
+    if (directoryRateLimited(response)) {
       throw const DirectoryException(DirectoryFailure.rateLimited);
     }
     if (response.statusCode != 200) {
       throw const DirectoryException(DirectoryFailure.unavailable);
     }
-    try {
-      final json = jsonDecode(utf8.decode(response.bodyBytes));
-      if (json is! Map) return null;
-      final started = DateTime.tryParse('${json['started_at']}');
-      if (started == null) return null;
-      final days = json['days'];
-      return TrialClaim(
-        started,
-        days: TrialStore.validDays(days is num ? days.toInt() : null),
-      );
-    } on FormatException {
-      throw const DirectoryException(DirectoryFailure.unavailable);
-    }
+    return TrialClaim.tryParse(directoryJson(response));
   }
 
   void close() => _client.close();
@@ -585,11 +657,15 @@ class LicenseKeeper {
     required this.service,
     required this.box,
     required this.schoolUrl,
+    this.app,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final LicenseService service;
   final String schoolUrl;
+
+  /// التطبيق الذي يسأل (`admin`/`teacher`/`student`) لآخر ظهوره عند الدليل، أو `null`.
+  final String? app;
   final JsonBox box;
   final DateTime Function() _clock;
 
@@ -633,7 +709,7 @@ class LicenseKeeper {
   /// إن تعذّر الاتصال يرمي [DirectoryException] ويبقى المحفوظ كما هو (فيستمر الحجب بعد الانتهاء ولو دون إنترنت).
   Future<LicenseStanding?> refresh() async {
     await restore();
-    final info = await service.fetch(schoolUrl);
+    final info = await service.fetch(schoolUrl, app: app);
     if (info == null) {
       _kind = null;
       _untilMs = null;

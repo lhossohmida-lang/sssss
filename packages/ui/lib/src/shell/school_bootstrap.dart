@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -377,18 +378,31 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     try {
       final device = await hash();
       if (device == null) return null;
-      return await claims.claim(device);
+      final claim = await claims.claim(
+        TrialDeviceIdentity(primary: device, platform: _platformName),
+        start: true,
+      );
+      return claim != null && claim.isTrial ? claim : null;
     } on Object {
       return null;
     }
   }
+
+  /// اسم المنصة كما يحفظه الدليل لجهاز التجربة.
+  static String get _platformName => kIsWeb
+      ? 'web'
+      : switch (defaultTargetPlatform) {
+          TargetPlatform.iOS => 'ios',
+          TargetPlatform.macOS => 'macos',
+          final other => other.name,
+        };
 
   /// تجربة جارية بدأت دون أن يعرف الدليل جهازها (دون إنترنت وقتها، أو أعيد تثبيت التطبيق): يُسجَّل الآن، وإن كان أقدم بدءاً
   /// فتُقبل به فتنتهي في موعدها الحقيقي.
   Future<void> _reclaimTrial(int epoch) async {
     final claim = await _claimDevice();
     if (claim == null || !mounted || epoch != _epoch) return;
-    await (await _trialStoreOf()).adopt(claim.startedAt, days: claim.days);
+    await (await _trialStoreOf()).adopt(claim.startedAt!, days: claim.days);
   }
 
   /// يهيّئ ناقل بيانات التجربة لمدرسة حقيقية جديدة على هذا الجهاز (تطبيق الإدارة في بناء غير مضمَّن).
@@ -448,6 +462,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         service: service,
         box: await _boxFor('license_${widget.app.name}_${config.schoolKey}'),
         schoolUrl: config.supabaseUrl,
+        // آخر ظهور هذا التطبيق للمدرسة عند الدليل (واجهة المطوّر).
+        app: widget.app.name,
         clock: widget.clock,
       ),
       app: widget.app,
@@ -509,7 +525,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
           final claim = await _claimDevice();
           if (claim != null) {
             final store = await _trialStoreOf();
-            trial = await store.adopt(claim.startedAt, days: claim.days);
+            trial = await store.adopt(claim.startedAt!, days: claim.days);
           }
           if (trial.phase == TrialPhase.active) {
             if (await _needsContact()) {
@@ -658,7 +674,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     );
     // تجربة جارية أو منتهية قد غيّر المطوّر مدتها: يطبّقها الجهاز الآن.
     if (claim != null) {
-      status = await store.adopt(claim.startedAt, days: claim.days);
+      status = await store.adopt(claim.startedAt!, days: claim.days);
     }
     if (!mounted || epoch != _epoch) return;
     if (status.phase == TrialPhase.ended) {

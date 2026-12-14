@@ -58,7 +58,268 @@ Map<String, Object?> _recovery() => {
   'school_key': 'sb_publishable_school',
 };
 
+Map<String, Object?> _trialAccount({
+  String id = 'acc-1',
+  List<String> suspects = const [],
+  Object? converted,
+  Object? conversion,
+}) => {
+  'id': id,
+  'device': 'd' * 64,
+  'name': 'كريم',
+  'phone': '0662223344',
+  'school_name': 'مدرسة الأمل',
+  'started_at': '2026-12-01T10:00:00Z',
+  'days': 7,
+  'followed': true,
+  'contact_at': '2026-12-01T11:00:00Z',
+  'last_seen_at': '2026-12-05T08:00:00Z',
+  'converted': converted,
+  'conversion': conversion ?? {},
+  'devices': [
+    {
+      'device': 'dddddddd',
+      'platform': 'windows',
+      'label': 'PC-1 · Dell',
+      'first_seen_at': '2026-12-01T10:00:00Z',
+      'last_seen_at': '2026-12-05T08:00:00Z',
+      'app_version': '1.40.0',
+      'stats': {'students': 42, 'teachers': 3, 'groups': 5},
+    },
+    {'device': 'eeeeeeee', 'platform': 'android', 'label': null},
+  ],
+  'suspects': suspects,
+};
+
 void main() {
+  group('حسابات التجربة وآخر الظهور (دليل 0009)', () {
+    test('يقرأ آخر نشاط كل مدرسة وحسابات التجربة بأجهزتها', () async {
+      final console = DeveloperConsole(
+        _config,
+        client: MockClient(
+          (_) async => _json({
+            'now': '2026-12-06T10:00:00Z',
+            'schools': [
+              {
+                ..._school(),
+                'last_seen_at': '2026-12-06T09:00:00Z',
+                'last_seen': {
+                  'admin': '2026-12-06T09:00:00Z',
+                  'teacher': null,
+                  'student': '2026-12-04T09:00:00Z',
+                },
+              },
+            ],
+            'recoveries': <Object?>[],
+            'trials': <Object?>[],
+            'trial_accounts': [
+              _trialAccount(
+                suspects: ['acc-2'],
+                conversion: {
+                  'slug': 'amal',
+                  'project_ref': 'abcdefghijklmnopqrst',
+                  'steps': {'0': true, '3': true, '5': false},
+                },
+              ),
+            ],
+            'anonymous_trials': 2,
+          }),
+        ),
+      );
+      final overview = await console.overview('developer-secret');
+      final seen = overview.schools.single.lastSeen;
+      expect(seen.any, DateTime.utc(2026, 12, 6, 9).toLocal());
+      expect(seen.admin, DateTime.utc(2026, 12, 6, 9).toLocal());
+      expect(seen.teacher, isNull);
+      expect(seen.student, DateTime.utc(2026, 12, 4, 9).toLocal());
+      expect(seen.idleSince(DateTime.utc(2026, 12, 7)), isFalse);
+      expect(seen.idleSince(DateTime.utc(2026, 12, 20)), isTrue);
+
+      final account = overview.trialAccounts.single;
+      expect(account.id, 'acc-1');
+      expect(account.name, 'كريم');
+      expect(account.schoolName, 'مدرسة الأمل');
+      expect(account.trialDays, 7);
+      expect(account.followed, isTrue);
+      expect(account.lastSeenAt, DateTime.utc(2026, 12, 5, 8).toLocal());
+      expect(account.converted, isNull);
+      expect(account.suspects, ['acc-2']);
+      expect(account.devices, hasLength(2));
+      final pc = account.devices.first;
+      expect(pc.device, 'dddddddd');
+      expect(pc.label, 'PC-1 · Dell');
+      expect(pc.students, 42);
+      expect(pc.appVersion, '1.40.0');
+      expect(account.devices.last.label, isNull);
+      expect(account.devices.last.students, isNull);
+      expect(account.conversion.slug, 'amal');
+      expect(account.conversion.projectRef, 'abcdefghijklmnopqrst');
+      expect(account.conversion.steps, {0, 3});
+      expect(account.conversion.started, isTrue);
+      expect(account.lead.whatsapp, isNotNull);
+      expect(overview.anonymousTrials, 2);
+    });
+
+    test(
+      'دليل قديم: لا آخر ظهور ولا حسابات، والتجارب القديمة كما هي',
+      () async {
+        final console = DeveloperConsole(
+          _config,
+          client: MockClient(
+            (_) async => _json({
+              'now': '2026-12-06T10:00:00Z',
+              'schools': [_school()],
+              'recoveries': <Object?>[],
+              'trials': [
+                {
+                  'device': 'a' * 64,
+                  'name': 'سمير',
+                  'phone': '0550000000',
+                  'started_at': '2026-12-01T10:00:00Z',
+                  'followed': false,
+                },
+              ],
+            }),
+          ),
+        );
+        final overview = await console.overview('developer-secret');
+        expect(overview.schools.single.lastSeen.any, isNull);
+        expect(
+          overview.schools.single.lastSeen.idleSince(DateTime(2026)),
+          isTrue,
+        );
+        expect(overview.trialAccounts, isEmpty);
+        expect(overview.trials.single.name, 'سمير');
+      },
+    );
+
+    test('حساب محوّل يقرأ مدرسته', () {
+      final account = TrialAccount.tryParse(
+        _trialAccount(
+          converted: {
+            'slug': 'amal',
+            'name': 'مدرسة الأمل',
+            'at': '2026-12-06T10:00:00Z',
+          },
+        ),
+      )!;
+      expect(account.converted?.slug, 'amal');
+      expect(account.converted?.name, 'مدرسة الأمل');
+      expect(TrialAccount.tryParse({'id': 'x'}), isNull);
+    });
+
+    test('الدمج والتحويل وحفظ التقدّم: ما يُرسل وما يُقرأ', () async {
+      final sent = <String, Map<String, Object?>>{};
+      final console = DeveloperConsole(
+        _config,
+        client: MockClient((request) async {
+          final name = request.url.pathSegments.last;
+          final body = jsonDecode(request.body) as Map<String, Object?>;
+          sent[name] = body;
+          return switch (name) {
+            'dev_merge_trials' => _json({
+              'ok': true,
+              'account': _trialAccount(),
+            }),
+            'dev_convert_trial' => _json({
+              'ok': true,
+              'account': _trialAccount(
+                converted: {'slug': 'amal', 'name': 'مدرسة الأمل'},
+              ),
+            }),
+            'dev_trial_conversion' => _json({
+              'ok': true,
+              'conversion': {
+                'slug': 'amal',
+                'listed': true,
+                'steps': {'0': true, '1': true},
+              },
+            }),
+            _ => _json({'error': 'not_found'}),
+          };
+        }),
+      );
+      final kept = await console.mergeTrials('k', 'acc-1', 'acc-2');
+      expect(kept.id, 'acc-1');
+      expect(sent['dev_merge_trials'], {
+        'p_key': 'k',
+        'p_a': 'acc-1',
+        'p_b': 'acc-2',
+      });
+
+      final saved = await console.saveConversion(
+        'k',
+        'acc-1',
+        const TrialConversionProgress(slug: 'amal', listed: true, steps: {1}),
+      );
+      expect(sent['dev_trial_conversion'], {
+        'p_key': 'k',
+        'p_account': 'acc-1',
+        'p_progress': {
+          'slug': 'amal',
+          'listed': true,
+          'steps': {'1': true},
+        },
+      });
+      expect(saved.steps, {0, 1});
+
+      final converted = await console.convertTrial('k', 'acc-1', 'amal');
+      expect(converted.converted?.slug, 'amal');
+      expect(sent['dev_convert_trial'], {
+        'p_key': 'k',
+        'p_account': 'acc-1',
+        'p_slug': 'amal',
+      });
+    });
+
+    test('عربون دون تمديد يرسل p_extend، والعادي لا يرسله', () async {
+      final bodies = <Map<String, Object?>>[];
+      final console = DeveloperConsole(
+        _config,
+        client: MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, Object?>);
+          return _json({'ok': true, 'school': _school()});
+        }),
+      );
+      await console.recordPayment(
+        'k',
+        slug: 'athena',
+        amount: 9000,
+        kind: PaymentKind.deposit,
+        extend: false,
+      );
+      await console.recordPayment(
+        'k',
+        slug: 'athena',
+        amount: 9000,
+        kind: PaymentKind.deposit,
+      );
+      expect(bodies.first['p_extend'], isFalse);
+      expect(bodies.last.containsKey('p_extend'), isFalse);
+    });
+
+    test('رفض الدليل لقيمة تشبه سرّاً يصير «غير صالحة»', () async {
+      final console = DeveloperConsole(
+        _config,
+        client: MockClient((_) async => _json({'error': 'invalid'})),
+      );
+      await expectLater(
+        console.saveConversion(
+          'k',
+          'acc-1',
+          const TrialConversionProgress(publishableKey: 'sb_secret_x'),
+        ),
+        throwsA(
+          isA<DeveloperException>().having(
+            (e) => e.failure,
+            'failure',
+            DeveloperFailure.invalid,
+          ),
+        ),
+      );
+    });
+  });
+
   group('TrialLead', () {
     test('يقرأ من جرّب ويبني رابط واتساب ويعرف انتهاء التجربة', () async {
       late Map<String, Object?> sent;

@@ -15,9 +15,13 @@ class FakeLicenseService implements LicenseService {
   bool offline = false;
   final List<String> asked = [];
 
+  /// التطبيق الذي سأل في كل طلب (لآخر الظهور).
+  final List<String?> apps = [];
+
   @override
-  Future<LicenseInfo?> fetch(String schoolUrl) async {
+  Future<LicenseInfo?> fetch(String schoolUrl, {String? app}) async {
     asked.add(schoolUrl);
+    apps.add(app);
     if (offline) throw const DirectoryException(DirectoryFailure.offline);
     return info;
   }
@@ -31,13 +35,55 @@ class FakeTrialClaims implements TrialClaimService {
   /// مدة التجربة التي يعيدها الدليل؛ `null` = لا يعيد مدة (الافتراضية).
   int? days;
   bool offline = false;
+
+  /// جهاز لم يجرّب: السؤال دون بدء يعيد «لا تجربة».
+  bool unknownDevice = false;
+
+  /// أجهزة الحساب ومعرفة الاسم والتحويل كما يعيدها الدليل.
+  int devices = 1;
+  bool contactKnown = false;
+  TrialConversion? converted;
+
+  /// البصمة الأولى في كل طلب.
   final List<String> claimed = [];
 
+  /// كل طلب بمعاملاته.
+  final List<
+    ({
+      TrialDeviceIdentity identity,
+      bool start,
+      String? schoolName,
+      Map<String, int>? stats,
+    })
+  >
+  calls = [];
+
   @override
-  Future<TrialClaim?> claim(String deviceHash) async {
-    claimed.add(deviceHash);
+  Future<TrialClaim?> claim(
+    TrialDeviceIdentity identity, {
+    required bool start,
+    String? schoolName,
+    Map<String, int>? stats,
+    String? appVersion,
+  }) async {
+    claimed.add(identity.primary);
+    calls.add((
+      identity: identity,
+      start: start,
+      schoolName: schoolName,
+      stats: stats,
+    ));
     if (offline) throw const DirectoryException(DirectoryFailure.offline);
-    return TrialClaim(firstStart ?? DateTime.now(), days: days);
+    if (!start && unknownDevice) return const TrialClaim.none();
+    // بدأ الجهاز تجربته: صار معروفاً للدليل.
+    if (start) unknownDevice = false;
+    return TrialClaim(
+      firstStart ?? DateTime.now(),
+      days: days,
+      devices: devices,
+      contactKnown: contactKnown,
+      converted: converted,
+    );
   }
 }
 

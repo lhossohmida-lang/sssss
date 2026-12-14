@@ -20,7 +20,7 @@ class _FakeService implements LicenseService {
   int calls = 0;
 
   @override
-  Future<LicenseInfo?> fetch(String schoolUrl) async {
+  Future<LicenseInfo?> fetch(String schoolUrl, {String? app}) async {
     calls++;
     final failure = this.failure;
     if (failure != null) throw failure;
@@ -624,14 +624,18 @@ void main() {
       key: 'sb_publishable_directory-key-1234',
     );
     final hash = trialDeviceHash(platform: 'android', deviceId: 'x');
+    final identity = TrialDeviceIdentity(primary: hash, platform: 'android');
 
     HttpTrialClaimService serviceFor(
       Future<http.Response> Function(http.Request) handler,
     ) => HttpTrialClaimService(config, client: MockClient(handler));
 
-    test('يطلب claim_trial بالبصمة ويقرأ وقت أول بدء', () async {
+    test('دليل قديم: يرجع إلى claim_trial بالبصمة ويقرأ وقت أول بدء', () async {
       late http.Request seen;
       final service = serviceFor((request) async {
+        if (request.url.path.endsWith('claim_trial_v2')) {
+          return http.Response('{}', 404);
+        }
         seen = request;
         return http.Response(
           jsonEncode({
@@ -642,7 +646,7 @@ void main() {
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
       });
-      final first = await service.claim(hash);
+      final first = await service.claim(identity, start: true);
       expect(first?.startedAt, DateTime.utc(2026, 12, 1, 10));
       expect(first?.days, isNull, reason: 'دليل لا يعيد المدة');
       expect(seen.url.path, '/rest/v1/rpc/claim_trial');
@@ -662,23 +666,25 @@ void main() {
           headers: {'content-type': 'application/json; charset=utf-8'},
         ),
       );
-      expect((await service.claim(hash))?.days, 14);
+      expect((await service.claim(identity, start: true))?.days, 14);
       final bad = serviceFor(
         (_) async => http.Response(
           jsonEncode({'started_at': '2026-12-01T10:00:00+00:00', 'days': 0}),
           200,
         ),
       );
-      expect((await bad.claim(hash))?.days, isNull);
+      expect((await bad.claim(identity, start: true))?.days, isNull);
     });
 
     test('404 وnull: لا قيد', () async {
       expect(
-        await serviceFor((_) async => http.Response('{}', 404)).claim(hash),
+        await serviceFor((_) async => http.Response('{}', 404))
+            .claim(identity, start: true),
         isNull,
       );
       expect(
-        await serviceFor((_) async => http.Response('null', 200)).claim(hash),
+        await serviceFor((_) async => http.Response('null', 200))
+            .claim(identity, start: true),
         isNull,
       );
     });
@@ -689,7 +695,7 @@ void main() {
         DirectoryFailure failure,
       ) async {
         try {
-          await serviceFor(handler).claim(hash);
+          await serviceFor(handler).claim(identity, start: true);
           fail('كان يجب أن يرمي');
         } on DirectoryException catch (e) {
           expect(e.failure, failure);

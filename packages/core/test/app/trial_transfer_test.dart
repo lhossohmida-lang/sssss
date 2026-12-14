@@ -426,7 +426,7 @@ class _Licenses implements LicenseService {
   final List<String> urls = [];
 
   @override
-  Future<LicenseInfo?> fetch(String schoolUrl) async {
+  Future<LicenseInfo?> fetch(String schoolUrl, {String? app}) async {
     urls.add(schoolUrl);
     final failure = this.failure;
     if (failure != null) throw failure;
