@@ -229,7 +229,10 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                     return ClayListTile(
                       title: s.name,
                       subtitle: tr('{0} · منذ {1}', [
-                        s.parentPhone,
+                        if (s.parentPhone.isEmpty)
+                          tr('بلا وليّ')
+                        else
+                          s.parentPhone,
                         DateKey.of(
                           DateTime.fromMillisecondsSinceEpoch(s.addedAt),
                         ),

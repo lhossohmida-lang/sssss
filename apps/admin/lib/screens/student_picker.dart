@@ -154,7 +154,9 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
                     final item = items[i];
                     final subtitle = [
                       if (item.levelName != null) item.levelName!,
-                      tr('الوليّ {0}', [item.student.parentPhone]),
+                      item.student.parentPhone.isEmpty
+                          ? tr('بلا وليّ')
+                          : tr('الوليّ {0}', [item.student.parentPhone]),
                     ].join(' · ');
                     return InkWell(
                       borderRadius: BorderRadius.circular(ClayRadius.md),

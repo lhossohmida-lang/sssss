@@ -190,9 +190,26 @@ void main() {
         ahmed.copyWith(lastName: ''),
         ahmed.copyWith(phone: '12345'),
         sara.copyWith(transportPrice: 1505),
+        // دون هاتف: يُضاف بلا وليّ ولا حساب.
+        ahmed.copyWith(firstName: 'كريم', phone: ''),
       ]),
     );
     expect(errors.keys, [1, 2, 3]);
+  });
+
+  test('تلميذ دون هاتف في الورقة: يُضاف بلا وليّ ولا حساب', () async {
+    final result = await service.apply(
+      'g1',
+      sheet([ahmed.copyWith(phone: ''), sara]),
+      settings: settings,
+      now: now,
+    );
+    expect(result.failed, isEmpty);
+    final students = await env.db.select(env.db.students).get();
+    final noGuardian = students.singleWhere((s) => s.firstName == 'أحمد');
+    expect(noGuardian.parentPhone, '');
+    expect(noGuardian.parentAccountId, isNull);
+    expect(await env.db.select(env.db.parents).get(), hasLength(1));
   });
 
   group('SheetReading', () {

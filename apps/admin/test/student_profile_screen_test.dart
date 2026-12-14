@@ -38,6 +38,7 @@ Future<Opened> openProfile(
   WidgetTester tester, {
   TestAccount account = owner,
   FakePdfPresenter? presenter,
+  bool withGuardian = true,
 }) async {
   final provisioner = FakeAccountProvisioner();
   final runtime = await bootApp(
@@ -108,13 +109,14 @@ Future<Opened> openProfile(
       ),
       dues: dues,
     ).register(
-      const RegistrationRequest(
+      RegistrationRequest(
         firstName: 'أحمد',
         lastName: 'بن علي',
-        parentName: 'علي بن علي',
-        parentPhone: '0550123456',
+        // دون وليّ: يُسجَّل بلا حساب ويدخل ببطاقته.
+        parentName: withGuardian ? 'علي بن علي' : '',
+        parentPhone: withGuardian ? '0550123456' : '',
         date: '2026-11-10',
-        choices: [
+        choices: const [
           SubjectChoice(subjectId: 'math', groupId: 'g1', monthlyPrice: 2000),
         ],
       ),
@@ -395,6 +397,67 @@ void main() {
     await openProfile(tester);
     expect(find.text('المستحقات'), findsOneWidget);
     expect(find.widgetWithText(ClayButton, 'تسجيل دفعة'), findsOneWidget);
+  });
+
+  appTest('تلميذ بلا وليّ: بلا حساب، وإضافة وليّ لاحقاً تنشئ حسابه', (
+    tester,
+  ) async {
+    final o = await openProfile(tester, withGuardian: false);
+    expect(find.textContaining('بلا وليّ ولا حساب'), findsOneWidget);
+    expect(
+      find.widgetWithText(ClayButton, 'إعادة كلمة سر الوليّ'),
+      findsNothing,
+    );
+    expect(o.provisioner.created, isEmpty);
+
+    await tester.tap(find.widgetWithText(ClayButton, 'إضافة وليّ وحساب'));
+    await tester.pumpAndSettle();
+    // هاتف غير صالح: خطأ عند حقله ولا حساب.
+    await tester.enterText(fieldOf('اسم الوليّ'), 'علي بن علي');
+    await tester.enterText(fieldOf('هاتف الوليّ'), '12');
+    await tester.tap(find.widgetWithText(ClayButton, 'إنشاء الحساب'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('يبدأ بـ 05'), findsOneWidget);
+    expect(o.provisioner.created, isEmpty);
+
+    await tester.enterText(fieldOf('هاتف الوليّ'), '0550123456');
+    await tester.tap(find.widgetWithText(ClayButton, 'إنشاء الحساب'));
+    await tester.pumpAndSettle();
+    expect(find.text('بيانات دخول أحمد بن علي'), findsOneWidget);
+    expect(
+      find.text(o.provisioner.created.values.single.password),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(ClayButton, 'تم'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('بلا وليّ ولا حساب'), findsNothing);
+    expect(find.text('علي بن علي'), findsOneWidget);
+    expect(find.text('0550123456'), findsOneWidget);
+    expect(
+      find.widgetWithText(ClayButton, 'إعادة كلمة سر الوليّ'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(ClayButton, 'إضافة وليّ وحساب'), findsNothing);
+  });
+
+  appTest('بطاقة تلميذ بلا وليّ: PDF دون سطر هاتف', (tester) async {
+    final presenter = FakePdfPresenter();
+    final o = await openProfile(
+      tester,
+      presenter: presenter,
+      withGuardian: false,
+    );
+    await tester.tap(find.widgetWithText(ClayButton, 'بطاقة التلميذ PDF'));
+    for (var i = 0; i < 40 && presenter.shown.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+    expect(presenter.shown, hasLength(1));
+    expect(presenter.shown.single.fileName, 'student-card-${o.student.id}.pdf');
+    expect(String.fromCharCodes(presenter.shown.single.bytes.take(5)), '%PDF-');
   });
 
   appTest('بطاقة التلميذ: PDF حقيقي يُعرض بالمعاينة والمشاركة', (tester) async {

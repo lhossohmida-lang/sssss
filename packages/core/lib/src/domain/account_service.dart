@@ -706,6 +706,8 @@ class AccountService {
         }
         continue;
       }
+      // تلميذ سُجِّل بلا وليّ ولا هاتف: لا حساب له عمداً، يدخل ببطاقته.
+      if (parentId == null && student.parentPhone.isEmpty) continue;
       if (!PhoneNumbers.isValid(student.parentPhone)) {
         skipped.add('$name: رقم هاتفه غير صالح');
         continue;

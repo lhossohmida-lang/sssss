@@ -106,7 +106,9 @@ class GroupSetupResult {
   final String? paymentError;
 
   StudentRow get student => registration.student;
-  ProvisionedAccount get parentAccount => registration.parentAccount;
+
+  /// حساب الوليّ؛ `null` لتلميذ أُضيف بلا وليّ ولا هاتف.
+  ProvisionedAccount? get parentAccount => registration.parentAccount;
 }
 
 /// نتيجة إضافة تلاميذ موجودين إلى الفوج: من أُضيف، ومن لم يُضَف وسبب ذلك.

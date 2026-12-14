@@ -202,17 +202,27 @@ class StudentProfileScreen extends ConsumerWidget {
                     ),
                   ),
                   card(tr('الوليّ'), [
-                    _InfoRow(
-                      label: tr('الاسم'),
-                      value: parent == null || parent.name.isEmpty
-                          ? tr('غير مسجَّل')
-                          : parent.name,
-                    ),
-                    _InfoRow(
-                      label: tr('الهاتف'),
-                      value: s.parentPhone,
-                      ltr: true,
-                    ),
+                    // سُجِّل بلا وليّ ولا هاتف: لا حساب له، يدخل ببطاقته.
+                    if (parent == null && s.parentPhone.isEmpty)
+                      Text(
+                        tr(
+                          'بلا وليّ ولا حساب: لا تصله رسائل، ويدخل ببطاقته (رمز QR أسفله).',
+                        ),
+                        style: text.bodyMedium!.copyWith(color: p.textMuted),
+                      )
+                    else ...[
+                      _InfoRow(
+                        label: tr('الاسم'),
+                        value: parent == null || parent.name.isEmpty
+                            ? tr('غير مسجَّل')
+                            : parent.name,
+                      ),
+                      _InfoRow(
+                        label: tr('الهاتف'),
+                        value: s.parentPhone,
+                        ltr: true,
+                      ),
+                    ],
                     if (parent != null)
                       _InfoRow(
                         label: LoginCredentials.isNameEmail(parent.email)
@@ -350,6 +360,19 @@ class StudentProfileScreen extends ConsumerWidget {
                         builder: (_) => AddSubjectDialog(student: s),
                       ),
                     ),
+                    if (parent == null && s.parentAccountId == null) ...[
+                      const SizedBox(height: ClaySpacing.md),
+                      ClayButton(
+                        label: tr('إضافة وليّ وحساب'),
+                        icon: ClayIcons.add,
+                        kind: ClayButtonKind.secondary,
+                        expand: true,
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => AddGuardianDialog(student: s),
+                        ),
+                      ),
+                    ],
                     if (parent != null) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
@@ -669,6 +692,122 @@ class _StudentEditDialogState extends ConsumerState<StudentEditDialog> {
       ),
       actions: [
         ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
+        ClayButton(
+          label: tr('إلغاء'),
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// وليّ لتلميذ سُجِّل بلاه: اسمه وهاتفه، فيُنشأ للتلميذ حساب باسمه وتصل بياناته برسالة.
+class AddGuardianDialog extends ConsumerStatefulWidget {
+  const AddGuardianDialog({required this.student, super.key});
+
+  final StudentRow student;
+
+  @override
+  ConsumerState<AddGuardianDialog> createState() => _AddGuardianDialogState();
+}
+
+class _AddGuardianDialogState extends ConsumerState<AddGuardianDialog> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  Map<String, String> _errors = const {};
+  String? _formError;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _errors = const {};
+      _formError = null;
+    });
+    try {
+      final account = await ref
+          .read(registrationServiceProvider)
+          .addGuardian(
+            widget.student.id,
+            parentName: _name.text,
+            parentPhone: _phone.text,
+          );
+      if (!mounted) return;
+      // أُنشئ الحساب: يتوقف مؤشر الحفظ، وتُعرض بياناته فوق هذه النافذة ثم تُغلق.
+      setState(() => _saving = false);
+      await showCredentialsDialog(
+        context,
+        account: account,
+        ownerName: account.name,
+        phone: PhoneNumbers.normalize(_phone.text),
+      );
+      if (mounted) Navigator.of(context).pop();
+    } on ValidationException catch (e) {
+      if (mounted) setState(() => _errors = e.errors);
+    } on AuthFailureException catch (e) {
+      if (mounted) setState(() => _formError = e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    final student = widget.student;
+    return ClayDialog(
+      title: tr('إضافة وليّ وحساب'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('يُنشأ لـ{0} حساب باسمه، وتصل بيانات دخوله إلى هاتف الوليّ.', [
+              '${student.firstName} ${student.lastName}',
+            ]),
+            style: text.bodyMedium,
+          ),
+          const SizedBox(height: ClaySpacing.md),
+          ClayTextField(
+            controller: _name,
+            label: tr('اسم الوليّ'),
+            error: _errors[RegistrationService.fieldParentName],
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: ClaySpacing.md),
+          ClayTextField(
+            controller: _phone,
+            label: tr('هاتف الوليّ'),
+            hint: '0550123456',
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            error: _errors[RegistrationService.fieldPhone],
+          ),
+          if (_formError != null) ...[
+            const SizedBox(height: ClaySpacing.sm),
+            Text(
+              _formError!,
+              style: text.bodySmall!.copyWith(color: p.status.danger),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        ClayButton(
+          label: tr('إنشاء الحساب'),
+          loading: _saving,
+          onPressed: _submit,
+        ),
         ClayButton(
           label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,

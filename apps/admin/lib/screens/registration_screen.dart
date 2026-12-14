@@ -6,6 +6,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'payment_receipt.dart';
+import 'student_card_action.dart' show offerNoGuardianCard;
 import 'teachers_screens.dart' show showCredentialsDialog;
 
 /// مسودة مادة قبل الحفظ (في استمارة التسجيل وفي «إضافة مادة» من الملف).
@@ -47,7 +48,8 @@ class ChoiceDraft {
 
 /// استمارة تسجيل تلميذ جديد: بياناته وصورته، وليّه، مواده (مجموعة أو قائمة
 /// انتظار بسعر وتخفيض)، النقل، وحقوق التسجيل. عند الحفظ يُنشأ رمز QR وحساب
-/// الوليّ أو يُربط بحسابه القائم بنفس الهاتف.
+/// الوليّ أو يُربط بحسابه القائم بنفس الهاتف. دون اسم وليّ ولا هاتف يُسجَّل بلا حساب وتُعرض بطاقته
+/// للطباعة.
 class RegistrationScreen extends ConsumerStatefulWidget {
   const RegistrationScreen({super.key});
 
@@ -175,11 +177,15 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       if (!mounted) return;
       // انتهى الحفظ: يتوقف مؤشر التحميل قبل عرض بيانات الدخول.
       setState(() => _saving = false);
-      if (result.parentAccount.created) {
+      final account = result.parentAccount;
+      if (account == null) {
+        // بلا وليّ: لا بيانات دخول، بل بطاقة تُطبع.
+        await offerNoGuardianCard(context, ref, result.student);
+      } else if (account.created) {
         await showCredentialsDialog(
           context,
-          account: result.parentAccount,
-          ownerName: result.parentAccount.name,
+          account: account,
+          ownerName: account.name,
           phone: result.student.parentPhone,
         );
       } else {
@@ -305,7 +311,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
                   helper: tr(
-                    'يُنشأ للتلميذ حساب باسمه، وتصل بياناته إلى هذا الرقم برسالة. يمكن أن يتكرر الرقم بين الإخوة',
+                    'يُنشأ للتلميذ حساب باسمه، وتصل بياناته إلى هذا الرقم برسالة. يمكن أن يتكرر الرقم بين الإخوة. اترك الاسم والهاتف فارغين ليُسجَّل دون حساب ويدخل ببطاقته',
                   ),
                   error: _errors[RegistrationService.fieldPhone],
                 ),
