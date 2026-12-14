@@ -39941,6 +39941,3240 @@ class StudentNotesCompanion extends UpdateCompanion<StudentNoteRow> {
   }
 }
 
+class $SchoolEventsTable extends SchoolEvents
+    with TableInfo<$SchoolEventsTable, SchoolEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SchoolEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _imageMeta = const VerificationMeta('image');
+  @override
+  late final GeneratedColumn<String> image = GeneratedColumn<String>(
+    'image',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<String> startDate = GeneratedColumn<String>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<String> endDate = GeneratedColumn<String>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startMinutesMeta = const VerificationMeta(
+    'startMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> startMinutes = GeneratedColumn<int>(
+    'start_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _locationMeta = const VerificationMeta(
+    'location',
+  );
+  @override
+  late final GeneratedColumn<String> location = GeneratedColumn<String>(
+    'location',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _feeMeta = const VerificationMeta('fee');
+  @override
+  late final GeneratedColumn<int> fee = GeneratedColumn<int>(
+    'fee',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _capacityMeta = const VerificationMeta(
+    'capacity',
+  );
+  @override
+  late final GeneratedColumn<int> capacity = GeneratedColumn<int>(
+    'capacity',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _holdHoursMeta = const VerificationMeta(
+    'holdHours',
+  );
+  @override
+  late final GeneratedColumn<int> holdHours = GeneratedColumn<int>(
+    'hold_hours',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(48),
+  );
+  static const VerificationMeta _registrationDeadlineMeta =
+      const VerificationMeta('registrationDeadline');
+  @override
+  late final GeneratedColumn<String> registrationDeadline =
+      GeneratedColumn<String>(
+        'registration_deadline',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _levelIdsMeta = const VerificationMeta(
+    'levelIds',
+  );
+  @override
+  late final GeneratedColumn<String> levelIds = GeneratedColumn<String>(
+    'level_ids',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _publishedMeta = const VerificationMeta(
+    'published',
+  );
+  @override
+  late final GeneratedColumn<bool> published = GeneratedColumn<bool>(
+    'published',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("published" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('open'),
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    title,
+    description,
+    image,
+    startDate,
+    endDate,
+    startMinutes,
+    location,
+    fee,
+    capacity,
+    holdHours,
+    registrationDeadline,
+    levelIds,
+    published,
+    status,
+    createdBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'school_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SchoolEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('image')) {
+      context.handle(
+        _imageMeta,
+        image.isAcceptableOrUnknown(data['image']!, _imageMeta),
+      );
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
+    if (data.containsKey('start_minutes')) {
+      context.handle(
+        _startMinutesMeta,
+        startMinutes.isAcceptableOrUnknown(
+          data['start_minutes']!,
+          _startMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('location')) {
+      context.handle(
+        _locationMeta,
+        location.isAcceptableOrUnknown(data['location']!, _locationMeta),
+      );
+    }
+    if (data.containsKey('fee')) {
+      context.handle(
+        _feeMeta,
+        fee.isAcceptableOrUnknown(data['fee']!, _feeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_feeMeta);
+    }
+    if (data.containsKey('capacity')) {
+      context.handle(
+        _capacityMeta,
+        capacity.isAcceptableOrUnknown(data['capacity']!, _capacityMeta),
+      );
+    }
+    if (data.containsKey('hold_hours')) {
+      context.handle(
+        _holdHoursMeta,
+        holdHours.isAcceptableOrUnknown(data['hold_hours']!, _holdHoursMeta),
+      );
+    }
+    if (data.containsKey('registration_deadline')) {
+      context.handle(
+        _registrationDeadlineMeta,
+        registrationDeadline.isAcceptableOrUnknown(
+          data['registration_deadline']!,
+          _registrationDeadlineMeta,
+        ),
+      );
+    }
+    if (data.containsKey('level_ids')) {
+      context.handle(
+        _levelIdsMeta,
+        levelIds.isAcceptableOrUnknown(data['level_ids']!, _levelIdsMeta),
+      );
+    }
+    if (data.containsKey('published')) {
+      context.handle(
+        _publishedMeta,
+        published.isAcceptableOrUnknown(data['published']!, _publishedMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SchoolEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SchoolEventRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      image: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image'],
+      ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_date'],
+      )!,
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_date'],
+      ),
+      startMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_minutes'],
+      ),
+      location: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location'],
+      )!,
+      fee: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fee'],
+      )!,
+      capacity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}capacity'],
+      ),
+      holdHours: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hold_hours'],
+      )!,
+      registrationDeadline: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}registration_deadline'],
+      ),
+      levelIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level_ids'],
+      ),
+      published: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}published'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+    );
+  }
+
+  @override
+  $SchoolEventsTable createAlias(String alias) {
+    return $SchoolEventsTable(attachedDatabase, alias);
+  }
+}
+
+class SchoolEventRow extends DataClass implements Insertable<SchoolEventRow> {
+  /// معرّف UUID يُولَّد على الجهاز.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+
+  /// وقت الحذف الناعم؛ `null` يعني أن السجل حيّ.
+  final int? deletedAt;
+  final String title;
+  final String description;
+
+  /// صورة الفعالية Base64 (بنفس ضغط صور النشاطات)؛ `null` بلا صورة.
+  final String? image;
+
+  /// يوم الفعالية `YYYY-MM-DD`.
+  final String startDate;
+
+  /// آخر يوم لفعالية تمتد أياماً؛ `null` ليوم واحد.
+  final String? endDate;
+
+  /// ساعة الانطلاق بالدقائق من منتصف الليل؛ `null` غير محددة.
+  final int? startMinutes;
+  final String location;
+
+  /// حقوق الفعالية على كل مشارك بالدينار.
+  final int fee;
+
+  /// عدد الأماكن؛ `null` بلا حد.
+  final int? capacity;
+
+  /// مهلة الدفع للتسجيل المؤقت بالساعات (1–720)، يحددها المدير عند الإنشاء.
+  final int holdHours;
+
+  /// آخر يوم يقبل التسجيل المؤقت من تطبيق التلميذ؛ `null` حتى يوم الفعالية.
+  final String? registrationDeadline;
+
+  /// مصفوفة JSON لمعرّفات المستويات المعنية؛ `null` لكل المستويات.
+  final String? levelIds;
+
+  /// منشورة للأولياء: تظهر في تطبيق التلميذ ويُقبل فيها التسجيل المؤقت.
+  final bool published;
+
+  /// `open` / `closed` / `finished` / `cancelled`.
+  final String status;
+  final String createdBy;
+  const SchoolEventRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.title,
+    required this.description,
+    this.image,
+    required this.startDate,
+    this.endDate,
+    this.startMinutes,
+    required this.location,
+    required this.fee,
+    this.capacity,
+    required this.holdHours,
+    this.registrationDeadline,
+    this.levelIds,
+    required this.published,
+    required this.status,
+    required this.createdBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['title'] = Variable<String>(title);
+    map['description'] = Variable<String>(description);
+    if (!nullToAbsent || image != null) {
+      map['image'] = Variable<String>(image);
+    }
+    map['start_date'] = Variable<String>(startDate);
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<String>(endDate);
+    }
+    if (!nullToAbsent || startMinutes != null) {
+      map['start_minutes'] = Variable<int>(startMinutes);
+    }
+    map['location'] = Variable<String>(location);
+    map['fee'] = Variable<int>(fee);
+    if (!nullToAbsent || capacity != null) {
+      map['capacity'] = Variable<int>(capacity);
+    }
+    map['hold_hours'] = Variable<int>(holdHours);
+    if (!nullToAbsent || registrationDeadline != null) {
+      map['registration_deadline'] = Variable<String>(registrationDeadline);
+    }
+    if (!nullToAbsent || levelIds != null) {
+      map['level_ids'] = Variable<String>(levelIds);
+    }
+    map['published'] = Variable<bool>(published);
+    map['status'] = Variable<String>(status);
+    map['created_by'] = Variable<String>(createdBy);
+    return map;
+  }
+
+  SchoolEventsCompanion toCompanion(bool nullToAbsent) {
+    return SchoolEventsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      title: Value(title),
+      description: Value(description),
+      image: image == null && nullToAbsent
+          ? const Value.absent()
+          : Value(image),
+      startDate: Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
+      startMinutes: startMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startMinutes),
+      location: Value(location),
+      fee: Value(fee),
+      capacity: capacity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(capacity),
+      holdHours: Value(holdHours),
+      registrationDeadline: registrationDeadline == null && nullToAbsent
+          ? const Value.absent()
+          : Value(registrationDeadline),
+      levelIds: levelIds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(levelIds),
+      published: Value(published),
+      status: Value(status),
+      createdBy: Value(createdBy),
+    );
+  }
+
+  factory SchoolEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SchoolEventRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String>(json['description']),
+      image: serializer.fromJson<String?>(json['image']),
+      startDate: serializer.fromJson<String>(json['startDate']),
+      endDate: serializer.fromJson<String?>(json['endDate']),
+      startMinutes: serializer.fromJson<int?>(json['startMinutes']),
+      location: serializer.fromJson<String>(json['location']),
+      fee: serializer.fromJson<int>(json['fee']),
+      capacity: serializer.fromJson<int?>(json['capacity']),
+      holdHours: serializer.fromJson<int>(json['holdHours']),
+      registrationDeadline: serializer.fromJson<String?>(
+        json['registrationDeadline'],
+      ),
+      levelIds: serializer.fromJson<String?>(json['levelIds']),
+      published: serializer.fromJson<bool>(json['published']),
+      status: serializer.fromJson<String>(json['status']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String>(description),
+      'image': serializer.toJson<String?>(image),
+      'startDate': serializer.toJson<String>(startDate),
+      'endDate': serializer.toJson<String?>(endDate),
+      'startMinutes': serializer.toJson<int?>(startMinutes),
+      'location': serializer.toJson<String>(location),
+      'fee': serializer.toJson<int>(fee),
+      'capacity': serializer.toJson<int?>(capacity),
+      'holdHours': serializer.toJson<int>(holdHours),
+      'registrationDeadline': serializer.toJson<String?>(registrationDeadline),
+      'levelIds': serializer.toJson<String?>(levelIds),
+      'published': serializer.toJson<bool>(published),
+      'status': serializer.toJson<String>(status),
+      'createdBy': serializer.toJson<String>(createdBy),
+    };
+  }
+
+  SchoolEventRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? title,
+    String? description,
+    Value<String?> image = const Value.absent(),
+    String? startDate,
+    Value<String?> endDate = const Value.absent(),
+    Value<int?> startMinutes = const Value.absent(),
+    String? location,
+    int? fee,
+    Value<int?> capacity = const Value.absent(),
+    int? holdHours,
+    Value<String?> registrationDeadline = const Value.absent(),
+    Value<String?> levelIds = const Value.absent(),
+    bool? published,
+    String? status,
+    String? createdBy,
+  }) => SchoolEventRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    title: title ?? this.title,
+    description: description ?? this.description,
+    image: image.present ? image.value : this.image,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
+    startMinutes: startMinutes.present ? startMinutes.value : this.startMinutes,
+    location: location ?? this.location,
+    fee: fee ?? this.fee,
+    capacity: capacity.present ? capacity.value : this.capacity,
+    holdHours: holdHours ?? this.holdHours,
+    registrationDeadline: registrationDeadline.present
+        ? registrationDeadline.value
+        : this.registrationDeadline,
+    levelIds: levelIds.present ? levelIds.value : this.levelIds,
+    published: published ?? this.published,
+    status: status ?? this.status,
+    createdBy: createdBy ?? this.createdBy,
+  );
+  SchoolEventRow copyWithCompanion(SchoolEventsCompanion data) {
+    return SchoolEventRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      title: data.title.present ? data.title.value : this.title,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      image: data.image.present ? data.image.value : this.image,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      startMinutes: data.startMinutes.present
+          ? data.startMinutes.value
+          : this.startMinutes,
+      location: data.location.present ? data.location.value : this.location,
+      fee: data.fee.present ? data.fee.value : this.fee,
+      capacity: data.capacity.present ? data.capacity.value : this.capacity,
+      holdHours: data.holdHours.present ? data.holdHours.value : this.holdHours,
+      registrationDeadline: data.registrationDeadline.present
+          ? data.registrationDeadline.value
+          : this.registrationDeadline,
+      levelIds: data.levelIds.present ? data.levelIds.value : this.levelIds,
+      published: data.published.present ? data.published.value : this.published,
+      status: data.status.present ? data.status.value : this.status,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SchoolEventRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('image: $image, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('startMinutes: $startMinutes, ')
+          ..write('location: $location, ')
+          ..write('fee: $fee, ')
+          ..write('capacity: $capacity, ')
+          ..write('holdHours: $holdHours, ')
+          ..write('registrationDeadline: $registrationDeadline, ')
+          ..write('levelIds: $levelIds, ')
+          ..write('published: $published, ')
+          ..write('status: $status, ')
+          ..write('createdBy: $createdBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    title,
+    description,
+    image,
+    startDate,
+    endDate,
+    startMinutes,
+    location,
+    fee,
+    capacity,
+    holdHours,
+    registrationDeadline,
+    levelIds,
+    published,
+    status,
+    createdBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SchoolEventRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.image == this.image &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
+          other.startMinutes == this.startMinutes &&
+          other.location == this.location &&
+          other.fee == this.fee &&
+          other.capacity == this.capacity &&
+          other.holdHours == this.holdHours &&
+          other.registrationDeadline == this.registrationDeadline &&
+          other.levelIds == this.levelIds &&
+          other.published == this.published &&
+          other.status == this.status &&
+          other.createdBy == this.createdBy);
+}
+
+class SchoolEventsCompanion extends UpdateCompanion<SchoolEventRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> title;
+  final Value<String> description;
+  final Value<String?> image;
+  final Value<String> startDate;
+  final Value<String?> endDate;
+  final Value<int?> startMinutes;
+  final Value<String> location;
+  final Value<int> fee;
+  final Value<int?> capacity;
+  final Value<int> holdHours;
+  final Value<String?> registrationDeadline;
+  final Value<String?> levelIds;
+  final Value<bool> published;
+  final Value<String> status;
+  final Value<String> createdBy;
+  final Value<int> rowid;
+  const SchoolEventsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.image = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+    this.startMinutes = const Value.absent(),
+    this.location = const Value.absent(),
+    this.fee = const Value.absent(),
+    this.capacity = const Value.absent(),
+    this.holdHours = const Value.absent(),
+    this.registrationDeadline = const Value.absent(),
+    this.levelIds = const Value.absent(),
+    this.published = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SchoolEventsCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String title,
+    this.description = const Value.absent(),
+    this.image = const Value.absent(),
+    required String startDate,
+    this.endDate = const Value.absent(),
+    this.startMinutes = const Value.absent(),
+    this.location = const Value.absent(),
+    required int fee,
+    this.capacity = const Value.absent(),
+    this.holdHours = const Value.absent(),
+    this.registrationDeadline = const Value.absent(),
+    this.levelIds = const Value.absent(),
+    this.published = const Value.absent(),
+    this.status = const Value.absent(),
+    required String createdBy,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       title = Value(title),
+       startDate = Value(startDate),
+       fee = Value(fee),
+       createdBy = Value(createdBy);
+  static Insertable<SchoolEventRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<String>? image,
+    Expression<String>? startDate,
+    Expression<String>? endDate,
+    Expression<int>? startMinutes,
+    Expression<String>? location,
+    Expression<int>? fee,
+    Expression<int>? capacity,
+    Expression<int>? holdHours,
+    Expression<String>? registrationDeadline,
+    Expression<String>? levelIds,
+    Expression<bool>? published,
+    Expression<String>? status,
+    Expression<String>? createdBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (image != null) 'image': image,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+      if (startMinutes != null) 'start_minutes': startMinutes,
+      if (location != null) 'location': location,
+      if (fee != null) 'fee': fee,
+      if (capacity != null) 'capacity': capacity,
+      if (holdHours != null) 'hold_hours': holdHours,
+      if (registrationDeadline != null)
+        'registration_deadline': registrationDeadline,
+      if (levelIds != null) 'level_ids': levelIds,
+      if (published != null) 'published': published,
+      if (status != null) 'status': status,
+      if (createdBy != null) 'created_by': createdBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SchoolEventsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? title,
+    Value<String>? description,
+    Value<String?>? image,
+    Value<String>? startDate,
+    Value<String?>? endDate,
+    Value<int?>? startMinutes,
+    Value<String>? location,
+    Value<int>? fee,
+    Value<int?>? capacity,
+    Value<int>? holdHours,
+    Value<String?>? registrationDeadline,
+    Value<String?>? levelIds,
+    Value<bool>? published,
+    Value<String>? status,
+    Value<String>? createdBy,
+    Value<int>? rowid,
+  }) {
+    return SchoolEventsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      image: image ?? this.image,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      startMinutes: startMinutes ?? this.startMinutes,
+      location: location ?? this.location,
+      fee: fee ?? this.fee,
+      capacity: capacity ?? this.capacity,
+      holdHours: holdHours ?? this.holdHours,
+      registrationDeadline: registrationDeadline ?? this.registrationDeadline,
+      levelIds: levelIds ?? this.levelIds,
+      published: published ?? this.published,
+      status: status ?? this.status,
+      createdBy: createdBy ?? this.createdBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (image.present) {
+      map['image'] = Variable<String>(image.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<String>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<String>(endDate.value);
+    }
+    if (startMinutes.present) {
+      map['start_minutes'] = Variable<int>(startMinutes.value);
+    }
+    if (location.present) {
+      map['location'] = Variable<String>(location.value);
+    }
+    if (fee.present) {
+      map['fee'] = Variable<int>(fee.value);
+    }
+    if (capacity.present) {
+      map['capacity'] = Variable<int>(capacity.value);
+    }
+    if (holdHours.present) {
+      map['hold_hours'] = Variable<int>(holdHours.value);
+    }
+    if (registrationDeadline.present) {
+      map['registration_deadline'] = Variable<String>(
+        registrationDeadline.value,
+      );
+    }
+    if (levelIds.present) {
+      map['level_ids'] = Variable<String>(levelIds.value);
+    }
+    if (published.present) {
+      map['published'] = Variable<bool>(published.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SchoolEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('image: $image, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('startMinutes: $startMinutes, ')
+          ..write('location: $location, ')
+          ..write('fee: $fee, ')
+          ..write('capacity: $capacity, ')
+          ..write('holdHours: $holdHours, ')
+          ..write('registrationDeadline: $registrationDeadline, ')
+          ..write('levelIds: $levelIds, ')
+          ..write('published: $published, ')
+          ..write('status: $status, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EventParticipantsTable extends EventParticipants
+    with TableInfo<$EventParticipantsTable, EventParticipantRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventParticipantsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES school_events (id)',
+    ),
+  );
+  static const VerificationMeta _studentIdMeta = const VerificationMeta(
+    'studentId',
+  );
+  @override
+  late final GeneratedColumn<String> studentId = GeneratedColumn<String>(
+    'student_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES students (id)',
+    ),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _requestedByMeta = const VerificationMeta(
+    'requestedBy',
+  );
+  @override
+  late final GeneratedColumn<String> requestedBy = GeneratedColumn<String>(
+    'requested_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expires_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _feeDueMeta = const VerificationMeta('feeDue');
+  @override
+  late final GeneratedColumn<int> feeDue = GeneratedColumn<int>(
+    'fee_due',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _holdCountMeta = const VerificationMeta(
+    'holdCount',
+  );
+  @override
+  late final GeneratedColumn<int> holdCount = GeneratedColumn<int>(
+    'hold_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _confirmedAtMeta = const VerificationMeta(
+    'confirmedAt',
+  );
+  @override
+  late final GeneratedColumn<int> confirmedAt = GeneratedColumn<int>(
+    'confirmed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<int> endedAt = GeneratedColumn<int>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    eventId,
+    studentId,
+    status,
+    source,
+    requestedBy,
+    expiresAt,
+    feeDue,
+    holdCount,
+    note,
+    confirmedAt,
+    endedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_participants';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EventParticipantRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventIdMeta);
+    }
+    if (data.containsKey('student_id')) {
+      context.handle(
+        _studentIdMeta,
+        studentId.isAcceptableOrUnknown(data['student_id']!, _studentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_studentIdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('requested_by')) {
+      context.handle(
+        _requestedByMeta,
+        requestedBy.isAcceptableOrUnknown(
+          data['requested_by']!,
+          _requestedByMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    }
+    if (data.containsKey('fee_due')) {
+      context.handle(
+        _feeDueMeta,
+        feeDue.isAcceptableOrUnknown(data['fee_due']!, _feeDueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_feeDueMeta);
+    }
+    if (data.containsKey('hold_count')) {
+      context.handle(
+        _holdCountMeta,
+        holdCount.isAcceptableOrUnknown(data['hold_count']!, _holdCountMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('confirmed_at')) {
+      context.handle(
+        _confirmedAtMeta,
+        confirmedAt.isAcceptableOrUnknown(
+          data['confirmed_at']!,
+          _confirmedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EventParticipantRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventParticipantRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      )!,
+      studentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}student_id'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      requestedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}requested_by'],
+      ),
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at'],
+      ),
+      feeDue: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fee_due'],
+      )!,
+      holdCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hold_count'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      confirmedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}confirmed_at'],
+      ),
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ended_at'],
+      ),
+    );
+  }
+
+  @override
+  $EventParticipantsTable createAlias(String alias) {
+    return $EventParticipantsTable(attachedDatabase, alias);
+  }
+}
+
+class EventParticipantRow extends DataClass
+    implements Insertable<EventParticipantRow> {
+  /// معرّف UUID يُولَّد على الجهاز.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+
+  /// وقت الحذف الناعم؛ `null` يعني أن السجل حيّ.
+  final int? deletedAt;
+  final String eventId;
+  final String studentId;
+
+  /// `pending` (تسجيل مؤقت) / `confirmed` / `cancelled` / `expired`.
+  final String status;
+
+  /// `admin` / `parent`.
+  final String source;
+
+  /// حساب الوليّ الذي سجّل مؤقتاً؛ `null` لتسجيل الإدارة.
+  final String? requestedBy;
+
+  /// نهاية مهلة الدفع (ميلي ثانية UTC) لتسجيل مؤقت؛ `null` لغيره.
+  final int? expiresAt;
+
+  /// الحقوق على هذا المشارك (تُنسخ من الفعالية وتقبل التخفيض أو الإعفاء).
+  final int feeDue;
+
+  /// عدد مرات التسجيل المؤقت من تطبيق التلميذ (لا يتجاوز 2).
+  final int holdCount;
+  final String note;
+  final int? confirmedAt;
+
+  /// وقت الإلغاء أو انتهاء المهلة.
+  final int? endedAt;
+  const EventParticipantRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.eventId,
+    required this.studentId,
+    required this.status,
+    required this.source,
+    this.requestedBy,
+    this.expiresAt,
+    required this.feeDue,
+    required this.holdCount,
+    required this.note,
+    this.confirmedAt,
+    this.endedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['event_id'] = Variable<String>(eventId);
+    map['student_id'] = Variable<String>(studentId);
+    map['status'] = Variable<String>(status);
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || requestedBy != null) {
+      map['requested_by'] = Variable<String>(requestedBy);
+    }
+    if (!nullToAbsent || expiresAt != null) {
+      map['expires_at'] = Variable<int>(expiresAt);
+    }
+    map['fee_due'] = Variable<int>(feeDue);
+    map['hold_count'] = Variable<int>(holdCount);
+    map['note'] = Variable<String>(note);
+    if (!nullToAbsent || confirmedAt != null) {
+      map['confirmed_at'] = Variable<int>(confirmedAt);
+    }
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<int>(endedAt);
+    }
+    return map;
+  }
+
+  EventParticipantsCompanion toCompanion(bool nullToAbsent) {
+    return EventParticipantsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      eventId: Value(eventId),
+      studentId: Value(studentId),
+      status: Value(status),
+      source: Value(source),
+      requestedBy: requestedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(requestedBy),
+      expiresAt: expiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresAt),
+      feeDue: Value(feeDue),
+      holdCount: Value(holdCount),
+      note: Value(note),
+      confirmedAt: confirmedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confirmedAt),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
+    );
+  }
+
+  factory EventParticipantRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventParticipantRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      eventId: serializer.fromJson<String>(json['eventId']),
+      studentId: serializer.fromJson<String>(json['studentId']),
+      status: serializer.fromJson<String>(json['status']),
+      source: serializer.fromJson<String>(json['source']),
+      requestedBy: serializer.fromJson<String?>(json['requestedBy']),
+      expiresAt: serializer.fromJson<int?>(json['expiresAt']),
+      feeDue: serializer.fromJson<int>(json['feeDue']),
+      holdCount: serializer.fromJson<int>(json['holdCount']),
+      note: serializer.fromJson<String>(json['note']),
+      confirmedAt: serializer.fromJson<int?>(json['confirmedAt']),
+      endedAt: serializer.fromJson<int?>(json['endedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'eventId': serializer.toJson<String>(eventId),
+      'studentId': serializer.toJson<String>(studentId),
+      'status': serializer.toJson<String>(status),
+      'source': serializer.toJson<String>(source),
+      'requestedBy': serializer.toJson<String?>(requestedBy),
+      'expiresAt': serializer.toJson<int?>(expiresAt),
+      'feeDue': serializer.toJson<int>(feeDue),
+      'holdCount': serializer.toJson<int>(holdCount),
+      'note': serializer.toJson<String>(note),
+      'confirmedAt': serializer.toJson<int?>(confirmedAt),
+      'endedAt': serializer.toJson<int?>(endedAt),
+    };
+  }
+
+  EventParticipantRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? eventId,
+    String? studentId,
+    String? status,
+    String? source,
+    Value<String?> requestedBy = const Value.absent(),
+    Value<int?> expiresAt = const Value.absent(),
+    int? feeDue,
+    int? holdCount,
+    String? note,
+    Value<int?> confirmedAt = const Value.absent(),
+    Value<int?> endedAt = const Value.absent(),
+  }) => EventParticipantRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    eventId: eventId ?? this.eventId,
+    studentId: studentId ?? this.studentId,
+    status: status ?? this.status,
+    source: source ?? this.source,
+    requestedBy: requestedBy.present ? requestedBy.value : this.requestedBy,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    feeDue: feeDue ?? this.feeDue,
+    holdCount: holdCount ?? this.holdCount,
+    note: note ?? this.note,
+    confirmedAt: confirmedAt.present ? confirmedAt.value : this.confirmedAt,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
+  );
+  EventParticipantRow copyWithCompanion(EventParticipantsCompanion data) {
+    return EventParticipantRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      studentId: data.studentId.present ? data.studentId.value : this.studentId,
+      status: data.status.present ? data.status.value : this.status,
+      source: data.source.present ? data.source.value : this.source,
+      requestedBy: data.requestedBy.present
+          ? data.requestedBy.value
+          : this.requestedBy,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      feeDue: data.feeDue.present ? data.feeDue.value : this.feeDue,
+      holdCount: data.holdCount.present ? data.holdCount.value : this.holdCount,
+      note: data.note.present ? data.note.value : this.note,
+      confirmedAt: data.confirmedAt.present
+          ? data.confirmedAt.value
+          : this.confirmedAt,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventParticipantRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
+          ..write('studentId: $studentId, ')
+          ..write('status: $status, ')
+          ..write('source: $source, ')
+          ..write('requestedBy: $requestedBy, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('feeDue: $feeDue, ')
+          ..write('holdCount: $holdCount, ')
+          ..write('note: $note, ')
+          ..write('confirmedAt: $confirmedAt, ')
+          ..write('endedAt: $endedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    eventId,
+    studentId,
+    status,
+    source,
+    requestedBy,
+    expiresAt,
+    feeDue,
+    holdCount,
+    note,
+    confirmedAt,
+    endedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventParticipantRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.eventId == this.eventId &&
+          other.studentId == this.studentId &&
+          other.status == this.status &&
+          other.source == this.source &&
+          other.requestedBy == this.requestedBy &&
+          other.expiresAt == this.expiresAt &&
+          other.feeDue == this.feeDue &&
+          other.holdCount == this.holdCount &&
+          other.note == this.note &&
+          other.confirmedAt == this.confirmedAt &&
+          other.endedAt == this.endedAt);
+}
+
+class EventParticipantsCompanion extends UpdateCompanion<EventParticipantRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> eventId;
+  final Value<String> studentId;
+  final Value<String> status;
+  final Value<String> source;
+  final Value<String?> requestedBy;
+  final Value<int?> expiresAt;
+  final Value<int> feeDue;
+  final Value<int> holdCount;
+  final Value<String> note;
+  final Value<int?> confirmedAt;
+  final Value<int?> endedAt;
+  final Value<int> rowid;
+  const EventParticipantsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.studentId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.source = const Value.absent(),
+    this.requestedBy = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.feeDue = const Value.absent(),
+    this.holdCount = const Value.absent(),
+    this.note = const Value.absent(),
+    this.confirmedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventParticipantsCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String eventId,
+    required String studentId,
+    required String status,
+    required String source,
+    this.requestedBy = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    required int feeDue,
+    this.holdCount = const Value.absent(),
+    this.note = const Value.absent(),
+    this.confirmedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       eventId = Value(eventId),
+       studentId = Value(studentId),
+       status = Value(status),
+       source = Value(source),
+       feeDue = Value(feeDue);
+  static Insertable<EventParticipantRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? eventId,
+    Expression<String>? studentId,
+    Expression<String>? status,
+    Expression<String>? source,
+    Expression<String>? requestedBy,
+    Expression<int>? expiresAt,
+    Expression<int>? feeDue,
+    Expression<int>? holdCount,
+    Expression<String>? note,
+    Expression<int>? confirmedAt,
+    Expression<int>? endedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (eventId != null) 'event_id': eventId,
+      if (studentId != null) 'student_id': studentId,
+      if (status != null) 'status': status,
+      if (source != null) 'source': source,
+      if (requestedBy != null) 'requested_by': requestedBy,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (feeDue != null) 'fee_due': feeDue,
+      if (holdCount != null) 'hold_count': holdCount,
+      if (note != null) 'note': note,
+      if (confirmedAt != null) 'confirmed_at': confirmedAt,
+      if (endedAt != null) 'ended_at': endedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventParticipantsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? eventId,
+    Value<String>? studentId,
+    Value<String>? status,
+    Value<String>? source,
+    Value<String?>? requestedBy,
+    Value<int?>? expiresAt,
+    Value<int>? feeDue,
+    Value<int>? holdCount,
+    Value<String>? note,
+    Value<int?>? confirmedAt,
+    Value<int?>? endedAt,
+    Value<int>? rowid,
+  }) {
+    return EventParticipantsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      eventId: eventId ?? this.eventId,
+      studentId: studentId ?? this.studentId,
+      status: status ?? this.status,
+      source: source ?? this.source,
+      requestedBy: requestedBy ?? this.requestedBy,
+      expiresAt: expiresAt ?? this.expiresAt,
+      feeDue: feeDue ?? this.feeDue,
+      holdCount: holdCount ?? this.holdCount,
+      note: note ?? this.note,
+      confirmedAt: confirmedAt ?? this.confirmedAt,
+      endedAt: endedAt ?? this.endedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (studentId.present) {
+      map['student_id'] = Variable<String>(studentId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (requestedBy.present) {
+      map['requested_by'] = Variable<String>(requestedBy.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(expiresAt.value);
+    }
+    if (feeDue.present) {
+      map['fee_due'] = Variable<int>(feeDue.value);
+    }
+    if (holdCount.present) {
+      map['hold_count'] = Variable<int>(holdCount.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (confirmedAt.present) {
+      map['confirmed_at'] = Variable<int>(confirmedAt.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<int>(endedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventParticipantsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
+          ..write('studentId: $studentId, ')
+          ..write('status: $status, ')
+          ..write('source: $source, ')
+          ..write('requestedBy: $requestedBy, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('feeDue: $feeDue, ')
+          ..write('holdCount: $holdCount, ')
+          ..write('note: $note, ')
+          ..write('confirmedAt: $confirmedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EventPaymentsTable extends EventPayments
+    with TableInfo<$EventPaymentsTable, EventPaymentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventPaymentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES school_events (id)',
+    ),
+  );
+  static const VerificationMeta _participantIdMeta = const VerificationMeta(
+    'participantId',
+  );
+  @override
+  late final GeneratedColumn<String> participantId = GeneratedColumn<String>(
+    'participant_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES event_participants (id)',
+    ),
+  );
+  static const VerificationMeta _studentIdMeta = const VerificationMeta(
+    'studentId',
+  );
+  @override
+  late final GeneratedColumn<String> studentId = GeneratedColumn<String>(
+    'student_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES students (id)',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _receiptNumberMeta = const VerificationMeta(
+    'receiptNumber',
+  );
+  @override
+  late final GeneratedColumn<String> receiptNumber = GeneratedColumn<String>(
+    'receipt_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _paidAtMeta = const VerificationMeta('paidAt');
+  @override
+  late final GeneratedColumn<int> paidAt = GeneratedColumn<int>(
+    'paid_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _paidByMeta = const VerificationMeta('paidBy');
+  @override
+  late final GeneratedColumn<String> paidBy = GeneratedColumn<String>(
+    'paid_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    eventId,
+    participantId,
+    studentId,
+    amount,
+    receiptNumber,
+    paidAt,
+    paidBy,
+    note,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_payments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EventPaymentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventIdMeta);
+    }
+    if (data.containsKey('participant_id')) {
+      context.handle(
+        _participantIdMeta,
+        participantId.isAcceptableOrUnknown(
+          data['participant_id']!,
+          _participantIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_participantIdMeta);
+    }
+    if (data.containsKey('student_id')) {
+      context.handle(
+        _studentIdMeta,
+        studentId.isAcceptableOrUnknown(data['student_id']!, _studentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_studentIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('receipt_number')) {
+      context.handle(
+        _receiptNumberMeta,
+        receiptNumber.isAcceptableOrUnknown(
+          data['receipt_number']!,
+          _receiptNumberMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_receiptNumberMeta);
+    }
+    if (data.containsKey('paid_at')) {
+      context.handle(
+        _paidAtMeta,
+        paidAt.isAcceptableOrUnknown(data['paid_at']!, _paidAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_paidAtMeta);
+    }
+    if (data.containsKey('paid_by')) {
+      context.handle(
+        _paidByMeta,
+        paidBy.isAcceptableOrUnknown(data['paid_by']!, _paidByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_paidByMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EventPaymentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventPaymentRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      )!,
+      participantId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}participant_id'],
+      )!,
+      studentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}student_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      receiptNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}receipt_number'],
+      )!,
+      paidAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}paid_at'],
+      )!,
+      paidBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paid_by'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+    );
+  }
+
+  @override
+  $EventPaymentsTable createAlias(String alias) {
+    return $EventPaymentsTable(attachedDatabase, alias);
+  }
+}
+
+class EventPaymentRow extends DataClass implements Insertable<EventPaymentRow> {
+  /// معرّف UUID يُولَّد على الجهاز.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+
+  /// وقت الحذف الناعم؛ `null` يعني أن السجل حيّ.
+  final int? deletedAt;
+  final String eventId;
+  final String participantId;
+  final String studentId;
+  final int amount;
+  final String receiptNumber;
+  final int paidAt;
+  final String paidBy;
+  final String note;
+  const EventPaymentRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.eventId,
+    required this.participantId,
+    required this.studentId,
+    required this.amount,
+    required this.receiptNumber,
+    required this.paidAt,
+    required this.paidBy,
+    required this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['event_id'] = Variable<String>(eventId);
+    map['participant_id'] = Variable<String>(participantId);
+    map['student_id'] = Variable<String>(studentId);
+    map['amount'] = Variable<int>(amount);
+    map['receipt_number'] = Variable<String>(receiptNumber);
+    map['paid_at'] = Variable<int>(paidAt);
+    map['paid_by'] = Variable<String>(paidBy);
+    map['note'] = Variable<String>(note);
+    return map;
+  }
+
+  EventPaymentsCompanion toCompanion(bool nullToAbsent) {
+    return EventPaymentsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      eventId: Value(eventId),
+      participantId: Value(participantId),
+      studentId: Value(studentId),
+      amount: Value(amount),
+      receiptNumber: Value(receiptNumber),
+      paidAt: Value(paidAt),
+      paidBy: Value(paidBy),
+      note: Value(note),
+    );
+  }
+
+  factory EventPaymentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventPaymentRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      eventId: serializer.fromJson<String>(json['eventId']),
+      participantId: serializer.fromJson<String>(json['participantId']),
+      studentId: serializer.fromJson<String>(json['studentId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      receiptNumber: serializer.fromJson<String>(json['receiptNumber']),
+      paidAt: serializer.fromJson<int>(json['paidAt']),
+      paidBy: serializer.fromJson<String>(json['paidBy']),
+      note: serializer.fromJson<String>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'eventId': serializer.toJson<String>(eventId),
+      'participantId': serializer.toJson<String>(participantId),
+      'studentId': serializer.toJson<String>(studentId),
+      'amount': serializer.toJson<int>(amount),
+      'receiptNumber': serializer.toJson<String>(receiptNumber),
+      'paidAt': serializer.toJson<int>(paidAt),
+      'paidBy': serializer.toJson<String>(paidBy),
+      'note': serializer.toJson<String>(note),
+    };
+  }
+
+  EventPaymentRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? eventId,
+    String? participantId,
+    String? studentId,
+    int? amount,
+    String? receiptNumber,
+    int? paidAt,
+    String? paidBy,
+    String? note,
+  }) => EventPaymentRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    eventId: eventId ?? this.eventId,
+    participantId: participantId ?? this.participantId,
+    studentId: studentId ?? this.studentId,
+    amount: amount ?? this.amount,
+    receiptNumber: receiptNumber ?? this.receiptNumber,
+    paidAt: paidAt ?? this.paidAt,
+    paidBy: paidBy ?? this.paidBy,
+    note: note ?? this.note,
+  );
+  EventPaymentRow copyWithCompanion(EventPaymentsCompanion data) {
+    return EventPaymentRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      participantId: data.participantId.present
+          ? data.participantId.value
+          : this.participantId,
+      studentId: data.studentId.present ? data.studentId.value : this.studentId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      receiptNumber: data.receiptNumber.present
+          ? data.receiptNumber.value
+          : this.receiptNumber,
+      paidAt: data.paidAt.present ? data.paidAt.value : this.paidAt,
+      paidBy: data.paidBy.present ? data.paidBy.value : this.paidBy,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventPaymentRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
+          ..write('participantId: $participantId, ')
+          ..write('studentId: $studentId, ')
+          ..write('amount: $amount, ')
+          ..write('receiptNumber: $receiptNumber, ')
+          ..write('paidAt: $paidAt, ')
+          ..write('paidBy: $paidBy, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    eventId,
+    participantId,
+    studentId,
+    amount,
+    receiptNumber,
+    paidAt,
+    paidBy,
+    note,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventPaymentRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.eventId == this.eventId &&
+          other.participantId == this.participantId &&
+          other.studentId == this.studentId &&
+          other.amount == this.amount &&
+          other.receiptNumber == this.receiptNumber &&
+          other.paidAt == this.paidAt &&
+          other.paidBy == this.paidBy &&
+          other.note == this.note);
+}
+
+class EventPaymentsCompanion extends UpdateCompanion<EventPaymentRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> eventId;
+  final Value<String> participantId;
+  final Value<String> studentId;
+  final Value<int> amount;
+  final Value<String> receiptNumber;
+  final Value<int> paidAt;
+  final Value<String> paidBy;
+  final Value<String> note;
+  final Value<int> rowid;
+  const EventPaymentsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.participantId = const Value.absent(),
+    this.studentId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.receiptNumber = const Value.absent(),
+    this.paidAt = const Value.absent(),
+    this.paidBy = const Value.absent(),
+    this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventPaymentsCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String eventId,
+    required String participantId,
+    required String studentId,
+    required int amount,
+    required String receiptNumber,
+    required int paidAt,
+    required String paidBy,
+    this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       eventId = Value(eventId),
+       participantId = Value(participantId),
+       studentId = Value(studentId),
+       amount = Value(amount),
+       receiptNumber = Value(receiptNumber),
+       paidAt = Value(paidAt),
+       paidBy = Value(paidBy);
+  static Insertable<EventPaymentRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? eventId,
+    Expression<String>? participantId,
+    Expression<String>? studentId,
+    Expression<int>? amount,
+    Expression<String>? receiptNumber,
+    Expression<int>? paidAt,
+    Expression<String>? paidBy,
+    Expression<String>? note,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (eventId != null) 'event_id': eventId,
+      if (participantId != null) 'participant_id': participantId,
+      if (studentId != null) 'student_id': studentId,
+      if (amount != null) 'amount': amount,
+      if (receiptNumber != null) 'receipt_number': receiptNumber,
+      if (paidAt != null) 'paid_at': paidAt,
+      if (paidBy != null) 'paid_by': paidBy,
+      if (note != null) 'note': note,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventPaymentsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? eventId,
+    Value<String>? participantId,
+    Value<String>? studentId,
+    Value<int>? amount,
+    Value<String>? receiptNumber,
+    Value<int>? paidAt,
+    Value<String>? paidBy,
+    Value<String>? note,
+    Value<int>? rowid,
+  }) {
+    return EventPaymentsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      eventId: eventId ?? this.eventId,
+      participantId: participantId ?? this.participantId,
+      studentId: studentId ?? this.studentId,
+      amount: amount ?? this.amount,
+      receiptNumber: receiptNumber ?? this.receiptNumber,
+      paidAt: paidAt ?? this.paidAt,
+      paidBy: paidBy ?? this.paidBy,
+      note: note ?? this.note,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (participantId.present) {
+      map['participant_id'] = Variable<String>(participantId.value);
+    }
+    if (studentId.present) {
+      map['student_id'] = Variable<String>(studentId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (receiptNumber.present) {
+      map['receipt_number'] = Variable<String>(receiptNumber.value);
+    }
+    if (paidAt.present) {
+      map['paid_at'] = Variable<int>(paidAt.value);
+    }
+    if (paidBy.present) {
+      map['paid_by'] = Variable<String>(paidBy.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventPaymentsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
+          ..write('participantId: $participantId, ')
+          ..write('studentId: $studentId, ')
+          ..write('amount: $amount, ')
+          ..write('receiptNumber: $receiptNumber, ')
+          ..write('paidAt: $paidAt, ')
+          ..write('paidBy: $paidBy, ')
+          ..write('note: $note, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EventExpensesTable extends EventExpenses
+    with TableInfo<$EventExpensesTable, EventExpenseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventExpensesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES school_events (id)',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    eventId,
+    amount,
+    date,
+    note,
+    createdBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_expenses';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EventExpenseRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_noteMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EventExpenseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventExpenseRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+    );
+  }
+
+  @override
+  $EventExpensesTable createAlias(String alias) {
+    return $EventExpensesTable(attachedDatabase, alias);
+  }
+}
+
+class EventExpenseRow extends DataClass implements Insertable<EventExpenseRow> {
+  /// معرّف UUID يُولَّد على الجهاز.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+
+  /// وقت الحذف الناعم؛ `null` يعني أن السجل حيّ.
+  final int? deletedAt;
+  final String eventId;
+  final int amount;
+
+  /// يوم المصروف `YYYY-MM-DD`.
+  final String date;
+  final String note;
+  final String createdBy;
+  const EventExpenseRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.eventId,
+    required this.amount,
+    required this.date,
+    required this.note,
+    required this.createdBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['event_id'] = Variable<String>(eventId);
+    map['amount'] = Variable<int>(amount);
+    map['date'] = Variable<String>(date);
+    map['note'] = Variable<String>(note);
+    map['created_by'] = Variable<String>(createdBy);
+    return map;
+  }
+
+  EventExpensesCompanion toCompanion(bool nullToAbsent) {
+    return EventExpensesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      eventId: Value(eventId),
+      amount: Value(amount),
+      date: Value(date),
+      note: Value(note),
+      createdBy: Value(createdBy),
+    );
+  }
+
+  factory EventExpenseRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventExpenseRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      eventId: serializer.fromJson<String>(json['eventId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      date: serializer.fromJson<String>(json['date']),
+      note: serializer.fromJson<String>(json['note']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'eventId': serializer.toJson<String>(eventId),
+      'amount': serializer.toJson<int>(amount),
+      'date': serializer.toJson<String>(date),
+      'note': serializer.toJson<String>(note),
+      'createdBy': serializer.toJson<String>(createdBy),
+    };
+  }
+
+  EventExpenseRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? eventId,
+    int? amount,
+    String? date,
+    String? note,
+    String? createdBy,
+  }) => EventExpenseRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    eventId: eventId ?? this.eventId,
+    amount: amount ?? this.amount,
+    date: date ?? this.date,
+    note: note ?? this.note,
+    createdBy: createdBy ?? this.createdBy,
+  );
+  EventExpenseRow copyWithCompanion(EventExpensesCompanion data) {
+    return EventExpenseRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      date: data.date.present ? data.date.value : this.date,
+      note: data.note.present ? data.note.value : this.note,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventExpenseRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('note: $note, ')
+          ..write('createdBy: $createdBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    eventId,
+    amount,
+    date,
+    note,
+    createdBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventExpenseRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.eventId == this.eventId &&
+          other.amount == this.amount &&
+          other.date == this.date &&
+          other.note == this.note &&
+          other.createdBy == this.createdBy);
+}
+
+class EventExpensesCompanion extends UpdateCompanion<EventExpenseRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> eventId;
+  final Value<int> amount;
+  final Value<String> date;
+  final Value<String> note;
+  final Value<String> createdBy;
+  final Value<int> rowid;
+  const EventExpensesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.date = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventExpensesCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String eventId,
+    required int amount,
+    required String date,
+    required String note,
+    required String createdBy,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       eventId = Value(eventId),
+       amount = Value(amount),
+       date = Value(date),
+       note = Value(note),
+       createdBy = Value(createdBy);
+  static Insertable<EventExpenseRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? eventId,
+    Expression<int>? amount,
+    Expression<String>? date,
+    Expression<String>? note,
+    Expression<String>? createdBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (eventId != null) 'event_id': eventId,
+      if (amount != null) 'amount': amount,
+      if (date != null) 'date': date,
+      if (note != null) 'note': note,
+      if (createdBy != null) 'created_by': createdBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventExpensesCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? eventId,
+    Value<int>? amount,
+    Value<String>? date,
+    Value<String>? note,
+    Value<String>? createdBy,
+    Value<int>? rowid,
+  }) {
+    return EventExpensesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      eventId: eventId ?? this.eventId,
+      amount: amount ?? this.amount,
+      date: date ?? this.date,
+      note: note ?? this.note,
+      createdBy: createdBy ?? this.createdBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventExpensesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('eventId: $eventId, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('note: $note, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -40033,6 +43267,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ClassTeacherPaymentsTable classTeacherPayments =
       $ClassTeacherPaymentsTable(this);
   late final $StudentNotesTable studentNotes = $StudentNotesTable(this);
+  late final $SchoolEventsTable schoolEvents = $SchoolEventsTable(this);
+  late final $EventParticipantsTable eventParticipants =
+      $EventParticipantsTable(this);
+  late final $EventPaymentsTable eventPayments = $EventPaymentsTable(this);
+  late final $EventExpensesTable eventExpenses = $EventExpensesTable(this);
   late final Index idxSettingsUpdated = Index(
     'idx_settings_updated',
     'CREATE INDEX idx_settings_updated ON settings (updated_at)',
@@ -40713,6 +43952,58 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_student_notes_updated',
     'CREATE INDEX idx_student_notes_updated ON student_notes (updated_at)',
   );
+  late final Index idxSchoolEventsDate = Index(
+    'idx_school_events_date',
+    'CREATE INDEX idx_school_events_date ON school_events (start_date)',
+  );
+  late final Index idxSchoolEventsUpdated = Index(
+    'idx_school_events_updated',
+    'CREATE INDEX idx_school_events_updated ON school_events (updated_at)',
+  );
+  late final Index idxEventParticipantsPair = Index(
+    'idx_event_participants_pair',
+    'CREATE UNIQUE INDEX idx_event_participants_pair ON event_participants (event_id, student_id)',
+  );
+  late final Index idxEventParticipantsStudent = Index(
+    'idx_event_participants_student',
+    'CREATE INDEX idx_event_participants_student ON event_participants (student_id)',
+  );
+  late final Index idxEventParticipantsStatus = Index(
+    'idx_event_participants_status',
+    'CREATE INDEX idx_event_participants_status ON event_participants (event_id, status)',
+  );
+  late final Index idxEventParticipantsUpdated = Index(
+    'idx_event_participants_updated',
+    'CREATE INDEX idx_event_participants_updated ON event_participants (updated_at)',
+  );
+  late final Index idxEventPaymentsEvent = Index(
+    'idx_event_payments_event',
+    'CREATE INDEX idx_event_payments_event ON event_payments (event_id)',
+  );
+  late final Index idxEventPaymentsParticipant = Index(
+    'idx_event_payments_participant',
+    'CREATE INDEX idx_event_payments_participant ON event_payments (participant_id)',
+  );
+  late final Index idxEventPaymentsStudent = Index(
+    'idx_event_payments_student',
+    'CREATE INDEX idx_event_payments_student ON event_payments (student_id)',
+  );
+  late final Index idxEventPaymentsReceipt = Index(
+    'idx_event_payments_receipt',
+    'CREATE UNIQUE INDEX idx_event_payments_receipt ON event_payments (receipt_number)',
+  );
+  late final Index idxEventPaymentsUpdated = Index(
+    'idx_event_payments_updated',
+    'CREATE INDEX idx_event_payments_updated ON event_payments (updated_at)',
+  );
+  late final Index idxEventExpensesEvent = Index(
+    'idx_event_expenses_event',
+    'CREATE INDEX idx_event_expenses_event ON event_expenses (event_id, date)',
+  );
+  late final Index idxEventExpensesUpdated = Index(
+    'idx_event_expenses_updated',
+    'CREATE INDEX idx_event_expenses_updated ON event_expenses (updated_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -40780,6 +44071,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     teacherPayRules,
     classTeacherPayments,
     studentNotes,
+    schoolEvents,
+    eventParticipants,
+    eventPayments,
+    eventExpenses,
     idxSettingsUpdated,
     idxLevelsSort,
     idxLevelsUpdated,
@@ -40950,6 +44245,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxStudentNotesStudent,
     idxStudentNotesTeacher,
     idxStudentNotesUpdated,
+    idxSchoolEventsDate,
+    idxSchoolEventsUpdated,
+    idxEventParticipantsPair,
+    idxEventParticipantsStudent,
+    idxEventParticipantsStatus,
+    idxEventParticipantsUpdated,
+    idxEventPaymentsEvent,
+    idxEventPaymentsParticipant,
+    idxEventPaymentsStudent,
+    idxEventPaymentsReceipt,
+    idxEventPaymentsUpdated,
+    idxEventExpensesEvent,
+    idxEventExpensesUpdated,
   ];
 }
 
@@ -42934,6 +46242,45 @@ final class $$StudentsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$EventParticipantsTable, List<EventParticipantRow>>
+  _eventParticipantsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.eventParticipants,
+        aliasName: 'students__id__event_participants__student_id',
+      );
+
+  $$EventParticipantsTableProcessedTableManager get eventParticipantsRefs {
+    final manager = $$EventParticipantsTableTableManager(
+      $_db,
+      $_db.eventParticipants,
+    ).filter((f) => f.studentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _eventParticipantsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$EventPaymentsTable, List<EventPaymentRow>>
+  _eventPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.eventPayments,
+    aliasName: 'students__id__event_payments__student_id',
+  );
+
+  $$EventPaymentsTableProcessedTableManager get eventPaymentsRefs {
+    final manager = $$EventPaymentsTableTableManager(
+      $_db,
+      $_db.eventPayments,
+    ).filter((f) => f.studentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_eventPaymentsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$StudentsTableFilterComposer
@@ -43395,6 +46742,56 @@ class $$StudentsTableFilterComposer
           }) => $$StudentNotesTableFilterComposer(
             $db: $db,
             $table: $db.studentNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> eventParticipantsRefs(
+    Expression<bool> Function($$EventParticipantsTableFilterComposer f) f,
+  ) {
+    final $$EventParticipantsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventParticipants,
+      getReferencedColumn: (t) => t.studentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventParticipantsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventParticipants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> eventPaymentsRefs(
+    Expression<bool> Function($$EventPaymentsTableFilterComposer f) f,
+  ) {
+    final $$EventPaymentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventPayments,
+      getReferencedColumn: (t) => t.studentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventPaymentsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventPayments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -43998,6 +47395,57 @@ class $$StudentsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> eventParticipantsRefs<T extends Object>(
+    Expression<T> Function($$EventParticipantsTableAnnotationComposer a) f,
+  ) {
+    final $$EventParticipantsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.eventParticipants,
+          getReferencedColumn: (t) => t.studentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$EventParticipantsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.eventParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> eventPaymentsRefs<T extends Object>(
+    Expression<T> Function($$EventPaymentsTableAnnotationComposer a) f,
+  ) {
+    final $$EventPaymentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventPayments,
+      getReferencedColumn: (t) => t.studentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventPaymentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.eventPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$StudentsTableTableManager
@@ -44030,6 +47478,8 @@ class $$StudentsTableTableManager
             bool classFeePeriodsRefs,
             bool classFeePaymentsRefs,
             bool studentNotesRefs,
+            bool eventParticipantsRefs,
+            bool eventPaymentsRefs,
           })
         > {
   $$StudentsTableTableManager(_$AppDatabase db, $StudentsTable table)
@@ -44145,6 +47595,8 @@ class $$StudentsTableTableManager
                 classFeePeriodsRefs = false,
                 classFeePaymentsRefs = false,
                 studentNotesRefs = false,
+                eventParticipantsRefs = false,
+                eventPaymentsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -44162,6 +47614,8 @@ class $$StudentsTableTableManager
                     if (classFeePeriodsRefs) db.classFeePeriods,
                     if (classFeePaymentsRefs) db.classFeePayments,
                     if (studentNotesRefs) db.studentNotes,
+                    if (eventParticipantsRefs) db.eventParticipants,
+                    if (eventPaymentsRefs) db.eventPayments,
                   ],
                   addJoins:
                       <
@@ -44477,6 +47931,46 @@ class $$StudentsTableTableManager
                           referencedColumn: 'student_id',
                           typedResults: items,
                         ),
+                      if (eventParticipantsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          StudentRow,
+                          $StudentsTable,
+                          EventParticipantRow,
+                          $EventParticipantsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$StudentsTableReferences
+                              ._eventParticipantsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$StudentsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).eventParticipantsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'student_id',
+                          typedResults: items,
+                        ),
+                      if (eventPaymentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          StudentRow,
+                          $StudentsTable,
+                          EventPaymentRow,
+                          $EventPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$StudentsTableReferences
+                              ._eventPaymentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$StudentsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).eventPaymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'student_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -44514,6 +48008,8 @@ typedef $$StudentsTableProcessedTableManager =
         bool classFeePeriodsRefs,
         bool classFeePaymentsRefs,
         bool studentNotesRefs,
+        bool eventParticipantsRefs,
+        bool eventPaymentsRefs,
       })
     >;
 typedef $$GuardianStudentsTableCreateCompanionBuilder =
@@ -74734,6 +78230,2516 @@ typedef $$StudentNotesTableProcessedTableManager =
       StudentNoteRow,
       PrefetchHooks Function({bool studentId, bool teacherId})
     >;
+typedef $$SchoolEventsTableCreateCompanionBuilder =
+    SchoolEventsCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      required String title,
+      Value<String> description,
+      Value<String?> image,
+      required String startDate,
+      Value<String?> endDate,
+      Value<int?> startMinutes,
+      Value<String> location,
+      required int fee,
+      Value<int?> capacity,
+      Value<int> holdHours,
+      Value<String?> registrationDeadline,
+      Value<String?> levelIds,
+      Value<bool> published,
+      Value<String> status,
+      required String createdBy,
+      Value<int> rowid,
+    });
+typedef $$SchoolEventsTableUpdateCompanionBuilder =
+    SchoolEventsCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<String> title,
+      Value<String> description,
+      Value<String?> image,
+      Value<String> startDate,
+      Value<String?> endDate,
+      Value<int?> startMinutes,
+      Value<String> location,
+      Value<int> fee,
+      Value<int?> capacity,
+      Value<int> holdHours,
+      Value<String?> registrationDeadline,
+      Value<String?> levelIds,
+      Value<bool> published,
+      Value<String> status,
+      Value<String> createdBy,
+      Value<int> rowid,
+    });
+
+final class $$SchoolEventsTableReferences
+    extends BaseReferences<_$AppDatabase, $SchoolEventsTable, SchoolEventRow> {
+  $$SchoolEventsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$EventParticipantsTable, List<EventParticipantRow>>
+  _eventParticipantsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.eventParticipants,
+        aliasName: 'school_events__id__event_participants__event_id',
+      );
+
+  $$EventParticipantsTableProcessedTableManager get eventParticipantsRefs {
+    final manager = $$EventParticipantsTableTableManager(
+      $_db,
+      $_db.eventParticipants,
+    ).filter((f) => f.eventId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _eventParticipantsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$EventPaymentsTable, List<EventPaymentRow>>
+  _eventPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.eventPayments,
+    aliasName: 'school_events__id__event_payments__event_id',
+  );
+
+  $$EventPaymentsTableProcessedTableManager get eventPaymentsRefs {
+    final manager = $$EventPaymentsTableTableManager(
+      $_db,
+      $_db.eventPayments,
+    ).filter((f) => f.eventId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_eventPaymentsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$EventExpensesTable, List<EventExpenseRow>>
+  _eventExpensesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.eventExpenses,
+    aliasName: 'school_events__id__event_expenses__event_id',
+  );
+
+  $$EventExpensesTableProcessedTableManager get eventExpensesRefs {
+    final manager = $$EventExpensesTableTableManager(
+      $_db,
+      $_db.eventExpenses,
+    ).filter((f) => f.eventId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_eventExpensesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SchoolEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $SchoolEventsTable> {
+  $$SchoolEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get image => $composableBuilder(
+    column: $table.image,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMinutes => $composableBuilder(
+    column: $table.startMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get location => $composableBuilder(
+    column: $table.location,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fee => $composableBuilder(
+    column: $table.fee,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get holdHours => $composableBuilder(
+    column: $table.holdHours,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get registrationDeadline => $composableBuilder(
+    column: $table.registrationDeadline,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get levelIds => $composableBuilder(
+    column: $table.levelIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get published => $composableBuilder(
+    column: $table.published,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> eventParticipantsRefs(
+    Expression<bool> Function($$EventParticipantsTableFilterComposer f) f,
+  ) {
+    final $$EventParticipantsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventParticipants,
+      getReferencedColumn: (t) => t.eventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventParticipantsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventParticipants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> eventPaymentsRefs(
+    Expression<bool> Function($$EventPaymentsTableFilterComposer f) f,
+  ) {
+    final $$EventPaymentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventPayments,
+      getReferencedColumn: (t) => t.eventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventPaymentsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> eventExpensesRefs(
+    Expression<bool> Function($$EventExpensesTableFilterComposer f) f,
+  ) {
+    final $$EventExpensesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventExpenses,
+      getReferencedColumn: (t) => t.eventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventExpensesTableFilterComposer(
+            $db: $db,
+            $table: $db.eventExpenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SchoolEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SchoolEventsTable> {
+  $$SchoolEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get image => $composableBuilder(
+    column: $table.image,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startMinutes => $composableBuilder(
+    column: $table.startMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get location => $composableBuilder(
+    column: $table.location,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fee => $composableBuilder(
+    column: $table.fee,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get holdHours => $composableBuilder(
+    column: $table.holdHours,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get registrationDeadline => $composableBuilder(
+    column: $table.registrationDeadline,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get levelIds => $composableBuilder(
+    column: $table.levelIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get published => $composableBuilder(
+    column: $table.published,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SchoolEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SchoolEventsTable> {
+  $$SchoolEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get image =>
+      $composableBuilder(column: $table.image, builder: (column) => column);
+
+  GeneratedColumn<String> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<String> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
+
+  GeneratedColumn<int> get startMinutes => $composableBuilder(
+    column: $table.startMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get location =>
+      $composableBuilder(column: $table.location, builder: (column) => column);
+
+  GeneratedColumn<int> get fee =>
+      $composableBuilder(column: $table.fee, builder: (column) => column);
+
+  GeneratedColumn<int> get capacity =>
+      $composableBuilder(column: $table.capacity, builder: (column) => column);
+
+  GeneratedColumn<int> get holdHours =>
+      $composableBuilder(column: $table.holdHours, builder: (column) => column);
+
+  GeneratedColumn<String> get registrationDeadline => $composableBuilder(
+    column: $table.registrationDeadline,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get levelIds =>
+      $composableBuilder(column: $table.levelIds, builder: (column) => column);
+
+  GeneratedColumn<bool> get published =>
+      $composableBuilder(column: $table.published, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  Expression<T> eventParticipantsRefs<T extends Object>(
+    Expression<T> Function($$EventParticipantsTableAnnotationComposer a) f,
+  ) {
+    final $$EventParticipantsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.eventParticipants,
+          getReferencedColumn: (t) => t.eventId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$EventParticipantsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.eventParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> eventPaymentsRefs<T extends Object>(
+    Expression<T> Function($$EventPaymentsTableAnnotationComposer a) f,
+  ) {
+    final $$EventPaymentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventPayments,
+      getReferencedColumn: (t) => t.eventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventPaymentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.eventPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> eventExpensesRefs<T extends Object>(
+    Expression<T> Function($$EventExpensesTableAnnotationComposer a) f,
+  ) {
+    final $$EventExpensesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventExpenses,
+      getReferencedColumn: (t) => t.eventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventExpensesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.eventExpenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SchoolEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SchoolEventsTable,
+          SchoolEventRow,
+          $$SchoolEventsTableFilterComposer,
+          $$SchoolEventsTableOrderingComposer,
+          $$SchoolEventsTableAnnotationComposer,
+          $$SchoolEventsTableCreateCompanionBuilder,
+          $$SchoolEventsTableUpdateCompanionBuilder,
+          (SchoolEventRow, $$SchoolEventsTableReferences),
+          SchoolEventRow,
+          PrefetchHooks Function({
+            bool eventParticipantsRefs,
+            bool eventPaymentsRefs,
+            bool eventExpensesRefs,
+          })
+        > {
+  $$SchoolEventsTableTableManager(_$AppDatabase db, $SchoolEventsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SchoolEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SchoolEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SchoolEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<String?> image = const Value.absent(),
+                Value<String> startDate = const Value.absent(),
+                Value<String?> endDate = const Value.absent(),
+                Value<int?> startMinutes = const Value.absent(),
+                Value<String> location = const Value.absent(),
+                Value<int> fee = const Value.absent(),
+                Value<int?> capacity = const Value.absent(),
+                Value<int> holdHours = const Value.absent(),
+                Value<String?> registrationDeadline = const Value.absent(),
+                Value<String?> levelIds = const Value.absent(),
+                Value<bool> published = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SchoolEventsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                title: title,
+                description: description,
+                image: image,
+                startDate: startDate,
+                endDate: endDate,
+                startMinutes: startMinutes,
+                location: location,
+                fee: fee,
+                capacity: capacity,
+                holdHours: holdHours,
+                registrationDeadline: registrationDeadline,
+                levelIds: levelIds,
+                published: published,
+                status: status,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String title,
+                Value<String> description = const Value.absent(),
+                Value<String?> image = const Value.absent(),
+                required String startDate,
+                Value<String?> endDate = const Value.absent(),
+                Value<int?> startMinutes = const Value.absent(),
+                Value<String> location = const Value.absent(),
+                required int fee,
+                Value<int?> capacity = const Value.absent(),
+                Value<int> holdHours = const Value.absent(),
+                Value<String?> registrationDeadline = const Value.absent(),
+                Value<String?> levelIds = const Value.absent(),
+                Value<bool> published = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required String createdBy,
+                Value<int> rowid = const Value.absent(),
+              }) => SchoolEventsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                title: title,
+                description: description,
+                image: image,
+                startDate: startDate,
+                endDate: endDate,
+                startMinutes: startMinutes,
+                location: location,
+                fee: fee,
+                capacity: capacity,
+                holdHours: holdHours,
+                registrationDeadline: registrationDeadline,
+                levelIds: levelIds,
+                published: published,
+                status: status,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SchoolEventsTable, SchoolEventRow>(table),
+                  $$SchoolEventsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                eventParticipantsRefs = false,
+                eventPaymentsRefs = false,
+                eventExpensesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (eventParticipantsRefs) db.eventParticipants,
+                    if (eventPaymentsRefs) db.eventPayments,
+                    if (eventExpensesRefs) db.eventExpenses,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (eventParticipantsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SchoolEventRow,
+                          $SchoolEventsTable,
+                          EventParticipantRow,
+                          $EventParticipantsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SchoolEventsTableReferences
+                              ._eventParticipantsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SchoolEventsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).eventParticipantsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'event_id',
+                          typedResults: items,
+                        ),
+                      if (eventPaymentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SchoolEventRow,
+                          $SchoolEventsTable,
+                          EventPaymentRow,
+                          $EventPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SchoolEventsTableReferences
+                              ._eventPaymentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SchoolEventsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).eventPaymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'event_id',
+                          typedResults: items,
+                        ),
+                      if (eventExpensesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SchoolEventRow,
+                          $SchoolEventsTable,
+                          EventExpenseRow,
+                          $EventExpensesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SchoolEventsTableReferences
+                              ._eventExpensesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SchoolEventsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).eventExpensesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'event_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SchoolEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SchoolEventsTable,
+      SchoolEventRow,
+      $$SchoolEventsTableFilterComposer,
+      $$SchoolEventsTableOrderingComposer,
+      $$SchoolEventsTableAnnotationComposer,
+      $$SchoolEventsTableCreateCompanionBuilder,
+      $$SchoolEventsTableUpdateCompanionBuilder,
+      (SchoolEventRow, $$SchoolEventsTableReferences),
+      SchoolEventRow,
+      PrefetchHooks Function({
+        bool eventParticipantsRefs,
+        bool eventPaymentsRefs,
+        bool eventExpensesRefs,
+      })
+    >;
+typedef $$EventParticipantsTableCreateCompanionBuilder =
+    EventParticipantsCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      required String eventId,
+      required String studentId,
+      required String status,
+      required String source,
+      Value<String?> requestedBy,
+      Value<int?> expiresAt,
+      required int feeDue,
+      Value<int> holdCount,
+      Value<String> note,
+      Value<int?> confirmedAt,
+      Value<int?> endedAt,
+      Value<int> rowid,
+    });
+typedef $$EventParticipantsTableUpdateCompanionBuilder =
+    EventParticipantsCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<String> eventId,
+      Value<String> studentId,
+      Value<String> status,
+      Value<String> source,
+      Value<String?> requestedBy,
+      Value<int?> expiresAt,
+      Value<int> feeDue,
+      Value<int> holdCount,
+      Value<String> note,
+      Value<int?> confirmedAt,
+      Value<int?> endedAt,
+      Value<int> rowid,
+    });
+
+final class $$EventParticipantsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $EventParticipantsTable,
+          EventParticipantRow
+        > {
+  $$EventParticipantsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SchoolEventsTable _eventIdTable(_$AppDatabase db) => db.schoolEvents
+      .createAlias('event_participants__event_id__school_events__id');
+
+  $$SchoolEventsTableProcessedTableManager get eventId {
+    final $_column = $_itemColumn<String>('event_id')!;
+
+    final manager = $$SchoolEventsTableTableManager(
+      $_db,
+      $_db.schoolEvents,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_eventIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $StudentsTable _studentIdTable(_$AppDatabase db) =>
+      db.students.createAlias('event_participants__student_id__students__id');
+
+  $$StudentsTableProcessedTableManager get studentId {
+    final $_column = $_itemColumn<String>('student_id')!;
+
+    final manager = $$StudentsTableTableManager(
+      $_db,
+      $_db.students,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_studentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$EventPaymentsTable, List<EventPaymentRow>>
+  _eventPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.eventPayments,
+    aliasName: 'event_participants__id__event_payments__participant_id',
+  );
+
+  $$EventPaymentsTableProcessedTableManager get eventPaymentsRefs {
+    final manager = $$EventPaymentsTableTableManager(
+      $_db,
+      $_db.eventPayments,
+    ).filter((f) => f.participantId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_eventPaymentsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$EventParticipantsTableFilterComposer
+    extends Composer<_$AppDatabase, $EventParticipantsTable> {
+  $$EventParticipantsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestedBy => $composableBuilder(
+    column: $table.requestedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get feeDue => $composableBuilder(
+    column: $table.feeDue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get holdCount => $composableBuilder(
+    column: $table.holdCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get confirmedAt => $composableBuilder(
+    column: $table.confirmedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SchoolEventsTableFilterComposer get eventId {
+    final $$SchoolEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$StudentsTableFilterComposer get studentId {
+    final $$StudentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.studentId,
+      referencedTable: $db.students,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StudentsTableFilterComposer(
+            $db: $db,
+            $table: $db.students,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> eventPaymentsRefs(
+    Expression<bool> Function($$EventPaymentsTableFilterComposer f) f,
+  ) {
+    final $$EventPaymentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventPayments,
+      getReferencedColumn: (t) => t.participantId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventPaymentsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$EventParticipantsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventParticipantsTable> {
+  $$EventParticipantsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestedBy => $composableBuilder(
+    column: $table.requestedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get feeDue => $composableBuilder(
+    column: $table.feeDue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get holdCount => $composableBuilder(
+    column: $table.holdCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get confirmedAt => $composableBuilder(
+    column: $table.confirmedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SchoolEventsTableOrderingComposer get eventId {
+    final $$SchoolEventsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableOrderingComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$StudentsTableOrderingComposer get studentId {
+    final $$StudentsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.studentId,
+      referencedTable: $db.students,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StudentsTableOrderingComposer(
+            $db: $db,
+            $table: $db.students,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventParticipantsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventParticipantsTable> {
+  $$EventParticipantsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get requestedBy => $composableBuilder(
+    column: $table.requestedBy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<int> get feeDue =>
+      $composableBuilder(column: $table.feeDue, builder: (column) => column);
+
+  GeneratedColumn<int> get holdCount =>
+      $composableBuilder(column: $table.holdCount, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<int> get confirmedAt => $composableBuilder(
+    column: $table.confirmedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
+  $$SchoolEventsTableAnnotationComposer get eventId {
+    final $$SchoolEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$StudentsTableAnnotationComposer get studentId {
+    final $$StudentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.studentId,
+      referencedTable: $db.students,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StudentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.students,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> eventPaymentsRefs<T extends Object>(
+    Expression<T> Function($$EventPaymentsTableAnnotationComposer a) f,
+  ) {
+    final $$EventPaymentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventPayments,
+      getReferencedColumn: (t) => t.participantId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventPaymentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.eventPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$EventParticipantsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EventParticipantsTable,
+          EventParticipantRow,
+          $$EventParticipantsTableFilterComposer,
+          $$EventParticipantsTableOrderingComposer,
+          $$EventParticipantsTableAnnotationComposer,
+          $$EventParticipantsTableCreateCompanionBuilder,
+          $$EventParticipantsTableUpdateCompanionBuilder,
+          (EventParticipantRow, $$EventParticipantsTableReferences),
+          EventParticipantRow,
+          PrefetchHooks Function({
+            bool eventId,
+            bool studentId,
+            bool eventPaymentsRefs,
+          })
+        > {
+  $$EventParticipantsTableTableManager(
+    _$AppDatabase db,
+    $EventParticipantsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventParticipantsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventParticipantsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventParticipantsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> eventId = const Value.absent(),
+                Value<String> studentId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> requestedBy = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                Value<int> feeDue = const Value.absent(),
+                Value<int> holdCount = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int?> confirmedAt = const Value.absent(),
+                Value<int?> endedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventParticipantsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                eventId: eventId,
+                studentId: studentId,
+                status: status,
+                source: source,
+                requestedBy: requestedBy,
+                expiresAt: expiresAt,
+                feeDue: feeDue,
+                holdCount: holdCount,
+                note: note,
+                confirmedAt: confirmedAt,
+                endedAt: endedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String eventId,
+                required String studentId,
+                required String status,
+                required String source,
+                Value<String?> requestedBy = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                required int feeDue,
+                Value<int> holdCount = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int?> confirmedAt = const Value.absent(),
+                Value<int?> endedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventParticipantsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                eventId: eventId,
+                studentId: studentId,
+                status: status,
+                source: source,
+                requestedBy: requestedBy,
+                expiresAt: expiresAt,
+                feeDue: feeDue,
+                holdCount: holdCount,
+                note: note,
+                confirmedAt: confirmedAt,
+                endedAt: endedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EventParticipantsTable, EventParticipantRow>(
+                    table,
+                  ),
+                  $$EventParticipantsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                eventId = false,
+                studentId = false,
+                eventPaymentsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (eventPaymentsRefs) db.eventPayments,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (eventId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.eventId,
+                            referencedTable: $$EventParticipantsTableReferences
+                                ._eventIdTable(db),
+                            referencedColumn: $$EventParticipantsTableReferences
+                                ._eventIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (studentId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.studentId,
+                            referencedTable: $$EventParticipantsTableReferences
+                                ._studentIdTable(db),
+                            referencedColumn: $$EventParticipantsTableReferences
+                                ._studentIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (eventPaymentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          EventParticipantRow,
+                          $EventParticipantsTable,
+                          EventPaymentRow,
+                          $EventPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$EventParticipantsTableReferences
+                              ._eventPaymentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$EventParticipantsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).eventPaymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'participant_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$EventParticipantsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EventParticipantsTable,
+      EventParticipantRow,
+      $$EventParticipantsTableFilterComposer,
+      $$EventParticipantsTableOrderingComposer,
+      $$EventParticipantsTableAnnotationComposer,
+      $$EventParticipantsTableCreateCompanionBuilder,
+      $$EventParticipantsTableUpdateCompanionBuilder,
+      (EventParticipantRow, $$EventParticipantsTableReferences),
+      EventParticipantRow,
+      PrefetchHooks Function({
+        bool eventId,
+        bool studentId,
+        bool eventPaymentsRefs,
+      })
+    >;
+typedef $$EventPaymentsTableCreateCompanionBuilder =
+    EventPaymentsCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      required String eventId,
+      required String participantId,
+      required String studentId,
+      required int amount,
+      required String receiptNumber,
+      required int paidAt,
+      required String paidBy,
+      Value<String> note,
+      Value<int> rowid,
+    });
+typedef $$EventPaymentsTableUpdateCompanionBuilder =
+    EventPaymentsCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<String> eventId,
+      Value<String> participantId,
+      Value<String> studentId,
+      Value<int> amount,
+      Value<String> receiptNumber,
+      Value<int> paidAt,
+      Value<String> paidBy,
+      Value<String> note,
+      Value<int> rowid,
+    });
+
+final class $$EventPaymentsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $EventPaymentsTable, EventPaymentRow> {
+  $$EventPaymentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SchoolEventsTable _eventIdTable(_$AppDatabase db) => db.schoolEvents
+      .createAlias('event_payments__event_id__school_events__id');
+
+  $$SchoolEventsTableProcessedTableManager get eventId {
+    final $_column = $_itemColumn<String>('event_id')!;
+
+    final manager = $$SchoolEventsTableTableManager(
+      $_db,
+      $_db.schoolEvents,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_eventIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $EventParticipantsTable _participantIdTable(_$AppDatabase db) => db
+      .eventParticipants
+      .createAlias('event_payments__participant_id__event_participants__id');
+
+  $$EventParticipantsTableProcessedTableManager get participantId {
+    final $_column = $_itemColumn<String>('participant_id')!;
+
+    final manager = $$EventParticipantsTableTableManager(
+      $_db,
+      $_db.eventParticipants,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_participantIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $StudentsTable _studentIdTable(_$AppDatabase db) =>
+      db.students.createAlias('event_payments__student_id__students__id');
+
+  $$StudentsTableProcessedTableManager get studentId {
+    final $_column = $_itemColumn<String>('student_id')!;
+
+    final manager = $$StudentsTableTableManager(
+      $_db,
+      $_db.students,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_studentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$EventPaymentsTableFilterComposer
+    extends Composer<_$AppDatabase, $EventPaymentsTable> {
+  $$EventPaymentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get receiptNumber => $composableBuilder(
+    column: $table.receiptNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get paidAt => $composableBuilder(
+    column: $table.paidAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get paidBy => $composableBuilder(
+    column: $table.paidBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SchoolEventsTableFilterComposer get eventId {
+    final $$SchoolEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$EventParticipantsTableFilterComposer get participantId {
+    final $$EventParticipantsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.participantId,
+      referencedTable: $db.eventParticipants,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventParticipantsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventParticipants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$StudentsTableFilterComposer get studentId {
+    final $$StudentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.studentId,
+      referencedTable: $db.students,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StudentsTableFilterComposer(
+            $db: $db,
+            $table: $db.students,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventPaymentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventPaymentsTable> {
+  $$EventPaymentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get receiptNumber => $composableBuilder(
+    column: $table.receiptNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get paidAt => $composableBuilder(
+    column: $table.paidAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get paidBy => $composableBuilder(
+    column: $table.paidBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SchoolEventsTableOrderingComposer get eventId {
+    final $$SchoolEventsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableOrderingComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$EventParticipantsTableOrderingComposer get participantId {
+    final $$EventParticipantsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.participantId,
+      referencedTable: $db.eventParticipants,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventParticipantsTableOrderingComposer(
+            $db: $db,
+            $table: $db.eventParticipants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$StudentsTableOrderingComposer get studentId {
+    final $$StudentsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.studentId,
+      referencedTable: $db.students,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StudentsTableOrderingComposer(
+            $db: $db,
+            $table: $db.students,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventPaymentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventPaymentsTable> {
+  $$EventPaymentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get receiptNumber => $composableBuilder(
+    column: $table.receiptNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get paidAt =>
+      $composableBuilder(column: $table.paidAt, builder: (column) => column);
+
+  GeneratedColumn<String> get paidBy =>
+      $composableBuilder(column: $table.paidBy, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  $$SchoolEventsTableAnnotationComposer get eventId {
+    final $$SchoolEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$EventParticipantsTableAnnotationComposer get participantId {
+    final $$EventParticipantsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.participantId,
+          referencedTable: $db.eventParticipants,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$EventParticipantsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.eventParticipants,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$StudentsTableAnnotationComposer get studentId {
+    final $$StudentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.studentId,
+      referencedTable: $db.students,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StudentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.students,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventPaymentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EventPaymentsTable,
+          EventPaymentRow,
+          $$EventPaymentsTableFilterComposer,
+          $$EventPaymentsTableOrderingComposer,
+          $$EventPaymentsTableAnnotationComposer,
+          $$EventPaymentsTableCreateCompanionBuilder,
+          $$EventPaymentsTableUpdateCompanionBuilder,
+          (EventPaymentRow, $$EventPaymentsTableReferences),
+          EventPaymentRow,
+          PrefetchHooks Function({
+            bool eventId,
+            bool participantId,
+            bool studentId,
+          })
+        > {
+  $$EventPaymentsTableTableManager(_$AppDatabase db, $EventPaymentsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventPaymentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventPaymentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventPaymentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> eventId = const Value.absent(),
+                Value<String> participantId = const Value.absent(),
+                Value<String> studentId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> receiptNumber = const Value.absent(),
+                Value<int> paidAt = const Value.absent(),
+                Value<String> paidBy = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventPaymentsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                eventId: eventId,
+                participantId: participantId,
+                studentId: studentId,
+                amount: amount,
+                receiptNumber: receiptNumber,
+                paidAt: paidAt,
+                paidBy: paidBy,
+                note: note,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String eventId,
+                required String participantId,
+                required String studentId,
+                required int amount,
+                required String receiptNumber,
+                required int paidAt,
+                required String paidBy,
+                Value<String> note = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventPaymentsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                eventId: eventId,
+                participantId: participantId,
+                studentId: studentId,
+                amount: amount,
+                receiptNumber: receiptNumber,
+                paidAt: paidAt,
+                paidBy: paidBy,
+                note: note,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EventPaymentsTable, EventPaymentRow>(table),
+                  $$EventPaymentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({eventId = false, participantId = false, studentId = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (eventId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.eventId,
+                            referencedTable: $$EventPaymentsTableReferences
+                                ._eventIdTable(db),
+                            referencedColumn: $$EventPaymentsTableReferences
+                                ._eventIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (participantId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.participantId,
+                            referencedTable: $$EventPaymentsTableReferences
+                                ._participantIdTable(db),
+                            referencedColumn: $$EventPaymentsTableReferences
+                                ._participantIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (studentId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.studentId,
+                            referencedTable: $$EventPaymentsTableReferences
+                                ._studentIdTable(db),
+                            referencedColumn: $$EventPaymentsTableReferences
+                                ._studentIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$EventPaymentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EventPaymentsTable,
+      EventPaymentRow,
+      $$EventPaymentsTableFilterComposer,
+      $$EventPaymentsTableOrderingComposer,
+      $$EventPaymentsTableAnnotationComposer,
+      $$EventPaymentsTableCreateCompanionBuilder,
+      $$EventPaymentsTableUpdateCompanionBuilder,
+      (EventPaymentRow, $$EventPaymentsTableReferences),
+      EventPaymentRow,
+      PrefetchHooks Function({bool eventId, bool participantId, bool studentId})
+    >;
+typedef $$EventExpensesTableCreateCompanionBuilder =
+    EventExpensesCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      required String eventId,
+      required int amount,
+      required String date,
+      required String note,
+      required String createdBy,
+      Value<int> rowid,
+    });
+typedef $$EventExpensesTableUpdateCompanionBuilder =
+    EventExpensesCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<String> eventId,
+      Value<int> amount,
+      Value<String> date,
+      Value<String> note,
+      Value<String> createdBy,
+      Value<int> rowid,
+    });
+
+final class $$EventExpensesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $EventExpensesTable, EventExpenseRow> {
+  $$EventExpensesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SchoolEventsTable _eventIdTable(_$AppDatabase db) => db.schoolEvents
+      .createAlias('event_expenses__event_id__school_events__id');
+
+  $$SchoolEventsTableProcessedTableManager get eventId {
+    final $_column = $_itemColumn<String>('event_id')!;
+
+    final manager = $$SchoolEventsTableTableManager(
+      $_db,
+      $_db.schoolEvents,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_eventIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$EventExpensesTableFilterComposer
+    extends Composer<_$AppDatabase, $EventExpensesTable> {
+  $$EventExpensesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SchoolEventsTableFilterComposer get eventId {
+    final $$SchoolEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventExpensesTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventExpensesTable> {
+  $$EventExpensesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SchoolEventsTableOrderingComposer get eventId {
+    final $$SchoolEventsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableOrderingComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventExpensesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventExpensesTable> {
+  $$EventExpensesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  $$SchoolEventsTableAnnotationComposer get eventId {
+    final $$SchoolEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.schoolEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SchoolEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.schoolEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventExpensesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EventExpensesTable,
+          EventExpenseRow,
+          $$EventExpensesTableFilterComposer,
+          $$EventExpensesTableOrderingComposer,
+          $$EventExpensesTableAnnotationComposer,
+          $$EventExpensesTableCreateCompanionBuilder,
+          $$EventExpensesTableUpdateCompanionBuilder,
+          (EventExpenseRow, $$EventExpensesTableReferences),
+          EventExpenseRow,
+          PrefetchHooks Function({bool eventId})
+        > {
+  $$EventExpensesTableTableManager(_$AppDatabase db, $EventExpensesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventExpensesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventExpensesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventExpensesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> eventId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventExpensesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                eventId: eventId,
+                amount: amount,
+                date: date,
+                note: note,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String eventId,
+                required int amount,
+                required String date,
+                required String note,
+                required String createdBy,
+                Value<int> rowid = const Value.absent(),
+              }) => EventExpensesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                eventId: eventId,
+                amount: amount,
+                date: date,
+                note: note,
+                createdBy: createdBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EventExpensesTable, EventExpenseRow>(table),
+                  $$EventExpensesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({eventId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (eventId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.eventId,
+                        referencedTable: $$EventExpensesTableReferences
+                            ._eventIdTable(db),
+                        referencedColumn: $$EventExpensesTableReferences
+                            ._eventIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$EventExpensesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EventExpensesTable,
+      EventExpenseRow,
+      $$EventExpensesTableFilterComposer,
+      $$EventExpensesTableOrderingComposer,
+      $$EventExpensesTableAnnotationComposer,
+      $$EventExpensesTableCreateCompanionBuilder,
+      $$EventExpensesTableUpdateCompanionBuilder,
+      (EventExpenseRow, $$EventExpensesTableReferences),
+      EventExpenseRow,
+      PrefetchHooks Function({bool eventId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -74862,4 +80868,12 @@ class $AppDatabaseManager {
       $$ClassTeacherPaymentsTableTableManager(_db, _db.classTeacherPayments);
   $$StudentNotesTableTableManager get studentNotes =>
       $$StudentNotesTableTableManager(_db, _db.studentNotes);
+  $$SchoolEventsTableTableManager get schoolEvents =>
+      $$SchoolEventsTableTableManager(_db, _db.schoolEvents);
+  $$EventParticipantsTableTableManager get eventParticipants =>
+      $$EventParticipantsTableTableManager(_db, _db.eventParticipants);
+  $$EventPaymentsTableTableManager get eventPayments =>
+      $$EventPaymentsTableTableManager(_db, _db.eventPayments);
+  $$EventExpensesTableTableManager get eventExpenses =>
+      $$EventExpensesTableTableManager(_db, _db.eventExpenses);
 }

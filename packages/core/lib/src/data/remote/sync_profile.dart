@@ -85,7 +85,20 @@ abstract final class SyncProfile {
     'teacher_pay_rules',
     'class_teacher_payments',
     'student_notes',
+    // الترحيل 0022: الفعاليات. آخراً للسبب نفسه.
+    'school_events',
+    'event_participants',
+    'event_payments',
+    'event_expenses',
   ];
+
+  /// جداول الفعاليات: الأستاذ والوليّ يسحبانها ولا يدفعان شيئاً منها (الوليّ يسجّل مؤقتاً بدالة الخادم).
+  static const Set<String> _eventTables = {
+    'school_events',
+    'event_participants',
+    'event_payments',
+    'event_expenses',
+  };
 
   /// جداول الأقسام التي يسحبها الأستاذ والوليّ ولا يدفعان تغييراتها (القراءة وحدها تحكمها قواعد الخادم).
   /// الأستاذ يدفع حضور حصص أقسامه وملاحظاته، والوليّ يدفع تعليم الملاحظة مقروءة.
@@ -143,6 +156,7 @@ abstract final class SyncProfile {
             push: false,
             repullOnChange: true,
           ),
+          _ when _eventTables.contains(name) => SyncTable(name, push: false),
           _ when _classTables.contains(name) => SyncTable(
             name,
             push: _classPush[role]!.contains(name),

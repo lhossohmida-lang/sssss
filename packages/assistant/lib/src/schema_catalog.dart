@@ -358,6 +358,26 @@ abstract final class AssistantSchema {
       module: PermissionModule.students,
     ),
     AssistantTable(
+      'school_events',
+      'الفعاليات (رحلات وخرجات وحفلات): العنوان والتاريخ start_date والمكان والحقوق fee على كل مشارك والسعة capacity ومهلة الدفع hold_hours والحالة status (open مفتوحة، closed مغلقة التسجيل، finished منتهية، cancelled ملغاة) وpublished منشورة للأولياء.',
+      module: PermissionModule.events,
+    ),
+    AssistantTable(
+      'event_participants',
+      'المشاركون في الفعاليات: الحالة status (pending مسجّل مؤقتاً حتى expires_at، confirmed مؤكد، expired حُذف لعدم الدفع، cancelled ملغى) والمصدر source (admin الإدارة، parent تطبيق التلميذ) والحقوق fee_due. أي دفعة تجعل المشارك مؤكداً.',
+      module: PermissionModule.events,
+    ),
+    AssistantTable(
+      'event_payments',
+      'دفعات حقوق الفعاليات بوصولاتها (المبلغ ووقت الدفع ومن قبضه). دفتر مستقل عن payments.',
+      module: PermissionModule.events,
+    ),
+    AssistantTable(
+      'event_expenses',
+      'مصاريف الفعاليات: المبلغ والتاريخ والملاحظة. دفتر مستقل عن expenses. فائدة الفعالية = دفعاتها − مصاريفها.',
+      module: PermissionModule.events,
+    ),
+    AssistantTable(
       'settings',
       'إعدادات المدرسة: أزواج مفتاح/قيمة (اسم المدرسة وحقوق التسجيل والفصول ...).',
       module: PermissionModule.settings,

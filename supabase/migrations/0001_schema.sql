@@ -355,6 +355,80 @@ drop trigger if exists trg_sync_stamp on public."deleted_records";
 create trigger trg_sync_stamp before insert or update on public."deleted_records"
   for each row execute function public.sync_stamp();
 
+create table if not exists public."event_expenses" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "event_id" text not null,
+  "amount" bigint not null,
+  "date" text not null,
+  "note" text not null,
+  "created_by" text not null,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_event_expenses_event" on public."event_expenses" (event_id, date);
+create index if not exists "idx_event_expenses_updated" on public."event_expenses" (updated_at);
+create index if not exists "idx_event_expenses_synced" on public."event_expenses" (synced_at);
+drop trigger if exists trg_sync_stamp on public."event_expenses";
+create trigger trg_sync_stamp before insert or update on public."event_expenses"
+  for each row execute function public.sync_stamp();
+
+create table if not exists public."event_participants" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "event_id" text not null,
+  "student_id" text not null,
+  "status" text not null,
+  "source" text not null,
+  "requested_by" text,
+  "expires_at" bigint,
+  "fee_due" bigint not null,
+  "hold_count" bigint not null,
+  "note" text not null,
+  "confirmed_at" bigint,
+  "ended_at" bigint,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create unique index if not exists "idx_event_participants_pair" on public."event_participants" (event_id, student_id);
+create index if not exists "idx_event_participants_status" on public."event_participants" (event_id, status);
+create index if not exists "idx_event_participants_student" on public."event_participants" (student_id);
+create index if not exists "idx_event_participants_updated" on public."event_participants" (updated_at);
+create index if not exists "idx_event_participants_synced" on public."event_participants" (synced_at);
+drop trigger if exists trg_sync_stamp on public."event_participants";
+create trigger trg_sync_stamp before insert or update on public."event_participants"
+  for each row execute function public.sync_stamp();
+
+create table if not exists public."event_payments" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "event_id" text not null,
+  "participant_id" text not null,
+  "student_id" text not null,
+  "amount" bigint not null,
+  "receipt_number" text not null,
+  "paid_at" bigint not null,
+  "paid_by" text not null,
+  "note" text not null,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_event_payments_event" on public."event_payments" (event_id);
+create index if not exists "idx_event_payments_participant" on public."event_payments" (participant_id);
+create unique index if not exists "idx_event_payments_receipt" on public."event_payments" (receipt_number);
+create index if not exists "idx_event_payments_student" on public."event_payments" (student_id);
+create index if not exists "idx_event_payments_updated" on public."event_payments" (updated_at);
+create index if not exists "idx_event_payments_synced" on public."event_payments" (synced_at);
+drop trigger if exists trg_sync_stamp on public."event_payments";
+create trigger trg_sync_stamp before insert or update on public."event_payments"
+  for each row execute function public.sync_stamp();
+
 create table if not exists public."expense_categories" (
   "id" text not null,
   "created_at" bigint not null,
@@ -714,6 +788,36 @@ create index if not exists "idx_school_classes_updated" on public."school_classe
 create index if not exists "idx_school_classes_synced" on public."school_classes" (synced_at);
 drop trigger if exists trg_sync_stamp on public."school_classes";
 create trigger trg_sync_stamp before insert or update on public."school_classes"
+  for each row execute function public.sync_stamp();
+
+create table if not exists public."school_events" (
+  "id" text not null,
+  "created_at" bigint not null,
+  "updated_at" bigint not null,
+  "deleted_at" bigint,
+  "title" text not null,
+  "description" text not null,
+  "image" text,
+  "start_date" text not null,
+  "end_date" text,
+  "start_minutes" bigint,
+  "location" text not null,
+  "fee" bigint not null,
+  "capacity" bigint,
+  "hold_hours" bigint not null,
+  "registration_deadline" text,
+  "level_ids" text,
+  "published" boolean not null,
+  "status" text not null,
+  "created_by" text not null,
+  "synced_at" bigint not null default 0,
+  primary key ("id")
+);
+create index if not exists "idx_school_events_date" on public."school_events" (start_date);
+create index if not exists "idx_school_events_updated" on public."school_events" (updated_at);
+create index if not exists "idx_school_events_synced" on public."school_events" (synced_at);
+drop trigger if exists trg_sync_stamp on public."school_events";
+create trigger trg_sync_stamp before insert or update on public."school_events"
   for each row execute function public.sync_stamp();
 
 create table if not exists public."session_guests" (
@@ -1267,6 +1371,9 @@ begin
       'class_teacher_payments',
       'contacts',
       'deleted_records',
+      'event_expenses',
+      'event_participants',
+      'event_payments',
       'expense_categories',
       'expenses',
       'grades',
@@ -1283,6 +1390,7 @@ begin
       'registration_fees',
       'rooms',
       'school_classes',
+      'school_events',
       'session_guests',
       'session_requests',
       'sessions',
