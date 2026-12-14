@@ -46,6 +46,10 @@ class MonthlyFinanceReport {
     this.classFeeCount = 0,
     this.classTeacherPayAmount = 0,
     this.classTeacherPayCount = 0,
+    this.eventIncomeAmount = 0,
+    this.eventIncomeCount = 0,
+    this.eventExpenseAmount = 0,
+    this.eventExpenseCount = 0,
   }) : payments = List.unmodifiable(payments),
        expenses = List.unmodifiable(expenses);
 
@@ -64,6 +68,14 @@ class MonthlyFinanceReport {
   final int classTeacherPayAmount;
   final int classTeacherPayCount;
 
+  /// حقوق الفعاليات المقبوضة (دفتر مستقل: لا تدخل في مجاميع المقبوضات والخارج).
+  final int eventIncomeAmount;
+  final int eventIncomeCount;
+
+  /// مصاريف الفعاليات (دفتر مستقل كذلك).
+  final int eventExpenseAmount;
+  final int eventExpenseCount;
+
   /// وصولات أفواج الدعم وحدها.
   int get groupReceivedAmount =>
       payments.fold(0, (sum, item) => sum + item.amount);
@@ -75,6 +87,15 @@ class MonthlyFinanceReport {
   int get outgoingAmount =>
       expenseAmount + teacherPayoutAmount + classTeacherPayAmount;
   int get netAmount => receivedAmount - outgoingAmount;
+
+  /// هل في الشهر مال للفعاليات؟
+  bool get hasEvents => eventIncomeCount > 0 || eventExpenseCount > 0;
+
+  /// ربح الفعاليات في الشهر (حقوقها ناقص مصاريفها).
+  int get eventNetAmount => eventIncomeAmount - eventExpenseAmount;
+
+  /// الصافي مضافاً إليه ربح الفعاليات.
+  int get netWithEvents => netAmount + eventNetAmount;
 }
 
 /// التقرير المالي المحلي للشهر. المقبوضات حسب وقت تسجيل الوصل، والمصاريف
@@ -88,7 +109,9 @@ class MonthlyFinanceReports {
     final range = _monthRange(month);
     return db
         .customSelect(
-          'SELECT 1',
+          // نص خاص بهذا التقرير: drift يتشارك البث بين استعلامين بالنص نفسه، فلا يُعتدّ
+          // حينها إلا بجداول أولهما.
+          'SELECT 1 AS monthly_finance_report',
           readsFrom: {
             db.payments,
             db.expenses,
@@ -97,6 +120,8 @@ class MonthlyFinanceReports {
             db.teacherPayments,
             db.classFeePayments,
             db.classTeacherPayments,
+            db.eventPayments,
+            db.eventExpenses,
           },
         )
         .watch()
@@ -209,6 +234,34 @@ class MonthlyFinanceReports {
         )
         .getSingle();
 
+    // مال الفعاليات: الدفعات بوقت قبضها، والمصاريف بتاريخها.
+    final eventRow = await db
+        .customSelect(
+          'SELECT '
+          '(SELECT COUNT(*) FROM event_payments WHERE deleted_at IS NULL '
+          'AND paid_at >= ? AND paid_at < ?) AS income_count, '
+          '(SELECT COALESCE(SUM(amount), 0) FROM event_payments '
+          'WHERE deleted_at IS NULL AND paid_at >= ? AND paid_at < ?) '
+          'AS income_amount, '
+          '(SELECT COUNT(*) FROM event_expenses WHERE deleted_at IS NULL '
+          'AND date >= ? AND date < ?) AS expense_count, '
+          '(SELECT COALESCE(SUM(amount), 0) FROM event_expenses '
+          'WHERE deleted_at IS NULL AND date >= ? AND date < ?) '
+          'AS expense_amount',
+          variables: [
+            for (var i = 0; i < 2; i++) ...[
+              Variable<int>(bounds.from),
+              Variable<int>(bounds.to),
+            ],
+            for (var i = 0; i < 2; i++) ...[
+              Variable<String>(bounds.start),
+              Variable<String>(bounds.end),
+            ],
+          ],
+          readsFrom: {db.eventPayments, db.eventExpenses},
+        )
+        .getSingle();
+
     return MonthlyFinanceReport(
       month: month,
       payments: payments,
@@ -219,6 +272,10 @@ class MonthlyFinanceReports {
       classFeeCount: classRow.read<int>('fee_count'),
       classTeacherPayAmount: classRow.read<int>('pay_amount'),
       classTeacherPayCount: classRow.read<int>('pay_count'),
+      eventIncomeAmount: eventRow.read<int>('income_amount'),
+      eventIncomeCount: eventRow.read<int>('income_count'),
+      eventExpenseAmount: eventRow.read<int>('expense_amount'),
+      eventExpenseCount: eventRow.read<int>('expense_count'),
     );
   }
 

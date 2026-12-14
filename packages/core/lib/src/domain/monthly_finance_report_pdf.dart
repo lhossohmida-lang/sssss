@@ -104,43 +104,35 @@ abstract final class MonthlyFinanceReportPdf {
             totalLabel: 'إجمالي الخارج',
             total: data.report.outgoingAmount,
           ),
-          pw.SizedBox(height: 14),
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(
-              vertical: 12,
-              horizontal: 14,
-            ),
-            decoration: pw.BoxDecoration(
-              color: PdfColor.fromHex('#EEF0FF'),
-              borderRadius: pw.BorderRadius.circular(8),
-              border: pw.Border.all(color: PdfColor.fromHex('#4F52C9')),
-            ),
-            child: pw.Row(
-              children: [
-                pw.Expanded(
-                  child: PdfText.of(
-                    'الصافي (المقبوضات - الخارج)',
-                    style: const pw.TextStyle(
-                      fontSize: 13,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
+          if (data.report.hasEvents) ...[
+            pw.SizedBox(height: 16),
+            _sectionTitle('الفعاليات'),
+            _table(
+              [
+                _row(
+                  'حقوق الفعاليات المحصَّلة',
+                  '${data.report.eventIncomeCount} وصل',
+                  Money.format(data.report.eventIncomeAmount),
                 ),
-                PdfText.of(
-                  Money.format(data.report.netAmount),
-                  style: pw.TextStyle(
-                    fontSize: 16,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColor.fromHex('#272B66'),
-                  ),
+                _row(
+                  'مصاريف الفعاليات',
+                  '${data.report.eventExpenseCount} مصروف',
+                  Money.format(data.report.eventExpenseAmount),
                 ),
               ],
+              totalLabel: 'ربح الفعاليات',
+              total: data.report.eventNetAmount,
             ),
-          ),
+          ],
+          pw.SizedBox(height: 14),
+          _netBox('الصافي (المقبوضات - الخارج)', data.report.netAmount),
+          if (data.report.hasEvents) ...[
+            pw.SizedBox(height: 8),
+            _netBox('الصافي مع الفعاليات', data.report.netWithEvents),
+          ],
           pw.SizedBox(height: 12),
           PdfText.of(
-            'احتُسبت المقبوضات بتاريخ تسجيل الوصل، والمصاريف بتاريخها، '
-            'وخلاص الأساتذة بتاريخ تسليم المال.',
+            _note(data.report),
             style: pw.TextStyle(
               fontSize: 8,
               color: PdfColor.fromHex('#5A6378'),
@@ -184,6 +176,43 @@ abstract final class MonthlyFinanceReportPdf {
       ),
       pw.Divider(color: PdfColor.fromHex('#C9CEDB')),
     ],
+  );
+
+  static String _note(MonthlyFinanceReport report) => [
+    'احتُسبت المقبوضات بتاريخ تسجيل الوصل، والمصاريف بتاريخها، '
+        'وخلاص الأساتذة بتاريخ تسليم المال.',
+    if (report.hasEvents)
+      'مال الفعاليات دفتر مستقل لا يدخل في المقبوضات ولا في الخارج.',
+  ].join(' ');
+
+  static pw.Widget _netBox(String label, int amount) => pw.Container(
+    padding: const pw.EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+    decoration: pw.BoxDecoration(
+      color: PdfColor.fromHex('#EEF0FF'),
+      borderRadius: pw.BorderRadius.circular(8),
+      border: pw.Border.all(color: PdfColor.fromHex('#4F52C9')),
+    ),
+    child: pw.Row(
+      children: [
+        pw.Expanded(
+          child: PdfText.of(
+            label,
+            style: const pw.TextStyle(
+              fontSize: 13,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ),
+        PdfText.of(
+          Money.format(amount),
+          style: pw.TextStyle(
+            fontSize: 16,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColor.fromHex('#272B66'),
+          ),
+        ),
+      ],
+    ),
   );
 
   static pw.Widget _sectionTitle(String value) => pw.Padding(

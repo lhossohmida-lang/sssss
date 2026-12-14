@@ -143,6 +143,8 @@ void main() {
     'المستويات': () => LevelService(db, writer).watchAll(),
     'النشاطات': () => ActivityService(db, writer).watch(),
     'الفعاليات': () => EventService(db, writer).watchAll(),
+    'فعاليات الوليّ': () =>
+        EventService(db, writer).watchForParent(['perf-student-0']),
     'مشاركو الفعالية': () =>
         EventParticipantService(db, writer).watchParticipants('perf-event'),
     'ملخص الفعالية': () =>
