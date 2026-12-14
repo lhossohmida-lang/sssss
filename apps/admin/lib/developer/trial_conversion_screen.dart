@@ -266,7 +266,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
         slug: school.slug,
         amount: LicenseTerms.deposit,
         kind: PaymentKind.deposit,
-        note: tr('عربون (معالج تحويل التجربة)'),
+        note: 'عربون (معالج تحويل التجربة)',
         extend: false,
       );
       _overview = await console.overview(widget.password);
@@ -279,20 +279,20 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
     }
   }
 
+  /// رسالة التسليم للزبون بالعربية دائماً (لغة الزبون، لا لغة واجهة المطوّر).
   String get _handoverMessage {
     final password = _ownerPassword;
     return [
-      tr('السلام عليكم {0}،', [_account.name ?? '']),
-      tr('مدرستك «{0}» جاهزة.', [_name.text.trim()]),
-      tr('حمّل التطبيق من: {0}', [DeveloperLinks.latestRelease.toString()]),
-      tr('الدخول: رقم هاتفك {0}', [PhoneNumbers.normalize(_phone.text)]),
+      'السلام عليكم ${_account.name ?? ''}،',
+      'مدرستك «${_name.text.trim()}» جاهزة.',
+      'حمّل التطبيق من: ${DeveloperLinks.latestRelease}',
+      'الدخول: رقم هاتفك ${PhoneNumbers.normalize(_phone.text)}',
       if (password != null)
-        tr('كلمة السر الأولية: {0}', [password])
+        'كلمة السر الأولية: $password'
       else
-        tr('كلمة السر: التي أرسلتها لك.'),
-      tr(
-        'افتح التطبيق على الجهاز الذي جرّبت عليه أكثر وادخل برقمك فتنتقل بيانات التجربة، ثم غيّر كلمة السر.',
-      ),
+        'كلمة السر: التي أرسلتها لك.',
+      'افتح التطبيق على الجهاز الذي جرّبت عليه أكثر وادخل برقمك فتنتقل بيانات '
+          'التجربة، ثم غيّر كلمة السر.',
     ].join('\n');
   }
 
@@ -403,10 +403,9 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                     tr('واتساب الزبون'),
                     DeveloperLinks.whatsapp(
                       _phone.text,
-                      tr(
-                        'السلام عليكم {0}، لإنشاء مدرستك الحقيقية أرسل العربون {1} دج، وأخبرني حين ترسله.',
-                        [_account.name ?? '', LicenseTerms.deposit],
-                      ),
+                      // بالعربية دائماً: رسالة إلى الزبون.
+                      'السلام عليكم ${_account.name ?? ''}، لإنشاء مدرستك الحقيقية '
+                      'أرسل العربون ${LicenseTerms.deposit} دج، وأخبرني حين ترسله.',
                     ),
                     icon: Icons.chat_rounded,
                   ),
