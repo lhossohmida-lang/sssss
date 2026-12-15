@@ -281,10 +281,13 @@ class _TrialLinkCodeDialogState extends State<TrialLinkCodeDialog> {
         Icon(Icons.check_circle_rounded, color: p.accent, size: 48),
         const SizedBox(height: ClaySpacing.md),
         Text(
-          tr('✓ رُبط {0}. صار حساب تجربتك واحداً على {1} أجهزة.', [
-            _linkedLabel ?? tr('الجهاز الآخر'),
-            _c.devices < 2 ? 2 : _c.devices,
-          ]),
+          tr(
+            '✓ رُبط {0}. صار حساب تجربتك واحداً على {1} أجهزة، وتتزامن بياناتها بينها.',
+            [
+              _linkedLabel ?? tr('الجهاز الآخر'),
+              _c.devices < 2 ? 2 : _c.devices,
+            ],
+          ),
           key: const ValueKey('trial-link-done'),
           textAlign: TextAlign.center,
         ),
@@ -479,7 +482,7 @@ class TrialLinkEntry extends StatelessWidget {
         children: [
           Text(
             tr(
-              'تجرّب على أكثر من جهاز؟ اربطها فتصير كلها حساب تجربة واحداً (الأقدم بدءاً). بيانات كل جهاز تبقى عليه.',
+              'تجرّب على أكثر من جهاز؟ اربطها فتصير كلها حساب تجربة واحداً (الأقدم بدءاً) وتتزامن بياناتها: التلاميذ والحسابات وكل شيء نفسه على كل جهاز.',
             ),
           ),
           const SizedBox(height: ClaySpacing.md),
@@ -598,7 +601,7 @@ class _TrialLinkPromptState extends State<TrialLinkPrompt> {
       context,
       title: tr('اربط تجربتك بجهاز آخر'),
       message: tr(
-        'تجرّب على الحاسوب والهاتف؟ أنشئ رمزاً من 6 أرقام واكتبه في الجهاز الآخر، فتصير الأجهزة كلها حساب تجربة واحداً.',
+        'تجرّب على الحاسوب والهاتف؟ أنشئ رمزاً من 6 أرقام واكتبه في الجهاز الآخر، فتصير الأجهزة كلها حساب تجربة واحداً وتتزامن بياناتها بينها.',
       ),
       actions: [
         Builder(
@@ -670,10 +673,10 @@ class TrialConvertedCard extends StatelessWidget {
           Text(
             hint == null
                 ? tr(
-                    'ادخل برقم هاتفك وكلمة السر التي وصلتك؛ تنتقل بيانات تجربة هذا الجهاز إليها تلقائياً إن كانت المدرسة فارغة.',
+                    'ادخل برقم هاتفك وكلمة السر التي وصلتك؛ تنتقل بيانات تجربتك كلها إليها تلقائياً إن كانت المدرسة فارغة.',
                   )
                 : tr(
-                    'ادخل برقم هاتفك ({0}) وكلمة السر التي وصلتك؛ تنتقل بيانات تجربة هذا الجهاز إليها تلقائياً إن كانت المدرسة فارغة.',
+                    'ادخل برقم هاتفك ({0}) وكلمة السر التي وصلتك؛ تنتقل بيانات تجربتك كلها إليها تلقائياً إن كانت المدرسة فارغة.',
                     [hint],
                   ),
           ),

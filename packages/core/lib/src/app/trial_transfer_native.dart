@@ -4,27 +4,29 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+import '../auth/credentials.dart';
 import '../data/local/app_database.dart';
+import '../data/local/open_database.dart';
 import '../data/remote/sync_profile.dart';
+import 'trial_sync.dart';
 import 'trial_transfer_types.dart';
 
 /// ينقل بيانات «تجريب البرنامج» (قاعدة التجربة المحلية) إلى قاعدة المدرسة الحقيقية بعد دفع العربون، ويضع كل صف في
 /// طابور الإرسال فتصل المدرسة على الخادم والأجهزة الأخرى بعد أول مزامنة.
 ///
-/// ما يُنقل: بيانات المدرسة (التلاميذ والأساتذة والمواد والأفواج والحصص والحضور والمدفوعات والمصاريف...) بمعرّفاتها، وإعدادات
-/// المدرسة ما عدا اسمها (اسم المدرسة الحقيقية ما سُجِّل عند إنشائها).
+/// ما يُنقل: كل بيانات المدرسة (التلاميذ والأولياء والأساتذة والعمّال والمواد والأفواج والحصص والحضور والمدفوعات والمصاريف
+/// والأقسام والفعاليات...) بمعرّفاتها، وإعدادات المدرسة ما عدا اسمها (اسم المدرسة الحقيقية ما سُجِّل عند إنشائها). وحسابات
+/// الدخول (عدا صاحب المدرسة، فللمدرسة الحقيقية صاحبها) تُنشأ على الخادم بمعرّفاتها وأسماء دخولها نفسها بعد أول مزامنة
+/// ([AccountService.processPending]) بكلمات سر جديدة تصل أصحابها برسالة كأي حساب جديد: كلمات سر التجربة لا تُنقل.
 ///
-/// ما لا يُنقل: حسابات الدخول المحلية (وأي ربط بها: معرّف المصادقة وحساب الوليّ) فيُنشئ المدير حسابات الأساتذة والأولياء من
-/// جديد على الخادم، والمراسلة والإشعارات ورسائل SMS المنتظرة وسجل العمليات (أصحابها حسابات محلية). والصور تُنقل مسارات
-/// ملفاتها وتُرفع من الجهاز نفسه.
+/// ما لا يُنقل: المراسلة والإشعارات ورسائل SMS المنتظرة وسجل العمليات وطلبات الانضمام (أصحابها حسابات محلية أو أجهزة
+/// التجربة). والصور تُنقل مسارات ملفاتها وتُرفع من الجهاز نفسه.
 abstract final class TrialTransfer {
   /// جداول لا تُنقل (انظر الوصف أعلاه).
   static const Set<String> excludedTables = {
     'user_accounts',
-    'parents',
     'audit_log',
     'deleted_records',
-    'guardian_students',
     'join_requests',
     'chat_rooms',
     'chat_members',
@@ -36,11 +38,12 @@ abstract final class TrialTransfer {
   /// مفاتيح إعدادات لا تُستبدل (للمدرسة الحقيقية قيمتها).
   static const Set<String> keptSettings = {'school_name'};
 
-  /// أعمدة تُفرَّغ في الصف المنقول: ربط بحساب محلي لا وجود له على الخادم.
-  static const Set<String> clearedColumns = {
-    'auth_user_id',
-    'parent_account_id',
-  };
+  /// أعمدة ربط بحساب دخول: تبقى إن كان الحساب يُنشأ على الخادم ([accountRoles])، وتُفرَّغ إن لم يكن (حساب صاحب
+  /// التجربة أو محذوف).
+  static const Set<String> accountColumns = {'auth_user_id'};
+
+  /// أدوار حسابات التجربة التي تُنشأ في المدرسة الحقيقية.
+  static const Set<String> accountRoles = {'teacher', 'parent', 'worker'};
 
   /// جداول إن وُجد فيها صف فالمدرسة ليست فارغة.
   static const List<String> _occupancyTables = [
@@ -90,6 +93,19 @@ abstract final class TrialTransfer {
           TrialTransferOutcome.nothingToTransfer,
         );
       }
+      // حسابات الدخول التي تُنشأ على الخادم: حيّة وليست لصاحب المدرسة.
+      final accounts = <Map<String, Object?>>[];
+      if (sourceTables.contains('user_accounts')) {
+        for (final row in source.select(
+          'SELECT id, email, role, entity_id, display_name, created_at '
+          'FROM user_accounts WHERE deleted_at IS NULL ORDER BY created_at',
+        )) {
+          if (accountRoles.contains(row['role'])) {
+            accounts.add({for (final c in row.keys) c: row[c]});
+          }
+        }
+      }
+      final accountIds = {for (final a in accounts) a['id']};
       var rows = 0;
       await target.transaction(() async {
         // الأبناء قد يسبقون آباءهم داخل المعاملة؛ تُفحص المفاتيح الأجنبية عند إتمامها.
@@ -113,7 +129,9 @@ abstract final class TrialTransfer {
             final values = <String, Object?>{
               for (final column in columns) column: row[column],
               for (final column in columns)
-                if (clearedColumns.contains(column)) column: null,
+                if (accountColumns.contains(column) &&
+                    !accountIds.contains(row[column]))
+                  column: null,
             };
             if (name == 'settings' && keptSettings.contains(values['key'])) {
               continue;
@@ -144,6 +162,39 @@ abstract final class TrialTransfer {
                 );
             rows++;
           }
+        }
+        final taken = {
+          for (final row
+              in await target
+                  .customSelect('SELECT email FROM user_accounts')
+                  .get())
+            row.read<String>('email'),
+          for (final row
+              in await target
+                  .customSelect('SELECT email FROM pending_accounts')
+                  .get())
+            row.read<String>('email'),
+        };
+        for (final account in accounts) {
+          final email = account['email'] as String?;
+          if (email == null || taken.contains(email)) continue;
+          taken.add(email);
+          await target
+              .into(target.pendingAccounts)
+              .insert(
+                PendingAccountsCompanion.insert(
+                  id: account['id']! as String,
+                  kind: 'create',
+                  email: email,
+                  password: LoginCredentials.generatePassword(),
+                  role: account['role']! as String,
+                  entityId: Value(account['entity_id'] as String?),
+                  displayName: Value(
+                    (account['display_name'] as String?) ?? '',
+                  ),
+                  createdAt: stamp++,
+                ),
+              );
         }
       });
       return TrialTransferResult(
@@ -187,4 +238,24 @@ abstract final class TrialTransfer {
 
   static Variable<Object> _variable(Object? value) =>
       value == null ? const Variable<String>(null) : Variable<Object>(value);
+}
+
+/// تجربة مربوطة بأجهزة أخرى ([TrialSyncEngine.isEnabled]): يرفع ما بقي في طابور قاعدتها ويسحب آخر صفوف حسابها قبل نقلها
+/// إلى المدرسة الحقيقية، فتنتقل كل بيانات الحساب. يكفّ بعد [timeout]، والفشل (لا إنترنت) لا يمنع نقل ما على الجهاز.
+Future<void> syncTrialDatabase(
+  String trialDatabasePath,
+  TrialRelay relay, {
+  Duration timeout = const Duration(minutes: 2),
+}) async {
+  final file = File(trialDatabasePath);
+  if (!file.existsSync()) return;
+  final db = openAppDatabase(file);
+  try {
+    if (!await TrialSyncEngine.isEnabled(db)) return;
+    await TrialSyncEngine(db, relay).syncOnce().timeout(timeout);
+  } on Object {
+    // يُنقل ما على الجهاز.
+  } finally {
+    await db.close();
+  }
 }
