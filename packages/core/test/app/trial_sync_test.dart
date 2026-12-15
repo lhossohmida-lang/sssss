@@ -262,7 +262,7 @@ void main() {
     );
 
     // حساب أستاذ أُنشئ على الحاسوب يدخل على الهاتف بكلمة سره نفسها.
-    final teacherId = 'teacher-account';
+    const teacherId = 'teacher-account';
     await writerOf(pc).save(
       pc.userAccounts,
       UserAccountsCompanion.insert(
