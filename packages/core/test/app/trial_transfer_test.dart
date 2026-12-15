@@ -113,13 +113,23 @@ void main() {
       'INSERT INTO user_accounts (id, created_at, updated_at, email, role, '
       "display_name) VALUES ('u1', 1, 2, 'owner@school.local', 'owner', 'المالك')",
     );
+    await trial.customStatement(
+      'INSERT INTO user_accounts (id, created_at, updated_at, email, role, '
+      'entity_id, display_name) VALUES '
+      "('local-account-1', 2, 2, 'kamal@school.local', 'teacher', 't1', 'الأستاذ كمال'), "
+      "('local-account-2', 3, 3, 'p1@school.local', 'parent', 'p1', 'وليّ أحمد'), "
+      "('local-account-3', 4, 4, 'gone@school.local', 'teacher', 't9', 'محذوف')",
+    );
+    await trial.customStatement(
+      "UPDATE user_accounts SET deleted_at = 5 WHERE id = 'local-account-3'",
+    );
     await trial.close();
   }
 
   Future<List<QueryRow>> outbox() =>
       target.customSelect('SELECT * FROM outbox ORDER BY seq').get();
 
-  test('ينقل بيانات المدرسة ويضعها كلها في طابور الإرسال', () async {
+  test('ينقل كل بيانات المدرسة ويضعها في طابور الإرسال، والحسابات تُنشأ على الخادم', () async {
     await seedTrial();
     await target
         .into(target.settings)
@@ -137,26 +147,47 @@ void main() {
     );
 
     expect(result.outcome, TrialTransferOutcome.transferred);
-    // مستوى ومادة وأستاذ وتلميذ وإعداد واحد (اسم المدرسة لا يُنقل).
-    expect(result.rows, 5);
+    // مستوى ومادة ووليّ وأستاذ وتلميذ وإعداد واحد (اسم المدرسة لا يُنقل).
+    expect(result.rows, 6);
     final student = await target.select(target.students).getSingle();
     expect(student.firstName, 'أحمد');
     expect(student.levelId, 'l1');
-    expect(student.parentAccountId, isNull, reason: 'حساب الوليّ محلي');
+    expect(student.parentAccountId, 'p1', reason: 'الوليّ ينتقل معه');
     final teacher = await target.select(target.teachers).getSingle();
     expect(teacher.name, 'الأستاذ كمال');
-    expect(teacher.authUserId, isNull, reason: 'حساب الأستاذ محلي');
+    expect(
+      teacher.authUserId,
+      'local-account-1',
+      reason: 'حسابه يُنشأ على الخادم بالمعرّف نفسه',
+    );
+    final parent = await target.select(target.parents).getSingle();
+    expect(parent.phone, '0550000002');
+    expect(parent.authUserId, 'local-account-2');
     final settings = {
       for (final row in await target.select(target.settings).get())
         row.key: row.value,
     };
     expect(settings['school_name'], 'مدرسة النور');
     expect(settings['registration_fee'], '1500');
-    expect(await target.select(target.parents).get(), isEmpty);
     expect(await target.select(target.userAccounts).get(), isEmpty);
+    // حسابا الأستاذ والوليّ (لا المالك ولا المحذوف) ينتظران الإنشاء على الخادم بكلمات سر جديدة.
+    final pending = await (target.select(
+      target.pendingAccounts,
+    )..orderBy([(t) => OrderingTerm.asc(t.createdAt)])).get();
+    expect(
+      [for (final a in pending) a.id],
+      ['local-account-1', 'local-account-2'],
+    );
+    expect(pending.first.kind, 'create');
+    expect(pending.first.email, 'kamal@school.local');
+    expect(pending.first.role, 'teacher');
+    expect(pending.first.entityId, 't1');
+    expect(pending.first.displayName, 'الأستاذ كمال');
+    expect(LoginCredentials.passwordProblem(pending.first.password), isNull);
+    expect(pending.last.role, 'parent');
 
     final queued = await outbox();
-    expect(queued.length, 5);
+    expect(queued.length, 6);
     final byTable = {
       for (final row in queued) row.read<String>('target_table'): row,
     };
@@ -164,6 +195,7 @@ void main() {
       'settings',
       'levels',
       'subjects',
+      'parents',
       'teachers',
       'students',
     ], reason: 'الآباء قبل الأبناء');
@@ -171,7 +203,7 @@ void main() {
       byTable['students']!.read<String>('payload'),
     ) as Map<String, Object?>;
     expect(payload['id'], 's1');
-    expect(payload['parent_account_id'], isNull);
+    expect(payload['parent_account_id'], 'p1');
     expect(byTable['settings']!.read<String>('row_id'), 'registration_fee');
     expect(byTable['students']!.read<String>('row_id'), 's1');
   });
@@ -246,7 +278,7 @@ void main() {
       );
 
       expect(result.outcome, TrialTransferOutcome.transferred);
-      expect(result.rows, 5 + 4);
+      expect(result.rows, 6 + 4);
       expect(
         (await target.select(target.schoolEvents).getSingle()).title,
         'رحلة التجربة',

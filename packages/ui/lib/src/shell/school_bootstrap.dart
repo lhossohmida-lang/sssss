@@ -94,6 +94,7 @@ class SchoolBootstrap extends StatefulWidget {
     this.trialClaims,
     this.trialContacts,
     this.trialLinks,
+    this.trialRelay,
     this.deviceHash,
     this.deviceIdentity,
     this.newTrialAllowed,
@@ -148,6 +149,12 @@ class SchoolBootstrap extends StatefulWidget {
 
   /// ربط تجارب الأجهزة برمز عند الدليل (تطبيق الإدارة)؛ الافتراضي دليل البناء، ودونه لا يظهر الربط.
   final TrialLinkService? trialLinks;
+
+  /// مرحّل بيانات التجارب المربوطة عند الدليل (تطبيق الإدارة)؛ الافتراضي دليل البناء، ودونه تبقى بيانات كل جهاز عليه وحده.
+  final TrialRelay? trialRelay;
+
+  /// كل كم تُسحب تغييرات أجهزة التجربة الأخرى (لا بث لحظي في التجربة).
+  static const Duration trialSyncInterval = Duration(seconds: 20);
 
   /// بصمة هذا الجهاز لتسجيل التجربة ([trialDeviceHash])، أو `null` حيث لا معرّف ثابت للجهاز (المتصفح).
   final Future<String?> Function()? deviceHash;
@@ -233,6 +240,12 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   /// ربط تجارب الأجهزة (تطبيق الإدارة مع دليل)، أو `null`.
   TrialLinkController? _link;
 
+  /// مرحّل بيانات التجارب المربوطة (تطبيق الإدارة مع دليل)، أو `null`.
+  TrialRelay? _relay;
+
+  /// مزامنة التجربة الجارية مع أجهزة حسابها، أو `null` (تجربة على جهاز واحد، أو لا تجربة جارية).
+  SyncCoordinator? _trialSync;
+
   /// انتهت التجربة ولم يترك صاحبها اسمه ورقمه: تسألهما شاشة الانتهاء.
   bool _endedNeedsContact = false;
 
@@ -279,6 +292,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     final links = widget.app == AppIdentity.admin
         ? widget.trialLinks ?? _environmentLinks()
         : null;
+    _relay = widget.app == AppIdentity.admin
+        ? widget.trialRelay ?? _environmentRelay()
+        : null;
     if (links != null) {
       _link = TrialLinkController(
         service: links,
@@ -310,6 +326,45 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   static TrialLinkService? _environmentLinks() {
     final config = DirectoryConfig.fromEnvironment();
     return config.isConfigured ? HttpTrialLinkService(config) : null;
+  }
+
+  /// مرحّل التجارب عند الدليل المضمَّن وقت البناء، أو `null` في بناء التطوير.
+  TrialRelay? _environmentRelay() {
+    final config = DirectoryConfig.fromEnvironment();
+    return config.isConfigured
+        ? HttpTrialRelay(
+            config,
+            device: () async => (await _deviceOrLocalIdentity()).primary,
+          )
+        : null;
+  }
+
+  /// تبدأ مزامنة التجربة الجارية مع أجهزة حسابها حين يكون للحساب أكثر من جهاز، أو بدأت على هذه القاعدة من قبل. تتزامن
+  /// كل البيانات (التلاميذ والحسابات وكلمات سرها وكل شيء) كالمدرسة الحقيقية، فلا يختلف جهاز عن آخر.
+  Future<void> _maybeStartTrialSync() async {
+    final runtime = _runtime;
+    final relay = _relay;
+    if (relay == null ||
+        runtime == null ||
+        _trialSync != null ||
+        _phase != _Phase.running ||
+        runtime.config.isConfigured) {
+      return;
+    }
+    final linked = (_link?.devices ?? 1) > 1;
+    if (!linked && !await TrialSyncEngine.isEnabled(runtime.db)) return;
+    if (!mounted || _runtime != runtime || _trialSync != null) return;
+    _trialSync = SyncCoordinator(
+      runtime.db,
+      TrialSyncEngine(runtime.db, relay),
+      interval: SchoolBootstrap.trialSyncInterval,
+    )..start();
+  }
+
+  void _stopTrialSync() {
+    final sync = _trialSync;
+    _trialSync = null;
+    if (sync != null) unawaited(sync.stop());
   }
 
   /// رُبط هذا الجهاز برمز كتبه: يتبنّى حساب التجربة (الأقدم) ثم يذهب إلى وجهته.
@@ -450,6 +505,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       widget.trial ?? TrialStore(await _boxFor('trial_${widget.app.name}'));
 
   void _disposeLicense() {
+    _stopTrialSync();
     _license?.removeListener(_onLicense);
     _license?.dispose();
     _license = null;
@@ -525,6 +581,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   /// ما يحفظه الجهاز من ردّ الدليل غير الوقت: الاسم والرقم معروفان عنده.
   Future<void> _noteClaim(TrialClaim claim) async {
     _link?.noteClaim(claim);
+    if (claim.devices > 1) unawaited(_maybeStartTrialSync());
     if (claim.contactKnown) {
       await (await _contactStoreOf()).markKnownRemotely();
     }
@@ -574,6 +631,11 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     final path = await AppRuntime.trialDatabasePath(widget.app);
     if (path == null) {
       return const TrialTransferResult(TrialTransferOutcome.nothingToTransfer);
+    }
+    // تجربة مربوطة بأجهزة أخرى: تُسحب آخر بياناتها قبل النقل، فتنتقل إلى المدرسة كل بيانات الحساب لا ما على هذا الجهاز وحده.
+    final relay = _relay;
+    if (relay != null) {
+      await syncTrialDatabase(path, relay);
     }
     final result = await TrialTransfer.run(runtime.db, trialDatabasePath: path);
     // ما نُقل صار في قاعدة المدرسة وطابور إرسالها؛ نسخة التجربة القديمة لا حاجة لها.
@@ -805,6 +867,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       _runtime = runtime;
       _phase = _Phase.running;
     });
+    if (config == null) unawaited(_maybeStartTrialSync());
   }
 
   Future<void> _pair(SchoolPairing pairing) async {

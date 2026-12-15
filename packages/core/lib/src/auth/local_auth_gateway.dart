@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -64,17 +66,37 @@ class LocalAuthGateway implements AuthGateway {
       password,
       iterations: _iterations,
     );
-    await db
-        .into(db.localCredentials)
-        .insertOnConflictUpdate(
-          LocalCredentialsCompanion.insert(
-            accountId: accountId,
-            salt: digest.salt,
-            hash: digest.hash,
-            iterations: digest.iterations,
-            updatedAt: _clock(),
-          ),
-        );
+    final now = _clock();
+    await db.transaction(() async {
+      await db
+          .into(db.localCredentials)
+          .insertOnConflictUpdate(
+            LocalCredentialsCompanion.insert(
+              accountId: accountId,
+              salt: digest.salt,
+              hash: digest.hash,
+              iterations: digest.iterations,
+              updatedAt: now,
+            ),
+          );
+      // للتجربة المربوطة بأجهزة أخرى: تصل كلمة السر الجديدة إليها فيدخل الحساب بها على كل جهاز (TrialSyncEngine).
+      await db
+          .into(db.outbox)
+          .insert(
+            OutboxCompanion.insert(
+              targetTable: 'local_credentials',
+              rowId: accountId,
+              payload: jsonEncode({
+                'account_id': accountId,
+                'salt': digest.salt,
+                'hash': digest.hash,
+                'iterations': digest.iterations,
+                'updated_at': now,
+              }),
+              createdAt: now,
+            ),
+          );
+    });
   }
 
   @override
@@ -82,17 +104,20 @@ class LocalAuthGateway implements AuthGateway {
     required String email,
     required String password,
   }) async {
-    final account = await db
+    // قد يحمل الرقم نفسه حسابان: تجربتان بدأتا على جهازين لصاحب واحد ثم رُبطتا فتزامنتا. يدخل الحساب الذي تطابقه
+    // كلمة السر، والأقدم أولاً.
+    final candidates = await db
         .customSelect(
           'SELECT a.id, a.email, c.salt, c.hash, c.iterations '
           'FROM user_accounts a '
           'JOIN local_credentials c ON c.account_id = a.id '
-          'WHERE a.email = ? AND a.deleted_at IS NULL',
+          'WHERE a.email = ? AND a.deleted_at IS NULL '
+          'ORDER BY a.created_at, a.id',
           variables: [Variable<String>(email)],
           readsFrom: {db.userAccounts, db.localCredentials},
         )
-        .getSingleOrNull();
-    if (account == null) {
+        .get();
+    if (candidates.isEmpty) {
       // نفس الزمن تقريباً سواء وُجد الحساب أم لا، فلا يُعرف وجوده بالتوقيت.
       await PasswordHasher.verify(
         password,
@@ -104,15 +129,22 @@ class LocalAuthGateway implements AuthGateway {
       );
       throw const AuthFailureException(AuthFailure.invalidCredentials);
     }
-    final matches = await PasswordHasher.verify(
-      password,
-      PasswordDigest(
-        salt: account.read<String>('salt'),
-        hash: account.read<String>('hash'),
-        iterations: account.read<int>('iterations'),
-      ),
-    );
-    if (!matches) {
+    QueryRow? account;
+    for (final candidate in candidates) {
+      final matches = await PasswordHasher.verify(
+        password,
+        PasswordDigest(
+          salt: candidate.read<String>('salt'),
+          hash: candidate.read<String>('hash'),
+          iterations: candidate.read<int>('iterations'),
+        ),
+      );
+      if (matches) {
+        account = candidate;
+        break;
+      }
+    }
+    if (account == null) {
       throw const AuthFailureException(AuthFailure.invalidCredentials);
     }
     return _identity = AuthIdentity(
@@ -156,8 +188,8 @@ class LocalAuthGateway implements AuthGateway {
           ],
           readsFrom: {db.userAccounts},
         )
-        .getSingleOrNull();
-    if (taken != null) {
+        .get();
+    if (taken.isNotEmpty) {
       throw const AuthFailureException(
         AuthFailure.unknown,
         message: 'رقم الهاتف مستعمل في حساب آخر',

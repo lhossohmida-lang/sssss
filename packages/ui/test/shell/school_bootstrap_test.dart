@@ -62,6 +62,7 @@ class _Harness {
     this.contacts,
     this.newTrialAllowed,
     this.links,
+    this.relay,
     TestClock? clock,
     MemoryJsonBox? trialBox,
     Map<String, MemoryJsonBox>? boxes,
@@ -95,6 +96,9 @@ class _Harness {
 
   /// ربط التجارب الوهمي؛ `null` = لا ربط.
   final FakeTrialLinks? links;
+
+  /// مرحّل التجارب المربوطة الوهمي؛ `null` = لا مزامنة.
+  final _RecordingRelay? relay;
   final TestClock clock;
   final MemoryJsonBox trialBox;
   final Map<String, MemoryJsonBox> boxes;
@@ -132,6 +136,7 @@ class _Harness {
         deviceHash: claims == null ? null : () async => 'a' * 64,
         newTrialAllowed: newTrialAllowed,
         trialLinks: links,
+        trialRelay: relay,
         jsonBoxFor: (name) async => boxes.putIfAbsent(name, MemoryJsonBox.new),
         urlOpener: (uri) async {
           opened.add(uri);
@@ -161,6 +166,22 @@ class _Harness {
     );
     await tester.pump();
     await tester.pump();
+  }
+}
+
+/// مرحّل تجارب يسجّل ما يُرفع ويُسأل عنه.
+class _RecordingRelay implements TrialRelay {
+  final List<TrialRelayChange> pushed = [];
+  int pulls = 0;
+
+  @override
+  Future<void> push(List<TrialRelayChange> changes) async =>
+      pushed.addAll(changes);
+
+  @override
+  Future<TrialRelayPage> pull({required int after, required int limit}) async {
+    pulls++;
+    return const TrialRelayPage(account: 'A', rows: [], more: false);
   }
 }
 
@@ -1474,6 +1495,7 @@ void main() {
       TrialLinkOutcome outcome, {
       FakeTrialContacts? contacts,
       TestClock? clock,
+      _RecordingRelay? relay,
     }) async {
       final links = FakeTrialLinks()..outcome = outcome;
       final h = _Harness(
@@ -1487,6 +1509,7 @@ void main() {
           ..converted = outcome.claim?.converted,
         contacts: contacts,
         links: links,
+        relay: relay,
         clock: clock,
       );
       await h.mount();
@@ -1540,6 +1563,67 @@ void main() {
       );
       // البطاقة العليا تذكر الأجهزة (trial_link_test).
       expect(h.connection, isNotNull);
+    });
+
+    appTest(
+      'بعد الربط تبدأ مزامنة التجربة: يُرفع ما على الجهاز ويُسحب ما على غيره',
+      (tester) async {
+        final clock = TestClock();
+        final relay = _RecordingRelay();
+        final h = await linkWithCode(
+          tester,
+          TrialLinkOutcome.linked(
+            TrialClaim(
+              clock.now.subtract(const Duration(days: 1)),
+              devices: 2,
+              contactKnown: true,
+              linked: true,
+            ),
+          ),
+          clock: clock,
+          relay: relay,
+        );
+        expect(h.started.single, isNull);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
+        await tester.pump();
+        expect(relay.pulls, greaterThan(0));
+        expect(
+          await tester.runAsync(() => TrialSyncEngine.isEnabled(h.runtime.db)),
+          isTrue,
+        );
+      },
+    );
+
+    appTest('تجربة على جهاز واحد لا تُزامَن', (tester) async {
+      final relay = _RecordingRelay();
+      final h = _Harness(
+        tester,
+        app: AppIdentity.admin,
+        claims: FakeTrialClaims(),
+        links: FakeTrialLinks(),
+        relay: relay,
+      );
+      await h.mount();
+      await settle(tester);
+      final trial = find.widgetWithText(ClayButton, 'تجريب البرنامج');
+      await tester.ensureVisible(trial);
+      await tester.tap(trial);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'ابدأ التجربة'));
+      await settle(tester);
+      expect(h.started, [null], reason: 'التجربة بدأت');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(relay.pulls, 0);
+      expect(relay.pushed, isEmpty);
     });
 
     appTest('رمز تجربة منتهية: شاشة انتهاء التجربة', (tester) async {
