@@ -347,6 +347,79 @@ void main() {
       );
     });
 
+    test('الصفحات الأولى تُطلب معاً (6 في وقت واحد) وتُطبَّق كلها', () async {
+      await saveRoom(a, 'r1', 'القاعة 1');
+      await engineA.pushOutbox();
+      final gated = _GatedRemote(remote);
+      final engine = SyncEngine(
+        b.db,
+        gated,
+        tables: SyncProfile.forRole(UserRole.owner),
+        clock: () => b.time,
+      );
+      final report = await engine.pullAll();
+      expect(report.error, isNull);
+      expect(gated.maxInFlight, 6);
+      expect(gated.started, [
+        for (final t in SyncProfile.forRole(UserRole.owner)) t.remote,
+      ], reason: 'تُطلب بترتيب السحب، كل جدول مرة (لا صفحة ثانية)');
+      expect(await room(b, 'r1'), isNotNull);
+      expect(report.pulled, 2, reason: 'القاعة وسجل عمليتها');
+
+      // بلا توازٍ: طلب بعد طلب كما كان.
+      final serial = _GatedRemote(remote);
+      await SyncEngine(
+        b.db,
+        serial,
+        tables: SyncProfile.forRole(UserRole.owner),
+        clock: () => b.time,
+        pullParallel: 1,
+      ).pullAll();
+      expect(serial.maxInFlight, 1);
+    });
+
+    test('جدول يفشل يوقف التطبيق عنده ولا تتقدم مؤشرات ما بعده', () async {
+      await saveRoom(a, 'r1', 'القاعة 1');
+      await a.writer.save(
+        a.db.levels,
+        LevelsCompanion.insert(
+          id: 'l1',
+          createdAt: 0,
+          updatedAt: 0,
+          name: 'م1',
+          stage: 'primary',
+          sortOrder: 1,
+        ),
+        key: {'id': 'l1'},
+      );
+      await engineA.pushOutbox();
+      final gated = _GatedRemote(remote)..failOn = 'subjects';
+      final engine = SyncEngine(
+        b.db,
+        gated,
+        tables: SyncProfile.forRole(UserRole.owner),
+        clock: () => b.time,
+      );
+      final report = await engine.pullAll();
+      expect(report.error, 'لا يوجد اتصال');
+      final levels = await b.db.select(b.db.levels).get();
+      expect(levels, hasLength(1), reason: 'المستويات قبل المواد فطُبّقت');
+      expect(
+        await room(b, 'r1'),
+        isNull,
+        reason: 'القاعات بعد المواد: طُلبت مسبقاً لكنها لا تُطبَّق',
+      );
+      final cursors = {
+        for (final s in await b.db.select(b.db.syncState).get()) s.targetTable,
+      };
+      expect(cursors, contains('levels'));
+      expect(cursors, isNot(contains('rooms')));
+
+      gated.failOn = null;
+      expect((await engine.pullAll()).error, isNull);
+      expect(await room(b, 'r1'), isNotNull);
+    });
+
     test('آخر تعديل يفوز: الأحدث محلياً لا يُستبدل بالأقدم', () async {
       await saveRoom(a, 'r1', 'نسخة قديمة');
       await engineA.pushOutbox();
@@ -717,4 +790,48 @@ void main() {
       },
     );
   });
+}
+
+/// يمرّر الطلبات إلى [inner] بعد تأخير قصير ويحصي أقصى عدد من طلبات السحب الجارية معاً.
+class _GatedRemote implements RemoteStore {
+  _GatedRemote(this.inner);
+
+  final FakeRemote inner;
+  final List<String> started = [];
+  int _inFlight = 0;
+  int maxInFlight = 0;
+
+  /// جدول يفشل سحبه فشلاً مؤقتاً.
+  String? failOn;
+
+  @override
+  Future<void> upsert(
+    String table,
+    List<Map<String, Object?>> rows, {
+    bool insertOnly = false,
+  }) => inner.upsert(table, rows, insertOnly: insertOnly);
+
+  @override
+  Future<List<Map<String, Object?>>> pull(
+    String table, {
+    required int afterSyncedAt,
+    required int limit,
+  }) async {
+    started.add(table);
+    _inFlight++;
+    if (_inFlight > maxInFlight) maxInFlight = _inFlight;
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      if (table == failOn) {
+        throw const RemoteException('لا يوجد اتصال', permanent: false);
+      }
+      return await inner.pull(
+        table,
+        afterSyncedAt: afterSyncedAt,
+        limit: limit,
+      );
+    } finally {
+      _inFlight--;
+    }
+  }
 }

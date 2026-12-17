@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,8 +116,10 @@ class EventCard extends StatelessWidget {
             if (image != null) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(ClayRadius.md),
-                child: Image.memory(
-                  base64Decode(image),
+                child: Image(
+                  image:
+                      encodedImage(image, width: imagePixels(context, 64)) ??
+                      MemoryImage(Uint8List(0)),
                   width: 64,
                   height: 64,
                   fit: BoxFit.cover,

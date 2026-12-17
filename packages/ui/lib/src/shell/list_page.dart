@@ -168,7 +168,8 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
           ),
         Expanded(
           child: widget.data.when(
-            loading: () => const ClayLoadingView(),
+            // هيكل القائمة نفسها بدل مؤشر دوّار: يرى المستخدم شكل ما سيظهر (كبقية قوائم التطبيق).
+            loading: () => ClaySkeletonList(itemExtent: widget.itemExtent),
             error: (_, _) => ClayErrorView(
               message: tr('تعذّرت قراءة البيانات من القاعدة المحلية'),
               onRetry: widget.onRetry,
