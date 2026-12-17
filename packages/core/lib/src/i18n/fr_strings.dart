@@ -3200,4 +3200,17 @@ const Map<String, String> frenchStrings = {
   'تسجيل ابنك مؤقتاً ثم الدفع في المدرسة':
       'Inscrivez votre enfant provisoirement puis payez à l\'école',
   'اضغط «الفعاليات» في «الرئيسية» لترى ما نشرته المدرسة؛ «تسجيل مؤقت» يحجز مكان ابنك مدة تحددها المدرسة، فادفع الحقوق في المدرسة قبل انتهائها وإلا يُحذف اسمه تلقائياً.': 'Appuyez sur « Événements » dans « Accueil » pour voir ce que l\'école a publié ; « Inscription provisoire » réserve la place de votre enfant pendant un délai fixé par l\'école : payez les frais à l\'école avant la fin, sinon son nom est retiré automatiquement.',
+  // خلاص الأستاذ بالساعة في الأفواج.
+  'بالساعة': 'À l\'heure',
+  'على كل تلميذ': 'Par élève',
+  'نوع خلاص الأستاذ': 'Mode de paiement de l\'enseignant',
+  'على كل تلميذ: نصيب عن كل تلميذ حسب حصصه وما دفعه. بالساعة: أجر عن كل ساعة درّسها في الحصص المنعقدة.': 'Par élève : une part par élève selon ses séances et ce qu\'il a payé. À l\'heure : un tarif pour chaque heure enseignée dans les séances tenues.',
+  'أجر الأستاذ للساعة ({0})': 'Tarif horaire de l\'enseignant ({0})',
+  'يُحسب عن مدة كل حصة منعقدة (غير ملغاة)، ولا ينتظر دفع التلاميذ. تغييره يُطبَّق على ما لم يُسلَّم للأستاذ بعد.': 'Calculé sur la durée de chaque séance tenue (non annulée), sans attendre le paiement des élèves. Un changement s\'applique à ce qui n\'a pas encore été remis.',
+  'أدخل أجر الساعة للأستاذ': 'Saisissez le tarif horaire de l\'enseignant',
+  'أجر الساعة {0}': 'Tarif horaire {0}',
+  'حصة منعقدة بالساعة': 'Séance tenue (à l\'heure)',
+  'أجر الأستاذ للساعة: {0}': 'Tarif horaire de l\'enseignant : {0}',
+  'أجر الأستاذ بالساعة: {0} × {1}':
+      'Paiement horaire de l\'enseignant : {0} × {1}',
 };

@@ -8236,6 +8236,29 @@ class $GroupsTable extends Groups with TableInfo<$GroupsTable, GroupRow> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _payModelMeta = const VerificationMeta(
+    'payModel',
+  );
+  @override
+  late final GeneratedColumn<String> payModel = GeneratedColumn<String>(
+    'pay_model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('perStudent'),
+  );
+  static const VerificationMeta _hourlyRateMeta = const VerificationMeta(
+    'hourlyRate',
+  );
+  @override
+  late final GeneratedColumn<int> hourlyRate = GeneratedColumn<int>(
+    'hourly_rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -8254,6 +8277,8 @@ class $GroupsTable extends Groups with TableInfo<$GroupsTable, GroupRow> {
     waitingTarget,
     startAlertedAt,
     isReview,
+    payModel,
+    hourlyRate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -8390,6 +8415,18 @@ class $GroupsTable extends Groups with TableInfo<$GroupsTable, GroupRow> {
         isReview.isAcceptableOrUnknown(data['is_review']!, _isReviewMeta),
       );
     }
+    if (data.containsKey('pay_model')) {
+      context.handle(
+        _payModelMeta,
+        payModel.isAcceptableOrUnknown(data['pay_model']!, _payModelMeta),
+      );
+    }
+    if (data.containsKey('hourly_rate')) {
+      context.handle(
+        _hourlyRateMeta,
+        hourlyRate.isAcceptableOrUnknown(data['hourly_rate']!, _hourlyRateMeta),
+      );
+    }
     return context;
   }
 
@@ -8463,6 +8500,14 @@ class $GroupsTable extends Groups with TableInfo<$GroupsTable, GroupRow> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_review'],
       )!,
+      payModel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pay_model'],
+      )!,
+      hourlyRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hourly_rate'],
+      ),
     );
   }
 
@@ -8510,6 +8555,13 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
 
   /// حصة مراجعة: فوج من حصة واحدة، يحضرها من يدفع ثمنها وحدها (تلاميذ لمرة واحدة أو تلاميذ فوج آخر).
   final bool isReview;
+
+  /// نوع خلاص الأستاذ في هذا الفوج: `perStudent` (نصيب عن كل تلميذ حسب حضوره وما دفعه) أو `perHour`
+  /// (أجر بالساعات التي درّسها فعلاً، بـ[hourlyRate] للساعة).
+  final String payModel;
+
+  /// أجر الساعة بالدينار في فوج «بالساعة»؛ `null` في غيره.
+  final int? hourlyRate;
   const GroupRow({
     required this.id,
     required this.createdAt,
@@ -8527,6 +8579,8 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
     this.waitingTarget,
     this.startAlertedAt,
     required this.isReview,
+    required this.payModel,
+    this.hourlyRate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8559,6 +8613,10 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
       map['start_alerted_at'] = Variable<int>(startAlertedAt);
     }
     map['is_review'] = Variable<bool>(isReview);
+    map['pay_model'] = Variable<String>(payModel);
+    if (!nullToAbsent || hourlyRate != null) {
+      map['hourly_rate'] = Variable<int>(hourlyRate);
+    }
     return map;
   }
 
@@ -8592,6 +8650,10 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
           ? const Value.absent()
           : Value(startAlertedAt),
       isReview: Value(isReview),
+      payModel: Value(payModel),
+      hourlyRate: hourlyRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hourlyRate),
     );
   }
 
@@ -8617,6 +8679,8 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
       waitingTarget: serializer.fromJson<int?>(json['waitingTarget']),
       startAlertedAt: serializer.fromJson<int?>(json['startAlertedAt']),
       isReview: serializer.fromJson<bool>(json['isReview']),
+      payModel: serializer.fromJson<String>(json['payModel']),
+      hourlyRate: serializer.fromJson<int?>(json['hourlyRate']),
     );
   }
   @override
@@ -8639,6 +8703,8 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
       'waitingTarget': serializer.toJson<int?>(waitingTarget),
       'startAlertedAt': serializer.toJson<int?>(startAlertedAt),
       'isReview': serializer.toJson<bool>(isReview),
+      'payModel': serializer.toJson<String>(payModel),
+      'hourlyRate': serializer.toJson<int?>(hourlyRate),
     };
   }
 
@@ -8659,6 +8725,8 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
     Value<int?> waitingTarget = const Value.absent(),
     Value<int?> startAlertedAt = const Value.absent(),
     bool? isReview,
+    String? payModel,
+    Value<int?> hourlyRate = const Value.absent(),
   }) => GroupRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -8682,6 +8750,8 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
         ? startAlertedAt.value
         : this.startAlertedAt,
     isReview: isReview ?? this.isReview,
+    payModel: payModel ?? this.payModel,
+    hourlyRate: hourlyRate.present ? hourlyRate.value : this.hourlyRate,
   );
   GroupRow copyWithCompanion(GroupsCompanion data) {
     return GroupRow(
@@ -8715,6 +8785,10 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
           ? data.startAlertedAt.value
           : this.startAlertedAt,
       isReview: data.isReview.present ? data.isReview.value : this.isReview,
+      payModel: data.payModel.present ? data.payModel.value : this.payModel,
+      hourlyRate: data.hourlyRate.present
+          ? data.hourlyRate.value
+          : this.hourlyRate,
     );
   }
 
@@ -8736,7 +8810,9 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
           ..write('archivedAt: $archivedAt, ')
           ..write('waitingTarget: $waitingTarget, ')
           ..write('startAlertedAt: $startAlertedAt, ')
-          ..write('isReview: $isReview')
+          ..write('isReview: $isReview, ')
+          ..write('payModel: $payModel, ')
+          ..write('hourlyRate: $hourlyRate')
           ..write(')'))
         .toString();
   }
@@ -8759,6 +8835,8 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
     waitingTarget,
     startAlertedAt,
     isReview,
+    payModel,
+    hourlyRate,
   );
   @override
   bool operator ==(Object other) =>
@@ -8779,7 +8857,9 @@ class GroupRow extends DataClass implements Insertable<GroupRow> {
           other.archivedAt == this.archivedAt &&
           other.waitingTarget == this.waitingTarget &&
           other.startAlertedAt == this.startAlertedAt &&
-          other.isReview == this.isReview);
+          other.isReview == this.isReview &&
+          other.payModel == this.payModel &&
+          other.hourlyRate == this.hourlyRate);
 }
 
 class GroupsCompanion extends UpdateCompanion<GroupRow> {
@@ -8799,6 +8879,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
   final Value<int?> waitingTarget;
   final Value<int?> startAlertedAt;
   final Value<bool> isReview;
+  final Value<String> payModel;
+  final Value<int?> hourlyRate;
   final Value<int> rowid;
   const GroupsCompanion({
     this.id = const Value.absent(),
@@ -8817,6 +8899,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
     this.waitingTarget = const Value.absent(),
     this.startAlertedAt = const Value.absent(),
     this.isReview = const Value.absent(),
+    this.payModel = const Value.absent(),
+    this.hourlyRate = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   GroupsCompanion.insert({
@@ -8836,6 +8920,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
     this.waitingTarget = const Value.absent(),
     this.startAlertedAt = const Value.absent(),
     this.isReview = const Value.absent(),
+    this.payModel = const Value.absent(),
+    this.hourlyRate = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -8860,6 +8946,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
     Expression<int>? waitingTarget,
     Expression<int>? startAlertedAt,
     Expression<bool>? isReview,
+    Expression<String>? payModel,
+    Expression<int>? hourlyRate,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -8880,6 +8968,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
       if (waitingTarget != null) 'waiting_target': waitingTarget,
       if (startAlertedAt != null) 'start_alerted_at': startAlertedAt,
       if (isReview != null) 'is_review': isReview,
+      if (payModel != null) 'pay_model': payModel,
+      if (hourlyRate != null) 'hourly_rate': hourlyRate,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -8901,6 +8991,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
     Value<int?>? waitingTarget,
     Value<int?>? startAlertedAt,
     Value<bool>? isReview,
+    Value<String>? payModel,
+    Value<int?>? hourlyRate,
     Value<int>? rowid,
   }) {
     return GroupsCompanion(
@@ -8920,6 +9012,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
       waitingTarget: waitingTarget ?? this.waitingTarget,
       startAlertedAt: startAlertedAt ?? this.startAlertedAt,
       isReview: isReview ?? this.isReview,
+      payModel: payModel ?? this.payModel,
+      hourlyRate: hourlyRate ?? this.hourlyRate,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -8975,6 +9069,12 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
     if (isReview.present) {
       map['is_review'] = Variable<bool>(isReview.value);
     }
+    if (payModel.present) {
+      map['pay_model'] = Variable<String>(payModel.value);
+    }
+    if (hourlyRate.present) {
+      map['hourly_rate'] = Variable<int>(hourlyRate.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -9000,6 +9100,8 @@ class GroupsCompanion extends UpdateCompanion<GroupRow> {
           ..write('waitingTarget: $waitingTarget, ')
           ..write('startAlertedAt: $startAlertedAt, ')
           ..write('isReview: $isReview, ')
+          ..write('payModel: $payModel, ')
+          ..write('hourlyRate: $hourlyRate, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -53432,6 +53534,8 @@ typedef $$GroupsTableCreateCompanionBuilder = GroupsCompanion Function({
   Value<int?> waitingTarget,
   Value<int?> startAlertedAt,
   Value<bool> isReview,
+  Value<String> payModel,
+  Value<int?> hourlyRate,
   Value<int> rowid,
 });
 typedef $$GroupsTableUpdateCompanionBuilder = GroupsCompanion Function({
@@ -53451,6 +53555,8 @@ typedef $$GroupsTableUpdateCompanionBuilder = GroupsCompanion Function({
   Value<int?> waitingTarget,
   Value<int?> startAlertedAt,
   Value<bool> isReview,
+  Value<String> payModel,
+  Value<int?> hourlyRate,
   Value<int> rowid,
 });
 
@@ -53784,6 +53890,16 @@ class $$GroupsTableFilterComposer
 
   ColumnFilters<bool> get isReview => $composableBuilder(
     column: $table.isReview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payModel => $composableBuilder(
+    column: $table.payModel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hourlyRate => $composableBuilder(
+    column: $table.hourlyRate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -54206,6 +54322,16 @@ class $$GroupsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get payModel => $composableBuilder(
+    column: $table.payModel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hourlyRate => $composableBuilder(
+    column: $table.hourlyRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SubjectsTableOrderingComposer get subjectId {
     final $$SubjectsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -54337,6 +54463,14 @@ class $$GroupsTableAnnotationComposer
 
   GeneratedColumn<bool> get isReview =>
       $composableBuilder(column: $table.isReview, builder: (column) => column);
+
+  GeneratedColumn<String> get payModel =>
+      $composableBuilder(column: $table.payModel, builder: (column) => column);
+
+  GeneratedColumn<int> get hourlyRate => $composableBuilder(
+    column: $table.hourlyRate,
+    builder: (column) => column,
+  );
 
   $$SubjectsTableAnnotationComposer get subjectId {
     final $$SubjectsTableAnnotationComposer composer = $composerBuilder(
@@ -54742,6 +54876,8 @@ class $$GroupsTableTableManager
                 Value<int?> waitingTarget = const Value.absent(),
                 Value<int?> startAlertedAt = const Value.absent(),
                 Value<bool> isReview = const Value.absent(),
+                Value<String> payModel = const Value.absent(),
+                Value<int?> hourlyRate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => GroupsCompanion(
                 id: id,
@@ -54760,6 +54896,8 @@ class $$GroupsTableTableManager
                 waitingTarget: waitingTarget,
                 startAlertedAt: startAlertedAt,
                 isReview: isReview,
+                payModel: payModel,
+                hourlyRate: hourlyRate,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -54780,6 +54918,8 @@ class $$GroupsTableTableManager
                 Value<int?> waitingTarget = const Value.absent(),
                 Value<int?> startAlertedAt = const Value.absent(),
                 Value<bool> isReview = const Value.absent(),
+                Value<String> payModel = const Value.absent(),
+                Value<int?> hourlyRate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => GroupsCompanion.insert(
                 id: id,
@@ -54798,6 +54938,8 @@ class $$GroupsTableTableManager
                 waitingTarget: waitingTarget,
                 startAlertedAt: startAlertedAt,
                 isReview: isReview,
+                payModel: payModel,
+                hourlyRate: hourlyRate,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -532,6 +532,12 @@ class GroupDetailsScreen extends ConsumerWidget {
                                 Money.format(item.group.monthlyPrice),
                               ]),
                             if (canSeePayouts &&
+                                GroupPayModel.of(item.group.payModel) ==
+                                    GroupPayModel.perHour)
+                              tr('أجر الأستاذ للساعة: {0}', [
+                                Money.format(item.group.hourlyRate ?? 0),
+                              ])
+                            else if (canSeePayouts &&
                                 item.group.ratePerStudent != null)
                               tr('نصيب الأستاذ لكل تلميذ: {0}', [
                                 Money.format(item.group.ratePerStudent!),

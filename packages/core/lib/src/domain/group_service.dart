@@ -5,9 +5,11 @@ import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
 import 'cycle_service.dart';
 import 'date_key.dart';
+import 'dues_service.dart';
 import 'enums.dart';
 import 'group_price.dart';
 import 'group_sql.dart';
+import 'payout_service.dart';
 import 'schedule_service.dart';
 import 'sms_event_service.dart';
 
@@ -108,6 +110,12 @@ class GroupService {
   static const String fieldTeacher = 'teacher';
   static const String fieldCycleSize = 'sessions_per_cycle';
   static const String fieldRate = 'rate';
+
+  /// أجر الساعة في فوج خلاص أستاذه «بالساعة».
+  static const String fieldHourlyRate = 'hourly_rate';
+
+  /// نوع خلاص الأستاذ في الفوج.
+  static const String fieldPayModel = 'pay_model';
 
   /// سعر الشهر للتلميذ في الفوج.
   static const String fieldPrice = 'price';
@@ -250,8 +258,12 @@ class GroupService {
     required List<GroupSlotInput> slots,
     String? excludeGroupId,
     bool requireSlots = true,
+    GroupPayModel payModel = GroupPayModel.perStudent,
+    int? hourlyRate,
   }) async {
     final errors = <String, String>{};
+    final hourlyError = hourlyRateError(payModel, hourlyRate);
+    if (hourlyError != null) errors[fieldHourlyRate] = hourlyError;
     final subject =
         await (db.select(db.subjects)
               ..where((s) => s.id.equals(subjectId) & s.deletedAt.isNull()))
@@ -428,6 +440,8 @@ class GroupService {
     int? ratePerStudent,
     required List<GroupSlotInput> slots,
     required String startDate,
+    GroupPayModel payModel = GroupPayModel.perStudent,
+    int? hourlyRate,
   }) async {
     final errors = await validate(
       subjectId: subjectId,
@@ -437,6 +451,8 @@ class GroupService {
       ratePerStudent: ratePerStudent,
       monthlyPrice: monthlyPrice,
       slots: slots,
+      payModel: payModel,
+      hourlyRate: hourlyRate,
     );
     if (errors.isNotEmpty) throw ValidationException(errors);
 
@@ -462,6 +478,10 @@ class GroupService {
           sessionsPerCycle: Value(sessionsPerCycle),
           monthlyPrice: Value(monthlyPrice ?? subject.monthlyPrice),
           ratePerStudent: Value(ratePerStudent ?? teacher.ratePerStudent),
+          payModel: Value(payModel.code),
+          hourlyRate: Value(
+            payModel == GroupPayModel.perHour ? hourlyRate : null,
+          ),
         ),
         key: {'id': id},
       );
@@ -472,6 +492,14 @@ class GroupService {
       await sms.groupCreated(id);
       return (db.select(db.groups)..where((g) => g.id.equals(id))).getSingle();
     });
+  }
+
+  /// خطأ أجر الساعة لفوج «بالساعة» (موجب ومن مضاعفات 10 دج)، أو `null`.
+  static String? hourlyRateError(GroupPayModel model, int? hourlyRate) {
+    if (model != GroupPayModel.perHour) return null;
+    if (hourlyRate == null || hourlyRate <= 0) return 'أدخل أجر الساعة للأستاذ';
+    if (hourlyRate % 10 != 0) return 'المبلغ من مضاعفات 10 دج';
+    return null;
   }
 
   /// عدد التلاميذ المطلوب لبدء الفوج المنتظِر: من 1 إلى 500.
@@ -493,6 +521,8 @@ class GroupService {
     int? monthlyPrice,
     int? ratePerStudent,
     required int waitingTarget,
+    GroupPayModel payModel = GroupPayModel.perStudent,
+    int? hourlyRate,
   }) async {
     final errors = await validate(
       subjectId: subjectId,
@@ -503,6 +533,8 @@ class GroupService {
       monthlyPrice: monthlyPrice,
       slots: const [],
       requireSlots: false,
+      payModel: payModel,
+      hourlyRate: hourlyRate,
     );
     final targetError = waitingTargetError(waitingTarget);
     if (targetError != null) errors[fieldWaitingTarget] = targetError;
@@ -531,6 +563,10 @@ class GroupService {
           monthlyPrice: Value(monthlyPrice ?? subject.monthlyPrice),
           ratePerStudent: Value(ratePerStudent ?? teacher.ratePerStudent),
           waitingTarget: Value(waitingTarget),
+          payModel: Value(payModel.code),
+          hourlyRate: Value(
+            payModel == GroupPayModel.perHour ? hourlyRate : null,
+          ),
         ),
         key: {'id': id},
       );
@@ -705,12 +741,19 @@ class GroupService {
     required List<GroupSlotInput> slots,
     required String today,
     bool requireSlots = true,
+    GroupPayModel? payModel,
+    int? hourlyRate,
   }) async {
     final group =
         await (db.select(db.groups)
               ..where((g) => g.id.equals(groupId) & g.deletedAt.isNull()))
             .getSingleOrNull();
     if (group == null) return false;
+    final currentModel = GroupPayModel.of(group.payModel);
+    final model = payModel ?? currentModel;
+    final hourly = model == GroupPayModel.perHour
+        ? (hourlyRate ?? group.hourlyRate)
+        : null;
     final errors = await validate(
       subjectId: group.subjectId,
       teacherId: teacherId,
@@ -721,7 +764,16 @@ class GroupService {
       slots: slots,
       excludeGroupId: groupId,
       requireSlots: requireSlots,
+      payModel: model,
+      hourlyRate: hourly,
     );
+    final modelChanged = model != currentModel;
+    final hourlyChanged = hourly != group.hourlyRate;
+    // تغيير النوع بعد دفع شيء للأستاذ عن الفوج يخلط ما سُلِّم عن التلاميذ بما يُحسب عن الحصص.
+    if (modelChanged && await _teacherWasPaid(groupId)) {
+      errors[fieldPayModel] =
+          'لا يتغيّر نوع خلاص الأستاذ بعد دفع شيء له عن هذا الفوج';
+    }
     final currentPrice = await GroupPrice.of(db, group);
     final currentRate =
         group.ratePerStudent ??
@@ -750,8 +802,18 @@ class GroupService {
           'room_id': roomId,
           if (priceChanged) 'monthly_price': monthlyPrice,
           if (rateChanged) 'rate_per_student': ratePerStudent,
+          if (modelChanged) 'pay_model': model.code,
+          if (hourlyChanged) 'hourly_rate': hourly,
         },
       );
+      // ما لم يُسلَّم للأستاذ يُعاد حسابه بالنوع أو الأجر الجديد (R26).
+      if (modelChanged || hourlyChanged) {
+        await PayoutService(
+          db,
+          writer,
+          DuesService(db, writer),
+        ).syncOpenPayouts(groupId);
+      }
       final current = await slotsOf(groupId);
       final wanted = slots.toSet();
       final have = {
@@ -778,6 +840,21 @@ class GroupService {
       }
       return true;
     });
+  }
+
+  /// هل دُفع للأستاذ شيء عن الفوج (دفعة «دفع الأستاذ» أو خلاصة مسلَّمة)؟
+  Future<bool> _teacherWasPaid(String groupId) async {
+    final row = await db
+        .customSelect(
+          'SELECT EXISTS (SELECT 1 FROM teacher_payments WHERE group_id = ? '
+          'AND deleted_at IS NULL) OR EXISTS (SELECT 1 FROM teacher_payouts '
+          'WHERE group_id = ? AND deleted_at IS NULL AND paid_at IS NOT NULL) '
+          'AS paid',
+          variables: [Variable<String>(groupId), Variable<String>(groupId)],
+          readsFrom: {db.teacherPayments, db.teacherPayouts},
+        )
+        .getSingle();
+    return row.read<bool>('paid');
   }
 
   /// هل في الفوج تلميذ منتسب حالياً؟ (بعدها لا يتغيّر سعره ولا مبلغ أستاذه).

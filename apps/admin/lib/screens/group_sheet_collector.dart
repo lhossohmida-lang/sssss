@@ -75,9 +75,15 @@ class GroupSheetCollector {
       title: item == null
           ? 'الفوج ${group.number}'
           : '${item.subjectName} · الفوج ${group.number}',
-      subtitle: item == null
-          ? ''
-          : '${item.teacherName} · ${item.scheduleText}',
+      subtitle: [
+        if (item != null) '${item.teacherName} · ${item.scheduleText}',
+        // فوج «بالساعة»: حق الأستاذ بساعات الحصص المنعقدة لا عن كل تلميذ.
+        if (payout.payModel == GroupPayModel.perHour)
+          tr('أجر الأستاذ بالساعة: {0} × {1}', [
+            PayoutLine.durationLabel(payout.minutes),
+            Money.format(payout.hourlyRate),
+          ]),
+      ].join(' · '),
       cycleNumber: cycle,
       sessionLabels: [
         for (var i = 0; i < sessions.length; i++)

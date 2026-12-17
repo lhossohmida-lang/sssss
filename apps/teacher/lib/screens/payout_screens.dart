@@ -212,9 +212,11 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                         style: text.headlineSmall!.copyWith(color: p.accent),
                       ),
                       Text(
-                        tr('نصيبك من التلميذ الكامل {0}', [
-                          Money.format(d.ratePerStudent),
-                        ]),
+                        d.payModel == GroupPayModel.perHour
+                            ? tr('أجر الساعة {0}', [Money.format(d.hourlyRate)])
+                            : tr('نصيبك من التلميذ الكامل {0}', [
+                                Money.format(d.ratePerStudent),
+                              ]),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       if (d.pending > 0)
@@ -247,10 +249,12 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                     final l = d.lines[i].line;
                     return ClayListTile(
                       title: d.lines[i].name,
-                      subtitle: tr('حضر {0} · غطّى دفعه {1} حصة', [
-                        l.attended,
-                        l.covered,
-                      ]),
+                      subtitle: l.isSession
+                          ? tr('حصة منعقدة بالساعة')
+                          : tr('حضر {0} · غطّى دفعه {1} حصة', [
+                              l.attended,
+                              l.covered,
+                            ]),
                       trailing: [
                         Column(
                           mainAxisAlignment: MainAxisAlignment.center,
