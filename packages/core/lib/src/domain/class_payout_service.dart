@@ -32,7 +32,7 @@ enum TeacherPayModel {
   /// يُحسب مرة في الشهر لا لكل حصة.
   final bool monthly;
 
-  /// يحتاج عدد التلاميذ (الحاضرين أو المنتسبين) في كل حصة.
+  /// يحتاج عدد التلاميذ (الحاضرين مع الغائبين دون رخصة، أو المنتسبين) في كل حصة.
   bool get usesCount =>
       this == perStudentPerSession || this == perSessionByCount;
 
@@ -494,8 +494,9 @@ class ClassPayoutService {
           'se.end_minutes, se.status, se.teacher_id, se.teacher_status, '
           'se.teacher_late_minutes, se.substitute_teacher_id, se.held_at, '
           'c.name AS class_name, l.name AS level_name, sub.name AS subject, '
+          // الحاضر والغائب دون رخصة يُحسبان للأستاذ في أجر «على كل تلميذ»؛ الغائب برخصة لا يُحسب.
           '(SELECT COUNT(*) FROM class_attendance a WHERE a.session_id = se.id '
-          "AND a.deleted_at IS NULL AND a.status IN ('present', 'late')) "
+          "AND a.deleted_at IS NULL AND a.status IN ('present', 'late', 'absent')) "
           'AS present, '
           '(SELECT COUNT(*) FROM class_attendance a WHERE a.session_id = se.id '
           'AND a.deleted_at IS NULL) AS marked '

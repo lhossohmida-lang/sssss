@@ -1657,6 +1657,7 @@ const Map<String, String> frenchStrings = {
   'النسبة % من الرسوم المحصّلة': 'Pourcentage % des frais encaissés',
   'عدد التلاميذ المعتمد': 'Nombre d\'élèves retenu',
   'الحاضرون في الحصة': 'Présents à la séance',
+  'الحاضرون والغائبون دون رخصة': 'Présents et absents non justifiés',
   'المنتسبون للقسم': 'Inscrits dans la classe',
   'الشرائح': 'Tranches',
   'إلى (فارغ = فأكثر)': 'Jusqu\'à (vide = et plus)',

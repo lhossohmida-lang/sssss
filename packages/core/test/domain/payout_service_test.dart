@@ -157,6 +157,19 @@ void main() {
     expect(line.earned, 880); // 1000 × 7 ÷ 8 = 875 ← 880
   });
 
+  test(
+    'غياب دون رخصة يُغلق آلياً: يأخذ الأستاذ أجره عن الحصة المدفوعة',
+    () async {
+      // تلميذ حاضر في حصتين وما بقي يُسجَّل غائباً كما يفعل إغلاق الحصص.
+      await student('s1', present: 2, absent: 6);
+      await pay('s1', 2000);
+      final payout = await payouts.compute('g1', 1);
+      expect(payout.lines.single.attended, 8);
+      expect(payout.earned, 1000);
+      expect(payout.pending, 0);
+    },
+  );
+
   test('غاب ولم يدفع: نصيب الغياب معلّق حتى يدفع', () async {
     await student('s1', present: 0, absent: 4);
     final line = (await payouts.compute('g1', 1)).lines.single;

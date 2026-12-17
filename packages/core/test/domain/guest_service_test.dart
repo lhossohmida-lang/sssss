@@ -547,12 +547,25 @@ void main() {
       expect(payout.lines.single.earned, 300);
     });
 
-    test('الغائب لا يأخذ عنه الأستاذ شيئاً', () async {
+    test('الغائب دون رخصة يأخذ عنه الأستاذ مبلغه إن دفع', () async {
       final g = await oneTime();
       await attendance.mark(
         sessionId: sessionId,
         studentId: g.studentId,
         status: AttendanceStatus.absent,
+      );
+      final payout = await payouts.compute(review.id, 1);
+      expect(payout.lines.single.earned, 300);
+      expect(payout.lines.single.attended, 1);
+    });
+
+    test('الغائب برخصة لا يأخذ عنه الأستاذ شيئاً', () async {
+      final g = await oneTime();
+      await attendance.mark(
+        sessionId: sessionId,
+        studentId: g.studentId,
+        status: AttendanceStatus.excused,
+        canExcuse: true,
       );
       final payout = await payouts.compute(review.id, 1);
       expect(payout.lines.single.earned, 0);

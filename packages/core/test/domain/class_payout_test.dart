@@ -169,6 +169,20 @@ void main() {
     },
   );
 
+  test(
+    'على كل تلميذ: الغائب دون رخصة يُحسب للأستاذ والغائب برخصة لا يُحسب',
+    () async {
+      await rule(TeacherPayModel.perStudentPerSession, rate: 300);
+      final a = await period(classA);
+      final absent = await held(a, '2026-11-01');
+      await attendance.mark(absent, 's2', AttendanceStatus.absent);
+      final excused = await held(a, '2026-11-08');
+      await attendance.mark(excused, 's2', AttendanceStatus.excused);
+      // الحصة الأولى: حاضر وغائب دون رخصة (2 × 300)، الثانية: حاضر وحده (300).
+      expect((await statementOf('t1')).total, 900);
+    },
+  );
+
   test('شرائح العدد: بالحاضرين وبالمنتسبين', () async {
     const tiers = [
       PayTier(from: 1, to: 1, amount: 1000),

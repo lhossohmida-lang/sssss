@@ -155,7 +155,7 @@ abstract final class PayoutRules {
 ///   فإن بقي كاملاً مع تخفيض أو إعفاء فالتخفيض على حساب المدرسة (الأستاذ يأخذ حقه من مالها)، وإن نقص
 ///   فالأستاذ يتحمل من التخفيض (والمدرسة تأخذ من حقه).
 /// - ضيف الحصة (تلميذ لمرة واحدة أو تلميذ يحضر حصة فوج آخر) يأخذ الأستاذ عنه مبلغه المسجَّل لحصته إن
-///   حضرها، بقدر ما دفعه من ثمنها.
+///   حضرها أو غاب عنها دون رخصة، بقدر ما دفعه من ثمنها.
 /// حساب الأستاذ عن فوج (R12): ما يستحقه حتى الآن، وما دُفع له، والباقي.
 class TeacherAccount {
   const TeacherAccount({
@@ -786,8 +786,9 @@ class PayoutService {
     final rows = await db
         .customSelect(
           'SELECT g.student_id, g.price, g.teacher_amount, se.cycle_number, '
+          // الضيف الحاضر أو الغائب دون رخصة يُحسب للأستاذ بقدر ما دفعه؛ الغائب برخصة لا يُحسب.
           '(SELECT COUNT(*) FROM attendance a WHERE a.session_id = se.id '
-          "AND a.student_id = g.student_id AND a.status = 'present' "
+          "AND a.student_id = g.student_id AND a.status IN ('present', 'absent') "
           'AND a.deleted_at IS NULL) AS present, '
           '(SELECT COALESCE(SUM(p.amount), 0) FROM payments p '
           "WHERE p.student_id = g.student_id AND p.type = 'session' "

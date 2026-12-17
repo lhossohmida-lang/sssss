@@ -884,7 +884,10 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
               value: _countBasis,
               searchable: false,
               options: [
-                ClayOption(value: 'present', label: tr('الحاضرون في الحصة')),
+                ClayOption(
+                  value: 'present',
+                  label: tr('الحاضرون والغائبون دون رخصة'),
+                ),
                 ClayOption(value: 'enrolled', label: tr('المنتسبون للقسم')),
               ],
               onChanged: (value) =>
