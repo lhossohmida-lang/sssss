@@ -471,16 +471,18 @@ Future<void> printTeacherReceipt(
   final bytes = await ReceiptPdf.build(
     data,
     fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+    layout: await container
+        .read(printSettingsStoreProvider)
+        .layout(PrintDocKind.teacherPay),
   );
   if (!context.mounted) return;
-  await container
-      .read(pdfPresenterProvider)
-      .show(
-        context,
-        bytes: bytes,
-        fileName: 'teacher-receipt-${payment.receiptNumber}.pdf',
-        title: tr('وصل {0}', [payment.receiptNumber]),
-      );
+  await presentPrintable(
+    context,
+    kind: PrintDocKind.teacherPay,
+    bytes: bytes,
+    fileName: 'teacher-receipt-${payment.receiptNumber}.pdf',
+    title: tr('وصل {0}', [payment.receiptNumber]),
+  );
 }
 
 /// ورقة الفوج A4 للطباعة (الحضور وما يأخذه الأستاذ عن كل تلميذ ومجموعه). [forTeacher]: نسخة
@@ -499,16 +501,18 @@ Future<void> printGroupSheet(
   final bytes = await GroupSheetPdf.build(
     data,
     fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+    layout: await ref
+        .read(printSettingsStoreProvider)
+        .layout(PrintDocKind.attendance),
   );
   if (!context.mounted) return;
-  await ref
-      .read(pdfPresenterProvider)
-      .show(
-        context,
-        bytes: bytes,
-        fileName: 'group-${grid.group.number}-cycle-${grid.cycleNumber}.pdf',
-        title: tr('ورقة {0}', [data.title]),
-      );
+  await presentPrintable(
+    context,
+    kind: PrintDocKind.attendance,
+    bytes: bytes,
+    fileName: 'group-${grid.group.number}-cycle-${grid.cycleNumber}.pdf',
+    title: tr('ورقة {0}', [data.title]),
+  );
 }
 
 /// بيانات ورقة الفوج للدورة المعروضة (جمعها في [GroupSheetCollector] كي يستعملها رفع Drive أيضاً).

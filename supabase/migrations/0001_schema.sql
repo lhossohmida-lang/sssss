@@ -580,6 +580,8 @@ create table if not exists public."groups" (
   "waiting_target" bigint,
   "start_alerted_at" bigint,
   "is_review" boolean not null,
+  "pay_model" text not null,
+  "hourly_rate" bigint,
   "synced_at" bigint not null default 0,
   primary key ("id")
 );

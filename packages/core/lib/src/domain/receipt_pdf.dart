@@ -3,8 +3,10 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'layout_pdf.dart';
 import 'money.dart';
 import 'pdf_text.dart';
+import 'print_layout.dart';
 import 'teacher_statement.dart';
 
 /// بيانات وصل الاستلام.
@@ -133,14 +135,49 @@ abstract final class ReceiptPdf {
   static Future<Uint8List> build(
     ReceiptData data, {
     required Uint8List fontData,
+    PrintLayout? layout,
   }) async {
-    return buildAll([data], fontData: fontData);
+    return buildAll([data], fontData: fontData, layout: layout);
   }
 
-  /// عدة وصولات في ملف واحد، صفحة لكل وصل (دفع حصة الحاضرين مثلاً).
+  /// قيم الوصل لتصميم مخصص ([PrintLayout]) بمفاتيح [PrintLayout.fieldsOf].
+  static LayoutValues layoutValues(ReceiptData data) {
+    final statement = data.statement;
+    return LayoutValues(
+      values: {
+        'school': data.schoolName,
+        'address': data.schoolAddress,
+        'phone': data.schoolPhone,
+        'title': data.labels.title,
+        'number': data.receiptNumber,
+        'date': data.dateText,
+        'party': data.studentName,
+        'description': data.description,
+        'start': data.startDate ?? '',
+        'months': statement != null && statement.cycles.isNotEmpty
+            ? _months(statement)
+            : '',
+        'note': data.note,
+        'amount': Money.format(data.amount),
+        'remaining': data.remaining == null
+            ? ''
+            : data.remaining == 0
+            ? data.labels.settled
+            : Money.format(data.remaining!),
+        'signer': data.receivedByName,
+        'signature': data.labels.signature,
+      },
+      logo: data.logo,
+      qr: data.receiptNumber,
+    );
+  }
+
+  /// عدة وصولات في ملف واحد، صفحة لكل وصل (دفع حصة الحاضرين مثلاً). [layout] تصميم المدرسة
+  /// (مقاسه وعناصره)، و`null` للشكل الأصلي.
   static Future<Uint8List> buildAll(
     List<ReceiptData> receipts, {
     required Uint8List fontData,
+    PrintLayout? layout,
   }) async {
     if (receipts.isEmpty) throw ArgumentError('لا وصولات');
     final font = pw.Font.ttf(ByteData.sublistView(fontData));
@@ -152,19 +189,29 @@ abstract final class ReceiptPdf {
       author: receipts.first.schoolName,
       theme: theme,
     );
+    final statementFormat = layout == null
+        ? format
+        : LayoutPdf.format(layout).copyWith(
+            marginLeft: 8 * PdfPageFormat.mm,
+            marginRight: 8 * PdfPageFormat.mm,
+            marginTop: 8 * PdfPageFormat.mm,
+            marginBottom: 8 * PdfPageFormat.mm,
+          );
     for (final data in receipts) {
       doc.addPage(
-        pw.Page(
-          pageFormat: format,
-          textDirection: pw.TextDirection.rtl,
-          build: (context) => _page(data),
-        ),
+        layout == null
+            ? pw.Page(
+                pageFormat: format,
+                textDirection: pw.TextDirection.rtl,
+                build: (context) => _page(data),
+              )
+            : LayoutPdf.page(layout, layoutValues(data)),
       );
       final statement = data.statement;
       if (statement != null && statement.students.isNotEmpty) {
         doc.addPage(
           pw.MultiPage(
-            pageFormat: format,
+            pageFormat: statementFormat,
             textDirection: pw.TextDirection.rtl,
             build: (context) => _statementPage(data, statement),
           ),
@@ -343,9 +390,13 @@ abstract final class ReceiptPdf {
             ],
           ),
         );
+    // فوج «بالساعة»: الأسطر حصص بتاريخها ومدتها لا تلاميذ.
+    final bySession = statement.students.every(
+      (s) => s.name.startsWith('حصة '),
+    );
     return [
       PdfText.of(
-        'حق الأستاذ عن كل تلميذ · وصل ${data.receiptNumber}',
+        '${bySession ? 'حق الأستاذ عن كل حصة' : 'حق الأستاذ عن كل تلميذ'} · وصل ${data.receiptNumber}',
         style: pw.TextStyle(
           color: _accent,
           fontSize: 14,
@@ -361,7 +412,7 @@ abstract final class ReceiptPdf {
         line(student.name, student.amount),
       pw.SizedBox(height: 6),
       line(
-        'حق الأستاذ عن هذه الأشهر (${statement.students.length} تلميذاً)',
+        'حق الأستاذ عن هذه الأشهر (${statement.students.length} ${bySession ? 'حصة' : 'تلميذاً'})',
         statement.teacher,
         bold: true,
       ),

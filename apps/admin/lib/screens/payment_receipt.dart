@@ -92,17 +92,19 @@ Future<void> printReceipts(
   final bytes = await ReceiptPdf.buildAll(
     receipts,
     fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+    layout: await container
+        .read(printSettingsStoreProvider)
+        .layout(PrintDocKind.studentReceipt),
   );
   if (!context.mounted) return;
   final first = receipts.first.receiptNumber;
-  await container
-      .read(pdfPresenterProvider)
-      .show(
-        context,
-        bytes: bytes,
-        fileName: receipts.length == 1
-            ? 'receipt-$first.pdf'
-            : 'receipts-$first.pdf',
-        title: receipts.length == 1 ? tr('وصل {0}', [first]) : tr('الوصولات'),
-      );
+  await presentPrintable(
+    context,
+    kind: PrintDocKind.studentReceipt,
+    bytes: bytes,
+    fileName: receipts.length == 1
+        ? 'receipt-$first.pdf'
+        : 'receipts-$first.pdf',
+    title: receipts.length == 1 ? tr('وصل {0}', [first]) : tr('الوصولات'),
+  );
 }

@@ -397,6 +397,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   final _cycle = TextEditingController(text: '8');
   final _price = TextEditingController();
   final _rate = TextEditingController();
+  final _hourly = TextEditingController();
+  GroupPayModel _payModel = GroupPayModel.perStudent;
   final _target = TextEditingController();
   final List<_SlotDraft> _slots = [_SlotDraft()];
 
@@ -492,6 +494,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     _cycle.dispose();
     _price.dispose();
     _rate.dispose();
+    _hourly.dispose();
     _target.dispose();
     super.dispose();
   }
@@ -516,6 +519,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
         _rate.text = group.ratePerStudent == null
             ? ''
             : '${group.ratePerStudent}';
+        _payModel = GroupPayModel.of(group.payModel);
+        _hourly.text = group.hourlyRate == null ? '' : '${group.hourlyRate}';
       }
       _slots
         ..clear()
@@ -545,6 +550,11 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   int? get _rateValue =>
       _rate.text.trim().isEmpty ? null : Num.tryParse(_rate.text);
 
+  int? get _hourlyValue =>
+      _hourly.text.trim().isEmpty ? null : Num.tryParse(_hourly.text);
+
+  bool get _hourlyPay => _payModel == GroupPayModel.perHour;
+
   int? get _priceValue =>
       _price.text.trim().isEmpty ? null : Num.tryParse(_price.text);
 
@@ -571,6 +581,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           slots: _noSchedule ? const [] : _inputs(),
           excludeGroupId: widget.groupId,
           requireSlots: !_noSchedule,
+          payModel: _payModel,
+          hourlyRate: _hourlyValue,
         );
     // نتيجة فحص أقدم من آخر تعديل تُهمَل.
     if (!mounted || token != _checkToken) return;
@@ -685,8 +697,10 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           SubjectService.fieldLevel: tr('اختر السنة الدراسية لهذا الفوج'),
         if (_priceValue == null)
           GroupService.fieldPrice: tr('أدخل سعر الشهر للتلميذ'),
-        if (_rateValue == null)
+        if (_rateValue == null && !_hourlyPay)
           GroupService.fieldRate: tr('أدخل ما يأخذه الأستاذ عن كل تلميذ'),
+        if (_hourlyPay && (_hourlyValue ?? 0) <= 0)
+          GroupService.fieldHourlyRate: tr('أدخل أجر الساعة للأستاذ'),
       };
       if (missing.isNotEmpty) {
         setState(() => _errors = missing);
@@ -739,6 +753,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           slots: _noSchedule ? const [] : _inputs(),
           today: today,
           requireSlots: !_noSchedule,
+          payModel: _payModel,
+          hourlyRate: _hourlyValue,
         );
       } else if (_waiting) {
         created = await service.createWaiting(
@@ -749,6 +765,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           monthlyPrice: _priceValue,
           ratePerStudent: _rateValue,
           waitingTarget: targetValue!,
+          payModel: _payModel,
+          hourlyRate: _hourlyValue,
         );
       } else {
         created = await service.create(
@@ -760,6 +778,8 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           ratePerStudent: _rateValue,
           slots: _inputs(),
           startDate: firstIsPast ? today : DateKey.of(_firstDate),
+          payModel: _payModel,
+          hourlyRate: _hourlyValue,
         );
       }
       if (!mounted) return;
@@ -1045,23 +1065,59 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       onChanged: (_) => _scheduleCheck(),
                     ),
                     gap,
-                    ClayTextField(
-                      controller: _rate,
-                      label: tr('نصيب الأستاذ لكل تلميذ ({0})', [
-                        Money.currency,
-                      ]),
-                      enabled: !valuesLocked,
-                      keyboardType: TextInputType.number,
-                      textDirection: TextDirection.ltr,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      helper: valuesLocked
-                          ? tr('لا يتغيّر بعد ربط التلاميذ بالفوج')
-                          : tr(
-                              'يأخذه الأستاذ عن كل تلميذ في هذا الفوج؛ يُعيَّن عند إنشائه فقط',
-                            ),
-                      error: _errors[GroupService.fieldRate],
-                      onChanged: (_) => _scheduleCheck(),
+                    ClayDropdown<GroupPayModel>(
+                      label: tr('نوع خلاص الأستاذ'),
+                      value: _payModel,
+                      searchable: false,
+                      options: [
+                        for (final model in GroupPayModel.values)
+                          ClayOption(value: model, label: tr(model.label)),
+                      ],
+                      helper: tr(
+                        'على كل تلميذ: نصيب عن كل تلميذ حسب حصصه وما دفعه. بالساعة: أجر عن كل ساعة درّسها في الحصص المنعقدة.',
+                      ),
+                      error: _errors[GroupService.fieldPayModel],
+                      onChanged: (value) =>
+                          _changed(() => _payModel = value ?? _payModel),
                     ),
+                    if (_hourlyPay) ...[
+                      gap,
+                      ClayTextField(
+                        controller: _hourly,
+                        label: tr('أجر الأستاذ للساعة ({0})', [Money.currency]),
+                        keyboardType: TextInputType.number,
+                        textDirection: TextDirection.ltr,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        helper: tr(
+                          'يُحسب عن مدة كل حصة منعقدة (غير ملغاة)، ولا ينتظر دفع التلاميذ. تغييره يُطبَّق على ما لم يُسلَّم للأستاذ بعد.',
+                        ),
+                        error: _errors[GroupService.fieldHourlyRate],
+                        onChanged: (_) => _scheduleCheck(),
+                      ),
+                    ],
+                    if (!_hourlyPay) gap,
+                    if (!_hourlyPay)
+                      ClayTextField(
+                        controller: _rate,
+                        label: tr('نصيب الأستاذ لكل تلميذ ({0})', [
+                          Money.currency,
+                        ]),
+                        enabled: !valuesLocked,
+                        keyboardType: TextInputType.number,
+                        textDirection: TextDirection.ltr,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        helper: valuesLocked
+                            ? tr('لا يتغيّر بعد ربط التلاميذ بالفوج')
+                            : tr(
+                                'يأخذه الأستاذ عن كل تلميذ في هذا الفوج؛ يُعيَّن عند إنشائه فقط',
+                              ),
+                        error: _errors[GroupService.fieldRate],
+                        onChanged: (_) => _scheduleCheck(),
+                      ),
                   ]),
                   if (_noSchedule)
                     card(tr('الجدول الأسبوعي'), [

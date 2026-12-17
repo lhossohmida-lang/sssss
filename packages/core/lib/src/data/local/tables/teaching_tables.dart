@@ -46,6 +46,13 @@ class Groups extends Table with SyncColumns {
 
   /// حصة مراجعة: فوج من حصة واحدة، يحضرها من يدفع ثمنها وحدها (تلاميذ لمرة واحدة أو تلاميذ فوج آخر).
   BoolColumn get isReview => boolean().withDefault(const Constant(false))();
+
+  /// نوع خلاص الأستاذ في هذا الفوج: `perStudent` (نصيب عن كل تلميذ حسب حضوره وما دفعه) أو `perHour`
+  /// (أجر بالساعات التي درّسها فعلاً، بـ[hourlyRate] للساعة).
+  TextColumn get payModel => text().withDefault(const Constant('perStudent'))();
+
+  /// أجر الساعة بالدينار في فوج «بالساعة»؛ `null` في غيره.
+  IntColumn get hourlyRate => integer().nullable()();
 }
 
 /// الجدول الأسبوعي الثابت للمجموعة: خانة لكل يوم تدرس فيه.

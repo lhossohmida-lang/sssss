@@ -190,6 +190,27 @@ enum PaymentType {
   }
 }
 
+/// نوع خلاص أستاذ الفوج.
+enum GroupPayModel {
+  /// نصيب عن كل تلميذ في الدورة، بحسب حصصه المحسوبة وما دفعه.
+  perStudent('perStudent', 'على كل تلميذ'),
+
+  /// أجر بالساعات التي درّسها فعلاً في حصص الفوج المنعقدة.
+  perHour('perHour', 'بالساعة');
+
+  const GroupPayModel(this.code, this.label);
+
+  /// القيمة المخزَّنة في `groups.pay_model`.
+  final String code;
+
+  /// النص العربي الظاهر للمستخدم.
+  final String label;
+
+  /// النوع من قيمته المخزَّنة؛ المجهول أو الفارغ «على كل تلميذ» (الأفواج القديمة).
+  static GroupPayModel of(String? code) =>
+      values.firstWhere((m) => m.code == code, orElse: () => perStudent);
+}
+
 /// نوع تخفيض التلميذ في مجموعة.
 enum DiscountType {
   none('none', 'دون تخفيض'),

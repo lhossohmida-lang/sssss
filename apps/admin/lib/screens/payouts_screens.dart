@@ -307,9 +307,11 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                         style: text.headlineSmall!.copyWith(color: p.accent),
                       ),
                       Text(
-                        tr('نصيبه من التلميذ الكامل {0}', [
-                          Money.format(d.ratePerStudent),
-                        ]),
+                        d.payModel == GroupPayModel.perHour
+                            ? tr('أجر الساعة {0}', [Money.format(d.hourlyRate)])
+                            : tr('نصيبه من التلميذ الكامل {0}', [
+                                Money.format(d.ratePerStudent),
+                              ]),
                         style: text.bodySmall!.copyWith(color: p.textMuted),
                       ),
                       if (d.pending > 0)
@@ -378,7 +380,9 @@ class _LineTile extends StatelessWidget {
     final l = line.line;
     return ClayListTile(
       title: line.name,
-      subtitle: tr('حضر {0} · غطّى دفعه {1} حصة', [l.attended, l.covered]),
+      subtitle: l.isSession
+          ? tr('حصة منعقدة بالساعة')
+          : tr('حضر {0} · غطّى دفعه {1} حصة', [l.attended, l.covered]),
       trailing: [
         Column(
           mainAxisAlignment: MainAxisAlignment.center,

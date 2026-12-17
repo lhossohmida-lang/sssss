@@ -85,7 +85,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -288,6 +288,21 @@ class AppDatabase extends _$AppDatabase {
             variables: [Variable.withString(index.entityName)],
           ).get();
           if (exists.isEmpty) await m.createIndex(index);
+        }
+      }
+      // 16: خلاص الأستاذ بالساعة في الأفواج (الترحيل 0024 على الخادم).
+      if (from < 16 && to >= 16) {
+        final columns = {
+          for (final row in await customSelect(
+            "SELECT name FROM pragma_table_info('groups')",
+          ).get())
+            row.read<String>('name'),
+        };
+        if (!columns.contains('pay_model')) {
+          await m.addColumn(groups, groups.payModel);
+        }
+        if (!columns.contains('hourly_rate')) {
+          await m.addColumn(groups, groups.hourlyRate);
         }
       }
     },

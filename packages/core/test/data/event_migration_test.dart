@@ -99,7 +99,7 @@ void main() {
       expect(await _eventIndexes(db), fresh);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
       expect(version.data.values.single, db.schemaVersion);
-      expect(db.schemaVersion, 15);
+      expect(db.schemaVersion, greaterThanOrEqualTo(15));
 
       // الفهرس الفريد يعمل بعد الترقية: لا يُسجَّل التلميذ في الفعالية مرتين.
       await db

@@ -45,6 +45,7 @@ export 'src/shell/pairing_screens.dart';
 export 'src/shell/password_recovery_dialog.dart';
 export 'src/shell/pdf_viewer.dart';
 export 'src/shell/photo_capture.dart';
+export 'src/shell/print_router.dart';
 export 'src/shell/providers.dart';
 export 'src/shell/push_notifications.dart';
 export 'src/shell/pwa_bridge.dart';

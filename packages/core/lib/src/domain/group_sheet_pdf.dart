@@ -3,8 +3,10 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'layout_pdf.dart';
 import 'money.dart';
 import 'pdf_text.dart';
+import 'print_layout.dart';
 
 /// تلميذ في ورقة الفوج: حالته في كل حصة، وما دفعه، وما يأخذه الأستاذ عنه.
 class GroupSheetRow {
@@ -93,6 +95,21 @@ class GroupSheetData {
   );
 
   int get adminTotal => paidTotal - teacherTotal;
+
+  /// الورقة نفسها بأسطر [subset] وحدها (صفحة من جدول طويل).
+  GroupSheetData withRows(List<GroupSheetRow> subset) => GroupSheetData(
+    schoolName: schoolName,
+    title: title,
+    subtitle: subtitle,
+    cycleNumber: cycleNumber,
+    sessionLabels: sessionLabels,
+    rows: subset,
+    paidTotal: paidTotal,
+    teacherTotal: teacherTotal,
+    teacherPending: teacherPending,
+    dateText: dateText,
+    forTeacher: forTeacher,
+  );
 }
 
 /// ورقة الفوج A4 أفقياً: شبكة الحضور، ولكل تلميذ ما دفعه وحق الأستاذ عنه وما يبقى للمدير، ومجاميعها.
@@ -112,11 +129,59 @@ abstract final class GroupSheetPdf {
   static final PdfColor _paid = PdfColor.fromHex('#D6E4FF');
   static final PdfColor _head = PdfColor.fromHex('#EEF0F7');
 
-  /// يبني الورقة. [fontData] خط Cairo للعربية.
+  static const String _legend =
+      'ح حاضر · غ غائب · ر غائب برخصة · الخانة الزرقاء حصة مدفوعة. '
+      'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.';
+
+  /// صفحات الورقة بتصميم المدرسة [layout]: التلاميذ مقسومون على الصفحات بـ[PrintLayout.rowsPerPage]،
+  /// والمجاميع وشرح الرموز في آخر صفحة.
+  static List<LayoutValues> layoutPages(
+    GroupSheetData data,
+    PrintLayout layout,
+  ) {
+    final per = layout.rowsPerPage;
+    final count = data.rows.isEmpty ? 1 : (data.rows.length + per - 1) ~/ per;
+    return [
+      for (var page = 0; page < count; page++)
+        LayoutValues(
+          values: {
+            'school': data.schoolName,
+            'title': '${data.title} · الدورة ${data.cycleNumber}',
+            'subtitle': data.subtitle,
+            'date': data.dateText,
+            'page': '${page + 1}/$count',
+          },
+          blockWidths: const {'grid': 277, 'totals': 200, 'legend': 200},
+          blocks: {
+            'grid': () => _table(
+              data.withRows(data.rows.skip(page * per).take(per).toList()),
+            ),
+            if (page == count - 1) 'totals': () => _totals(data),
+            if (page == count - 1)
+              'legend': () => PdfText.of(
+                _legend,
+                style: pw.TextStyle(color: _muted, fontSize: 8),
+              ),
+          },
+        ),
+    ];
+  }
+
+  /// يبني الورقة. [fontData] خط Cairo للعربية. [layout] تصميم المدرسة، و`null` للشكل الأصلي.
   static Future<Uint8List> build(
     GroupSheetData data, {
     required Uint8List fontData,
+    PrintLayout? layout,
   }) async {
+    if (layout != null) {
+      return LayoutPdf.build(
+        layout,
+        layoutPages(data, layout),
+        fontData: fontData,
+        title: '${data.title} · الدورة ${data.cycleNumber}',
+        author: data.schoolName,
+      );
+    }
     final font = pw.Font.ttf(ByteData.sublistView(fontData));
     final doc = pw.Document(
       title: '${data.title} · الدورة ${data.cycleNumber}',
@@ -140,11 +205,7 @@ abstract final class GroupSheetPdf {
           pw.SizedBox(height: 10),
           _totals(data),
           pw.SizedBox(height: 6),
-          PdfText.of(
-            'ح حاضر · غ غائب · ر غائب برخصة · الخانة الزرقاء حصة مدفوعة. '
-            'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
-            style: pw.TextStyle(color: _muted, fontSize: 8),
-          ),
+          PdfText.of(_legend, style: pw.TextStyle(color: _muted, fontSize: 8)),
         ],
       ),
     );

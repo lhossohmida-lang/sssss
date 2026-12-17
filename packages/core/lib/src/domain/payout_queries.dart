@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
+import 'enums.dart';
 import 'group_sql.dart';
 import 'payout_service.dart';
 
@@ -56,9 +57,17 @@ class PayoutDetail {
     required this.pending,
     required this.ratePerStudent,
     required this.paidByName,
+    this.payModel = GroupPayModel.perStudent,
+    this.hourlyRate = 0,
   });
 
   final PayoutItem item;
+
+  /// نوع خلاص الفوج: في «بالساعة» أسطر التفصيل حصص لا تلاميذ.
+  final GroupPayModel payModel;
+
+  /// أجر الساعة في فوج «بالساعة».
+  final int hourlyRate;
   final List<PayoutDetailLine> lines;
 
   /// النصيب الذي ما زال معلّقاً لهذه الدورة (ينتظر تسديد التلاميذ).
@@ -230,7 +239,10 @@ class PayoutQueries {
     final item = items.where((i) => i.id == id).firstOrNull;
     if (item == null) return null;
     final lines = PayoutService.linesOf(item.payout);
-    final ids = [for (final l in lines) l.studentId];
+    final ids = [
+      for (final l in lines)
+        if (!l.isSession) l.studentId,
+    ];
     final names = <String, String>{};
     if (ids.isNotEmpty) {
       for (final s in await (db.select(
@@ -262,11 +274,16 @@ class PayoutQueries {
       item: item,
       lines: [
         for (final l in lines)
-          PayoutDetailLine(name: names[l.studentId] ?? '—', line: l),
+          PayoutDetailLine(
+            name: l.isSession ? l.sessionLabel : (names[l.studentId] ?? '—'),
+            line: l,
+          ),
       ],
       pending: current.pending,
       ratePerStudent: current.ratePerStudent,
       paidByName: paidBy,
+      payModel: current.payModel,
+      hourlyRate: current.hourlyRate,
     );
   }
 }

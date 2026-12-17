@@ -6,6 +6,7 @@ import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart' show ValidationException;
 import 'dues_service.dart';
+import 'enums.dart';
 import 'group_sql.dart';
 import 'money.dart';
 import 'pricing.dart';
@@ -20,6 +21,8 @@ class PayoutLine {
     required this.covered,
     required this.earned,
     required this.full,
+    this.minutes = 0,
+    this.date,
   });
 
   factory PayoutLine.fromJson(Map<String, Object?> json) => PayoutLine(
@@ -28,9 +31,60 @@ class PayoutLine {
     covered: json['covered']! as int,
     earned: json['earned']! as int,
     full: json['full']! as int,
+    minutes: json['minutes'] as int? ?? 0,
+    date: json['date'] as String?,
   );
 
+  /// سطر حصة في فوج «بالساعة»: [studentId] فيه `h:` ثم معرّف الحصة، فتعمل عليه حسابات
+  /// الإفراج والتسليم كسطر تلميذ.
+  factory PayoutLine.session({
+    required String sessionId,
+    required String date,
+    required int minutes,
+    required int hourlyRate,
+  }) {
+    final amount = Money.roundToTen(hourlyRate * minutes / 60);
+    return PayoutLine(
+      studentId: '$sessionKeyPrefix$sessionId',
+      attended: 1,
+      covered: 1,
+      earned: amount,
+      full: amount,
+      minutes: minutes,
+      date: date,
+    );
+  }
+
+  /// بادئة مفتاح سطر الحصة في فوج «بالساعة».
+  static const String sessionKeyPrefix = 'h:';
+
+  /// معرّف التلميذ، أو `h:` ومعرّف الحصة في سطر حصة من فوج «بالساعة».
   final String studentId;
+
+  /// مدة الحصة بالدقائق في سطر حصة من فوج «بالساعة»؛ صفر في سطر تلميذ.
+  final int minutes;
+
+  /// تاريخ الحصة (`YYYY-MM-DD`) في سطر حصة من فوج «بالساعة».
+  final String? date;
+
+  /// هل هو سطر حصة من فوج «بالساعة» (لا سطر تلميذ)؟
+  bool get isSession => studentId.startsWith(sessionKeyPrefix);
+
+  /// معرّف الحصة في سطر حصة، أو `null`.
+  String? get sessionId =>
+      isSession ? studentId.substring(sessionKeyPrefix.length) : null;
+
+  /// وصف سطر الحصة: «حصة 2026-11-14 · 1 سا 30 د».
+  String get sessionLabel => 'حصة ${date ?? ''} · ${durationLabel(minutes)}';
+
+  /// مدة بالساعات والدقائق: «2 سا»، «1 سا 30 د»، «45 د».
+  static String durationLabel(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h == 0) return '$m د';
+    if (m == 0) return '$h سا';
+    return '$h سا $m د';
+  }
 
   /// عدد الحصص التي حضرها التلميذ في الدورة.
   final int attended;
@@ -53,7 +107,20 @@ class PayoutLine {
     'covered': covered,
     'earned': earned,
     'full': full,
+    if (minutes > 0) 'minutes': minutes,
+    if (date != null) 'date': date,
   };
+
+  /// نسخة بمبلغ مستحق آخر (لما بقي بعد ما سُلِّم من قبل).
+  PayoutLine withEarned(int value) => PayoutLine(
+    studentId: studentId,
+    attended: attended,
+    covered: covered,
+    earned: value,
+    full: full,
+    minutes: minutes,
+    date: date,
+  );
 }
 
 /// حساب خلاص أستاذ عن (مجموعة + دورة).
@@ -64,13 +131,26 @@ class CyclePayout {
     required this.cycleNumber,
     required this.ratePerStudent,
     required this.lines,
+    this.payModel = GroupPayModel.perStudent,
+    this.hourlyRate = 0,
   });
 
   final String teacherId;
   final String groupId;
   final int cycleNumber;
+
+  /// نصيب الأستاذ من التلميذ الكامل في الدورة (في فوج «على كل تلميذ»).
   final int ratePerStudent;
   final List<PayoutLine> lines;
+
+  /// نوع خلاص الفوج.
+  final GroupPayModel payModel;
+
+  /// أجر الساعة في فوج «بالساعة»، وصفر في غيره.
+  final int hourlyRate;
+
+  /// مجموع الدقائق المدفوعة في فوج «بالساعة».
+  int get minutes => lines.fold(0, (sum, line) => sum + line.minutes);
 
   /// مجموع المستحق للأستاذ الآن.
   int get earned => lines.fold(0, (sum, line) => sum + line.earned);
@@ -155,7 +235,7 @@ abstract final class PayoutRules {
 ///   فإن بقي كاملاً مع تخفيض أو إعفاء فالتخفيض على حساب المدرسة (الأستاذ يأخذ حقه من مالها)، وإن نقص
 ///   فالأستاذ يتحمل من التخفيض (والمدرسة تأخذ من حقه).
 /// - ضيف الحصة (تلميذ لمرة واحدة أو تلميذ يحضر حصة فوج آخر) يأخذ الأستاذ عنه مبلغه المسجَّل لحصته إن
-///   حضرها، بقدر ما دفعه من ثمنها.
+///   حضرها أو غاب عنها دون رخصة، بقدر ما دفعه من ثمنها.
 /// حساب الأستاذ عن فوج (R12): ما يستحقه حتى الآن، وما دُفع له، والباقي.
 class TeacherAccount {
   const TeacherAccount({
@@ -379,13 +459,7 @@ class PayoutService {
         final lines = <PayoutLine>[
           for (final line in computed[entry.key]!.lines)
             if (line.earned - (settled[line.studentId] ?? 0) > 0)
-              PayoutLine(
-                studentId: line.studentId,
-                attended: line.attended,
-                covered: line.covered,
-                earned: line.earned - (settled[line.studentId] ?? 0),
-                full: line.full,
-              ),
+              line.withEarned(line.earned - (settled[line.studentId] ?? 0)),
         ];
         final target = entry.value.firstWhere(
           (p) => p.kind == kindCycle,
@@ -471,9 +545,15 @@ class PayoutService {
     // حق الأستاذ عن كل تلميذ في هذه الأشهر (لا ما دفعه التلميذ: الوصل للأستاذ).
     final payouts = await computeCycles(account.groupId, cycles);
     final shares = <String, int>{};
+    // فوج «بالساعة»: سطر لكل حصة بتاريخها ومدتها بدل التلاميذ.
+    final sessions = <({String name, int amount})>[];
     for (final payout in payouts.values) {
       for (final line in payout.lines) {
         if (line.earned <= 0) continue;
+        if (line.isSession) {
+          sessions.add((name: line.sessionLabel, amount: line.earned));
+          continue;
+        }
         shares[line.studentId] = (shares[line.studentId] ?? 0) + line.earned;
       }
     }
@@ -489,6 +569,7 @@ class PayoutService {
     return TeacherStatement(
       cycles: cycles,
       students: [
+        ...sessions,
         for (final student in names)
           (
             name: '${student.firstName} ${student.lastName}',
@@ -573,6 +654,9 @@ class PayoutService {
       db.teachers,
     )..where((t) => t.id.equals(group.teacherId))).getSingle();
     final rate = group.ratePerStudent ?? teacher.ratePerStudent;
+    if (GroupPayModel.of(group.payModel) == GroupPayModel.perHour) {
+      return _hourlyCycles(group, wanted, rate);
+    }
     final amounts = await _teacherAmounts(groupId);
     final guests = await _guestLines(groupId, wanted);
 
@@ -648,6 +732,59 @@ class PayoutService {
     return result;
   }
 
+  /// خلاص فوج «بالساعة»: سطر لكل حصة منعقدة في الدورة، بأجر الساعة × مدتها، دون انتظار ما يدفعه
+  /// التلاميذ (أجر الأستاذ على المدرسة). الحصة المنعقدة: غير ملغاة، وأُغلقت أو سُجّل فيها حضور.
+  Future<Map<int, CyclePayout>> _hourlyCycles(
+    GroupRow group,
+    Set<int> wanted,
+    int ratePerStudent,
+  ) async {
+    final hourly = group.hourlyRate ?? 0;
+    final rows = await db
+        .customSelect(
+          'SELECT se.id, se.cycle_number, se.date, se.start_minutes, '
+          'se.end_minutes FROM sessions se '
+          'WHERE se.group_id = ? AND se.deleted_at IS NULL '
+          "AND se.status <> 'cancelled' AND (se.closed_at IS NOT NULL OR "
+          'EXISTS (SELECT 1 FROM attendance a WHERE a.session_id = se.id '
+          'AND a.deleted_at IS NULL)) '
+          'ORDER BY se.date, se.start_minutes, se.id',
+          variables: [Variable<String>(group.id)],
+          readsFrom: {db.sessions, db.attendance},
+        )
+        .get();
+    final lines = <int, List<PayoutLine>>{};
+    for (final row in rows) {
+      final cycle = row.read<int>('cycle_number');
+      if (!wanted.contains(cycle)) continue;
+      final minutes =
+          row.read<int>('end_minutes') - row.read<int>('start_minutes');
+      if (minutes <= 0) continue;
+      lines
+          .putIfAbsent(cycle, () => [])
+          .add(
+            PayoutLine.session(
+              sessionId: row.read<String>('id'),
+              date: row.read<String>('date'),
+              minutes: minutes,
+              hourlyRate: hourly,
+            ),
+          );
+    }
+    return {
+      for (final cycle in wanted)
+        cycle: CyclePayout(
+          teacherId: group.teacherId,
+          groupId: group.id,
+          cycleNumber: cycle,
+          ratePerStudent: ratePerStudent,
+          lines: lines[cycle] ?? const [],
+          payModel: GroupPayModel.perHour,
+          hourlyRate: hourly,
+        ),
+    };
+  }
+
   /// ما دفعه تلاميذ [groupId] في دورة [cycleNumber]، وحق أستاذه، وما يبقى للمدير.
   Future<GroupMoney> groupMoney(String groupId, int cycleNumber) async {
     final paid = await db
@@ -717,17 +854,7 @@ class PayoutService {
         final released = <PayoutLine>[];
         for (final line in current.lines) {
           final delta = line.earned - (alreadyPaid[line.studentId] ?? 0);
-          if (delta > 0) {
-            released.add(
-              PayoutLine(
-                studentId: line.studentId,
-                attended: line.attended,
-                covered: line.covered,
-                earned: delta,
-                full: line.full,
-              ),
-            );
-          }
+          if (delta > 0) released.add(line.withEarned(delta));
         }
         if (released.isNotEmpty) {
           created.add(await _insert(current, kindRelease, released));
@@ -786,8 +913,9 @@ class PayoutService {
     final rows = await db
         .customSelect(
           'SELECT g.student_id, g.price, g.teacher_amount, se.cycle_number, '
+          // الضيف الحاضر أو الغائب دون رخصة يُحسب للأستاذ بقدر ما دفعه؛ الغائب برخصة لا يُحسب.
           '(SELECT COUNT(*) FROM attendance a WHERE a.session_id = se.id '
-          "AND a.student_id = g.student_id AND a.status = 'present' "
+          "AND a.student_id = g.student_id AND a.status IN ('present', 'absent') "
           'AND a.deleted_at IS NULL) AS present, '
           '(SELECT COALESCE(SUM(p.amount), 0) FROM payments p '
           "WHERE p.student_id = g.student_id AND p.type = 'session' "

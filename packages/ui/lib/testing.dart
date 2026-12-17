@@ -254,14 +254,19 @@ class RecordingScanFeedback implements ScanFeedback {
 class FakePdfPresenter implements PdfPresenter {
   final List<({Uint8List bytes, String fileName, String title})> shown = [];
 
+  /// طابعة النوع التي مُرِّرت مع كل عرض (`null` إن لم تُعيَّن).
+  final List<PrinterChoice?> printers = [];
+
   @override
   Future<void> show(
     BuildContext context, {
     required Uint8List bytes,
     required String fileName,
     required String title,
+    PrinterChoice? printer,
   }) async {
     shown.add((bytes: bytes, fileName: fileName, title: title));
+    printers.add(printer);
   }
 }
 
