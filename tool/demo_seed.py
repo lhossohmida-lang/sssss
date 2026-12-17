@@ -342,6 +342,9 @@ def build_dataset(today: date, owner_id: str, accounts: Optional[dict[str, str]]
             "waiting_target": None,
             "start_alerted_at": None,
             "is_review": False,
+            # خلاص الأستاذ على كل تلميذ (لا بالساعة).
+            "pay_model": "perStudent",
+            "hourly_rate": None,
         }
         for g, (subject, teacher, room, _, _) in enumerate(GROUPS)
     ]
