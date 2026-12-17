@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -51,6 +52,7 @@ class SyncEngine {
     int Function()? clock,
     this.pushBatch = 100,
     this.pullBatch = 500,
+    this.pullParallel = 6,
     this.onSchoolReset,
   }) : _clock = clock ?? (() => DateTime.now().toUtc().millisecondsSinceEpoch) {
     for (final table in db.allTables) {
@@ -64,6 +66,11 @@ class SyncEngine {
   final int Function() _clock;
   final int pushBatch;
   final int pullBatch;
+
+  /// كم جدولاً تُطلب صفحته الأولى من الخادم في وقت واحد أثناء السحب. الطلبات تخرج معاً فلا تنتظر
+  /// الجولة مجموع أزمنة نحو 60 طلباً متتالياً (أغلبها يعود فارغاً)، والتطبيق يبقى بترتيب الجداول.
+  /// `1` يعيد السلوك القديم (طلب بعد طلب).
+  final int pullParallel;
 
   /// يُستدعى بعد أن مُسحت بيانات هذا الجهاز لأن مدرسته أُعيد تعيينها من جهاز آخر.
   final void Function()? onSchoolReset;
@@ -275,11 +282,10 @@ class SyncEngine {
     await db.customStatement('PRAGMA foreign_keys = OFF');
     try {
       var repull = false;
-      for (final table in tables) {
-        final applied = await _pullTable(table);
+      await _pullTables(tables, (table, applied) {
         pulled += applied;
         if (applied > 0 && table.repullOnChange) repull = true;
-      }
+      });
       if (repull) {
         // تُمسح مؤشرات بقية الجداول فيصل ما صار مرئياً للحساب؛ وإن انقطعت الجولة أكملتها التالية.
         await (db.delete(db.syncState)..where(
@@ -289,9 +295,10 @@ class SyncEngine {
               ]),
             ))
             .go();
-        for (final table in tables) {
-          if (!table.repullOnChange) pulled += await _pullTable(table);
-        }
+        await _pullTables([
+          for (final table in tables)
+            if (!table.repullOnChange) table,
+        ], (_, applied) => pulled += applied);
       }
     } on RemoteException catch (e) {
       return SyncReport(pulled: pulled, error: e.message);
@@ -304,18 +311,69 @@ class SyncEngine {
     return SyncReport(pulled: pulled);
   }
 
-  Future<int> _pullTable(SyncTable table) async {
+  /// يسحب [list] بترتيبها: الصفحة الأولى لكل جدول تُطلب مسبقاً، [pullParallel] طلبات معاً، وتُطبَّق
+  /// النتائج جدولاً بعد جدول بالترتيب نفسه كما لو سُحبت واحداً بعد الآخر. فشلُ جدول يوقف الجولة عنده
+  /// كما كان.
+  Future<void> _pullTables(
+    List<SyncTable> list,
+    void Function(SyncTable table, int applied) onTable,
+  ) async {
+    if (list.isEmpty) return;
+    final cursors = {
+      for (final state in await db.select(db.syncState).get())
+        state.targetTable: state.lastPulledAt,
+    };
+    final window = pullParallel < 1 ? 1 : pullParallel;
+    final started = <_Prefetch>[];
+    void startNext() {
+      if (started.length >= list.length) return;
+      final table = list[started.length];
+      final cursor = cursors[table.local] ?? 0;
+      started.add(
+        _Prefetch(
+          cursor,
+          remote.pull(table.remote, afterSyncedAt: cursor, limit: pullBatch),
+        ),
+      );
+    }
+
+    for (var i = 0; i < window; i++) {
+      startNext();
+    }
+    for (var i = 0; i < list.length; i++) {
+      final prefetch = started[i];
+      final rows = await prefetch.take();
+      startNext();
+      onTable(
+        list[i],
+        await _pullTable(list[i], first: (prefetch.cursor, rows)),
+      );
+    }
+    // جولة توقفت بخطأ: ما طُلب بعده يُهمل (خطؤه ملتقط) ولا يتقدم مؤشره.
+  }
+
+  Future<int> _pullTable(
+    SyncTable table, {
+    (int, List<Map<String, Object?>>)? first,
+  }) async {
     var applied = 0;
+    var prefetched = first;
     while (true) {
       final state = await (db.select(
         db.syncState,
       )..where((s) => s.targetTable.equals(table.local))).getSingleOrNull();
       final cursor = state?.lastPulledAt ?? 0;
-      final rows = await remote.pull(
-        table.remote,
-        afterSyncedAt: cursor,
-        limit: pullBatch,
-      );
+      final List<Map<String, Object?>> rows;
+      if (prefetched != null && prefetched.$1 == cursor) {
+        rows = prefetched.$2;
+      } else {
+        rows = await remote.pull(
+          table.remote,
+          afterSyncedAt: cursor,
+          limit: pullBatch,
+        );
+      }
+      prefetched = null;
       if (rows.isEmpty) break;
 
       await db.transaction(() async {
@@ -451,3 +509,30 @@ class SyncEngine {
     };
   }
 }
+
+/// صفحة أولى طُلبت مسبقاً لجدول، مع المؤشر الذي طُلبت به. يُلتقط خطؤها فور وقوعه (فلا يُعدّ خطأً غير
+/// معالَج إن لم يُنتظر بعد) ويُرمى من جديد عند [take].
+class _Prefetch {
+  _Prefetch(this.cursor, Future<List<Map<String, Object?>>> request)
+    : _result = request.then<_PrefetchResult>(
+        (rows) => (rows: rows, error: null, stack: null),
+        onError: (Object error, StackTrace stack) =>
+            (rows: null, error: error, stack: stack),
+      );
+
+  final int cursor;
+  final Future<_PrefetchResult> _result;
+
+  Future<List<Map<String, Object?>>> take() async {
+    final result = await _result;
+    final error = result.error;
+    if (error != null) Error.throwWithStackTrace(error, result.stack!);
+    return result.rows!;
+  }
+}
+
+typedef _PrefetchResult = ({
+  List<Map<String, Object?>>? rows,
+  Object? error,
+  StackTrace? stack,
+});

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -504,8 +503,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                     if (_image != null) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(ClayRadius.md),
-                        child: Image.memory(
-                          base64Decode(_image!),
+                        child: Image(
+                          image:
+                              encodedImage(_image!) ??
+                              MemoryImage(Uint8List(0)),
                           height: 160,
                           fit: BoxFit.cover,
                           semanticLabel: tr('صورة الفعالية'),

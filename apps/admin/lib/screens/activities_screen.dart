@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -86,7 +86,7 @@ class ActivitiesTab extends ConsumerWidget {
               date: activity.eventDate,
               image: activity.image == null
                   ? null
-                  : MemoryImage(base64Decode(activity.image!)),
+                  : encodedImage(activity.image!),
               actions: [
                 if (canEdit)
                   ClayButton(
@@ -230,8 +230,8 @@ class _ActivityDialogState extends ConsumerState<_ActivityDialog> {
           if (_image != null) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(ClayRadius.md),
-              child: Image.memory(
-                base64Decode(_image!),
+              child: Image(
+                image: encodedImage(_image!) ?? MemoryImage(Uint8List(0)),
                 height: 140,
                 fit: BoxFit.cover,
                 semanticLabel: tr('صورة النشاط'),
