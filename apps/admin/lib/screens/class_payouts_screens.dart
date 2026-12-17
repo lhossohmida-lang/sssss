@@ -460,16 +460,18 @@ Future<void> printClassTeacherReceipt(
   final bytes = await ReceiptPdf.build(
     data,
     fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+    layout: await container
+        .read(printSettingsStoreProvider)
+        .layout(PrintDocKind.teacherPay),
   );
   if (!context.mounted) return;
-  await container
-      .read(pdfPresenterProvider)
-      .show(
-        context,
-        bytes: bytes,
-        fileName: 'class-teacher-receipt-${payment.receiptNumber}.pdf',
-        title: tr('وصل {0}', [payment.receiptNumber]),
-      );
+  await presentPrintable(
+    context,
+    kind: PrintDocKind.teacherPay,
+    bytes: bytes,
+    fileName: 'class-teacher-receipt-${payment.receiptNumber}.pdf',
+    title: tr('وصل {0}', [payment.receiptNumber]),
+  );
 }
 
 /// بطاقة «أجر الأستاذ في الأقسام» في ملفه: قواعده وزر قاعدة جديدة.

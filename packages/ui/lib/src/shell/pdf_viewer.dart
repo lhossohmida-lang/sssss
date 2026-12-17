@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
-import 'package:school_core/school_core.dart' show tr;
+import 'package:school_core/school_core.dart' show PrinterChoice, tr;
 
 import '../clay/clay_button.dart';
 import '../clay/clay_navigation.dart';
@@ -14,13 +14,35 @@ import '../theme/clay_tokens.dart';
 /// يعرض ملف PDF بمعاينة وطباعة ومشاركة. التطبيق الحقيقي معاينة المنصة
 /// (`printing`)، وتُستبدل في الاختبارات بنسخة تسجّل ما عُرض.
 abstract interface class PdfPresenter {
-  /// يعرض [bytes] باسم ملف [fileName] (للمشاركة والحفظ).
+  /// يعرض [bytes] باسم ملف [fileName] (للمشاركة والحفظ). [printer] طابعة هذا النوع على الجهاز:
+  /// يظهر زر يطبع عليها مباشرة.
   Future<void> show(
     BuildContext context, {
     required Uint8List bytes,
     required String fileName,
     required String title,
+    PrinterChoice? printer,
   });
+}
+
+/// يطبع [bytes] على [printer] دون نافذة النظام. يعيد `false` إن لم يطبع (منصة لا تطبع مباشرة،
+/// أو طابعة غير متاحة).
+Future<bool> directPrint(
+  PrinterChoice printer, {
+  required Uint8List bytes,
+  required String fileName,
+}) async {
+  try {
+    final info = await Printing.info();
+    if (!info.directPrint) return false;
+    return await Printing.directPrintPdf(
+      printer: Printer(url: printer.url, name: printer.name),
+      name: fileName,
+      onLayout: (_) async => bytes,
+    );
+  } on Object {
+    return false;
+  }
 }
 
 /// المعاينة الحقيقية: صفحة فيها صورة الملف وأزرار الطباعة والمشاركة.
@@ -37,6 +59,7 @@ class PrintingPdfPresenter implements PdfPresenter {
     required Uint8List bytes,
     required String fileName,
     required String title,
+    PrinterChoice? printer,
   }) {
     // نسخة للفتح: معاينة الويب تنقل الأصل إلى عامل pdf.js.
     final copy = Uint8List.fromList(bytes);
@@ -51,6 +74,33 @@ class PrintingPdfPresenter implements PdfPresenter {
             title: title,
             showBack: true,
             actions: [
+              if (printer != null && !kIsWeb)
+                Builder(
+                  builder: (context) => IconButton(
+                    tooltip: tr('طباعة على {0}', [printer.name]),
+                    icon: const Icon(Icons.print_rounded),
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final done = await directPrint(
+                        printer,
+                        bytes: bytes,
+                        fileName: fileName,
+                      );
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            done
+                                ? tr('أُرسلت إلى {0}', [printer.name])
+                                : tr(
+                                    'تعذّرت الطباعة على {0}: تأكد أنها متصلة، أو اطبع من زر الطباعة أسفل الصفحة',
+                                    [printer.name],
+                                  ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               if (kIsWeb)
                 IconButton(
                   tooltip: tr('فتح الملف'),

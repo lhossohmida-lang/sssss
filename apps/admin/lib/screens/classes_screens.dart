@@ -129,16 +129,21 @@ Future<void> _printClassReceipt(
     note: payment.note,
     logo: logoFile == null ? null : await logoFile.readAsBytes(),
   );
-  final bytes = await ReceiptPdf.build(data, fontData: await _cairo());
+  final bytes = await ReceiptPdf.build(
+    data,
+    fontData: await _cairo(),
+    layout: await container
+        .read(printSettingsStoreProvider)
+        .layout(PrintDocKind.studentReceipt),
+  );
   if (!context.mounted) return;
-  await container
-      .read(pdfPresenterProvider)
-      .show(
-        context,
-        bytes: bytes,
-        fileName: 'class-receipt-${payment.receiptNumber}.pdf',
-        title: tr('وصل {0}', [payment.receiptNumber]),
-      );
+  await presentPrintable(
+    context,
+    kind: PrintDocKind.studentReceipt,
+    bytes: bytes,
+    fileName: 'class-receipt-${payment.receiptNumber}.pdf',
+    title: tr('وصل {0}', [payment.receiptNumber]),
+  );
 }
 
 /// كشف حساب التلميذ في رسوم قسمه: كل الفترات والدفعات وما بقي (§4.12).

@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 
-import 'pdf_viewer.dart';
+import 'print_router.dart';
 import 'providers.dart';
 
 /// «2026-11-14 10:30» من وقت بالمللي ثانية (بالتوقيت المحلي).
@@ -46,19 +46,21 @@ Future<void> showReceipt(
   final font = await rootBundle.load(
     'packages/school_ui/assets/fonts/Cairo.ttf',
   );
+  if (!context.mounted) return;
+  final layout = await printLayoutFor(context, PrintDocKind.studentReceipt);
   final bytes = await ReceiptPdf.build(
     data,
     fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+    layout: layout,
   );
   if (!context.mounted) return;
-  await ref
-      .read(pdfPresenterProvider)
-      .show(
-        context,
-        bytes: bytes,
-        fileName: 'receipt-${detail.payment.receiptNumber}.pdf',
-        title: tr('وصل {0}', [detail.payment.receiptNumber]),
-      );
+  await presentPrintable(
+    context,
+    kind: PrintDocKind.studentReceipt,
+    bytes: bytes,
+    fileName: 'receipt-${detail.payment.receiptNumber}.pdf',
+    title: tr('وصل {0}', [detail.payment.receiptNumber]),
+  );
 }
 
 /// وصل دفعة من حقوق فعالية (بشكل وصل رسوم التلاميذ نفسه): يُعرض للمعاينة، ومنها يُطبع أو يُشارك.
@@ -101,14 +103,16 @@ Future<void> showEventReceipt(
   final bytes = await ReceiptPdf.build(
     data,
     fontData: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+    layout: await container
+        .read(printSettingsStoreProvider)
+        .layout(PrintDocKind.studentReceipt),
   );
   if (!context.mounted) return;
-  await container
-      .read(pdfPresenterProvider)
-      .show(
-        context,
-        bytes: bytes,
-        fileName: 'event-receipt-${payment.receiptNumber}.pdf',
-        title: tr('وصل {0}', [payment.receiptNumber]),
-      );
+  await presentPrintable(
+    context,
+    kind: PrintDocKind.studentReceipt,
+    bytes: bytes,
+    fileName: 'event-receipt-${payment.receiptNumber}.pdf',
+    title: tr('وصل {0}', [payment.receiptNumber]),
+  );
 }

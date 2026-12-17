@@ -27,6 +27,8 @@ import 'screens/monthly_report_screen.dart';
 import 'screens/more_page.dart';
 import 'screens/payments_screens.dart';
 import 'screens/payouts_screens.dart';
+import 'screens/print_layout_editor.dart';
+import 'screens/print_settings_screen.dart';
 import 'screens/registration_screen.dart';
 import 'screens/requests_screens.dart';
 import 'screens/scanner_screen.dart';
@@ -556,6 +558,20 @@ final List<AppPage> adminPages = [
     path: '/settings',
     requires: PermissionModule.settings,
     builder: (context, state) => const SettingsScreen(),
+  ),
+  AppPage(
+    path: '/settings/printing',
+    requires: PermissionModule.settings,
+    builder: (context, state) => const PrintSettingsScreen(),
+  ),
+  AppPage(
+    path: '/settings/printing/:kind',
+    requires: PermissionModule.settings,
+    builder: (context, state) => PrintLayoutEditorScreen(
+      kind:
+          PrintDocKind.tryOf(state.pathParameters['kind']) ??
+          PrintDocKind.studentReceipt,
+    ),
   ),
   AppPage(
     path: '/drive',

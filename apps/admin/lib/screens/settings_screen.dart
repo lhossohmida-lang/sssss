@@ -314,6 +314,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: () => context.push(AppRoutes.account),
                       trailing: const [Icon(Icons.chevron_left_rounded)],
                     ),
+                    const SizedBox(height: ClaySpacing.sm),
+                    ClayListTile(
+                      key: const ValueKey('print-settings'),
+                      leading: Icon(Icons.print_outlined, color: p.accent),
+                      title: tr('إعدادات الطباعة'),
+                      subtitle: tr('طابعة لكل ورقة، ومقاسها، وتصميمها بالسحب'),
+                      onTap: () => context.push('/settings/printing'),
+                      trailing: const [Icon(Icons.chevron_left_rounded)],
+                    ),
                     if (ref.watch(sessionProvider).value?.role ==
                         UserRole.owner) ...[
                       const SizedBox(height: ClaySpacing.sm),
