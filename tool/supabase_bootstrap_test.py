@@ -156,6 +156,18 @@ def make_handler(state):
                         if r["id"] == wanted:
                             r.update(changes)
                     return self.send(204)
+                if "role" in query:
+                    if not admin:
+                        return self.send(401, {"message": "bad key"})
+                    wanted = query["role"][0].removeprefix("eq.")
+                    return self.send(
+                        200,
+                        [
+                            {"email": r["email"]}
+                            for r in state.rows
+                            if r["role"] == wanted and not r.get("deleted_at")
+                        ],
+                    )
                 if "id" in query:
                     if not admin:
                         return self.send(401, {"message": "bad key"})
@@ -255,6 +267,24 @@ class Flow(FakeServerCase):
         out = sb.Bootstrap(self.config).bootstrap()
         self.assertEqual(out[-1], "signup=disabled owner=existed account-row=created smoke=ok")
         self.assertEqual(self.state.rows[0]["id"], "uid-9")
+
+    def test_owner_who_changed_the_phone_is_not_recreated_on_the_old_one(self):
+        sb.Bootstrap(self.config).bootstrap()
+        # المالك غيّر رقم دخوله من «حسابي»: تغيّر بريده في Auth وفي صفه.
+        user = self.state.users.pop("0550000000@school.local")
+        self.state.users["0661234567@school.local"] = user
+        self.state.rows[0]["email"] = "0661234567@school.local"
+        out = sb.Bootstrap(self.config).bootstrap()
+        self.assertTrue(out[-1].startswith("signup=disabled owner=moved"), out[-1])
+        self.assertEqual(list(self.state.users), ["0661234567@school.local"])
+        self.assertEqual([r["email"] for r in self.state.rows], ["0661234567@school.local"])
+
+    def test_a_leftover_temp_owner_does_not_count_as_the_owner(self):
+        self.state.rows.append(
+            {"id": "uid-ci", "email": f"{sb.TEMP_OWNER_PREFIX}abc@school.local", "role": "owner"}
+        )
+        out = sb.Bootstrap(self.config).bootstrap()
+        self.assertEqual(out[-1], "signup=disabled owner=created account-row=created smoke=ok")
 
     def test_legacy_service_role_key_is_used_when_there_is_no_secret_key(self):
         self.state.keys = [{"type": "legacy", "name": "service_role", "api_key": SERVICE_ROLE_JWT}]

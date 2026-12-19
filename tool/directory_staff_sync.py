@@ -6,11 +6,13 @@
 إلى مشروع المدرسة) بقي العمال خارج الدليل فيرفض التطبيق أرقامهم: «هذا الرقم غير مسجّل في أي مدرسة».
 
 هذه الأداة تسدّ الفجوة دون الرمز على مشروع المدرسة: تقرأ أرقام الحسابات الحيّة للمالك والعمال من قاعدة المدرسة
-بكلمة سرها (كما tool/db_apply_migrations.py) ثم تسجّل المدرسة في الدليل (مفتاحه السرّي يُجلب برمز يصل إلى مشروع
-الدليل، كما tool/directory_register.py) وتسجّل كل رقم. آمنة للتكرار. لا تطبع أرقاماً ولا مفاتيح: أعداداً فقط.
+بكلمة سرها (كما tool/db_apply_migrations.py) ثم تجعلها أرقام المدرسة في الدليل بالضبط بدالته admin_sync_staff_phones
+ومفتاحه السرّي (يُجلب برمز يصل إلى مشروع الدليل، كما tool/directory_register.py): تضيف الناقص وتزيل رقم مالك غيّر رقمه
+أو عامل حُذف. لا تعيد تسجيل المدرسة: مفتاح تسجيلها في الدليل هو الذي تحمله دوالها، وتبديله كان يُفشل تغيير رقم
+المالك من «حسابي» وتسجيل أرقام العمال الجدد. آمنة للتكرار. لا تطبع أرقاماً ولا مفاتيح: أعداداً فقط.
 
-المدخلات من البيئة: SUPABASE_PROJECT_REF وSUPABASE_DB_PASSWORD (قاعدة المدرسة) وما يحتاجه
-directory_register.register (SUPABASE_ACCESS_TOKEN، SCHOOL_SLUG، SUPABASE_URL، SUPABASE_ANON_KEY...).
+المدخلات من البيئة: SUPABASE_PROJECT_REF وSUPABASE_DB_PASSWORD (قاعدة المدرسة) وSCHOOL_SLUG، وعنوان الدليل
+(DIRECTORY_URL أو directory/public.json) ومفتاحه السرّي (DIRECTORY_SERVICE_KEY أو SUPABASE_ACCESS_TOKEN ليُجلب).
 """
 
 from __future__ import annotations
@@ -57,29 +59,54 @@ def read_emails(environ: dict[str, str]) -> list[str]:
     raise sb.ApiError("تعذّر الاتصال بقاعدة المدرسة (كلمة السر أو المنطقة)")
 
 
+def push_phones(environ: dict[str, str], phones: list[str]) -> list[tuple[str, str]]:
+    """يجعل [phones] أرقام المدرسة في الدليل (إضافة وإزالة) دون المساس بمفتاح تسجيلها."""
+    url, _ = dr.public_config(environ)
+    if not url:
+        return [("notice", "لا دليل مدارس مضبوط (DIRECTORY_URL): لم تُزامَن الأرقام")]
+    service_key = dr.service_key_for(environ, url)
+    if not service_key:
+        raise sb.ApiError(
+            "DIRECTORY_SERVICE_KEY غير موجود في أسرار المستودع (ولا SUPABASE_ACCESS_TOKEN ليُجلب منه)"
+        )
+    if service_key.startswith("sb_publishable_"):
+        raise sb.ApiError("DIRECTORY_SERVICE_KEY مفتاح عام؛ المطلوب المفتاح السرّي (sb_secret_…) للدليل")
+    slug = environ.get("SCHOOL_SLUG", "")
+    if not dr.SLUG.fullmatch(slug):
+        raise sb.ApiError("اسم Environment المدرسة غير صالح لمزامنة أرقامها في الدليل")
+    status, payload = sb.call(
+        "POST",
+        f"{url}/rest/v1/rpc/admin_sync_staff_phones",
+        dr.admin_headers(service_key),
+        {"p_slug": slug, "p_phones": phones},
+    )
+    if status in (401, 403):
+        raise sb.ApiError(f"الدليل رفض المفتاح السرّي ({status}): تحقق من DIRECTORY_SERVICE_KEY", status)
+    if status == 404:
+        raise sb.ApiError(
+            "دالة admin_sync_staff_phones غير موجودة في الدليل: شغّل مسار directory-deploy أولاً", status
+        )
+    if status != 200 or not isinstance(payload, dict):
+        raise sb.ApiError(f"تعذّرت مزامنة أرقام الطاقم ({status}) {sb.reason(payload)}", status)
+    error = payload.get("error")
+    if error == "no_school":
+        raise sb.ApiError(f"المدرسة {slug} غير مسجّلة في الدليل: شغّل supabase-deploy لها أولاً")
+    if error is not None:
+        raise sb.ApiError(f"رفض الدليل مزامنة الأرقام: {error}")
+    return [
+        (
+            "notice",
+            f"أرقام الطاقم في الدليل: {payload.get('phones')} "
+            f"(أُضيف {payload.get('added')}، أُزيل {payload.get('removed')})",
+        )
+    ]
+
+
 def sync(environ: dict[str, str]) -> list[tuple[str, str]]:
     phones = staff_phones(read_emails(environ))
     if not phones:
         return [("warning", "لا أرقام طاقم في قاعدة المدرسة")]
-    # يُسجَّل رقم المالك (إن وُجد في البيئة) مع المدرسة، ثم بقية الأرقام بمفتاح التسجيل الجديد.
-    key, notes = dr.register(environ)
-    if not key:
-        return notes
-    url, anon = dr.public_config(environ)
-    headers = dr.admin_headers(anon)
-    accepted = 0
-    for phone in phones:
-        status, payload = sb.call(
-            "POST",
-            f"{url}/rest/v1/rpc/school_register_phone",
-            headers,
-            {"p_slug": environ.get("SCHOOL_SLUG", ""), "p_register_key": key, "p_phone": phone},
-        )
-        if status in (200, 201) and payload is True:
-            accepted += 1
-    level = "notice" if accepted == len(phones) else "error"
-    notes.append((level, f"أرقام الطاقم في الدليل: {accepted} من {len(phones)}"))
-    return notes
+    return push_phones(environ, phones)
 
 
 def main() -> int:

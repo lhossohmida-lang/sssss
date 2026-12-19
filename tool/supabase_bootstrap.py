@@ -261,6 +261,28 @@ class Bootstrap:
                 return None
         return None
 
+    def owner_moved(self, key: str) -> bool:
+        """هل للمدرسة مالك حيّ برقم غير OWNER_PHONE (غيّر رقم دخوله من «حسابي»)؟
+
+        حينها لا يُنشأ حساب برقم OWNER_PHONE القديم: كان النشر التالي يُنشئ مالكاً ثانياً بالرقم القديم وكلمة السر
+        المبدئية، فيبدو أن الرقم لم يتغيّر. المالكون المؤقتون للفحوص لا يُحسبون.
+        """
+        status, rows = call(
+            "GET",
+            f"{self.cfg.url}/rest/v1/user_accounts?role=eq.owner&deleted_at=is.null&select=email",
+            self._admin(key),
+        )
+        if status != 200 or not isinstance(rows, list):
+            raise ApiError(
+                f"تعذّرت قراءة user_accounts ({status}) {reason(rows)}: هل طُبّقت الترحيلات؟", status
+            )
+        emails = {
+            str(r.get("email", "")).lower()
+            for r in rows
+            if isinstance(r, dict) and not str(r.get("email", "")).startswith(TEMP_OWNER_PREFIX)
+        }
+        return bool(emails) and self.email not in emails
+
     def ensure_auth_user(self, key: str) -> tuple[str, bool]:
         """يعيد (معرّف المستخدم، هل أُنشئ الآن)."""
         status, payload = call(
@@ -411,6 +433,9 @@ class Bootstrap:
         out = self.verify()
         key = self.secret_key()
         self.disable_signup()
+        if self.owner_moved(key):
+            out.append("signup=disabled owner=moved (غيّر المالك رقم دخوله؛ لا يُنشأ حساب بالرقم القديم)")
+            return out
         uid, created = self.ensure_auth_user(key)
         row = self.ensure_account_row(key, uid)
         smoke = self.smoke()

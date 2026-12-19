@@ -64,7 +64,7 @@ def make_handler(state):
                 self.reply(*state.resolve)
             elif self.path.endswith("/register_school") and anon:
                 self.reply(state.register_as_anon, {"message": "permission denied"})
-            elif (self.path.endswith("/set_school_license") or self.path.endswith("/admin_list_schools")) and anon:
+            elif self.path.rsplit("/", 1)[-1] in ("set_school_license", "admin_list_schools", "admin_sync_staff_phones") and anon:
                 self.reply(state.license_admin_as_anon, {"message": "permission denied"})
             elif state.status == 200:
                 self.reply(200, "6b1d1c2e-0000-4000-8000-000000000001")
