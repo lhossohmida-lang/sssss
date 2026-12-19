@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthApiException;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthApiException, FunctionException;
 
 AuthFailureException map(String status, {String? code, String? message}) =>
     SupabaseAuthGateway.mapException(
@@ -71,6 +72,42 @@ void main() {
       final e = SupabaseAuthGateway.mapException(const AuthApiException('x'));
       expect(e.failure, AuthFailure.unknown);
       expect(e.message, AuthFailure.unknown.message);
+    });
+  });
+
+  group('رفض دالة تغيير رقم الدخول', () {
+    AuthFailureException change(int status, [Object? details]) =>
+        SupabaseAuthGateway.mapChangeLogin(
+          FunctionException(status: status, details: details),
+        );
+
+    test('كلمة السر الخاطئة وحدها تُنسب إلى كلمة السر', () {
+      expect(
+        change(403, {'error': 'wrong_password'}).failure,
+        AuthFailure.invalidCredentials,
+      );
+      final forbidden = change(403, {'error': 'forbidden'});
+      expect(forbidden.failure, AuthFailure.unknown);
+      expect(forbidden.message, isNot(contains('كلمة السر')));
+    });
+
+    test('رفض الدليل للرقم الجديد يقول إن الرقم القديم بقي', () {
+      final e = change(502, {'error': 'directory_unavailable'});
+      expect(e.failure, AuthFailure.network);
+      expect(e.message, contains('بقي رقمك القديم'));
+      expect(
+        change(502, {'error': 'auth_unavailable'}).message,
+        contains('أعد المحاولة'),
+      );
+    });
+
+    test('رقم مستعمل، وردّ بلا تفاصيل', () {
+      expect(
+        change(409, {'error': 'email_exists'}).message,
+        contains('مستعمل'),
+      );
+      expect(change(400).message, 'تعذّر تغيير رقم الدخول');
+      expect(change(503, 'text body').failure, AuthFailure.network);
     });
   });
 }

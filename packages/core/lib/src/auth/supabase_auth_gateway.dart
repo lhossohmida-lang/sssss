@@ -91,7 +91,7 @@ class SupabaseAuthGateway implements AuthGateway {
       // الجلسة القديمة تحمل البريد القديم: تُجدَّد ليصير بريدها الجديد.
       await client.auth.refreshSession();
     } on FunctionException catch (e) {
-      throw _mapChange(e);
+      throw mapChangeLogin(e);
     } on AuthException catch (e) {
       throw mapException(e);
     } on SocketException {
@@ -102,17 +102,31 @@ class SupabaseAuthGateway implements AuthGateway {
     return AuthIdentity(id: user.id, email: newEmail);
   }
 
-  static AuthFailureException _mapChange(FunctionException e) {
-    return switch (e.status) {
-      403 => const AuthFailureException(
+  /// يحوّل رفض دالة `change-login` إلى رسالة. يُقرأ رمز الخطأ من ردّها، فلا يُنسب كل رفض 403 إلى كلمة السر.
+  @visibleForTesting
+  static AuthFailureException mapChangeLogin(FunctionException e) {
+    final details = e.details;
+    final code = details is Map ? '${details['error'] ?? ''}' : '';
+    return switch ((e.status, code)) {
+      (403, 'wrong_password') => const AuthFailureException(
         AuthFailure.invalidCredentials,
         message: 'كلمة السر الحالية غير صحيحة',
       ),
-      409 => const AuthFailureException(
+      (403, _) || (401, _) => const AuthFailureException(
+        AuthFailure.unknown,
+        message: 'رفض الخادم حسابك: اخرج ثم ادخل من جديد وأعد المحاولة',
+      ),
+      (409, _) => const AuthFailureException(
         AuthFailure.unknown,
         message: 'رقم الهاتف مستعمل في حساب آخر',
       ),
-      >= 500 => const AuthFailureException(
+      (502, 'directory_unavailable') => const AuthFailureException(
+        AuthFailure.network,
+        message:
+            'لم يقبل دليل المدارس الرقم الجديد فبقي رقمك القديم. أعد المحاولة بعد قليل، '
+            'وإن تكرّر فأخبر المطوّر',
+      ),
+      (>= 500, _) => const AuthFailureException(
         AuthFailure.network,
         message: 'تعذّر تغيير رقم الدخول الآن، أعد المحاولة بعد قليل',
       ),
