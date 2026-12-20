@@ -169,4 +169,65 @@ void main() {
     ).watchAll().first).single;
     expect(DriveSheetsUploader.fileNameFor(item), 'فوج 1 - رياضيات.pdf');
   });
+
+  test(
+    'الورقة: غياب عن حصة غير مدفوعة خانة فارغة، ويظهر «غ» بعد الدفع',
+    () async {
+      final sessions =
+          await (db.select(db.sessions)
+                ..where((s) => s.groupId.equals(groupId))
+                ..orderBy([(s) => OrderingTerm(expression: s.date)]))
+              .get();
+      Future<void> mark(int i, AttendanceStatus status) => db
+          .into(db.attendance)
+          .insert(
+            AttendanceCompanion.insert(
+              id: 'a$i',
+              createdAt: 1,
+              updatedAt: 1,
+              sessionId: sessions[i].id,
+              studentId: 's1',
+              status: status.code,
+              method: 'manual',
+            ),
+          );
+      await mark(0, AttendanceStatus.absent);
+      await mark(1, AttendanceStatus.present);
+      final cycles = CycleService(db, writer);
+      final dues = DuesService(db, writer);
+      final grids = GroupGridQueries(db, cycles: cycles, dues: dues);
+      final collector = GroupSheetCollector(
+        settings: SettingsService(db, writer),
+        payouts: PayoutService(db, writer, dues),
+        dues: dues,
+      );
+      Future<List<String>> marks() async =>
+          (await collector.collect((await grids.load(groupId))!))
+              .rows
+              .single
+              .marks;
+
+      // لم يدفع: غيابه فراغ، وحضوره «ح».
+      expect((await marks()).take(2), ['', 'ح']);
+
+      // دفع الشهر: يظهر غيابه.
+      await db
+          .into(db.payments)
+          .insert(
+            PaymentsCompanion.insert(
+              id: 'p1',
+              createdAt: 1,
+              updatedAt: 1,
+              studentId: 's1',
+              type: PaymentType.month.code,
+              groupId: Value(groupId),
+              cycleNumber: const Value(1),
+              amount: 2000,
+              receivedBy: 'u1',
+              receiptNumber: 'A-000001',
+            ),
+          );
+      expect((await marks()).take(2), ['غ', 'ح']);
+    },
+  );
 }

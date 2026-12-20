@@ -750,6 +750,7 @@ class _GridRow extends StatelessWidget {
 
 /// خلية حضور: مربع تدل علامته على الحضور (✓ حاضر، ✗ غائب، رمز «برخصة»)، ولونه على الدفع:
 /// **أزرق** لحصة مدفوعة (حتى قبل أن يحضرها)، و**أحمر** لمن حضر ولم يدفع، وبلا لون لما سوى ذلك.
+/// ومن غاب عن حصة لم يدفعها تبقى خليته فارغة (لا ✗).
 /// حيث لا تُحسب المدفوعات (تطبيق الأستاذ) تبقى العلامة وحدها. والحصة الملغاة خلية فارغة. الحالة
 /// تُقرأ أيضاً بقارئ الشاشة لا باللون فقط.
 class _Cell extends StatelessWidget {
@@ -807,6 +808,9 @@ class _Cell extends StatelessWidget {
             null => (null, p.outline, tr('لم يُسجَّل')),
           };
     final unpaidAttended = paid == false && status == AttendanceStatus.present;
+    // غاب عن حصة لم يدفعها: لا ✗ ولا لون، لأنه لم يدفع الحصة ولم يحضرها (قد يكون انقطع مدة). الغياب
+    // يبقى مسجَّلاً، فتظهر ✗ إن دفع الحصة بعدها، ويقرؤه قارئ الشاشة.
+    final unpaidAbsent = paid == false && status == AttendanceStatus.absent;
     final Color? fill = cancelled
         ? null
         : paid == true
@@ -818,7 +822,7 @@ class _Cell extends StatelessWidget {
         ? ''
         : paid!
         ? (credit ? tr(' · مدفوعة من الشهر السابق') : tr(' · مدفوعة'))
-        : unpaidAttended
+        : unpaidAttended || unpaidAbsent
         ? tr(' · لم يدفع')
         : '';
     final elsewhere = !visited
@@ -883,6 +887,8 @@ class _Cell extends StatelessWidget {
                         ? null
                         : Icon(look.$1, color: Colors.white, size: 22),
                   )
+                : unpaidAbsent
+                ? const SizedBox(width: _box, height: _box)
                 : look.$1 == null
                 ? Text('·', style: TextStyle(color: look.$2, fontSize: 20))
                 : Icon(look.$1, color: look.$2, size: 24),
@@ -927,6 +933,10 @@ class _Legend extends StatelessWidget {
           ClayBadge(
             label: tr('مربع أحمر: حضر ولم يدفع'),
             tone: ClayTone.danger,
+          ),
+          ClayBadge(
+            label: tr('خانة فارغة: غاب عن حصة لم يدفعها'),
+            tone: ClayTone.neutral,
           ),
         ],
         if (showReview)

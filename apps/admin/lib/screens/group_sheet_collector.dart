@@ -52,8 +52,13 @@ class GroupSheetCollector {
         GroupSheetRow(
           name: student.name,
           marks: [
-            for (final s in sessions)
-              '${mark(student.cells[s.id])}${visit(student, s.id)}',
+            for (var i = 0; i < sessions.length; i++)
+              // غاب عن حصة لم يدفعها: خانة فارغة كما في الشبكة.
+              student.cells[sessions[i].id] == AttendanceStatus.absent &&
+                      student.paidFor(sessions[i].id, i) == false
+                  ? ''
+                  : '${mark(student.cells[sessions[i].id])}'
+                        '${visit(student, sessions[i].id)}',
           ],
           paidSessions: {
             for (var i = 0; i < sessions.length; i++)
