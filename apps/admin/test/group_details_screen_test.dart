@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
+import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
 import 'groups_screens_test.dart' hide main;
@@ -124,6 +125,9 @@ void main() {
     expect(second, isNot(contains('غائب')));
     // مجموع الحضور من عدد الحصص المحسوبة.
     expect(find.text('1/8'), findsNWidgets(2));
+    // لم يدفع سمير شيئاً: غيابه خانة فارغة بلا ✗، ويبقى مقروءاً «غائب · لم يدفع».
+    expect(first, contains('غائب · لم يدفع'));
+    expect(find.byIcon(ClayIcons.close), findsNothing);
     semantics.dispose();
   });
 
@@ -161,6 +165,8 @@ void main() {
       expect(paid, contains('لم يُسجَّل · مدفوعة'));
       expect(RegExp('مدفوعة').allMatches(paid), hasLength(4));
       expect(paid, isNot(contains('لم يدفع')));
+      // غيابه عن حصة مدفوعة يظهر ✗.
+      expect(find.byIcon(ClayIcons.close), findsOneWidget);
       // نور لم تدفع: حضرت الأولى فمربعها أحمر، وبقية حصصها بلا لون ولا «مدفوعة».
       final unpaid = tester.getSemantics(find.text('نور بن علي')).label;
       expect(unpaid, contains('حاضر · لم يدفع'));
@@ -169,6 +175,7 @@ void main() {
       await scrollToText(tester, 'مربع أزرق: حصة مدفوعة');
       expect(find.text('مربع أزرق: حصة مدفوعة'), findsOneWidget);
       expect(find.text('مربع أحمر: حضر ولم يدفع'), findsOneWidget);
+      expect(find.text('خانة فارغة: غاب عن حصة لم يدفعها'), findsOneWidget);
       semantics.dispose();
     },
   );

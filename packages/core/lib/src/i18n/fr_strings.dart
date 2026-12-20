@@ -2109,6 +2109,8 @@ const Map<String, String> frenchStrings = {
   'مربع أزرق: حصة مدفوعة': 'Case bleue : séance payée',
   'أزرق بإطار: دُفعت في الشهر السابق': 'Bleu encadré : payée le mois précédent',
   'مربع أحمر: حضر ولم يدفع': 'Case rouge : présent sans payer',
+  'خانة فارغة: غاب عن حصة لم يدفعها':
+      'Case vide : absent à une séance non payée',
   'م: حصة مراجعة من دورة من حضرها':
       'R : séance de révision du cycle de celui qui y a assisté',
   'سطر {0}: {1}': 'Ligne {0} : {1}',
