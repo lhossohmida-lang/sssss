@@ -3215,6 +3215,21 @@ const Map<String, String> frenchStrings = {
   'أجر الأستاذ للساعة: {0}': 'Tarif horaire de l\'enseignant : {0}',
   'أجر الأستاذ بالساعة: {0} × {1}':
       'Paiement horaire de l\'enseignant : {0} × {1}',
+  // فوج الدورة: الأستاذ بالساعة والتلميذ يدفع مرة واحدة.
+  'فوج {0} · دورة': 'Groupe {0} · formation',
+  '{0} حصة · {1} تُدفع مرة واحدة · {2}':
+      '{0} séances · {1} payés une seule fois · {2}',
+  'أدخل سعر الدورة كاملة للتلميذ':
+      'Saisissez le prix de toute la formation pour l\'élève',
+  'عدد حصص الدورة كاملة': 'Nombre de séances de toute la formation',
+  'سعر الدورة كاملة للتلميذ ({0})':
+      'Prix de toute la formation par élève ({0})',
+  'فوج دورة: يدفعه التلميذ مرة واحدة عن الدورة كلها (ويُقبل على أقساط)، ولا يتجدّد كل شهر. حين تنتهي حصص الدورة يُؤرشف الفوج.': 'Groupe de formation : l\'élève le paie une seule fois pour toute la formation (paiement en plusieurs fois accepté), sans renouvellement mensuel. À la fin des séances, le groupe est archivé.',
+  'بالساعة (فوج دورة)': 'À l\'heure (groupe de formation)',
+  'لا يتغيّر بعد ربط التلاميذ بالفوج لأنه يحدد هل يدفعون كل شهر أم مرة واحدة': 'Ne change plus une fois des élèves inscrits, car il détermine s\'ils paient chaque mois ou une seule fois',
+  'على كل تلميذ: نصيب عن كل تلميذ حسب حصصه وما دفعه، والتلميذ يدفع كل شهر. بالساعة: أجر عن كل ساعة درّسها في الحصص المنعقدة، ويصير الفوج فوج دورة يدفع فيه التلميذ مرة واحدة.': 'Par élève : une part par élève selon ses séances et ce qu\'il a payé, l\'élève paie chaque mois. À l\'heure : un tarif pour chaque heure enseignée dans les séances tenues, et le groupe devient un groupe de formation où l\'élève paie une seule fois.',
+  'فوج دورة من {0} حصة: يدفع التلميذ {1} مرة واحدة':
+      'Formation de {0} séances : l\'élève paie {1} une seule fois',
   // إعدادات الطباعة.
   'A4 أفقي': 'A4 paysage',
   'A4 عمودي': 'A4 portrait',

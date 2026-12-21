@@ -9,6 +9,7 @@ import 'cycle_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
+import 'group_kind.dart';
 import 'group_service.dart';
 import 'group_sql.dart';
 import 'money.dart';
@@ -468,7 +469,10 @@ class PaymentService {
         if (due.cycleNumber < first) first = due.cycleNumber;
       }
     }
-    final last = (first > current ? first : current) + _cyclesAhead;
+    // فوج الدورة دورة واحدة: يُدفع سعرها وحده، لا أشهر قادمة.
+    final last = group.isCourse
+        ? current
+        : (first > current ? first : current) + _cyclesAhead;
     final enrolment =
         await (db.select(db.groupStudents)
               ..where(

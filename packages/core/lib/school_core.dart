@@ -87,6 +87,7 @@ export 'src/domain/feature_flags.dart';
 export 'src/domain/grade_service.dart';
 export 'src/domain/group_file_service.dart';
 export 'src/domain/group_grid.dart';
+export 'src/domain/group_kind.dart';
 export 'src/domain/group_price.dart';
 export 'src/domain/group_service.dart';
 export 'src/domain/group_setup_service.dart';

@@ -331,14 +331,24 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
   bool _saving = false;
   bool _wroteDefault = false;
 
-  /// مدرسة قائمة (فيها أفواج أو أقسام) لم يُسجَّل اختيارها: يُحفظ ما هي عليه الآن بلا سؤال.
-  Future<void> _keepCurrent() async {
+  /// مدرسة قائمة (فيها أفواج أو أقسام) لم يُسجَّل اختيارها: يُحفظ ما هي عليه الآن بلا سؤال، ويُفعَّل
+  /// ما فيه بيانات منهما فلا تختفي أقسام موجودة أو أفواج موجودة من التطبيق.
+  Future<void> _keepCurrent({
+    required bool hasGroups,
+    required bool hasClasses,
+  }) async {
     if (_wroteDefault) return;
     _wroteDefault = true;
     final service = ref.read(settingsServiceProvider);
     final current = await service.load();
     if (current.featuresChosen) return;
-    await service.save(current.copyWith(featuresChosen: true));
+    await service.save(
+      current.copyWith(
+        featuresChosen: true,
+        supportGroupsEnabled: current.supportGroupsEnabled || hasGroups,
+        privateClassesEnabled: current.privateClassesEnabled || hasClasses,
+      ),
+    );
   }
 
   Future<void> _choose({required bool support, required bool classes}) async {
@@ -378,7 +388,14 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
     }
     if (groups.isNotEmpty || classes.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_keepCurrent());
+        if (mounted) {
+          unawaited(
+            _keepCurrent(
+              hasGroups: groups.isNotEmpty,
+              hasClasses: classes.isNotEmpty,
+            ),
+          );
+        }
       });
       return const SizedBox.shrink();
     }

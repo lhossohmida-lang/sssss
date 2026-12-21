@@ -527,7 +527,16 @@ class GroupDetailsScreen extends ConsumerWidget {
                         padding: const EdgeInsets.only(top: ClaySpacing.xs),
                         child: Text(
                           [
-                            if (item.group.monthlyPrice > 0)
+                            if (item.group.monthlyPrice > 0 &&
+                                item.group.isCourse)
+                              tr(
+                                'فوج دورة من {0} حصة: يدفع التلميذ {1} مرة واحدة',
+                                [
+                                  item.group.sessionsPerCycle,
+                                  Money.format(item.group.monthlyPrice),
+                                ],
+                              )
+                            else if (item.group.monthlyPrice > 0)
                               tr('سعر الشهر للتلميذ: {0}', [
                                 Money.format(item.group.monthlyPrice),
                               ]),

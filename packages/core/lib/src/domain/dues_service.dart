@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'enums.dart';
+import 'group_kind.dart';
 import 'pricing.dart';
 import 'stable_id.dart';
 
@@ -373,6 +374,8 @@ SELECT l.student_id, l.group_id, l.cycle, l.price, l.discount_type,
       final enrolment = await _enrolment(studentId, session.groupId);
       if (enrolment == null) return;
       final group = await _group(session.groupId);
+      // فوج الدورة: سعر الدورة ثابت ولا دورة تالية يُخصم منها الرصيد.
+      if (group.isCourse) return;
       final amount = Pricing.sessionsValue(
         netPrice: _net(enrolment),
         sessions: 1,
@@ -414,6 +417,9 @@ SELECT l.student_id, l.group_id, l.cycle, l.price, l.discount_type,
       if (already != null) return already.amount;
 
       final group = await _group(groupId);
+      // فوج الدورة: يدفع الملتحق متأخراً سعر الدورة كما كُتب عند ربطه (للمدير أن يخفّضه)، ولا دورة
+      // تالية يُخصم منها رصيد.
+      if (group.isCourse) return 0;
       final amount = Pricing.sessionsValue(
         netPrice: _net(enrolment),
         sessions: enrolment.joinedAtSessionNumber - 1,

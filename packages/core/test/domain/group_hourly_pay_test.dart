@@ -209,6 +209,8 @@ void main() {
     });
 
     test('تغيير النوع ممكن قبل الدفع للأستاذ وممنوع بعده', () async {
+      // نوع الفوج لا يتغيّر بعد ربط تلاميذه (فوج الدورة): يُجرَّب على فوج بلا تلاميذ.
+      await env.db.delete(env.db.groupStudents).go();
       await groups.update(
         'g1',
         teacherId: 't1',
