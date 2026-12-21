@@ -7,6 +7,7 @@ import 'cycle_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
+import 'group_kind.dart';
 import 'group_price.dart';
 import 'group_sql.dart';
 import 'payout_service.dart';
@@ -288,7 +289,14 @@ class GroupService {
         errors[fieldTeacher] = 'هذا الأستاذ لا يدرّس هذه المادة';
       }
     }
-    if (sessionsPerCycle < 1 || sessionsPerCycle > 31) {
+    // الأستاذ بالساعة يجعل الفوج فوج دورة: عدد حصصه عدد حصص الدورة كلها، وسعره سعرها كلها.
+    final course = payModel == GroupPayModel.perHour;
+    if (course) {
+      if (sessionsPerCycle < 1 || sessionsPerCycle > maxCourseSessions) {
+        errors[fieldCycleSize] =
+            'عدد حصص الدورة كاملة من 1 إلى $maxCourseSessions';
+      }
+    } else if (sessionsPerCycle < 1 || sessionsPerCycle > 31) {
       errors[fieldCycleSize] = 'عدد حصص الدورة من 1 إلى 31';
     }
     if (ratePerStudent != null) {
@@ -300,7 +308,7 @@ class GroupService {
     }
     if (monthlyPrice != null) {
       if (monthlyPrice <= 0) {
-        errors[fieldPrice] = 'أدخل سعر الشهر';
+        errors[fieldPrice] = course ? 'أدخل سعر الدورة' : 'أدخل سعر الشهر';
       } else if (monthlyPrice % 10 != 0) {
         errors[fieldPrice] = 'السعر من مضاعفات 10 دج';
       }
@@ -773,6 +781,12 @@ class GroupService {
     if (modelChanged && await _teacherWasPaid(groupId)) {
       errors[fieldPayModel] =
           'لا يتغيّر نوع خلاص الأستاذ بعد دفع شيء له عن هذا الفوج';
+    } else if (modelChanged &&
+        (await _hasStudents(groupId) || group.currentCycleNumber > 1)) {
+      // «بالساعة» يجعله فوج دورة يُدفع مرة واحدة: تغييره يبدّل ما على تلاميذه أو أشهره الماضية.
+      errors[fieldPayModel] = group.currentCycleNumber > 1
+          ? 'لا يصير الفوج فوج دورة بعد أن بدأ شهره الثاني'
+          : 'لا يتغيّر نوع خلاص الأستاذ (ومعه نوع الفوج) بعد ربط تلاميذه به';
     }
     final currentPrice = await GroupPrice.of(db, group);
     final currentRate =

@@ -4,6 +4,7 @@ import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'date_key.dart';
 import 'enums.dart';
+import 'group_kind.dart';
 import 'stable_id.dart';
 
 /// حصة كانت ستُبرمج من الجدول الأسبوعي للمجموعة ولم تُكتب بعد.
@@ -152,7 +153,8 @@ class CycleService {
   Future<void> materializeThrough(String groupId, int cycle) {
     return db.transaction(() async {
       final group = await _group(groupId);
-      if (cycle <= group.currentCycleNumber) return;
+      // فوج الدورة دورة واحدة: لا شهر قادم يُكتب.
+      if (cycle <= group.currentCycleNumber || group.isCourse) return;
       for (var c = group.currentCycleNumber; c <= cycle; c++) {
         final missing =
             group.sessionsPerCycle - await countedSessions(groupId, c);
@@ -383,12 +385,24 @@ class CycleService {
   /// إن اكتملت الدورة الحالية: ينقل ما بقي من حصصها غير المغلقة إلى الدورة
   /// التالية، يبدأ الدورة الجديدة، ويبرمج حصصها من [fromDate].
   ///
+  /// فوج الدورة ([GroupKind.isCourse]) لا دورة تالية له: حين تكتمل حصصه تنتهي الدورة ويُؤرشف الفوج
+  /// (مرة واحدة)، ولا تُنقل حصة ولا تُبرمج حصص جديدة.
+  ///
   /// يعيد رقم الدورة التي اكتملت، أو `null` إن لم تكتمل بعد.
   Future<int?> completeCycleIfDone(String groupId, {required String fromDate}) {
     return db.transaction(() async {
       if (!await isCurrentCycleComplete(groupId)) return null;
       final group = await _group(groupId);
       final finished = group.currentCycleNumber;
+      if (group.isCourse) {
+        if (group.archivedAt != null) return null;
+        await writer.patch(
+          db.groups,
+          key: {'id': groupId},
+          values: {'archived_at': writer.now()},
+        );
+        return finished;
+      }
       final next = finished + 1;
 
       for (final session in await cycleSessions(groupId, finished)) {

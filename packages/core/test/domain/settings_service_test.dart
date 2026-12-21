@@ -269,6 +269,34 @@ void main() {
       expect((await service.load()).graceMinutes, 9);
     });
 
+    test('مفتاح لم يصل الجهاز وقيمته افتراضية لا يُكتب (فلا يمحو اختيار جهاز آخر على الخادم)', () async {
+      await service.save(
+        const SchoolSettings(schoolName: 'مدرسة', featuresChosen: true),
+      );
+      final keys = {
+        for (final r in await env.db.select(env.db.settings).get()) r.key,
+      };
+      expect(keys, contains(SettingKeys.schoolName));
+      expect(keys, contains(SettingKeys.featuresChosen));
+      // أقسام المدرسة الخاصة مطفأة افتراضياً: لا تُكتب «false» فوق «true» محفوظة على الخادم.
+      expect(keys, isNot(contains(SettingKeys.featurePrivateClasses)));
+      expect(keys, isNot(contains(SettingKeys.graceMinutes)));
+      expect((await service.load()).privateClassesEnabled, isFalse);
+    });
+
+    test('مفتاح محفوظ يعود إلى قيمته الافتراضية يُكتب', () async {
+      await service.save(
+        const SchoolSettings(schoolName: 'مدرسة', privateClassesEnabled: true),
+      );
+      env.time += 10;
+      await service.save(const SchoolSettings(schoolName: 'مدرسة'));
+      final row =
+          await (env.db.select(env.db.settings)
+                ..where((r) => r.key.equals(SettingKeys.featurePrivateClasses)))
+              .getSingle();
+      expect(row.value, 'false');
+    });
+
     test('قيم غير صالحة: استثناء بالأخطاء ولا يُكتب شيء', () async {
       await expectLater(
         service.save(

@@ -50,9 +50,16 @@ class SettingsService {
     )..where((row) => row.deletedAt.isNull())).get();
     final stored = {for (final r in current) r.key: r.value};
     final wanted = settings.toMap();
+    final defaults = const SchoolSettings().toMap();
     final changed = [
       for (final entry in wanted.entries)
-        if (stored[entry.key] != entry.value) entry,
+        if (stored[entry.key] != entry.value &&
+            // مفتاح لم يصل هذا الجهاز بعد وقيمته المطلوبة هي الافتراضية: لا يُكتب. يُقرأ بالافتراضية
+            // هنا على كل حال، وكتابته تمحو على الخادم قيمة اختارها جهاز آخر ولم تُسحب بعد (هكذا
+            // أُطفئت «أقسام المدرسة الخاصة» في مدرسة كاملة لأن هاتفاً حفظ قبل أن تكتمل مزامنته).
+            (stored.containsKey(entry.key) ||
+                defaults[entry.key] != entry.value))
+          entry,
     ];
     if (changed.isEmpty) return;
     await db.transaction(() async {

@@ -5,6 +5,7 @@ import 'cycle_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
+import 'group_kind.dart';
 import 'pricing.dart';
 import 'stable_id.dart';
 
@@ -237,7 +238,10 @@ class GroupGridQueries {
   Future<List<SessionRow>> planned(GroupRow group, int cycle) async {
     final service = cycles;
     final current = group.currentCycleNumber;
-    if (cycle <= current || cycle - current > maxAhead) return const [];
+    // فوج الدورة دورة واحدة: لا أشهر قادمة.
+    if (cycle <= current || cycle - current > maxAhead || group.isCourse) {
+      return const [];
+    }
     // شهر كُتبت حصصه من قبل (سُجّل فيه حضور).
     final stored = await _sessionsOf(group.id, cycle);
     if (stored.isNotEmpty) return stored;

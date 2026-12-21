@@ -316,6 +316,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         return ClayListTile(
           title: item.group.isReview
               ? tr('فوج {0} · حصة مراجعة', [item.number])
+              : item.group.isCourse
+              ? tr('فوج {0} · دورة', [item.number])
               : tr('فوج {0}', [item.number]),
           subtitle: tr('{0} · {1} · {2} تلميذ\n{3}', [
             item.teacherName,
@@ -325,6 +327,12 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                 ? 'منتظِر ${item.studentCount} من $target — بلا موعد لأول حصة بعد'
                 : item.group.isReview
                 ? 'حصة واحدة · ${Money.format(item.group.monthlyPrice)}'
+                : item.group.isCourse
+                ? tr('{0} حصة · {1} تُدفع مرة واحدة · {2}', [
+                    item.group.sessionsPerCycle,
+                    Money.format(item.group.monthlyPrice),
+                    item.scheduleText,
+                  ])
                 : item.scheduleText,
           ]),
           subtitleLines: 2,
@@ -696,7 +704,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
         if (_needsLevel(subjectId) && _levelId == null)
           SubjectService.fieldLevel: tr('اختر السنة الدراسية لهذا الفوج'),
         if (_priceValue == null)
-          GroupService.fieldPrice: tr('أدخل سعر الشهر للتلميذ'),
+          GroupService.fieldPrice: _hourlyPay
+              ? tr('أدخل سعر الدورة كاملة للتلميذ')
+              : tr('أدخل سعر الشهر للتلميذ'),
         if (_rateValue == null && !_hourlyPay)
           GroupService.fieldRate: tr('أدخل ما يأخذه الأستاذ عن كل تلميذ'),
         if (_hourlyPay && (_hourlyValue ?? 0) <= 0)
@@ -998,7 +1008,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                     gap,
                     ClayTextField(
                       controller: _cycle,
-                      label: tr('عدد حصص الدورة (الشهر)'),
+                      label: _hourlyPay
+                          ? tr('عدد حصص الدورة كاملة')
+                          : tr('عدد حصص الدورة (الشهر)'),
                       enabled: !_editing,
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
@@ -1051,13 +1063,21 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                     gap,
                     ClayTextField(
                       controller: _price,
-                      label: tr('سعر الشهر للتلميذ ({0})', [Money.currency]),
+                      label: _hourlyPay
+                          ? tr('سعر الدورة كاملة للتلميذ ({0})', [
+                              Money.currency,
+                            ])
+                          : tr('سعر الشهر للتلميذ ({0})', [Money.currency]),
                       enabled: !valuesLocked,
                       keyboardType: TextInputType.number,
                       textDirection: TextDirection.ltr,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       helper: valuesLocked
                           ? tr('لا يتغيّر بعد ربط التلاميذ بالفوج')
+                          : _hourlyPay
+                          ? tr(
+                              'فوج دورة: يدفعه التلميذ مرة واحدة عن الدورة كلها (ويُقبل على أقساط)، ولا يتجدّد كل شهر. حين تنتهي حصص الدورة يُؤرشف الفوج.',
+                            )
                           : tr(
                               'يدفعه كل تلميذ عن الدورة في هذا الفوج؛ يُعيَّن عند إنشائه فقط، ويظهر كما كُتب عند ربط التلاميذ به',
                             ),
@@ -1071,14 +1091,25 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       searchable: false,
                       options: [
                         for (final model in GroupPayModel.values)
-                          ClayOption(value: model, label: tr(model.label)),
+                          ClayOption(
+                            value: model,
+                            label: model == GroupPayModel.perHour
+                                ? tr('بالساعة (فوج دورة)')
+                                : tr(model.label),
+                          ),
                       ],
-                      helper: tr(
-                        'على كل تلميذ: نصيب عن كل تلميذ حسب حصصه وما دفعه. بالساعة: أجر عن كل ساعة درّسها في الحصص المنعقدة.',
-                      ),
+                      helper: valuesLocked
+                          ? tr(
+                              'لا يتغيّر بعد ربط التلاميذ بالفوج لأنه يحدد هل يدفعون كل شهر أم مرة واحدة',
+                            )
+                          : tr(
+                              'على كل تلميذ: نصيب عن كل تلميذ حسب حصصه وما دفعه، والتلميذ يدفع كل شهر. بالساعة: أجر عن كل ساعة درّسها في الحصص المنعقدة، ويصير الفوج فوج دورة يدفع فيه التلميذ مرة واحدة.',
+                            ),
                       error: _errors[GroupService.fieldPayModel],
-                      onChanged: (value) =>
-                          _changed(() => _payModel = value ?? _payModel),
+                      onChanged: valuesLocked
+                          ? null
+                          : (value) =>
+                                _changed(() => _payModel = value ?? _payModel),
                     ),
                     if (_hourlyPay) ...[
                       gap,
