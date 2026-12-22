@@ -1,0 +1,3 @@
+# خطّاف git يعمل بـsh: نهايات أسطر CRLF على Windows تعطّله.
+pre-push text eol=lf
+pg_test.mjs text eol=lf

@@ -1,0 +1,17 @@
+#!/bin/sh
+# حارس الحلقة: يمنع أي دفع يصل إلى المدارس. يثبّته المنسّق في .git/hooks/pre-push ويزيله بعد الانتهاء.
+allowed="refs/heads/claude/loop-security-groups"
+deny() { echo "pre-push: $1" >&2; exit 1; }
+root="$(git rev-parse --show-toplevel)" || deny "لا مستودع"
+main_tree="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+[ -e "$main_tree/.loop/HOLD_PUSH" ] && deny "الدفع موقوف: .loop/HOLD_PUSH موجود"
+while read -r _ local_sha remote_ref _; do
+  [ "$remote_ref" = "$allowed" ] || deny "الدفع مسموح إلى $allowed وحده، لا إلى $remote_ref"
+  case "$local_sha" in *[!0]*) ;; *) deny "حذف الفروع ممنوع" ;; esac
+  git log -1 --format=%B "$local_sha" | grep -qF '[skip ci]' ||
+    deny "آخر التزام بلا [skip ci]: دفعه ينشر الويب والخادم"
+  for file in RELEASE_VERSION supabase/DEPLOY supabase/MIGRATE supabase/DIRECTORY_SYNC supabase/DIAGNOSE; do
+    git -C "$root" diff --quiet origin/main "$local_sha" -- "$file" || deny "$file تغيّر: هذا الملف يشغّل نشراً"
+  done
+done
+exit 0
