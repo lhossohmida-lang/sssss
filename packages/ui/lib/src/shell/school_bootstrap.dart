@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -18,6 +18,7 @@ import 'device_reset.dart';
 import 'directory_screens.dart';
 import 'license_gate.dart';
 import 'pairing_screens.dart';
+import 'private_error_log.dart';
 import 'providers.dart';
 import 'pwa_install.dart';
 import 'qr_scanning.dart';
@@ -284,6 +285,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   void initState() {
     super.initState();
     installWebErrorView();
+    // نسخة الإصدار وحدها: الاختبارات والتطوير يحتاجان الخطأ كاملاً.
+    if (kReleaseMode) installPrivateErrorLog();
     _directory = widget.directory ?? _environmentDirectory();
     _licenses = widget.licenseService ?? _environmentLicenses();
     _claims = widget.trialClaims ?? _environmentClaims();
@@ -812,7 +815,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       runtime = await widget.startRuntime(widget.app, config);
     } on Object catch (error, stack) {
       // في سجل التطبيق (وحدة تحكم المتصفح في نسخة الويب) لتشخيص سبب التعذّر.
-      debugPrint('school-start-failed: $error \n$stack');
+      debugPrint('school-start-failed: ${withoutPrivateData(error)} \n$stack');
       _fail(epoch);
       return;
     }

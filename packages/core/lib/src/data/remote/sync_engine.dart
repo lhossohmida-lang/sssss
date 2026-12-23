@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../app/private_text.dart';
 import '../../domain/device_preferences.dart';
 import '../local/app_database.dart';
 import '../local/school_data_reset.dart';
@@ -305,7 +306,7 @@ class SyncEngine {
       return SyncReport(pulled: pulled, error: e.message);
     } on Object catch (e) {
       // خطأ محلي (قاعدة الجهاز): يُبلَّغ كخطأ جولة لا ينهار به التطبيق، وتُعاد الجولة لاحقاً.
-      return SyncReport(pulled: pulled, error: '$e');
+      return SyncReport(pulled: pulled, error: withoutPrivateData(e));
     } finally {
       await db.customStatement('PRAGMA foreign_keys = ON');
     }

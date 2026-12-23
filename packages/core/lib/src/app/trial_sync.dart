@@ -9,6 +9,7 @@ import '../data/remote/sync_engine.dart';
 import '../data/remote/sync_profile.dart';
 import '../domain/device_preferences.dart';
 import 'directory_rpc.dart';
+import 'private_text.dart';
 import 'school_directory.dart';
 
 /// تغيير صف يُرفع إلى مرحّل التجارب.
@@ -352,7 +353,7 @@ class TrialSyncEngine extends SyncEngine {
     } on RemoteException catch (e) {
       return SyncReport(pulled: pulled, error: e.message);
     } on Object catch (e) {
-      return SyncReport(pulled: pulled, error: '$e');
+      return SyncReport(pulled: pulled, error: withoutPrivateData(e));
     } finally {
       await db.customStatement('PRAGMA foreign_keys = ON');
     }

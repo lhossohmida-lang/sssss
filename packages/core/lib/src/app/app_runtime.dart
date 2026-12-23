@@ -38,6 +38,7 @@ import '../domain/settings_service.dart';
 import 'app_config.dart';
 import 'defaults_seeder.dart';
 import 'local_state.dart';
+import 'private_text.dart';
 import 'school_pairing.dart';
 import 'school_reset.dart';
 
@@ -422,7 +423,9 @@ class AppRuntime {
         } on PostgrestException catch (e) {
           throw AuthFailureException(
             AuthFailure.unknown,
-            message: 'تعذّر قراءة الحساب من الخادم: ${e.message}',
+            message: withoutPrivateData(
+              'تعذّر قراءة الحساب من الخادم: ${e.message}',
+            ),
           );
         }
       };

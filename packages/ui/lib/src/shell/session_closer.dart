@@ -70,7 +70,7 @@ class SessionCloser {
       return closed;
     } on Object catch (error) {
       lastError = error;
-      debugPrint('تعذّر إغلاق الحصص المنتهية: $error');
+      debugPrint('تعذّر إغلاق الحصص المنتهية: ${withoutPrivateData(error)}');
       return 0;
     } finally {
       _running = false;
@@ -84,11 +84,13 @@ class SessionCloser {
       final report = await archive();
       lastArchiveError = report.error;
       if (report.error != null) {
-        debugPrint('تعذّرت أرشفة سجل الحضور: ${report.error}');
+        debugPrint(
+          'تعذّرت أرشفة سجل الحضور: ${withoutPrivateData(report.error)}',
+        );
       }
     } on Object catch (error) {
       lastArchiveError = error;
-      debugPrint('تعذّرت أرشفة سجل الحضور: $error');
+      debugPrint('تعذّرت أرشفة سجل الحضور: ${withoutPrivateData(error)}');
     }
   }
 

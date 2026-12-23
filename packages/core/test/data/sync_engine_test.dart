@@ -376,6 +376,27 @@ void main() {
       expect((await engineB.syncOnce()).pulled, 0, reason: 'المؤشر تقدّم');
     });
 
+    test('خطأ قاعدة الجهاز أثناء السحب يُبلَّغ دون قيم الصف', () async {
+      await remote.upsert('students', [
+        {
+          'id': 's1',
+          'created_at': 1,
+          'updated_at': 1,
+          'deleted_at': null,
+          'first_name': null,
+          'last_name': 'بلقاسم',
+          'parent_phone': '0550123456',
+          'uses_transport': false,
+          'transport_price': 0,
+          'qr_code': 'S-AAAAAAAAAA',
+        },
+      ]);
+      final report = await engineA.pullAll();
+      expect(report.error, contains('students.first_name'));
+      expect(report.error, isNot(contains('0550123456')));
+      expect(report.error, isNot(contains('بلقاسم')));
+    });
+
     test('القيم المنطقية والعشرية تُحوَّل عند السحب', () async {
       await remote.upsert('students', [
         {
