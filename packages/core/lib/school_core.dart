@@ -37,6 +37,7 @@ export 'src/auth/supabase_auth_gateway.dart';
 export 'src/data/local/app_database.dart';
 export 'src/data/local/open_database.dart';
 export 'src/data/local/queries.dart';
+export 'src/data/local/read_only_query.dart';
 export 'src/data/local/school_data_reset.dart';
 export 'src/data/local/sync_writer.dart';
 export 'src/data/remote/file_store.dart';

@@ -43,6 +43,7 @@ final Provider<AssistantService?> assistantServiceProvider =
       return AssistantService(
         session: session,
         db: runtime.db,
+        databaseFile: runtime.databaseFile,
         writer: runtime.writer,
         model: SupabaseAssistantModelClient.fromInitializedInstance(),
         tools: createLocalAssistantTools(),

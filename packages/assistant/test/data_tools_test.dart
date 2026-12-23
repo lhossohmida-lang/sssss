@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
@@ -318,6 +319,89 @@ void main() {
       expect(rows.length, lessThanOrEqualTo(ReadOnlySql.maxRows));
       expect((rows.first['first_name']! as String).length, 301);
       expect(jsonEncode(result).length, lessThan(60000));
+    });
+  });
+
+  group('query_database على ملف القاعدة', () {
+    late Directory directory;
+    late File file;
+    late AppDatabase fileDb;
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('assistant_query');
+      file = File('${directory.path}/school.sqlite');
+      fileDb = openAppDatabase(file);
+      await fileDb.batch((batch) {
+        batch.insertAll(fileDb.students, [
+          for (var i = 0; i < 2000; i++)
+            StudentsCompanion.insert(
+              id: 's$i',
+              createdAt: 1,
+              updatedAt: 1,
+              firstName: 'أحمد',
+              lastName: 'ل',
+              parentPhone: '0550000000',
+              qrCode: 'Q$i',
+            ),
+        ]);
+      });
+    });
+
+    tearDown(() async {
+      await fileDb.close();
+      await directory.delete(recursive: true);
+    });
+
+    Future<Map<String, Object?>> query(String sql, {Duration? timeout}) async {
+      final result =
+          await createDataAssistantTools(
+            queryTimeout: timeout ?? const Duration(seconds: 10),
+          ).firstWhere((t) => t.definition.name == 'query_database').execute(
+            AssistantContext(
+              db: fileDb,
+              databaseFile: file,
+              writer: writer,
+              session: owner(),
+              now: DateTime(2026, 11, 14),
+            ),
+            {'sql': sql},
+          );
+      return (result.data! as Map).cast<String, Object?>();
+    }
+
+    test('يقرأ ما كُتب للتو، بالسقف نفسه', () async {
+      final count = await query(
+        'SELECT COUNT(*) AS n FROM students WHERE deleted_at IS NULL',
+      );
+      expect(count['rows'], [
+        {'n': 2000},
+      ]);
+      final many = await query('SELECT id FROM students');
+      expect(many['row_count'], ReadOnlySql.maxRows);
+      expect(many['truncated'], isTrue);
+    });
+
+    test(
+      'الثقيل يعود بمهلة يفهمها النموذج، وقاعدة التطبيق حرة في أثنائه',
+      () async {
+        final answer = query(
+          'SELECT COUNT(*) AS n FROM students a, students b, students c',
+          timeout: const Duration(milliseconds: 1200),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        final watch = Stopwatch()..start();
+        await fileDb.customStatement(
+          "UPDATE students SET last_name = 'م' WHERE id = 's1'",
+        );
+        expect(watch.elapsedMilliseconds, lessThan(700));
+        expect('${(await answer)['error']}', contains('استغرق الاستعلام'));
+      },
+    );
+
+    test('خطأ SQL يصل النموذج باسم العمود الخاطئ', () async {
+      final result = await query('SELECT no_such_column FROM students');
+      expect('${result['error']}', contains('خطأ في الاستعلام'));
+      expect('${result['error']}', contains('no_such_column'));
     });
   });
 

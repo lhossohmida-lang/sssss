@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show QueryRow;
 import 'package:school_core/school_core.dart';
 
 import 'assistant_knowledge.dart';
@@ -13,11 +12,13 @@ import 'schema_catalog.dart';
 
 /// أدوات المعرفة الشاملة: نظرة عامة على المدرسة، ومخطط البيانات، واستعلام للقراءة فقط على كل
 /// ما يحق للحساب رؤيته، ودليل التطبيق، واقتراح تغيير اسم المدرسة بتأكيد. لصاحب المدرسة والعمال
-/// (والدليل لكل الأدوار)؛ الأستاذ والوليّ يبقيان على أدوات نطاقهما.
-List<AssistantTool> createDataAssistantTools() => [
+/// (والدليل لكل الأدوار)؛ الأستاذ والوليّ يبقيان على أدوات نطاقهما. [queryTimeout] أقصى مدة استعلام حرّ.
+List<AssistantTool> createDataAssistantTools({
+  Duration queryTimeout = const Duration(seconds: 10),
+}) => [
   _SchoolOverviewTool(),
   _DescribeSchemaTool(),
-  _QueryDatabaseTool(),
+  _QueryDatabaseTool(queryTimeout),
   _AppGuideTool(),
   _ProposeSchoolNameChangeTool(),
 ];
@@ -227,6 +228,10 @@ class _DescribeSchemaTool implements AssistantTool {
 }
 
 class _QueryDatabaseTool implements AssistantTool {
+  const _QueryDatabaseTool(this.timeout);
+
+  final Duration timeout;
+
   @override
   AssistantToolDefinition get definition => const AssistantToolDefinition(
     name: 'query_database',
@@ -279,15 +284,12 @@ class _QueryDatabaseTool implements AssistantTool {
     } on ArgumentError catch (e) {
       return AssistantToolResult.data({'error': '${e.message}'});
     }
-    final List<QueryRow> found;
+    final List<Map<String, Object?>> found;
     try {
-      found = await db
-          .customSelect(prepared)
-          .get()
-          .timeout(const Duration(seconds: 10));
+      found = await _select(context, prepared);
     } on TimeoutException {
-      return const AssistantToolResult.data({
-        'error': 'استغرق الاستعلام أكثر من 10 ثوانٍ: ضيّقه بشروط أو بتجميع',
+      return AssistantToolResult.data({
+        'error': readOnlyQueryTimeoutMessage(timeout),
       });
     } on Object catch (e) {
       final text = '$e'.replaceAll(RegExp(r'\s+'), ' ');
@@ -303,7 +305,7 @@ class _QueryDatabaseTool implements AssistantTool {
     var truncated = found.length > ReadOnlySql.maxRows;
     for (final row in limited) {
       final data = <String, Object?>{
-        for (final entry in row.data.entries) entry.key: _clean(entry.value),
+        for (final entry in row.entries) entry.key: _clean(entry.value),
       };
       size += jsonEncode(data).length;
       if (size > _maxResultChars) {
@@ -321,6 +323,21 @@ class _QueryDatabaseTool implements AssistantTool {
       if (truncated) 'note': 'اقتُطعت النتيجة: ضيّق الاستعلام أو استعمل التجميع (GROUP BY) والعدّ',
       'rows': rows,
     });
+  }
+
+  /// على الهاتف والحاسوب: اتصال ثانٍ للقراءة فقط، يُقطع عند المهلة ولا يوقف قاعدة التطبيق مهما ثقل
+  /// الاستعلام. وحيث لا ملف (المتصفح وقاعدة الذاكرة): قاعدة التطبيق نفسها.
+  Future<List<Map<String, Object?>>> _select(
+    AssistantContext context,
+    String sql,
+  ) async {
+    const maxRows = ReadOnlySql.maxRows + 1;
+    final file = context.databaseFile;
+    if (file != null) {
+      return runReadOnlyQuery(file, sql, maxRows: maxRows, timeout: timeout);
+    }
+    final rows = await context.db.customSelect(sql).get().timeout(timeout);
+    return [for (final row in rows) row.data];
   }
 
   static Object? _clean(Object? value) {
