@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'course_hours_card.dart';
 import 'group_student_sheet.dart';
 import 'group_students_panel.dart';
 import 'guests_panel.dart';
@@ -543,6 +544,8 @@ class GroupDetailsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (canSeePayouts) GroupMoneyCard(grid: grid),
+                  if (canSeePayouts && grid.group.isCourse)
+                    CourseHoursCard(grid: grid),
                   if (canSeePayouts) TeacherPayButton(grid: grid),
                   if (canSeePayouts) PrintAttendanceButton(grid: grid),
                   if (canPast) ClearGroupAttendanceButton(grid: grid),

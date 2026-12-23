@@ -204,4 +204,73 @@ void main() {
     expect(row.actualStartMinutes, 850);
     expect(row.actualEndMinutes, 970);
   });
+
+  group('ساعات فوج الدورة', () {
+    setUp(() async {
+      await (env.db.update(
+        env.db.groups,
+      )..where((g) => g.id.equals('g1'))).write(
+        const GroupsCompanion(
+          payModel: Value('perHour'),
+          hourlyRate: Value(800),
+        ),
+      );
+    });
+
+    test('كل حصة بدأت بوقتها ومبلغها، والمجموع هو حق الأستاذ نفسه', () async {
+      await session('se0', '2026-11-07', closed: true);
+      await session('off', '2026-11-08', status: 'cancelled');
+      await session('running', '2026-11-14', start: 935, end: 1020);
+      await session('next', '2026-11-21');
+      await times.setActual('se1', start: 850, end: 970);
+
+      final hours = await times.courseHours('g1');
+      expect(hours.hourlyRate, 800);
+      expect(
+        [for (final s in hours.sessions) s.sessionId],
+        ['se0', 'se1', 'running'],
+      );
+      final [first, second, running] = hours.sessions;
+      expect((first.start, first.end, first.minutes), (840, 930, 90));
+      expect(first.recorded, isFalse);
+      expect(first.amount, 1200);
+      expect((second.start, second.end, second.minutes), (850, 970, 120));
+      expect((second.programmedStart, second.programmedEnd), (840, 930));
+      expect(second.recorded, isTrue);
+      expect(second.amount, 1600);
+      // جارية بلا حضور ولا وقت: تظهر ليُسجَّل وقتها، ولا تُحسب بعد.
+      expect(running.counted, isFalse);
+      expect(running.amount, 0);
+
+      expect(hours.minutes, 210);
+      expect(hours.amount, 2800);
+      expect(hours.roundedPerSession, isFalse);
+      expect((await payouts.compute('g1', 1)).earned, hours.amount);
+      expect((await payouts.teacherAccount('g1')).earned, hours.amount);
+
+      await times.setActual('running', start: 935, end: 1020);
+      expect((await times.courseHours('g1')).sessions.last.counted, isTrue);
+    });
+
+    test('يقول إن المجموع يختلف عن الساعات × السعر بسبب التقريب', () async {
+      await session('se0', '2026-11-07', closed: true);
+      await times.setActual('se0', start: 600, end: 700); // 1333.3 ← 1330
+      await times.setActual('se1', start: 600, end: 700);
+      final hours = await times.courseHours('g1');
+      expect(hours.amount, 2660);
+      expect(hours.roundedPerSession, isTrue);
+    });
+
+    test('فوج بالساعة له أكثر من دورة: تُجمع حصصه كلها', () async {
+      await (env.db.update(env.db.groups)..where((g) => g.id.equals('g1')))
+          .write(const GroupsCompanion(currentCycleNumber: Value(2)));
+      await session('c2', '2026-11-13', closed: true);
+      await (env.db.update(env.db.sessions)..where((s) => s.id.equals('c2')))
+          .write(const SessionsCompanion(cycleNumber: Value(2)));
+      final hours = await times.courseHours('g1');
+      expect([for (final s in hours.sessions) s.sessionId], ['c2', 'se1']);
+      expect(hours.amount, 2400);
+      expect((await payouts.teacherAccount('g1')).earned, 2400);
+    });
+  });
 }
