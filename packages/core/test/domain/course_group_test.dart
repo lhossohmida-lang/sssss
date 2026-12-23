@@ -166,6 +166,62 @@ void main() {
     expect(all.map((d) => (d.cycleNumber, d.due)), [(1, 50000)]);
   });
 
+  test('دورة انتهت: لا يتغيّر جدولها ولا أستاذها ولا سعر ساعتها', () async {
+    final attendance = AttendanceService(env.db, env.writer, cycles, dues);
+    await attendance.closeDueSessions(DateTime(2026, 1, 27));
+    final groups = GroupService(
+      env.db,
+      env.writer,
+      ScheduleService(env.db),
+      cycles,
+    );
+    final before = await loadGroup();
+    expect(before.archivedAt, isNotNull);
+    await expectLater(
+      groups.update(
+        'g1',
+        teacherId: 't1',
+        slots: const [
+          GroupSlotInput(weekday: 2, startMinutes: 600, endMinutes: 690),
+        ],
+        today: '2026-01-28',
+        hourlyRate: 2000,
+      ),
+      throwsA(
+        isA<ValidationException>().having(
+          (e) => e.errors[GroupService.fieldGroup],
+          'السبب',
+          contains('مؤرشف'),
+        ),
+      ),
+    );
+    expect(await loadGroup(), before);
+    expect(await env.db.select(env.db.sessions).get(), hasLength(4));
+  });
+
+  test('دُفع جزء أثناء الدورة ثم انتهت: يُسلَّم الباقي وحده', () async {
+    final payouts = PayoutService(env.db, env.writer, dues);
+    final attendance = AttendanceService(env.db, env.writer, cycles, dues);
+    await attendance.closeDueSessions(DateTime(2026, 1, 13));
+    await payouts.payTeacher(groupId: 'g1', amount: 3000, receiptPrefix: 'A');
+    await attendance.closeDueSessions(DateTime(2026, 1, 27));
+
+    final payout = await env.db.select(env.db.teacherPayouts).getSingle();
+    expect(payout.amount, 6000);
+    final queries = PayoutQueries(env.db, payouts);
+    expect((await queries.summary()).unpaid, 3000);
+    await payouts.markPaid(
+      payout.id,
+      paidBy: 'u1',
+      receiptPrefix: 'A',
+      confirmed: 3000,
+    );
+    final account = await payouts.teacherAccount('g1');
+    expect(account.earned, 6000);
+    expect(account.paid, 6000);
+    expect((await queries.summary()).unpaid, 0);
+  });
+
   test('لا رصيد يُرحَّل: لا للغياب برخصة ولا للملتحق متأخراً', () async {
     await env.db
         .into(env.db.attendance)

@@ -1,12 +1,15 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:school_core/school_core.dart';
 import 'package:school_core/src/data/remote/synced_tables.dart';
 
 import '../support/fake_remote.dart';
 import '../support/fixtures.dart';
+import '../support/remote_files.dart';
 
 void main() {
   late FakeRemote remote;
@@ -99,13 +102,92 @@ void main() {
       expect(applied, isTrue);
     }
 
-    test('لا يُرسل إلى الخادم، ويُرسل الرابط', () async {
+    test('يُرسل فارغاً إلى الخادم، ويُرسل الرابط', () async {
       await saveStudent(path: mine, url: 'photos/students/s1-1.jpg');
       await engineA.pushOutbox();
       final sent = remote.row('students', 's1')!;
-      expect(sent.keys, isNot(contains('photo_local_path')));
+      // فارغ لا محذوف: مسار تركته نسخة أقدم على الخادم يُمحى، فلا يعرض جهازها صورته القديمة.
+      expect(sent.keys, contains('photo_local_path'));
+      expect(sent['photo_local_path'], isNull);
       expect(sent['photo_url'], 'photos/students/s1-1.jpg');
+      expect((await student()).photoLocalPath, mine);
     });
+
+    test(
+      'صورة بدّلها جهاز تصل إلى جهاز التقط الأولى، وكلٌّ يعرض الجديدة',
+      () async {
+        Uint8List picture(int red) {
+          final image = img.Image(width: 40, height: 40);
+          img.fill(image, color: img.ColorRgb8(red, 0, 0));
+          return Uint8List.fromList(img.encodeJpg(image));
+        }
+
+        final root = await Directory.systemTemp.createTemp('photo_sync_test');
+        addTearDown(() => root.delete(recursive: true));
+        final files = RecordingFileStore();
+        final b = TestEnv(idPrefix: 'b');
+        addTearDown(b.close);
+        final engineB = engineFor(b);
+        PhotoService photos(TestEnv env, String name) => PhotoService(
+          env.db,
+          env.writer,
+          directory: Directory('${root.path}/$name'),
+          files: files,
+          clock: () => env.time,
+        );
+        Future<void> upload(TestEnv env) => UploadWorker(
+          env.db,
+          env.writer,
+          files,
+          clock: () => env.time,
+        ).processPending();
+
+        // الأول أرسل صفه من نسخة أقدم ومعه مسار ملفه.
+        await saveStudent();
+        final first = await photos(
+          a,
+          'a',
+        ).attach(PhotoOwner.student, 's1', picture(10));
+        await upload(a);
+        final old = await a.db
+            .customSelect('SELECT * FROM students')
+            .getSingle();
+        await engineA.pushOutbox();
+        await remote.upsert('students', [
+          {...remote.row('students', 's1')!, 'photo_local_path': first},
+        ]);
+        expect(old.data['photo_local_path'], first);
+
+        b.time = 5000;
+        await engineB.syncOnce();
+        final second = await photos(
+          b,
+          'b',
+        ).attach(PhotoOwner.student, 's1', picture(250));
+        // قبل الرفع: الجهاز الذي التقطها يرسل ويسحب ويبقى يعرض ملفه، والرفع ينتظر.
+        await engineB.syncOnce();
+        expect(
+          (await photos(b, 'b').resolve(PhotoOwner.student, 's1'))!.path,
+          second,
+        );
+        await upload(b);
+        await engineB.syncOnce();
+        expect(
+          (await photos(b, 'b').resolve(PhotoOwner.student, 's1'))!.path,
+          second,
+        );
+        final sent = remote.row('students', 's1')!;
+        expect(sent['photo_local_path'], isNull);
+        expect(sent['photo_url'], isNotNull);
+        expect(sent['photo_url'], isNot(old.data['photo_url']));
+
+        a.time = 9000;
+        await engineA.syncOnce();
+        final shown = await photos(a, 'a').resolve(PhotoOwner.student, 's1');
+        expect(shown!.path, isNot(first));
+        expect(files.downloads, [sent['photo_url']]);
+      },
+    );
 
     test('صف جديد من الخادم يُحفظ بلا مسار مهما أرسل', () async {
       await saveStudent();
@@ -222,6 +304,25 @@ void main() {
   });
 
   group('الدفع', () {
+    test('عمود غاب عن صف انتظر منذ نسخة أقدم لا يُمحى على الخادم', () async {
+      await saveRoom(a, 'r1', 'القاعة 1', capacity: 30);
+      await engineA.pushOutbox();
+      a.time += 1000;
+      await saveRoom(a, 'r1', 'القاعة 2', capacity: 30);
+      // كتبته نسخة لا تعرف عمود السعة.
+      final waiting = await (a.db.select(
+        a.db.outbox,
+      )..where((o) => o.targetTable.equals('rooms'))).getSingle();
+      final payload = (jsonDecode(waiting.payload) as Map<String, Object?>)
+        ..remove('capacity');
+      await (a.db.update(a.db.outbox)..where((o) => o.seq.equals(waiting.seq)))
+          .write(OutboxCompanion(payload: Value(jsonEncode(payload))));
+      await engineA.pushOutbox();
+      final sent = remote.row('rooms', 'r1')!;
+      expect(sent['name'], 'القاعة 2');
+      expect(sent['capacity'], 30);
+    });
+
     test('يرسل الطابور بالترتيب ويفرغه', () async {
       await saveRoom(a, 'r1', 'القاعة 1');
       await saveRoom(a, 'r2', 'القاعة 2');

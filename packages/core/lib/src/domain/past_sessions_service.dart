@@ -133,7 +133,7 @@ class _CycleState {
     required this.taken,
   });
 
-  /// المحسوبة التي لا تُمَسّ: المغلقة، وما فيه حضور، وغير العادية. بالترتيب الزمني.
+  /// المحسوبة التي لا تُمَسّ: المغلقة، وما فيه حضور أو وقت فعلي مسجَّل، وغير العادية. بالترتيب الزمني.
   final List<SessionRow> fixed;
 
   /// العادية غير المغلقة التي لا حضور فيها: تُسجَّل إن حُدِّدت، وتُحذف وتُبرمج من جديد
@@ -620,6 +620,7 @@ class PastSessionsService {
       final replannable =
           inCycle &&
           session.closedAt == null &&
+          session.actualStartMinutes == null &&
           session.status == SessionStatus.normal.code &&
           !markedIds.contains(session.id);
       if (replannable) {

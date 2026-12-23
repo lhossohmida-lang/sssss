@@ -79,6 +79,11 @@ class SyncEngine {
 
   final Map<String, TableInfo<Table, Object?>> _tables = {};
 
+  int _responses = 0;
+
+  /// كم طلباً أجاب عنه الخادم منذ بناء المحرك: ما دام يزيد فالجولة تتقدّم ولو طالت.
+  int get responses => _responses;
+
   /// عملية مرفوضة نهائياً تُركن بهذا الوقت حتى يعيدها المستخدم يدوياً.
   static const int parked = 9000000000000000;
 
@@ -230,11 +235,13 @@ class SyncEngine {
     return row.read<int>('c');
   }
 
-  Future<void> _send(String table, List<OutboxRow> rows) =>
-      remote.upsert(table, [
-        for (final row in rows)
-          _toRemote(table, jsonDecode(row.payload) as Map<String, Object?>),
-      ], insertOnly: SyncProfile.insertOnly.contains(table));
+  Future<void> _send(String table, List<OutboxRow> rows) async {
+    await remote.upsert(table, [
+      for (final row in rows)
+        _toRemote(table, jsonDecode(row.payload) as Map<String, Object?>),
+    ], insertOnly: SyncProfile.insertOnly.contains(table));
+    _responses++;
+  }
 
   Future<void> _remove(List<OutboxRow> rows) => db.customUpdate(
     'DELETE FROM outbox WHERE seq IN (${rows.map((r) => r.seq).join(', ')})',
@@ -345,6 +352,7 @@ class SyncEngine {
     for (var i = 0; i < list.length; i++) {
       final prefetch = started[i];
       final rows = await prefetch.take();
+      _responses++;
       startNext();
       onTable(
         list[i],
@@ -374,6 +382,7 @@ class SyncEngine {
           afterSyncedAt: cursor,
           limit: pullBatch,
         );
+        _responses++;
       }
       prefetched = null;
       if (rows.isEmpty) break;
@@ -518,11 +527,19 @@ class SyncEngine {
   // ---------------------------------------------------------------------------
 
   /// SQLite يخزّن المنطقي 0/1؛ الخادم يريده true/false.
+  ///
+  /// مسار الملف على الجهاز ([deviceFileColumns]) يُرسل فارغاً لا محذوفاً: مسار تركته نسخة أقدم على الخادم يُمحى، وإلا
+  /// بقي جهازها يعرض ملفه القديم بعد أن تبدّل الرابط. وعمود لا تعرفه حمولة كتبتها نسخة أقدم وانتظرت في الطابور لا
+  /// يُرسل، فلا يمحو ما على الخادم.
   Map<String, Object?> _toRemote(String table, Map<String, Object?> payload) {
     final info = _tables[table]!;
     final result = <String, Object?>{};
     for (final column in info.$columns) {
-      if (deviceFileColumns.containsKey(column.name)) continue;
+      if (deviceFileColumns.containsKey(column.name)) {
+        result[column.name] = null;
+        continue;
+      }
+      if (!payload.containsKey(column.name)) continue;
       final value = payload[column.name];
       result[column.name] = column.type == DriftSqlType.bool && value is num
           ? value != 0

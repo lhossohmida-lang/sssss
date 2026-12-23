@@ -401,14 +401,9 @@ void main() {
       );
       await tester.tap(find.textContaining('اكتمال الدورة'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('حصة 2026-11-07 · 10:00–12:30 · 2 سا 30 د'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('حصة 2026-11-14 · 09:00–11:30 · 2 سا 30 د'),
-        findsOneWidget,
-      );
+      expect(find.text('حصة 2026-11-07 · 10:00–12:30'), findsOneWidget);
+      expect(find.text('حصة 2026-11-14 · 09:00–11:30'), findsOneWidget);
+      expect(find.text('2 سا 30 د'), findsNWidgets(2));
       expect(find.text(Money.format(2000)), findsNWidgets(2));
     },
   );

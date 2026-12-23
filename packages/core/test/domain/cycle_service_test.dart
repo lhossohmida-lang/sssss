@@ -337,6 +337,27 @@ void main() {
       );
     });
 
+    test('لا تُنقل حصة سُجّل وقتها الفعلي', () async {
+      final first = await on('2026-11-14');
+      await SessionTimeService(
+        env.db,
+        env.writer,
+        PayoutService(env.db, env.writer, DuesService(env.db, env.writer)),
+        clock: () => DateTime(2026, 11, 14, 12),
+      ).setActual(first.id, start: 610, end: 700);
+      await expectLater(
+        cycles.moveSession(first.id, toDate: '2026-11-20'),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'الرسالة',
+            contains('سُجّل وقتها'),
+          ),
+        ),
+      );
+      expect((await on('2026-11-14')).actualStartMinutes, 610);
+    });
+
     test('لا تُنقل إلى تاريخها نفسه ولا إلى موعد فيه حصة للفوج', () async {
       final tuesday = await on('2026-11-17');
       expect(

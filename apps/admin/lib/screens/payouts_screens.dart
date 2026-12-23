@@ -5,6 +5,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'class_payouts_screens.dart';
+import 'teacher_pay_dialog.dart';
 
 /// خلاص الأساتذة: ما يستحقونه من نصيبهم عن الدورات المكتملة (بقدر ما سدّد
 /// التلاميذ وحضروا)، وما أُفرج عنه لاحقاً حين دفع المتأخرون، مع تسليم المال.
@@ -177,6 +178,12 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
   }
 }
 
+/// «دُفع منه 2 400 دج من 4 800 دج» لخلاص غطّت دفعات «دفع الأستاذ» جزءاً منه.
+String partlySettledText(PayoutItem item) => tr('دُفع منه {0} من {1}', [
+  Money.format(item.settled),
+  Money.format(item.amount),
+]);
+
 class _PayoutTile extends StatelessWidget {
   const _PayoutTile({required this.item});
 
@@ -187,7 +194,9 @@ class _PayoutTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return ClayListTile(
       title: item.teacherName,
-      subtitle: '${item.groupLabel}\n${item.kindLabel}',
+      subtitle:
+          '${item.groupLabel}\n'
+          '${item.settled > 0 ? partlySettledText(item) : item.kindLabel}',
       subtitleLines: 2,
       onTap: () => context.push('/payouts/${item.id}'),
       trailing: [
@@ -195,7 +204,7 @@ class _PayoutTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(Money.format(item.amount), style: text.titleSmall),
+            Text(Money.format(item.due), style: text.titleSmall),
             item.isPaid
                 ? ClayBadge(label: tr('مسلَّم'), tone: ClayTone.success)
                 : ClayBadge(label: tr('غير مسلَّم'), tone: ClayTone.warning),
@@ -220,33 +229,62 @@ class PayoutDetailsScreen extends ConsumerStatefulWidget {
 
 class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
   bool _saving = false;
+  String? _error;
+
+  /// صفحة الفوج، ولو انتهت دورته وأُرشف: منها أوقات الحصص والدفع الجزئي والطباعة. وما تغيّر فيها يغيّر الباقي.
+  Future<void> _openGroup(String groupId) async {
+    await context.push<void>('/groups/$groupId');
+    if (mounted) ref.invalidate(payoutDetailProvider(widget.payoutId));
+  }
 
   Future<void> _deliver(PayoutDetail detail) async {
+    final item = detail.item;
     final ok = await showClayConfirm(
       context,
       title: tr('تسليم المبلغ للأستاذ'),
-      message: tr(
-        'تأكيد تسليم {0} إلى {1} عن {2}؟ لا يمكن التراجع عن التسليم.',
-        [
-          Money.format(detail.item.amount),
-          detail.item.teacherName,
-          detail.item.groupLabel,
-        ],
-      ),
+      message: [
+        tr('تأكيد تسليم {0} إلى {1} عن {2}؟ لا يمكن التراجع عن التسليم.', [
+          Money.format(item.due),
+          item.teacherName,
+          item.groupLabel,
+        ]),
+        if (item.settled > 0)
+          tr('{0}، وهذا هو الباقي.', [partlySettledText(item)]),
+      ].join('\n'),
       confirmLabel: tr('تسليم'),
     );
     if (!ok || !mounted) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final userId = ref.read(sessionProvider).value?.accountId;
       if (userId != null) {
+        // باقي خلاص دُفع جزء منه يُسجَّل دفعةً بوصل، ولا يقبلها الخادم ممن لا يملك الإضافة.
+        final prefix = canPayTeachers(ref)
+            ? await ref.read(paymentServiceProvider).device.receiptPrefix()
+            : null;
         await ref
             .read(payoutServiceProvider)
-            .markPaid(detail.item.id, paidBy: userId);
+            .markPaid(
+              item.id,
+              paidBy: userId,
+              receiptPrefix: prefix,
+              confirmed: item.due,
+            );
       }
-      ref.invalidate(payoutDetailProvider(widget.payoutId));
+    } on ValidationException catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = tr(e.errors.values.firstOrNull ?? 'تعذّر التسليم'),
+        );
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        ref.invalidate(payoutDetailProvider(widget.payoutId));
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -256,6 +294,9 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
     final p = context.palette;
     final detail = ref.watch(payoutDetailProvider(widget.payoutId));
     final canDeliver = ref.can(PermissionModule.payouts, PermissionAction.edit);
+    final canOpenGroup =
+        ref.can(PermissionModule.groups, PermissionAction.view) &&
+        ref.watch(featureFlagsProvider).supportGroups;
     return Scaffold(
       appBar: ClayAppBar(title: tr('تفصيل الخلاص'), showBack: true),
       body: detail.when(
@@ -303,9 +344,14 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                       ),
                       const SizedBox(height: ClaySpacing.sm),
                       Text(
-                        Money.format(item.amount),
+                        Money.format(item.due),
                         style: text.headlineSmall!.copyWith(color: p.accent),
                       ),
+                      if (item.settled > 0)
+                        Text(
+                          tr('الباقي للتسليم. {0}', [partlySettledText(item)]),
+                          style: text.bodyMedium,
+                        ),
                       Text(
                         d.payModel == GroupPayModel.perHour
                             ? tr('أجر الساعة {0}', [Money.format(d.hourlyRate)])
@@ -331,7 +377,30 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                           ]),
                           style: text.bodyMedium,
                         ),
-                      if (!item.isPaid && canDeliver) ...[
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: ClaySpacing.sm),
+                          child: Text(
+                            _error!,
+                            key: const ValueKey('payout-error'),
+                            style: text.bodyMedium!.copyWith(
+                              color: p.status.danger,
+                            ),
+                          ),
+                        ),
+                      if (!item.isPaid &&
+                          canDeliver &&
+                          item.settled > 0 &&
+                          !canPayTeachers(ref))
+                        Padding(
+                          padding: const EdgeInsets.only(top: ClaySpacing.md),
+                          child: Text(
+                            tr(PayoutService.partlySettledNeedsAdd),
+                            key: const ValueKey('payout-needs-add'),
+                            style: text.bodySmall!.copyWith(color: p.textMuted),
+                          ),
+                        )
+                      else if (!item.isPaid && canDeliver) ...[
                         const SizedBox(height: ClaySpacing.md),
                         ClayButton(
                           label: tr('تسليم المبلغ للأستاذ'),
@@ -339,6 +408,16 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                           expand: true,
                           loading: _saving,
                           onPressed: () => _deliver(d),
+                        ),
+                      ],
+                      if (canOpenGroup) ...[
+                        const SizedBox(height: ClaySpacing.sm),
+                        ClayButton(
+                          label: tr('فتح الفوج'),
+                          icon: ClayIcons.groups,
+                          kind: ClayButtonKind.secondary,
+                          expand: true,
+                          onPressed: () => _openGroup(item.payout.groupId),
                         ),
                       ],
                     ],
@@ -379,9 +458,10 @@ class _LineTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final l = line.line;
     return ClayListTile(
-      title: line.name,
+      // المدة في سطرها: مع الموعد في سطر واحد تُقتطع على الهاتف.
+      title: l.isSession ? l.sessionWhen : line.name,
       subtitle: l.isSession
-          ? tr('حصة منعقدة بالساعة')
+          ? PayoutLine.durationLabel(l.minutes)
           : tr('حضر {0} · غطّى دفعه {1} حصة', [l.attended, l.covered]),
       trailing: [
         Column(

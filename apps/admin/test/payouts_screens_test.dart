@@ -16,11 +16,23 @@ const payoutsViewer = TestAccount(
   permissions: '{"payouts":["view"]}',
 );
 
+/// يسلّم الخلاصات (تعديل) ولا يضيف دفعة.
+const payoutsEditor = TestAccount(
+  id: 'u-yeditor',
+  email: 'yeditor@school.local',
+  password: 'yeditor-pass-1',
+  role: UserRole.worker,
+  entityId: 'w6',
+  displayName: 'عامل تسليم',
+  permissions: '{"payouts":["view","edit"]}',
+);
+
 /// يفتح «خلاص الأساتذة»؛ [withCycle] يكمل دورة من حصتين حضرها التلميذان
-/// ودفع أحدهما فقط (نصيب الأستاذ 1000 للتلميذ الكامل).
+/// ودفع أحدهما فقط (نصيب الأستاذ 1000 للتلميذ الكامل). [paidBefore] ما دُفع له بزر «دفع الأستاذ».
 Future<AppRuntime> openPayouts(
   WidgetTester tester, {
   bool withCycle = true,
+  int paidBefore = 0,
   TestAccount account = owner,
 }) async {
   final runtime = await openGroups(tester, account: account);
@@ -90,6 +102,13 @@ Future<AppRuntime> openPayouts(
         amount: 2000,
       );
       await attendance.closeDueSessions(DateTime(2026, 12, 1));
+      if (paidBefore > 0) {
+        await PayoutService(db, runtime.writer, dues).payTeacher(
+          groupId: group.id,
+          amount: paidBefore,
+          receiptPrefix: 'ABC',
+        );
+      }
     });
   }
   await openMoreEntry(tester, 'خلاص الأساتذة');
@@ -163,6 +182,96 @@ void main() {
     );
     expect(rows.single.paidAt, isNotNull);
     expect(rows.single.paidBy, 'u-owner');
+  });
+
+  appTest('دُفع جزء من قبل: تُعرض الشاشة ويُسلَّم الباقي وحده', (tester) async {
+    final runtime = await openPayouts(tester, paidBefore: 400);
+    expect(find.text('يُسلَّم للأساتذة ${Money.format(600)}'), findsOneWidget);
+    final part = 'دُفع منه ${Money.format(400)} من ${Money.format(1000)}';
+    expect(find.textContaining(part), findsOneWidget);
+    expect(find.text(Money.format(600)), findsOneWidget);
+
+    await tester.tap(find.textContaining(part));
+    await tester.pumpAndSettle();
+    expect(find.text('الباقي للتسليم. $part'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ClayButton, 'تسليم المبلغ للأستاذ'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('تأكيد تسليم ${Money.format(600)} إلى كمال'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(ClayButton, 'تسليم'));
+    await tester.pumpAndSettle();
+    expect(find.text('مسلَّم'), findsOneWidget);
+
+    final (payments, payout) = await runDb(tester, () async {
+      final db = runtime.db;
+      return (
+        await db.select(db.teacherPayments).get(),
+        await db.select(db.teacherPayouts).getSingle(),
+      );
+    });
+    expect([for (final p in payments) p.amount]..sort(), [400, 600]);
+    expect(payout.paidAt, isNotNull);
+  });
+
+  appTest('دُفع جزء ولا يملك «إضافة»: رسالة بدل زر التسليم', (tester) async {
+    await openPayouts(tester, paidBefore: 400, account: payoutsEditor);
+    await tester.tap(find.textContaining('دُفع منه'));
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(ClayButton, 'تسليم المبلغ للأستاذ'),
+      findsNothing,
+    );
+    expect(find.text(PayoutService.partlySettledNeedsAdd), findsOneWidget);
+  });
+
+  appTest('يملك «تعديل» وحده وخلاص لم يُدفع منه شيء: يُسلَّم كما كان', (
+    tester,
+  ) async {
+    final runtime = await openPayouts(tester, account: payoutsEditor);
+    await tester.tap(find.textContaining('اكتمال الدورة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'تسليم المبلغ للأستاذ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'تسليم'));
+    await tester.pumpAndSettle();
+    expect(find.text('مسلَّم'), findsOneWidget);
+    expect(
+      await runDb(
+        tester,
+        () => runtime.db.select(runtime.db.teacherPayments).get(),
+      ),
+      isEmpty,
+    );
+  });
+
+  appTest('تغيّر الباقي بعد فتح التفصيل: رسالة ولا يُسلَّم شيء', (
+    tester,
+  ) async {
+    final runtime = await openPayouts(tester);
+    await tester.tap(find.textContaining('اكتمال الدورة'));
+    await tester.pumpAndSettle();
+    await runDb(tester, () async {
+      final db = runtime.db;
+      final group = (await db.select(db.groups).get()).single;
+      await PayoutService(
+        db,
+        runtime.writer,
+        DuesService(db, runtime.writer),
+      ).payTeacher(groupId: group.id, amount: 400, receiptPrefix: 'ABC');
+    });
+    await tester.tap(find.widgetWithText(ClayButton, 'تسليم المبلغ للأستاذ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'تسليم'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('تغيّر الباقي للأستاذ'), findsOneWidget);
+    expect(find.textContaining('الباقي للتسليم'), findsOneWidget);
+    final payout = await runDb(
+      tester,
+      () => runtime.db.select(runtime.db.teacherPayouts).getSingle(),
+    );
+    expect(payout.paidAt, isNull);
   });
 
   appTest('تسديد المتأخر يُظهر إفراجاً جديداً غير مسلَّم', (tester) async {

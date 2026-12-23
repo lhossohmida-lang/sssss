@@ -739,7 +739,7 @@ class GroupService {
   ///
   /// عند تغيّر الجدول تُحذف حصص الدورة الحالية القادمة التي لم تنعقد ولا
   /// حضور فيها (من [today])، وتُولَّد من جديد من الجدول الجديد؛ وما انعقد
-  /// أو سُجّل فيه حضور يبقى. يعيد `false` إن لم توجد المجموعة.
+  /// أو سُجّل فيه حضور أو وقته الفعلي يبقى. يعيد `false` إن لم توجد المجموعة. والفوج المؤرشف (دورة انتهت) لا يُعدَّل.
   Future<bool> update(
     String groupId, {
     required String teacherId,
@@ -757,6 +757,12 @@ class GroupService {
               ..where((g) => g.id.equals(groupId) & g.deletedAt.isNull()))
             .getSingleOrNull();
     if (group == null) return false;
+    if (group.archivedAt != null) {
+      throw ValidationException.field(
+        fieldGroup,
+        'الفوج مؤرشف، فلا يتغيّر جدوله ولا أستاذه',
+      );
+    }
     final currentModel = GroupPayModel.of(group.payModel);
     final model = payModel ?? currentModel;
     final hourly = model == GroupPayModel.perHour
@@ -995,16 +1001,16 @@ class GroupService {
     );
   }
 
-  /// يحذف الحصص القادمة غير المنعقدة وبلا حضور (من الدورة الحالية وما كُتب بعدها) ثم يعيد
+  /// يحذف الحصص القادمة غير المنعقدة وبلا حضور ولا وقت مسجَّل (من الدورة الحالية وما كُتب بعدها) ثم يعيد
   /// توليدها من الجدول الحالي.
   Future<void> _regenerate(GroupRow group, String today) async {
     final stale = await db
         .customSelect(
           'SELECT s.id FROM sessions s WHERE s.group_id = ? '
           'AND s.cycle_number >= ? AND s.date >= ? AND s.deleted_at IS NULL '
-          'AND s.closed_at IS NULL AND NOT EXISTS ('
-          'SELECT 1 FROM attendance a WHERE a.session_id = s.id '
-          'AND a.deleted_at IS NULL)',
+          'AND s.closed_at IS NULL AND s.actual_start_minutes IS NULL '
+          'AND NOT EXISTS (SELECT 1 FROM attendance a '
+          'WHERE a.session_id = s.id AND a.deleted_at IS NULL)',
           variables: [
             Variable<String>(group.id),
             Variable<int>(group.currentCycleNumber),

@@ -445,6 +445,30 @@ void main() {
     });
 
     test(
+      'ضيف سُجّل حاضراً باليد بلا وقت ثم مسح تذكرته: يُكتب وقت دخوله',
+      () async {
+        final g = await oneTime();
+        await attendance.mark(
+          sessionId: sessionId,
+          studentId: g.studentId,
+          status: AttendanceStatus.present,
+        );
+        final before = await env.db.select(env.db.attendance).getSingle();
+        expect(before.scannedAt, isNull);
+        await scanner.loadIndex();
+        final result = await scanner.scan(g.ticketCode!, now: session);
+        expect(result.outcome, ScanOutcome.studentAlreadyPresent);
+        final after = await env.db.select(env.db.attendance).getSingle();
+        expect(after.scannedAt, session.millisecondsSinceEpoch);
+        expect(after.method, before.method);
+        expect(
+          (await env.db.select(env.db.sessionGuests).getSingle()).usedAt,
+          isNotNull,
+        );
+      },
+    );
+
+    test(
       'تلميذ مسجَّل ضيف يدخل برمزه العادي فيُسجَّل حضوره مرة واحدة',
       () async {
         await guests.addStudent(

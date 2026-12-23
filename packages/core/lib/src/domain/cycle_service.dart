@@ -326,7 +326,7 @@ class CycleService {
   /// تُلغى الحصة في موعدها القديم (فيبقى محجوزاً بها ولا يُعاد برمجته من الجدول) وتُضاف في
   /// الموعد الجديد حصة تعويضية في الدورة نفسها، فيبقى عدد حصص الدورة كما هو ولا تُبرمج
   /// حصة بديلة. موعد قديم ملغى بالنقل يصلح وجهةً لنقل لاحق. يرمي [StateError] برسالة عربية
-  /// إن كانت الحصة ملغاة أو أُغلقت أو سُجّل حضورها، أو كان [toDate] تاريخها نفسه، أو كان
+  /// إن كانت الحصة ملغاة أو أُغلقت أو سُجّل حضورها أو وقتها الفعلي، أو كان [toDate] تاريخها نفسه، أو كان
   /// للفوج حصة قائمة في الموعد الجديد.
   Future<SessionRow> moveSession(String sessionId, {required String toDate}) {
     return db.transaction(() async {
@@ -336,6 +336,9 @@ class CycleService {
       }
       if (session.closedAt != null || await _hasAttendance(sessionId)) {
         throw StateError('لا تُنقل حصة انعقدت أو سُجّل حضورها');
+      }
+      if (session.actualStartMinutes != null) {
+        throw StateError('لا تُنقل حصة سُجّل وقتها الفعلي');
       }
       if (toDate == session.date) {
         throw StateError('اختر تاريخاً مختلفاً عن تاريخ الحصة');

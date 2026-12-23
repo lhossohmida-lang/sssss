@@ -511,12 +511,14 @@ class GroupDetailsScreen extends ConsumerWidget {
         .value
         ?.where((w) => w.id == groupId)
         .firstOrNull;
+    // فوج مؤرشف (دورة انتهت): سجله يُصحَّح ويُدفع عنه ويُطبع، ولا يُضاف إليه تلميذ ولا يتغيّر جدوله.
+    final archived = item?.group.archivedAt != null;
     return Scaffold(
       appBar: ClayAppBar(
         title: item == null ? tr('الفوج') : tr('الفوج {0}', [item.number]),
         showBack: true,
         actions: [
-          if (canEdit && item != null)
+          if (canEdit && item != null && !archived)
             IconButton(
               tooltip: tr('تعديل الفوج'),
               icon: const Icon(ClayIcons.edit),
@@ -532,7 +534,7 @@ class GroupDetailsScreen extends ConsumerWidget {
         onSessionTap: canRoster
             ? (session) => context.push('/attendance/${session.id}')
             : null,
-        onDateTap: canEdit
+        onDateTap: canEdit && !archived
             ? (session) => changeSessionDate(context, ref, session)
             : null,
         onStudentTap: canStudent
@@ -548,7 +550,8 @@ class GroupDetailsScreen extends ConsumerWidget {
                     CourseHoursCard(grid: grid),
                   if (canSeePayouts) TeacherPayButton(grid: grid),
                   if (canSeePayouts) PrintAttendanceButton(grid: grid),
-                  if (canPast) ClearGroupAttendanceButton(grid: grid),
+                  if (canPast && !archived)
+                    ClearGroupAttendanceButton(grid: grid),
                 ],
               )
             : null,
@@ -610,6 +613,23 @@ class GroupDetailsScreen extends ConsumerWidget {
                           style: text.bodyMedium,
                         ),
                       ),
+                    if (archived) ...[
+                      const SizedBox(height: ClaySpacing.md),
+                      ClayBadge(
+                        label: item.group.isCourse
+                            ? tr('دورة انتهت')
+                            : tr('فوج مؤرشف'),
+                        tone: ClayTone.info,
+                      ),
+                      const SizedBox(height: ClaySpacing.xs),
+                      Text(
+                        tr(
+                          'يبقى تصحيح حضوره ودفع ما بقي والطباعة. لا يُضاف إليه تلميذ ولا يتغيّر جدوله.',
+                        ),
+                        key: const ValueKey('group-archived'),
+                        style: text.bodySmall!.copyWith(color: p.textMuted),
+                      ),
+                    ],
                     if (waiting != null) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayBadge(
@@ -656,7 +676,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                           onPressed: () => _openRoster(context, ref),
                         ),
                       ],
-                    ] else if (canGuests && waiting == null) ...[
+                    ] else if (canGuests && waiting == null && !archived) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
                         label: tr('إضافة تلميذ لحصة واحدة'),
@@ -666,7 +686,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                         onPressed: () => _addGuest(context, ref),
                       ),
                     ],
-                    if (canAddStudent && !item.group.isReview) ...[
+                    if (canAddStudent && !item.group.isReview && !archived) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
                         label: tr('تلميذ جديد'),
@@ -705,7 +725,10 @@ class GroupDetailsScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    if (canEdit && waiting == null && !item.group.isReview) ...[
+                    if (canEdit &&
+                        waiting == null &&
+                        !item.group.isReview &&
+                        !archived) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
                         label: tr('تاريخ أول حصة'),
@@ -715,7 +738,10 @@ class GroupDetailsScreen extends ConsumerWidget {
                         onPressed: () => _changeFirstDate(context, ref),
                       ),
                     ],
-                    if (canPast && waiting == null && !item.group.isReview) ...[
+                    if (canPast &&
+                        waiting == null &&
+                        !item.group.isReview &&
+                        !archived) ...[
                       const SizedBox(height: ClaySpacing.md),
                       ClayButton(
                         label: tr('تسجيل الحصص الماضية'),
