@@ -488,17 +488,47 @@ void main() {
       expect((await rowOf(sat.id, 's1')).scannedAt, at(10, 2));
     });
 
-    test('«الكل حاضر» والحصص السابقة لا يكتبان وقتاً', () async {
+    test('«الكل حاضر» أثناء الحصة يكتب وقت الآن، والحصص السابقة لا', () async {
       final sat = await sessionOn(saturday);
       env.time = at(10, 7);
       await attendance.markAllPresent(sat.id);
-      await attendance.writeHistorical(
-        await sessionOn(tuesday),
-        's1',
-        AttendanceStatus.present,
-      );
+      final tue = await sessionOn(tuesday);
+      await attendance.writeHistorical(tue, 's1', AttendanceStatus.present);
       final rows = await env.db.select(env.db.attendance).get();
       expect(rows, hasLength(3));
+      for (final row in rows) {
+        expect(row.method, AttendanceMethod.manual.code);
+        expect(row.scannedAt, row.sessionId == sat.id ? at(10, 7) : isNull);
+      }
+    });
+
+    test('«الكل حاضر» خارج وقت الحصة: بلا وقت', () async {
+      final sat = await sessionOn(saturday);
+      for (final time in [at(9, 29), at(11, 31), at(10, 7, day: 17)]) {
+        env.time = time;
+        await attendance.markAllPresent(sat.id);
+        final rows = await env.db.select(env.db.attendance).get();
+        expect(rows, hasLength(2));
+        expect(rows.map((r) => r.scannedAt), everyElement(isNull));
+        await attendance.clearSession(sat.id);
+      }
+    });
+
+    test('«الكل حاضر» لا يغيّر وقت من دخل قبله', () async {
+      final sat = await sessionOn(saturday);
+      await scan(sat.id, at(10, 2));
+      env.time = at(10, 40);
+      expect(await attendance.markAllPresent(sat.id), 1);
+      expect((await rowOf(sat.id, 's1')).scannedAt, at(10, 2));
+      expect((await rowOf(sat.id, 's2')).scannedAt, at(10, 40));
+    });
+
+    test('التغييب التلقائي عند نهاية الحصة لا يكتب وقتاً', () async {
+      final sat = await sessionOn(saturday);
+      env.time = at(11, 30);
+      await attendance.closeDueSessions(DateTime(2026, 11, 14, 11, 30));
+      final rows = await env.db.select(env.db.attendance).get();
+      expect(rows.where((r) => r.sessionId == sat.id), hasLength(2));
       expect(rows.map((r) => r.scannedAt), everyElement(isNull));
     });
   });
