@@ -12,6 +12,9 @@ on:
       - tool/perf_report.py
       - .github/workflows/perf.yml
 
+permissions:
+  contents: read
+
 concurrency:
   group: perf-${{ github.ref }}
   cancel-in-progress: true
