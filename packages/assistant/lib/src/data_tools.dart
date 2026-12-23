@@ -277,6 +277,7 @@ class _QueryDatabaseTool implements AssistantTool {
       },
       knownTables: AssistantSchema.knownTables(db),
       hiddenColumns: AssistantSchema.hiddenColumns,
+      sources: AssistantSchema.sourcesFor(db, context.session),
     );
     final String prepared;
     try {

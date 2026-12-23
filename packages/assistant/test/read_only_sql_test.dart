@@ -71,6 +71,20 @@ void main() {
     });
   });
 
+  test('مع مصادر الجداول: كل جدول يُقرأ من مصدره، وما لا مصدر له فارغ', () {
+    final sql = ReadOnlySql(
+      allowedTables: {'students'},
+      knownTables: {'students', 'user_accounts'},
+      sources: {'students': 'SELECT "id" FROM main."students"'},
+    ).prepare('SELECT * FROM students');
+    expect(
+      sql,
+      'WITH "students" AS NOT MATERIALIZED (SELECT "id" FROM main."students"), '
+      '"user_accounts" AS NOT MATERIALIZED (SELECT NULL WHERE 0) '
+      'SELECT * FROM (SELECT * FROM students) LIMIT ${ReadOnlySql.maxRows + 1}',
+    );
+  });
+
   group('استعلامات مرفوضة', () {
     test('فارغ أو طويل جداً', () {
       expect(() => guard().prepare('   '), rejects('SELECT'));
@@ -172,6 +186,39 @@ void main() {
       ]) {
         expect(() => guard().prepare(sql), rejects(), reason: sql);
       }
+    });
+
+    test('نص مفرد الاقتباس في موضع اسم جدول أو عمود', () {
+      for (final sql in [
+        "SELECT * FROM 'students'",
+        "SELECT * FROM groups g JOIN  'payments' p ON 1 = 1",
+        "SELECT s.'first_name' FROM students s",
+        "SELECT 'students'.id FROM students",
+        "SELECT 'students' . id FROM students",
+        "SELECT 1 IN 'students'",
+      ]) {
+        expect(() => guard().prepare(sql), rejects('اقتباس'), reason: sql);
+      }
+      // وفي موضع قيمة أو اسم عمود النتيجة يبقى مقبولاً.
+      for (final sql in [
+        "SELECT first_name AS 'الاسم' FROM students WHERE last_name = 'ب'",
+        "SELECT id FROM payments WHERE type IN ('month', 'transport')",
+        "SELECT id FROM students WHERE last_name IS DISTINCT FROM 'ب'",
+        "SELECT coalesce(last_name, 'students') FROM students",
+      ]) {
+        expect(guard().prepare(sql), isNotEmpty, reason: sql);
+      }
+    });
+
+    test('الجداول تُقرأ بأسمائها وحدها، لا باسم القاعدة قبلها', () {
+      for (final sql in [
+        'SELECT * FROM main.students',
+        'SELECT * FROM "main".students',
+        'SELECT * FROM temp . students',
+      ]) {
+        expect(() => guard().prepare(sql), rejects(), reason: sql);
+      }
+      expect(guard().prepare('SELECT 1 AS main FROM students'), isNotEmpty);
     });
 
     test('اقتباس غير مغلق', () {

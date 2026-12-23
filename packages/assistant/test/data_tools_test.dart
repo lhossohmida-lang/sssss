@@ -322,6 +322,174 @@ void main() {
     });
   });
 
+  group('query_database: ما يصل النموذج', () {
+    Future<List<Map<String, Object?>>> rows(
+      String sql, {
+      AuthSession? session,
+    }) async {
+      final result = await run('query_database', session ?? owner(), {
+        'sql': sql,
+      });
+      expect(result['error'], isNull, reason: sql);
+      return (result['rows']! as List).cast<Map<String, Object?>>();
+    }
+
+    Future<void> audit(
+      String id,
+      String entity, {
+      Map<String, Object?>? before,
+      Map<String, Object?>? after,
+    }) => db
+        .into(db.auditLog)
+        .insert(
+          AuditLogCompanion.insert(
+            id: id,
+            userId: 'u',
+            action: 'update',
+            entity: entity,
+            entityId: 'x',
+            before: Value(before == null ? null : jsonEncode(before)),
+            after: Value(after == null ? null : jsonEncode(after)),
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+
+    test(
+      'الأعمدة المحجوبة غائبة عن SELECT * أيضاً، ومهما أُعيدت تسميتها',
+      () async {
+        await student('s1', 'أحمد');
+        final all = await rows('SELECT * FROM students');
+        expect(all.single.keys, containsAll(['id', 'first_name', 'level_id']));
+        for (final hidden in AssistantSchema.hiddenColumns) {
+          expect(all.single.keys, isNot(contains(hidden)));
+        }
+        final names = [for (final key in all.single.keys) 'c$key'].join(', ');
+        final renamed = await rows(
+          'WITH t($names) AS (SELECT * FROM students) SELECT * FROM t',
+        );
+        expect('$renamed', isNot(contains('QR-SECRET-s1')));
+        final joined = await rows(
+          'SELECT a.*, b.* FROM students a JOIN students b ON a.id = b.id',
+        );
+        expect('$joined', isNot(contains('QR-SECRET-s1')));
+      },
+    );
+
+    test('جدول غير متاح لا يُقرأ بأي صيغة لاسمه', () async {
+      await db
+          .into(db.localCredentials)
+          .insert(
+            LocalCredentialsCompanion.insert(
+              accountId: 'a',
+              salt: 'salt-value',
+              hash: 'hash-value',
+              iterations: 1,
+              updatedAt: 1,
+            ),
+          );
+      await student('s1', 'أحمد');
+      for (final name in [
+        'local_credentials',
+        '"local_credentials"',
+        "'local_credentials'",
+        '[local_credentials]',
+        '`Local_Credentials`',
+        "main.'local_credentials'",
+      ]) {
+        for (final sql in [
+          'SELECT * FROM $name',
+          'SELECT * FROM students, $name',
+          'SELECT * FROM students LEFT JOIN $name ON 1 = 1',
+          'SELECT (SELECT COUNT(*) FROM $name) AS n',
+        ]) {
+          final result = await run('query_database', owner(), {'sql': sql});
+          expect(jsonEncode(result), isNot(contains('-value')), reason: sql);
+          expect('${result['rows']}', isNot(contains('n: 1')), reason: sql);
+        }
+      }
+    });
+
+    test('رسائل بيانات الدخول تُعدّ ولا يُقرأ نصها', () async {
+      for (final (id, kind) in [
+        ('m1', 'account_created'),
+        ('m2', 'password_reset'),
+        ('m3', 'absence'),
+      ]) {
+        await db
+            .into(db.smsQueue)
+            .insert(
+              SmsQueueCompanion.insert(
+                id: id,
+                createdAt: 1,
+                updatedAt: 1,
+                phone: '+213550000000',
+                message: 'نص الرسالة $id',
+                kind: Value(kind),
+                createdBy: const Value('u'),
+              ),
+            );
+      }
+      final found = await rows('SELECT id, message FROM sms_queue ORDER BY id');
+      expect(found, hasLength(3));
+      expect(found[0]['message'], isNot(contains('m1')));
+      expect(found[1]['message'], isNot(contains('m2')));
+      expect(found[2]['message'], 'نص الرسالة m3');
+      expect(
+        await rows("SELECT id FROM sms_queue WHERE message LIKE '%m1%'"),
+        isEmpty,
+      );
+    });
+
+    test(
+      'سجل العمليات: بلا رموز البطاقات، ودفتر الديون لصاحب المدرسة',
+      () async {
+        await audit(
+          'a1',
+          'students',
+          before: {'first_name': 'أحمد', 'qr_code': 'S-HIDDEN'},
+          after: {'first_name': 'محمد', 'qr_code': 'S-HIDDEN'},
+        );
+        await audit('a2', 'staff_debts', after: {'amount': 5000});
+        final auditor = worker({
+          PermissionModule.audit: [PermissionAction.view],
+        });
+
+        final all = await rows('SELECT * FROM audit_log ORDER BY id');
+        expect(all, hasLength(2));
+        expect('${all.first['before']}', contains('أحمد'));
+        expect('${all.first['after']}', contains('محمد'));
+        expect('$all', isNot(contains('S-HIDDEN')));
+
+        final seen = await rows(
+          'SELECT entity FROM audit_log',
+          session: auditor,
+        );
+        expect(seen, [
+          {'entity': 'students'},
+        ]);
+      },
+    );
+
+    test('الربط والتجميع وCTE تعمل على الجداول المتاحة كما كانت', () async {
+      await student('s1', 'أحمد');
+      await student('s2', 'سعاد');
+      expect(
+        await rows(
+          'WITH named AS (SELECT s.id, s.first_name AS name FROM students s '
+          'WHERE s.deleted_at IS NULL) '
+          'SELECT n.name, COUNT(p.id) AS paid FROM named n '
+          'LEFT JOIN payments p ON p.student_id = n.id '
+          'GROUP BY n.id ORDER BY n.name DESC',
+        ),
+        [
+          {'name': 'سعاد', 'paid': 0},
+          {'name': 'أحمد', 'paid': 0},
+        ],
+      );
+    });
+  });
+
   group('query_database على ملف القاعدة', () {
     late Directory directory;
     late File file;
