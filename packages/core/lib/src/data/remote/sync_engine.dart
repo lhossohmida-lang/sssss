@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../app/private_text.dart';
 import '../../domain/device_preferences.dart';
 import '../local/app_database.dart';
 import '../local/school_data_reset.dart';
 import '../local/sync_writer.dart';
 import 'remote_store.dart';
 import 'sync_profile.dart';
+import 'synced_tables.dart';
 
 /// حصيلة جولة مزامنة.
 class SyncReport {
@@ -304,7 +306,7 @@ class SyncEngine {
       return SyncReport(pulled: pulled, error: e.message);
     } on Object catch (e) {
       // خطأ محلي (قاعدة الجهاز): يُبلَّغ كخطأ جولة لا ينهار به التطبيق، وتُعاد الجولة لاحقاً.
-      return SyncReport(pulled: pulled, error: '$e');
+      return SyncReport(pulled: pulled, error: withoutPrivateData(e));
     } finally {
       await db.customStatement('PRAGMA foreign_keys = ON');
     }
@@ -401,11 +403,18 @@ class SyncEngine {
   ///
   /// يعيد `true` إن كُتب الصف محلياً. لا يكتب في طابور الدفع ولا في سجل
   /// العمليات.
+  ///
+  /// مسار الملف على القرص ([deviceFileColumns]) لا يُؤخذ من الخادم: يبقى مسار هذا الجهاز ما دام رابط
+  /// الملف لم يتغير، فإن بُدّل الملف أو أُزيل من جهاز آخر لم يعد المسار القديم يخصه. ومثله مسار الشعار في الإعدادات
+  /// ([deviceFileSettings]).
   Future<bool> applyRemoteChange(String table, Map<String, Object?> row) async {
     final info = _tables[table];
     if (info == null) return false;
     final keyColumns = [for (final c in info.$primaryKey) c.name];
     if (keyColumns.any((c) => row[c] == null)) return false;
+    if (table == 'settings' && deviceFileSettings.containsKey(row['key'])) {
+      return false;
+    }
 
     // سجل حُذف نهائياً هنا ولم يصل حذفه إلى الخادم بعد: لا يعود.
     if (SyncWriter.purgeable.contains(table) &&
@@ -415,9 +424,21 @@ class SyncEngine {
 
     final where = keyColumns.map((c) => '"$c" = ?').join(' AND ');
     final keyValues = [for (final c in keyColumns) Variable<Object>(row[c]!)];
+    final columns = info.$columns;
+    final fileColumns = [
+      for (final column in columns)
+        if (deviceFileColumns[column.name] case final link?)
+          (path: column.name, link: link),
+    ];
+    final wanted = {
+      'updated_at',
+      for (final file in fileColumns) ...[file.path, file.link],
+      if (table == 'settings') 'value',
+    };
     final local = await db
         .customSelect(
-          'SELECT updated_at FROM "$table" WHERE $where',
+          'SELECT ${wanted.map((c) => '"$c"').join(', ')} FROM "$table" '
+          'WHERE $where',
           variables: keyValues,
         )
         .getSingleOrNull();
@@ -426,20 +447,42 @@ class SyncEngine {
       return false;
     }
 
-    final columns = info.$columns;
+    final values = {
+      ...row,
+      for (final file in fileColumns)
+        file.path: local != null && local.data[file.link] == row[file.link]
+            ? local.data[file.path]
+            : null,
+    };
     final names = columns.map((c) => '"${c.name}"').join(', ');
     final marks = List.filled(columns.length, '?').join(', ');
     await db.customInsert(
       'INSERT OR REPLACE INTO "$table" ($names) VALUES ($marks)',
       variables: [
-        for (final column in columns) _toLocal(column, row[column.name]),
+        for (final column in columns) _toLocal(column, values[column.name]),
       ],
       updates: {info},
     );
+    if (table == 'settings' && local?.data['value'] != row['value']) {
+      await _forgetSettingFile(row['key']! as String);
+    }
     if (table == 'deleted_records' && row['deleted_at'] == null) {
       await _purge(row['entity'] as String?, row['target_id'] as String?);
     }
     return true;
+  }
+
+  /// تغيّر رابط ملف في الإعدادات من جهاز آخر: المسار على هذا الجهاز لملف قديم، فيُترك ويُجلب الجديد من رابطه.
+  Future<void> _forgetSettingFile(String linkKey) async {
+    for (final MapEntry(key: path, value: link) in deviceFileSettings.entries) {
+      if (link != linkKey) continue;
+      await db.customUpdate(
+        "UPDATE settings SET value = '' WHERE key = ?",
+        variables: [Variable<String>(path)],
+        updates: {db.settings},
+        updateKind: UpdateKind.update,
+      );
+    }
   }
 
   Future<bool> _purged(String table, String rowId) async {
@@ -479,10 +522,15 @@ class SyncEngine {
     final info = _tables[table]!;
     final result = <String, Object?>{};
     for (final column in info.$columns) {
+      if (deviceFileColumns.containsKey(column.name)) continue;
       final value = payload[column.name];
       result[column.name] = column.type == DriftSqlType.bool && value is num
           ? value != 0
           : value;
+    }
+    // يُرسل فارغاً لا محذوفاً: به تعرف النسخ الأقدم أن الشعار تغيّر فتجلبه من رابطه.
+    if (table == 'settings' && deviceFileSettings.containsKey(payload['key'])) {
+      result['value'] = '';
     }
     return result;
   }

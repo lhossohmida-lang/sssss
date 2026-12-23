@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_identity.dart';
 import '../data/local/app_database.dart';
+import '../data/local/open_database.dart';
+import '../data/local/school_data_reset.dart';
 
 /// ما مُسح من الجهاز وما تعذّر مسحه.
 class DeviceWipeReport {
@@ -32,6 +35,12 @@ class DeviceWipeReport {
   bool get nothingFound => files == 0 && directories == 0 && failures.isEmpty;
 }
 
+/// يحذف من المتصفح القواعد التي يقبل اسمها الشرط المعطى.
+typedef BrowserDatabaseRemover =
+    Future<({int deleted, List<String> failures})> Function(
+      bool Function(String name) matches,
+    );
+
 /// يمسح كل ما حفظه تطبيق على هذا الجهاز: قاعدة كل مدرسة ربط بها (وملفات sqlite المساعدة)
 /// وصورها وملفاتها ومرفقاتها، وملف ربط المدرسة، وما نُزّل من تحديثات وما جُهّز لرفعه إلى
 /// Drive. وهو «إعادة تعيين بيانات المصنع» للجهاز وحده: لا يمسّ شيئاً على خادم المدرسة، فتعود
@@ -39,12 +48,20 @@ class DeviceWipeReport {
 ///
 /// يُستدعى بعد إغلاق وقت تشغيل التطبيق (قاعدة مفتوحة لا تُحذف على Windows). لا يمسّ ملفات
 /// غير ملفاته (مثل ملفات Firebase على Android).
+///
+/// في المتصفح (نسخة الويب) لا ملفات: تُحذف قواعد هذا التطبيق من تخزين المتصفح.
 class DeviceDataWiper {
-  DeviceDataWiper(this.app, {Future<Directory> Function()? supportDirectory})
-    : _support = supportDirectory ?? getApplicationSupportDirectory;
+  DeviceDataWiper(
+    this.app, {
+    Future<Directory> Function()? supportDirectory,
+    this._web = kIsWeb,
+    this._removeBrowserDatabases = deleteBrowserDatabases,
+  }) : _support = supportDirectory ?? getApplicationSupportDirectory;
 
   final AppIdentity app;
   final Future<Directory> Function() _support;
+  final bool _web;
+  final BrowserDatabaseRemover _removeBrowserDatabases;
 
   /// مجلدات يشاركها تطبيق الإدارة وغيره باسمها دون نطاق مدرسة.
   static const List<String> _sharedDirectories = ['updates', 'drive_uploads'];
@@ -58,10 +75,15 @@ class DeviceDataWiper {
   late final RegExp _databaseFile = RegExp(
     '^school_${app.name}(_[^.]+)?\\.sqlite(-wal|-shm|-journal)?\$',
   );
+  late final RegExp _browserDatabase = RegExp('^school_${app.name}(_.+)?\$');
   late final RegExp _photosDirectory = RegExp('^photos_${app.name}(_.+)?\$');
 
   /// يمسح بيانات هذا التطبيق من مجلده على الجهاز.
   Future<DeviceWipeReport> wipe() async {
+    if (_web) {
+      final result = await _removeBrowserDatabases(_browserDatabase.hasMatch);
+      return DeviceWipeReport(files: result.deleted, failures: result.failures);
+    }
     final root = await _support();
     if (!await root.exists()) return const DeviceWipeReport();
     var files = 0;
@@ -129,6 +151,19 @@ class DeviceDataWiper {
       if (key.startsWith(_sessionKeyPrefix)) await preferences.remove(key);
     }
   }
+}
+
+/// يفرّغ كل جداول هذا الجهاز، ومنها ما يبقيه مسح المدرسة (الجلسة ومفاتيح الجهاز). في المتصفح قد تبقى
+/// القاعدة مفتوحة لحظة حذفها، فتُفرَّغ قبل إغلاقها ولا يبقى فيها شيء ولو تأخر حذفها.
+Future<void> eraseDeviceDatabase(AppDatabase db) async {
+  await wipeSchoolData(db);
+  await db.transaction(() async {
+    for (final table in db.allTables) {
+      final name = table.actualTableName;
+      if (!deviceOnlyTables.contains(name)) continue;
+      await db.customUpdate('DELETE FROM "$name"', updates: {table});
+    }
+  });
 }
 
 /// عدد التغييرات المحلية التي لم تصل إلى الخادم بعد (طابور الإرسال، منها ما رفضه الخادم).

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:school_core/school_core.dart';
 
@@ -12,9 +13,13 @@ class AssistantContext {
     required this.writer,
     required this.session,
     required this.now,
+    this.databaseFile,
   });
 
   final AppDatabase db;
+
+  /// ملف [db] على الجهاز: يُقرأ باتصال ثانٍ لا يوقف التطبيق. `null` في المتصفح وقاعدة الذاكرة.
+  final File? databaseFile;
   final SyncWriter writer;
   final AuthSession session;
   final DateTime now;
@@ -60,6 +65,7 @@ class AssistantService {
     required this.writer,
     required this.model,
     required Iterable<AssistantTool> tools,
+    this.databaseFile,
     DateTime Function()? clock,
   }) : _session = session,
        _tools = {
@@ -82,6 +88,7 @@ class AssistantService {
 
   final AuthSession _session;
   final AppDatabase db;
+  final File? databaseFile;
   final SyncWriter writer;
   final AssistantModelClient model;
   final Map<String, AssistantTool> _tools;
@@ -166,6 +173,7 @@ class AssistantService {
               writer: writer,
               session: _session,
               now: _clock(),
+              databaseFile: databaseFile,
             ),
             call.arguments,
           );

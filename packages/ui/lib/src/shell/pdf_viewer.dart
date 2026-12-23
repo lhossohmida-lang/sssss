@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
-import 'package:school_core/school_core.dart' show PrinterChoice, tr;
+import 'package:school_core/school_core.dart'
+    show PrinterChoice, safeFileName, tr;
 
 import '../clay/clay_button.dart';
 import '../clay/clay_navigation.dart';
@@ -61,10 +62,12 @@ class PrintingPdfPresenter implements PdfPresenter {
     required String title,
     PrinterChoice? printer,
   }) {
+    // المشاركة تكتب الملف باسمه في مجلد مؤقت، والاسم قد يكون من شخص آخر.
+    final safeName = safeFileName(fileName, fallback: 'document.pdf');
     // نسخة للفتح: معاينة الويب تنقل الأصل إلى عامل pdf.js.
     final copy = Uint8List.fromList(bytes);
     Future<void> open() async {
-      await Printing.sharePdf(bytes: copy, filename: fileName);
+      await Printing.sharePdf(bytes: copy, filename: safeName);
     }
 
     return Navigator.of(context).push<void>(
@@ -84,7 +87,7 @@ class PrintingPdfPresenter implements PdfPresenter {
                       final done = await directPrint(
                         printer,
                         bytes: bytes,
-                        fileName: fileName,
+                        fileName: safeName,
                       );
                       messenger.showSnackBar(
                         SnackBar(
@@ -111,7 +114,7 @@ class PrintingPdfPresenter implements PdfPresenter {
           ),
           body: PdfPreview(
             build: (_) async => bytes,
-            pdfFileName: fileName,
+            pdfFileName: safeName,
             canChangePageFormat: false,
             canChangeOrientation: false,
             canDebug: false,

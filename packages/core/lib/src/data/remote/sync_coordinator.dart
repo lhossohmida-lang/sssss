@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 
+import '../../app/private_text.dart';
 import '../local/app_database.dart';
 import 'file_store.dart';
 import 'sync_engine.dart';
@@ -158,7 +159,10 @@ class SyncCoordinator {
         report = await engine.syncOnce();
       } on Object catch (e) {
         // لا تنهار الجولة بخطأ غير متوقَّع: تُعرض كتعذّر مؤقت وتُعاد.
-        report = SyncReport(pending: _current.pending, error: '$e');
+        report = SyncReport(
+          pending: _current.pending,
+          error: withoutPrivateData(e),
+        );
       }
       final rejected = await engine.rejectedCount();
       if (report.error != null) {

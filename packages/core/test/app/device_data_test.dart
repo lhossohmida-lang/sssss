@@ -137,6 +137,103 @@ void main() {
     });
   });
 
+  group('مسح بيانات المتصفح (نسخة الويب)', () {
+    DeviceDataWiper browser(
+      AppIdentity app,
+      Map<String, bool> databases,
+    ) => DeviceDataWiper(
+      app,
+      web: true,
+      supportDirectory: () async => fail('لا مجلدات في المتصفح'),
+      removeBrowserDatabases: (matches) async {
+        final found = databases.keys.where(matches).toList();
+        final failures = [
+          for (final name in found)
+            if (!databases[name]!) name,
+        ];
+        databases.removeWhere((name, removable) => matches(name) && removable);
+        return (deleted: found.length - failures.length, failures: failures);
+      },
+    );
+
+    test('تُحذف قواعد هذا التطبيق لكل المدارس، ولا تُمسّ قواعد غيره', () async {
+      final databases = {
+        'school_admin': true,
+        'school_admin_abc123': true,
+        'school_admin_x-y.z': true,
+        'school_teacher_abc123': true,
+        'school_administrator': true,
+        'other': true,
+      };
+      final report = await browser(AppIdentity.admin, databases).wipe();
+      expect(databases.keys, [
+        'school_teacher_abc123',
+        'school_administrator',
+        'other',
+      ]);
+      expect(report.files, 3);
+      expect(report.complete, isTrue);
+    });
+
+    test('قاعدة تعذّر حذفها تُذكر باسمها', () async {
+      final report = await browser(AppIdentity.student, {
+        'school_student_abc': false,
+      }).wipe();
+      expect(report.complete, isFalse);
+      expect(report.failures, ['school_student_abc']);
+    });
+  });
+
+  test('تفريغ قاعدة الجهاز لا يبقي صفاً في أي جدول', () async {
+    final env = TestEnv();
+    addTearDown(env.close);
+    final db = env.db;
+    await env.writer.save(
+      db.subjects,
+      SubjectsCompanion.insert(
+        id: 's1',
+        createdAt: 1,
+        updatedAt: 1,
+        name: 'فيزياء',
+        monthlyPrice: const Value(2500),
+      ),
+      key: {'id': 's1'},
+    );
+    await DevicePreferences(db).write('device_id', 'd1');
+    await db
+        .into(db.deviceSession)
+        .insert(
+          DeviceSessionCompanion.insert(
+            id: const Value(1),
+            accountId: 'a1',
+            email: 'a@school.local',
+            role: 'owner',
+            savedAt: 1,
+          ),
+        );
+    await db
+        .into(db.pendingAccounts)
+        .insert(
+          PendingAccountsCompanion.insert(
+            id: 'p1',
+            kind: 'create',
+            email: 'b@school.local',
+            password: 'temporary',
+            role: 'parent',
+            createdAt: 1,
+          ),
+        );
+
+    await eraseDeviceDatabase(db);
+
+    for (final table in db.allTables) {
+      final row = await db
+          .customSelect('SELECT COUNT(*) AS n FROM "${table.actualTableName}"')
+          .getSingle();
+      expect(row.read<int>('n'), 0, reason: table.actualTableName);
+    }
+  });
+
   group('التغييرات غير المرسلة', () {
     test('تُعدّ عمليات طابور الإرسال', () async {
       final env = TestEnv();

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../app/private_text.dart';
 import '../local/app_database.dart';
 import 'file_store.dart';
 import 'postgrest_remote_store.dart';
@@ -50,7 +51,7 @@ class SupabaseRealtimeSource implements RealtimeSource {
                   status == RealtimeSubscribeStatus.timedOut) {
                 controller.addError(
                   RemoteException(
-                    'انقطع البث اللحظي${error == null ? '' : ': $error'}',
+                    'انقطع البث اللحظي${error == null ? '' : ': ${withoutPrivateData(error)}'}',
                     permanent: false,
                   ),
                 );

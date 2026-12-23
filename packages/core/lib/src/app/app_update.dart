@@ -21,18 +21,20 @@ class ReleaseVersion implements Comparable<ReleaseVersion> {
   static final RegExp _preview = RegExp(r'^preview-(\d+)$');
   static final RegExp _stable = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)$');
 
-  /// يحلّل وسم إصدار، ويعيد `null` إن لم يكن بإحدى الصيغتين.
+  /// يحلّل وسم إصدار، ويعيد `null` إن لم يكن بإحدى الصيغتين (أو كان رقمه أكبر مما يحمله الجهاز).
   static ReleaseVersion? tryParse(String tag) {
     final text = tag.trim();
     final preview = _preview.firstMatch(text);
     if (preview != null) {
-      return ReleaseVersion._(text, 0, [int.parse(preview.group(1)!)]);
+      final number = int.tryParse(preview.group(1)!);
+      return number == null ? null : ReleaseVersion._(text, 0, [number]);
     }
     final stable = _stable.firstMatch(text);
     if (stable != null) {
-      return ReleaseVersion._(text, 1, [
-        for (var i = 1; i <= 3; i++) int.parse(stable.group(i)!),
-      ]);
+      final numbers = [
+        for (var i = 1; i <= 3; i++) ?int.tryParse(stable.group(i)!),
+      ];
+      return numbers.length < 3 ? null : ReleaseVersion._(text, 1, numbers);
     }
     return null;
   }
@@ -217,11 +219,18 @@ class UpdateDownloader {
   /// ملف سليم نُزّل سابقاً لهذا الإصدار، أو `null`.
   Future<File?> existing(UpdateRelease release) async {
     final file = fileFor(release);
-    if (!await file.exists()) return null;
-    if (await file.length() != release.size) return null;
-    final digest = await sha256.bind(file.openRead()).first;
-    if (digest.toString() == release.sha256) return file;
-    return null;
+    return await verify(release, file) ? file : null;
+  }
+
+  /// هل [file] هو ملف الإصدار نفسه حجماً وبصمةً الآن؟ يُسأل عند إيجاد ملف سابق وقبل كل تثبيت مباشرة.
+  Future<bool> verify(UpdateRelease release, File file) async {
+    try {
+      if (await file.length() != release.size) return false;
+      final digest = await sha256.bind(file.openRead()).first;
+      return digest.toString() == release.sha256;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   Future<File> download(
@@ -252,9 +261,11 @@ class UpdateDownloader {
       await for (final chunk in response.stream.timeout(
         const Duration(seconds: 60),
       )) {
+        received += chunk.length;
+        // أكبر من الحجم المعلن: لا يُنتظر آخره ولا يملأ القرص.
+        if (received > release.size) break;
         sink.add(chunk);
         hash.add(chunk);
-        received += chunk.length;
         onProgress?.call(received, release.size);
       }
       hash.close();
@@ -582,6 +593,12 @@ class UpdateController {
     if (current is! UpdateReady || _disposed) return;
     _set(UpdateInstalling(current.release));
     try {
+      // قد تمرّ ساعات بين التنزيل والتثبيت: لا يُشغَّل إلا الملف نفسه الذي تُحقّق منه.
+      if (!await _downloader.verify(current.release, current.file)) {
+        throw const UpdateException(
+          'ملف التحديث تغيّر منذ تنزيله: نزّله من جديد',
+        );
+      }
       await housekeeping?.markInstalling(
         current.release,
         log: _installer.logFor(current.release),

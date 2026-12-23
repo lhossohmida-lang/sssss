@@ -34,6 +34,9 @@ class _Downloader extends UpdateDownloader {
   Future<File?> existing(UpdateRelease release) async => null;
 
   @override
+  Future<bool> verify(UpdateRelease release, File file) async => true;
+
+  @override
   Future<File> download(
     UpdateRelease release, {
     void Function(int received, int total)? onProgress,
