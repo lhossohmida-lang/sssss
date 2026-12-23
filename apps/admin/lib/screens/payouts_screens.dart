@@ -231,6 +231,12 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
   bool _saving = false;
   String? _error;
 
+  /// صفحة الفوج، ولو انتهت دورته وأُرشف: منها أوقات الحصص والدفع الجزئي والطباعة. وما تغيّر فيها يغيّر الباقي.
+  Future<void> _openGroup(String groupId) async {
+    await context.push<void>('/groups/$groupId');
+    if (mounted) ref.invalidate(payoutDetailProvider(widget.payoutId));
+  }
+
   Future<void> _deliver(PayoutDetail detail) async {
     final item = detail.item;
     final ok = await showClayConfirm(
@@ -288,6 +294,9 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
     final p = context.palette;
     final detail = ref.watch(payoutDetailProvider(widget.payoutId));
     final canDeliver = ref.can(PermissionModule.payouts, PermissionAction.edit);
+    final canOpenGroup =
+        ref.can(PermissionModule.groups, PermissionAction.view) &&
+        ref.watch(featureFlagsProvider).supportGroups;
     return Scaffold(
       appBar: ClayAppBar(title: tr('تفصيل الخلاص'), showBack: true),
       body: detail.when(
@@ -399,6 +408,16 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                           expand: true,
                           loading: _saving,
                           onPressed: () => _deliver(d),
+                        ),
+                      ],
+                      if (canOpenGroup) ...[
+                        const SizedBox(height: ClaySpacing.sm),
+                        ClayButton(
+                          label: tr('فتح الفوج'),
+                          icon: ClayIcons.groups,
+                          kind: ClayButtonKind.secondary,
+                          expand: true,
+                          onPressed: () => _openGroup(item.payout.groupId),
                         ),
                       ],
                     ],

@@ -739,7 +739,7 @@ class GroupService {
   ///
   /// عند تغيّر الجدول تُحذف حصص الدورة الحالية القادمة التي لم تنعقد ولا
   /// حضور فيها (من [today])، وتُولَّد من جديد من الجدول الجديد؛ وما انعقد
-  /// أو سُجّل فيه حضور يبقى. يعيد `false` إن لم توجد المجموعة.
+  /// أو سُجّل فيه حضور يبقى. يعيد `false` إن لم توجد المجموعة. والفوج المؤرشف (دورة انتهت) لا يُعدَّل.
   Future<bool> update(
     String groupId, {
     required String teacherId,
@@ -757,6 +757,12 @@ class GroupService {
               ..where((g) => g.id.equals(groupId) & g.deletedAt.isNull()))
             .getSingleOrNull();
     if (group == null) return false;
+    if (group.archivedAt != null) {
+      throw ValidationException.field(
+        fieldGroup,
+        'الفوج مؤرشف، فلا يتغيّر جدوله ولا أستاذه',
+      );
+    }
     final currentModel = GroupPayModel.of(group.payModel);
     final model = payModel ?? currentModel;
     final hourly = model == GroupPayModel.perHour

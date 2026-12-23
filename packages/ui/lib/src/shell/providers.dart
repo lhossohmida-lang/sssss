@@ -590,6 +590,24 @@ final StreamProvider<List<GroupItem>> groupsProvider =
       (ref) => ref.watch(groupServiceProvider).watchAll(),
     );
 
+/// الأفواج المؤرشفة، ومنها دورات انتهت.
+final StreamProvider<List<GroupItem>> archivedGroupsProvider =
+    StreamProvider.autoDispose<List<GroupItem>>(
+      (ref) => ref.watch(groupServiceProvider).watchAll(archived: true),
+    );
+
+/// دورات انتهت: أفواج الدورة المؤرشفة وحدها، الأحدث أولاً.
+final Provider<List<GroupItem>> endedCoursesProvider =
+    Provider.autoDispose<List<GroupItem>>((ref) {
+      final archived = ref.watch(archivedGroupsProvider).value;
+      return [
+        for (final item in archived ?? const <GroupItem>[])
+          if (item.group.isCourse) item,
+      ]..sort(
+        (a, b) => (b.group.archivedAt ?? 0).compareTo(a.group.archivedAt ?? 0),
+      );
+    });
+
 /// أقسام المدرسة الخاصة: الأقسام وبرامجها وتلاميذها.
 final Provider<ClassService> classServiceProvider = Provider<ClassService>((
   ref,
@@ -802,13 +820,17 @@ final Provider<SessionRescheduleService> sessionRescheduleServiceProvider =
       );
     });
 
-/// معلومات مجموعة واحدة (للعنوان وأزرار الشاشة).
+/// معلومات مجموعة واحدة (للعنوان وأزرار الشاشة)، ولو كانت مؤرشفة: دورة انتهت تبقى صفحتها باسمها ورقمها.
 final groupItemProvider = Provider.autoDispose.family<GroupItem?, String>((
   ref,
   groupId,
 ) {
-  final groups = ref.watch(groupsProvider).value ?? const <GroupItem>[];
-  return groups.where((g) => g.id == groupId).firstOrNull;
+  final groups = ref.watch(groupsProvider).value;
+  if (groups == null) return null;
+  final active = groups.where((g) => g.id == groupId).firstOrNull;
+  if (active != null) return active;
+  final archived = ref.watch(archivedGroupsProvider).value;
+  return archived?.where((g) => g.id == groupId).firstOrNull;
 });
 
 /// الحضور اليدوي والتغييب التلقائي (تطبيق الإدارة).
