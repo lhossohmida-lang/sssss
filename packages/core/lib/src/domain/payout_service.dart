@@ -88,13 +88,15 @@ class PayoutLine {
   String? get sessionId =>
       isSession ? studentId.substring(sessionKeyPrefix.length) : null;
 
-  /// وصف سطر الحصة: «حصة 2026-11-14 · 14:00–15:30 · 1 سا 30 د» (بلا وقت في تفصيل قديم).
-  String get sessionLabel => [
+  /// موعد سطر الحصة: «حصة 2026-11-14 · 14:00–15:30» (بلا وقت في تفصيل قديم).
+  String get sessionWhen => [
     'حصة ${date ?? ''}',
     if (start != null && end != null)
       '${DateKey.formatMinutes(start!)}–${DateKey.formatMinutes(end!)}',
-    durationLabel(minutes),
   ].join(' · ');
+
+  /// وصف سطر الحصة كاملاً: موعدها ([sessionWhen]) ومدتها «1 سا 30 د».
+  String get sessionLabel => '$sessionWhen · ${durationLabel(minutes)}';
 
   /// مدة بالساعات والدقائق: «2 سا»، «1 سا 30 د»، «45 د».
   static String durationLabel(int minutes) {

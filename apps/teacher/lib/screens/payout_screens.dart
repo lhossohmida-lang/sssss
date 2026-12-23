@@ -258,9 +258,9 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                   itemBuilder: (context, i) {
                     final l = d.lines[i].line;
                     return ClayListTile(
-                      title: d.lines[i].name,
+                      title: l.isSession ? l.sessionWhen : d.lines[i].name,
                       subtitle: l.isSession
-                          ? tr('حصة منعقدة بالساعة')
+                          ? PayoutLine.durationLabel(l.minutes)
                           : tr('حضر {0} · غطّى دفعه {1} حصة', [
                               l.attended,
                               l.covered,

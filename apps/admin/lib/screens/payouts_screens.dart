@@ -458,9 +458,10 @@ class _LineTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final l = line.line;
     return ClayListTile(
-      title: line.name,
+      // المدة في سطرها: مع الموعد في سطر واحد تُقتطع على الهاتف.
+      title: l.isSession ? l.sessionWhen : line.name,
       subtitle: l.isSession
-          ? tr('حصة منعقدة بالساعة')
+          ? PayoutLine.durationLabel(l.minutes)
           : tr('حضر {0} · غطّى دفعه {1} حصة', [l.attended, l.covered]),
       trailing: [
         Column(

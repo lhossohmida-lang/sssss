@@ -151,6 +151,8 @@ void main() {
       expect(find.text(label), findsNothing, reason: label);
     }
     expect(find.byTooltip('تعديل الفوج'), findsNothing);
+    expect(find.textContaining('وتاريخها لتغييره'), findsNothing);
+    expect(find.textContaining('اضغط خانة تلميذ'), findsOneWidget);
     // وما بقي: دفع الأستاذ وطباعة الحضور.
     expect(find.text('دفع الأستاذ'), findsOneWidget);
     expect(find.text('طباعة الحضور'), findsOneWidget);
