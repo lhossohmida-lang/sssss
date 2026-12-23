@@ -215,7 +215,8 @@ select test.same_list('جداول بلا تثبيت المعرّف',
 -- ===========================================================================
 --
 -- لكل جدول صفّان محفوظان وصفّان جديدان: own (يخص الأستاذ z-t1 والوليّ z-p1 أو الحساب نفسه) وother (يخص z-t2 وz-p2
--- أو حساباً آخر). في الأجسام: @me معرّف الحساب، @ent صاحبه، @role دوره، @peer وَ@peerrole من يراسله.
+-- أو حساباً آخر). في الأجسام: @me معرّف الحساب، @ent صاحبه، @role دوره، @peer وَ@peerrole من يراسله، و@sat و@sun آخر
+-- سبت وآخر أحد (حصة جديدة من أستاذ لا تكون قديمة).
 
 create table test.fx (
   tbl text, who text, kind text, body jsonb,
@@ -335,12 +336,12 @@ select test.fx_add('waiting_entries',
   '{"id":"z-other","waiting_list_id":"z-own","student_id":"z-s2"}',
   '{"id":"z-new1","waiting_list_id":"z-other","student_id":"z-s1"}',
   '{"id":"z-new2","waiting_list_id":"z-other","student_id":"z-s2"}');
--- 2026-11-14 و2026-11-21 يوما سبت.
+-- 2026-11-14 يوم سبت.
 select test.fx_add('sessions',
   '{"id":"z-se1","group_id":"z-g1","date":"2026-11-14","start_minutes":600,"end_minutes":690,"status":"normal"}',
   '{"id":"z-se2","group_id":"z-g2","date":"2026-11-14","start_minutes":600,"end_minutes":690,"status":"normal"}',
-  '{"id":"z-new1","group_id":"z-g1","date":"2026-11-21","start_minutes":600,"end_minutes":690,"status":"normal"}',
-  '{"id":"z-new2","group_id":"z-g2","date":"2026-11-21","start_minutes":600,"end_minutes":690,"status":"normal"}');
+  '{"id":"z-new1","group_id":"z-g1","date":"@sat","start_minutes":600,"end_minutes":690,"status":"normal"}',
+  '{"id":"z-new2","group_id":"z-g2","date":"@sat","start_minutes":600,"end_minutes":690,"status":"normal"}');
 select test.fx_add('attendance',
   '{"id":"z-at1","session_id":"z-se1","student_id":"z-s1","status":"present"}',
   '{"id":"z-at2","session_id":"z-se2","student_id":"z-s2","status":"present"}',
@@ -424,12 +425,12 @@ select test.fx_add('class_periods', '{"id":"z-pe1"}', '{"id":"z-pe2"}',
   '{"id":"z-new1","class_id":"z-c1","teacher_id":"z-t1"}', '{"id":"z-new2","class_id":"z-c2","teacher_id":"z-t2"}');
 select test.fx_add('class_students', '{"id":"z-ck1"}', '{"id":"z-ck2"}',
   '{"id":"z-new1","class_id":"z-c1","student_id":"z-s2"}', '{"id":"z-new2","class_id":"z-c2","student_id":"z-s1"}');
--- 2026-12-13 و2026-12-20 يوما أحد.
+-- 2026-11-15 يوم أحد.
 select test.fx_add('class_sessions',
-  '{"id":"z-cs1","period_id":"z-pe1","class_id":"z-c1","date":"2026-12-13","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
-  '{"id":"z-cs2","period_id":"z-pe2","class_id":"z-c2","date":"2026-12-13","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}',
-  '{"id":"z-new1","period_id":"z-pe1","class_id":"z-c1","date":"2026-12-20","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
-  '{"id":"z-new2","period_id":"z-pe2","class_id":"z-c2","date":"2026-12-20","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}');
+  '{"id":"z-cs1","period_id":"z-pe1","class_id":"z-c1","date":"2026-11-15","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
+  '{"id":"z-cs2","period_id":"z-pe2","class_id":"z-c2","date":"2026-11-15","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}',
+  '{"id":"z-new1","period_id":"z-pe1","class_id":"z-c1","date":"@sun","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
+  '{"id":"z-new2","period_id":"z-pe2","class_id":"z-c2","date":"@sun","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}');
 select test.fx_add('class_attendance',
   '{"id":"z-own","session_id":"z-cs1","student_id":"z-s1","status":"present"}',
   '{"id":"z-other","session_id":"z-cs2","student_id":"z-s2","status":"present"}',
@@ -518,11 +519,20 @@ begin
 end
 $$;
 
+-- يوم المدرسة (الجزائر)، وآخر يوم [p_weekday] حلّ فيه أو قبله.
+create function test.today() returns date
+language sql stable as $$ select (now() at time zone 'Africa/Algiers')::date $$;
+create function test.last_day(p_weekday int) returns text
+language sql stable as $$
+  select (test.today() - (extract(isodow from test.today())::int - p_weekday + 7) % 7)::text
+$$;
+
 -- صفوف الحساب [p_acc] بعد تعويض ما يخصه.
 create function test.fx_for(p_acc text) returns table (tbl text, who text, kind text, body jsonb)
 language sql stable as $$
   select f.tbl, f.who, f.kind,
-         replace(replace(replace(replace(replace(replace(f.body::text,
+         replace(replace(replace(replace(replace(replace(replace(replace(f.body::text,
+           '@sat', test.last_day(6)), '@sun', test.last_day(7)),
            '"@now"', (extract(epoch from now()) * 1000)::bigint::text),
            '@me', p_acc), '@role', coalesce(a.role, 'parent')),
            '@peerrole', case when a.role = 'parent' then 'teacher' else 'parent' end),
@@ -1097,7 +1107,7 @@ insert into class_periods (id, created_at, updated_at, class_id, weekday, start_
 values ('z-pe3', 1, 1, 'z-c1', 7, 540, 600, 'z-sub2', 'z-t2');
 insert into class_sessions (id, created_at, updated_at, period_id, class_id, date, start_minutes, end_minutes, subject_id,
                             teacher_id, status, teacher_status, teacher_late_minutes)
-values ('z-cs3', 1, 1, 'z-pe3', 'z-c1', '2026-12-13', 540, 600, 'z-sub2', 'z-t2', 'normal', 'scheduled', 0);
+values ('z-cs3', 1, 1, 'z-pe3', 'z-c1', '2026-11-15', 540, 600, 'z-sub2', 'z-t2', 'normal', 'scheduled', 0);
 select test.login('z-acc-t1');
 select test.sees($$select 1 from class_sessions where id = 'z-cs3'$$, 1, 'أستاذ القسم يرى حصص القسم كلها');
 select test.denied(
@@ -1117,7 +1127,7 @@ select test.denied(
 select test.denied(
   $$insert into class_sessions (id, created_at, updated_at, period_id, class_id, date, start_minutes, end_minutes,
                                 subject_id, teacher_id, status, teacher_status, teacher_late_minutes)
-    values ('z-cs4', 1, 1, 'z-pe3', 'z-c1', '2026-12-20', 540, 600, 'z-sub2', 'z-t1', 'normal', 'present', 0)$$,
+    values ('z-cs4', 1, 1, 'z-pe3', 'z-c1', test.last_day(7), 540, 600, 'z-sub2', 'z-t1', 'normal', 'present', 0)$$,
   'الأستاذ لا ينشئ حصة خانة أستاذ آخر باسمه');
 select test.allowed(
   $$insert into class_attendance (id, created_at, updated_at, session_id, student_id, status, method, marked_by, late_minutes)

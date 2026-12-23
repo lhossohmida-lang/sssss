@@ -403,7 +403,7 @@ select test.denied(
 select test.allowed(
   $$insert into sessions (id, created_at, updated_at, group_id, cycle_number,
       session_number, date, start_minutes, end_minutes, status)
-    values ('se3', 1, 1, 'g1', 1, 2, '2026-11-21', 600, 690, 'normal')$$,
+    values ('se3', 1, 1, 'g1', 1, 2, to_char((now() at time zone 'Africa/Algiers')::date - (extract(isodow from now() at time zone 'Africa/Algiers')::int + 1) % 7, 'YYYY-MM-DD'), 600, 690, 'normal')$$,
   'الأستاذ 1 ينشئ حصة مطابقة للجدول الأسبوعي');
 select test.denied(
   $$insert into sessions (id, created_at, updated_at, group_id, cycle_number,
