@@ -312,4 +312,93 @@ void main() {
     await _tapLine(tester, sessions.first.id);
     expect(find.byType(ClayDialog), findsNothing);
   });
+
+  appTest(
+    'من إنشاء فوج الدورة بسعر الساعة إلى خلاص أستاذه بالأوقات المسجَّلة',
+    (tester) async {
+      final runtime = await openGroups(tester);
+      final db = runtime.db;
+      await openForm(tester);
+      await fillBasics(tester);
+      await pick(tester, 'نوع خلاص الأستاذ', 'بالساعة (فوج دورة)');
+      await typeIn(tester, 'أجر الأستاذ للساعة (دج)', '800');
+      await typeIn(tester, 'سعر الدورة كاملة للتلميذ (دج)', '9000');
+      await typeIn(tester, 'عدد حصص الدورة كاملة', '2');
+      await submit(tester);
+      expect(find.text('الفوج 1'), findsOneWidget);
+      expect(
+        find.textContaining('أجر الأستاذ للساعة: ${Money.format(800)}'),
+        findsOneWidget,
+      );
+      final card = find.byKey(_card);
+      final total = find.byKey(const ValueKey('course-hours-total'));
+      expect(card, findsOneWidget);
+
+      // تمضي الأيام: الحصتان في 7 و14 نوفمبر من 10:00 إلى 11:30، وتنتهي الأولى.
+      final attendance = AttendanceService(
+        db,
+        runtime.writer,
+        CycleService(db, runtime.writer),
+        DuesService(db, runtime.writer),
+      );
+      final [first, second] = await runDb(tester, () async {
+        final rows = await (db.select(
+          db.sessions,
+        )..orderBy([(s) => OrderingTerm(expression: s.date)])).get();
+        for (final (i, date) in ['2026-11-07', '2026-11-14'].indexed) {
+          await (db.update(db.sessions)..where((s) => s.id.equals(rows[i].id)))
+              .write(SessionsCompanion(date: Value(date)));
+        }
+        await attendance.closeDueSessions(DateTime(2026, 11, 8));
+        return [for (final row in rows) row.id];
+      });
+      await tester.pumpAndSettle();
+      expect(_in(total, Money.format(1200)), findsOneWidget);
+
+      await _tapLine(tester, first);
+      await _setTime(tester, 'session-end', '12');
+      await tester.tap(find.byKey(const ValueKey('session-time-save')));
+      await tester.pumpAndSettle();
+      expect(_in(_line(first), '10:00–12:30'), findsOneWidget);
+      expect(_in(total, Money.format(2000)), findsOneWidget);
+
+      // تنتهي الثانية فتكتمل الدورة ويُنشأ خلاصها، ثم يُصحَّح وقتها.
+      Future<List<TeacherPayoutRow>> payouts() =>
+          runDb(tester, () => db.select(db.teacherPayouts).get());
+      await runDb(
+        tester,
+        () => attendance.closeDueSessions(DateTime(2026, 11, 15)),
+      );
+      await tester.pumpAndSettle();
+      expect((await payouts()).single.amount, 3200);
+      await _tapLine(tester, second);
+      await _setTime(tester, 'session-start', '09');
+      await tester.tap(find.byKey(const ValueKey('session-time-save')));
+      await tester.pumpAndSettle();
+
+      // 2 سا 30 د + 2 سا 30 د = 5 سا × 800.
+      expect(_in(total, '5 سا'), findsOneWidget);
+      expect(_in(total, Money.format(4000)), findsOneWidget);
+      expect((await payouts()).single.amount, 4000);
+
+      await tester.tap(find.byTooltip('رجوع').last);
+      await tester.pumpAndSettle();
+      await openMoreEntry(tester, 'خلاص الأساتذة');
+      expect(
+        find.text('يُسلَّم للأساتذة ${Money.format(4000)}'),
+        findsOneWidget,
+      );
+      await tester.tap(find.textContaining('اكتمال الدورة'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('حصة 2026-11-07 · 10:00–12:30 · 2 سا 30 د'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('حصة 2026-11-14 · 09:00–11:30 · 2 سا 30 د'),
+        findsOneWidget,
+      );
+      expect(find.text(Money.format(2000)), findsNWidgets(2));
+    },
+  );
 }
