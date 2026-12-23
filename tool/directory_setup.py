@@ -170,6 +170,17 @@ class Management:
             sleep(poll)
         raise sb.ApiError(f"تعذّر تطبيق ترحيل الدليل بعد {attempts} محاولة {last}")
 
+    def close_signup(self, ref: str) -> tuple[str, str]:
+        """يقفل التسجيل العام في مشروع الدليل (لا حسابات فيه). تعذّره تحذير لا فشل: الرمز قد لا يملك إعدادات الدخول."""
+        status, payload = self.request("PATCH", f"/v1/projects/{ref}/config/auth", {"disable_signup": True})
+        if status in (200, 201):
+            return ("notice", "أُقفل التسجيل العام في مشروع الدليل")
+        return (
+            "warning",
+            f"تعذّر قفل التسجيل العام في مشروع الدليل (disable_signup، {status}) {sb.reason(payload)}: أقفله من لوحة "
+            "Supabase ← Authentication ← Sign In / Providers ← Allow new users to sign up",
+        )
+
     def publishable_key(self, ref: str) -> str:
         status, payload = self.request("GET", f"/v1/projects/{ref}/api-keys")
         if status == 403:
@@ -241,6 +252,7 @@ def setup(
     api.run_sql(ref, "\n;\n".join(sql for _, sql in files), sleep, poll)
     for name, _ in files:
         notes.append(("notice", f"طُبّق ترحيل الدليل {name}"))
+    notes.append(api.close_signup(ref))
 
     url = (url_for or project_url)(ref)
     key = api.publishable_key(ref)
