@@ -235,6 +235,19 @@ language sql stable as $$
      and not a.attisdropped and a.attnotnull and not a.atthasdef
 $$;
 
+-- ما يرسله التطبيق في كل كتابة: الصف كاملاً «إضافة أو تحديث»، ولو كان الصف محفوظاً.
+create function test.push(p_tbl text, p_row jsonb) returns text
+language sql stable as $$
+  select format('insert into public.%1$I (%2$s) select %2$s from jsonb_populate_record(null::public.%1$I, %3$L::jsonb) '
+                'on conflict (%4$s) do update set %5$s',
+                p_tbl, string_agg(quote_ident(k), ', '), test.fill(p_tbl, p_row),
+                (select string_agg(quote_ident(a.attname), ', ') from pg_index i
+                   join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+                  where i.indrelid = format('public.%I', p_tbl)::regclass and i.indisprimary),
+                string_agg(format('%1$I = excluded.%1$I', k), ', '))
+    from jsonb_object_keys(test.fill(p_tbl, p_row)) k
+$$;
+
 create function test.fx_add(p_tbl text, p_own jsonb, p_other jsonb, n_own jsonb, n_other jsonb)
 returns void language sql as $$
   insert into test.fx values
@@ -476,6 +489,7 @@ language sql stable as $$
 $$;
 
 -- محاولة واحدة باسم الدور الحالي، يُلغى أثرها. النتيجة: هل حدث ما طُلب فعلاً؟
+-- وإضافة يقدر عليها أستاذ أو وليّ أو صاحب المدرسة يجب أن تنجح بالصيغة التي يرسلها التطبيق أيضاً.
 create function test.attempt(p_op text, p_tbl text, p_where text, p_body jsonb) returns boolean
 language plpgsql as $$
 declare
@@ -515,6 +529,18 @@ begin
     when others then
       raise exception 'خطأ غير متوقع في % على %: % (%)', p_op, p_tbl, sqlerrm, sqlstate;
   end;
+  if done and p_op = 'ins' then
+    begin
+      if app.role() <> 'worker' then
+        execute test.push(p_tbl, p_body);
+      end if;
+      raise exception using errcode = 'ZZ001';
+    exception
+      when sqlstate 'ZZ001' then null;
+      when insufficient_privilege then
+        raise exception 'إضافة إلى % مرفوضة بصيغة التطبيق وحدها: %', p_tbl, sqlerrm;
+    end;
+  end if;
   return done;
 end
 $$;
@@ -822,6 +848,36 @@ end
 $$;
 create function test.now_ms() returns bigint
 language sql as $$ select (extract(epoch from clock_timestamp()) * 1000)::bigint $$;
+
+-- نسخة الجهاز من صف محفوظ، ومعها ما غيّره.
+create function test.copy(p_tbl text, p_id text) returns jsonb
+language plpgsql stable security definer as $$
+declare
+  kept jsonb;
+begin
+  execute format('select to_jsonb(t) - ''synced_at'' from public.%I t where t.id = $1', p_tbl) into strict kept using p_id;
+  return kept;
+end
+$$;
+create function test.resend(p_tbl text, p_id text, p_change jsonb) returns text
+language sql as $$
+  select test.push(p_tbl, c || jsonb_build_object('updated_at', greatest(test.now_ms(), (c ->> 'updated_at')::bigint + 1))
+                            || p_change)
+    from test.copy(p_tbl, p_id) c
+$$;
+-- صف يُهمل دون أن تُرفض العملية (رفضها يركن العملية في جهاز سليم).
+create function test.ignored(statement text, label text) returns void
+language plpgsql as $$
+declare
+  n int;
+begin
+  execute statement;
+  get diagnostics n = row_count;
+  if n > 0 then
+    raise exception 'FAILED: %', label;
+  end if;
+end
+$$;
 grant execute on all functions in schema test to authenticated, anon;
 
 -- ---- العروض للقراءة
@@ -1046,6 +1102,16 @@ select test.denied(
                           receipt_number, note)
     values ('z-pay', 1, 10, 'z-s1', 'month', 'z-g1', 1, 500, 'z-acc-owner', 'Z-90', '')$$,
   'التراجع لا يعيد الدفعة بمبلغ آخر');
+select test.denied(
+  $$insert into payments (id, created_at, updated_at, student_id, type, group_id, cycle_number, amount, received_by,
+                          receipt_number, note)
+    values ('z-pay', 777, 10, 'z-s1', 'month', 'z-g1', 1, 2000, 'z-acc-owner', 'Z-90', '')$$,
+  'التراجع لا يعيد الدفعة بتاريخ آخر');
+select test.denied(
+  $$insert into payments (id, created_at, updated_at, student_id, type, group_id, cycle_number, amount, received_by,
+                          receipt_number, note)
+    values ('z-pay', 1, 10, 'z-s1', 'month', 'z-g1', 1, 2000, 'z-acc-owner', 'Z-90', 'ملاحظة أخرى')$$,
+  'التراجع لا يعيد الدفعة بملاحظة أخرى');
 select test.allowed(
   $$insert into payments (id, created_at, updated_at, student_id, type, group_id, cycle_number, amount, received_by,
                           receipt_number, note)
@@ -1067,6 +1133,63 @@ select test.denied(
                                   paid_at, paid_by, note)
     values ('z-forged', 9, 9, 'z-t1', 'z-g1', 9000, 'Z-92', 0, 9, 'z-acc-owner', '')$$,
   'صلاحية الحذف لا تضيف دفعة أستاذ');
+select test.logout();
+insert into teacher_payments (id, created_at, updated_at, teacher_id, group_id, amount, receipt_number, due_before,
+                              paid_at, paid_by, note, details)
+values ('z-tpay', 1, 1, 'z-t1', 'z-g1', 3000, 'Z-93', 100, 7, 'z-acc-owner', '', '{"lines":1}');
+create temp table sent as select test.copy('teacher_payments', 'z-tpay') as body;
+grant select on sent to authenticated;
+select test.login('z-acc-w1');
+select test.allowed(
+  $$insert into deleted_records (id, created_at, updated_at, entity, target_id, deleted_by)
+    values ('z-d8', 9, 9, 'teacher_payments', 'z-tpay', 'z-acc-w1')$$, 'يحذف دفعة أستاذ نهائياً');
+select test.allowed($$update deleted_records set deleted_at = 10, updated_at = 10 where id = 'z-d8'$$, 'يتراجع عن حذفها');
+select test.denied(test.push('teacher_payments', body || '{"due_before":999999}'), 'دفعة الأستاذ لا تعود بمستحق آخر') from sent;
+select test.denied(test.push('teacher_payments', body || '{"paid_at":1}'), 'دفعة الأستاذ لا تعود بتاريخ آخر') from sent;
+select test.denied(test.push('teacher_payments', body || '{"details":"x"}'), 'دفعة الأستاذ لا تعود بتفاصيل أخرى') from sent;
+select test.allowed(test.push('teacher_payments', body || '{"updated_at":11}'), 'دفعة الأستاذ تعود كما كانت') from sent;
+select test.logout();
+drop table sent;
+
+-- ما حُذف قبل هذا الترحيل لا خلاصة له: الحضور يعود كما كان يعود، والمال يعيده من له تعديله.
+insert into deleted_records (id, created_at, updated_at, entity, target_id, deleted_by)
+values ('z-d9', 1, 1, 'payments', 'z-pay0', 'z-acc-owner'), ('z-d10', 1, 1, 'teacher_payments', 'z-tpay0', 'z-acc-owner'),
+       ('z-d11', 1, 1, 'attendance', 'z-at0', 'z-acc-owner');
+insert into app.purged_records (entity, target_id)
+values ('payments', 'z-pay0'), ('teacher_payments', 'z-tpay0'), ('attendance', 'z-at0');
+insert into sessions (id, created_at, updated_at, group_id, cycle_number, session_number, date, start_minutes,
+                      end_minutes, status)
+values ('z-se3', 1, 1, 'z-g1', 1, 2, '2026-11-07', 600, 690, 'normal'),
+       ('z-se4', 1, 1, 'z-g2', 1, 2, '2026-11-07', 600, 690, 'normal');
+update workers set permissions = '{"payments":["view","delete"],"payouts":["view","delete"],"attendance":["view","delete"]}',
+       updated_at = 24 where id = 'z-w1';
+select test.login('z-acc-w1');
+select test.allowed($$update deleted_records set deleted_at = 12, updated_at = 12 where id in ('z-d9', 'z-d10', 'z-d11')$$,
+  'تراجع عن حذف قديم');
+select test.denied(test.push('payments',
+  '{"id":"z-pay0","student_id":"z-s1","type":"month","group_id":"z-g1","amount":9000,"received_by":"z-acc-owner","receipt_number":"Z-94"}'),
+  'دفعة حُذفت من قبل لا يعيدها من له الحذف وحده');
+select test.denied(test.push('teacher_payments',
+  '{"id":"z-tpay0","teacher_id":"z-t1","group_id":"z-g1","amount":9000,"paid_by":"z-acc-owner","receipt_number":"Z-95"}'),
+  'ولا دفعة أستاذ');
+select test.logout();
+select test.login('z-acc-t1');
+select test.denied(
+  $$insert into attendance (id, created_at, updated_at, session_id, student_id, status, method)
+    values ('z-at0', 1, 13, 'z-se4', 'z-s2', 'present', 'manual')$$, 'حضور حُذف من قبل لا يعيده الأستاذ في فوج غيره');
+select test.denied(
+  $$insert into attendance (id, created_at, updated_at, session_id, student_id, status, method)
+    values ('z-at0', 1, 13, 'z-se3', 'z-s1', 'excused', 'manual')$$, 'ولا يعيده مرخَّصاً');
+select test.logout();
+select test.login('z-acc-w1');
+select test.allowed(test.push('attendance', '{"id":"z-at0","session_id":"z-se3","student_id":"z-s1","status":"present"}'),
+  'حضور حُذف من قبل يعيده من له الحذف');
+select test.logout();
+update workers set permissions = '{"payments":["view","edit","delete"]}', updated_at = 25 where id = 'z-w1';
+select test.login('z-acc-w1');
+select test.allowed(test.push('payments',
+  '{"id":"z-pay0","student_id":"z-s1","type":"month","group_id":"z-g1","amount":2000,"received_by":"z-acc-owner","receipt_number":"Z-94"}'),
+  'دفعة حُذفت من قبل يعيدها من له التعديل');
 select test.logout();
 -- إعادة تعيين المدرسة تفرّغ خلاصات ما حُذف.
 savepoint before_reset;

@@ -308,7 +308,7 @@ create trigger trg_keep_student_note before insert or update on public.student_n
 -- 6. الحذف النهائي وإعادة ما حُذف
 -- ---------------------------------------------------------------------------
 
--- خلاصة كل سجل مُحي (الحقول التي تعرّفه وحدها)، ليعود التراجع به كما كان. داخلي لا يبلغه أي حساب.
+-- خلاصة كل سجل مُحي، ليعود التراجع به كما كان. داخلي لا يبلغه أي حساب.
 do $$
 begin
   if to_regclass('app.purged_records') is null then
@@ -319,7 +319,7 @@ begin
       purged_at timestamptz not null default now(),
       primary key (entity, target_id)
     );
-    -- ما حُذف قبل هذا الملف لا خلاصة له: يعود بالقاعدة السابقة.
+    -- ما حُذف قبل هذا الملف لا خلاصة له (من يعيده: app.may_restore).
     insert into app.purged_records (entity, target_id)
       select distinct d.entity, d.target_id from public.deleted_records d;
   end if;
@@ -340,22 +340,11 @@ drop trigger if exists trg_clear_purged_records on public.deleted_records;
 create trigger trg_clear_purged_records after truncate on public.deleted_records
   for each statement execute function app.clear_purged_records();
 
+-- السجل كله عدا أوقات المزامنة: ما تغيّره المزامنة نفسها بين الحذف والتراجع.
 create or replace function app.purge_snapshot(tbl text, rec jsonb) returns jsonb
 language sql immutable as $$
-  select case tbl
-    when 'attendance' then jsonb_build_object(
-      'session_id', rec -> 'session_id', 'student_id', rec -> 'student_id',
-      'status', rec -> 'status')
-    when 'payments' then jsonb_build_object(
-      'student_id', rec -> 'student_id', 'type', rec -> 'type',
-      'group_id', rec -> 'group_id', 'cycle_number', rec -> 'cycle_number',
-      'amount', rec -> 'amount', 'received_by', rec -> 'received_by',
-      'receipt_number', rec -> 'receipt_number')
-    when 'teacher_payments' then jsonb_build_object(
-      'teacher_id', rec -> 'teacher_id', 'group_id', rec -> 'group_id',
-      'amount', rec -> 'amount', 'paid_by', rec -> 'paid_by',
-      'receipt_number', rec -> 'receipt_number')
-  end
+  select case when tbl in ('attendance', 'payments', 'teacher_payments')
+    then rec - 'updated_at' - 'synced_at' - 'deleted_at' end
 $$;
 
 -- كما في 0016، والأستاذ لا يمحو غياباً رخّصته الإدارة ولا يمسّ أثر حضور فوج غيره.
@@ -429,7 +418,8 @@ drop trigger if exists trg_guard_deleted_record on public.deleted_records;
 create trigger trg_guard_deleted_record before insert or update on public.deleted_records
   for each row execute function app.guard_deleted_record();
 
--- التراجع عن حذف نهائي: السجل نفسه الذي مُحي هنا، ومن له تعديل الجدول يعيده بتعديله.
+-- التراجع عن حذف نهائي: السجل نفسه الذي مُحي هنا، ومن له تعديل الجدول يعيده بتعديله. وما لا خلاصة له من المال
+-- يعيده من له التعديل، ومن الحضور تعيده الإدارة (الأستاذ يسجّل حضور فوجه من جديد بقاعدته).
 create or replace function app.may_restore(tbl text, rid text, rec jsonb) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select app.may_purge(tbl, rid)
@@ -439,7 +429,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     and exists (
       select 1 from app.purged_records p
        where p.entity = tbl and p.target_id = rid
-         and (p.snapshot is null
+         and ((p.snapshot is null and tbl = 'attendance' and app.is_staff())
            or p.snapshot = app.purge_snapshot(tbl, rec)
            or app.can(case tbl when 'teacher_payments' then 'payouts' else tbl end, 'edit')))
 $$;
