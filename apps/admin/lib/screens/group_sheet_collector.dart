@@ -60,6 +60,15 @@ class GroupSheetCollector {
                   : '${mark(student.cells[sessions[i].id])}'
                         '${visit(student, sessions[i].id)}',
           ],
+          times: [
+            for (final s in sessions)
+              switch (student.enteredAt[s.id]) {
+                final at? => DateKey.formatMinutes(
+                  DateKey.minutesOf(DateTime.fromMillisecondsSinceEpoch(at)),
+                ),
+                null => '',
+              },
+          ],
           paidSessions: {
             for (var i = 0; i < sessions.length; i++)
               if (student.paidFor(sessions[i].id, i) ?? false) i,
@@ -92,7 +101,8 @@ class GroupSheetCollector {
       cycleNumber: cycle,
       sessionLabels: [
         for (var i = 0; i < sessions.length; i++)
-          '${i + 1}\n${sessions[i].date.substring(8)}/${sessions[i].date.substring(5, 7)}',
+          '${i + 1}\n${sessions[i].date.substring(8)}/${sessions[i].date.substring(5, 7)}'
+              '\n${DateKey.formatMinutes(sessions[i].startMinutes)}',
       ],
       rows: rows,
       paidTotal: money.paid,

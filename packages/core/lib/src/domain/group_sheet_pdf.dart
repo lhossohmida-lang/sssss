@@ -17,6 +17,7 @@ class GroupSheetRow {
     required this.present,
     required this.paid,
     required this.teacherAmount,
+    this.times = const [],
     this.note = '',
   });
 
@@ -24,6 +25,9 @@ class GroupSheetRow {
 
   /// علامة كل حصة بترتيبها: «ح» حاضر، «غ» غائب، «ر» برخصة، و«» بلا تسجيل.
   final List<String> marks;
+
+  /// وقت دخوله إلى كل حصة بترتيبها `HH:mm`، و«» لما لم يُسجَّل وقته. يُكتب صغيراً تحت العلامة.
+  final List<String> times;
 
   /// ترتيب الحصص المدفوعة (تُلوَّن بالأزرق).
   final Set<int> paidSessions;
@@ -66,7 +70,7 @@ class GroupSheetData {
   final String subtitle;
   final int cycleNumber;
 
-  /// عنوان كل حصة: رقمها وتاريخها.
+  /// عنوان كل حصة: رقمها، ثم تاريخها، ثم وقت بدايتها، كلٌّ في سطر.
   final List<String> sessionLabels;
   final List<GroupSheetRow> rows;
   final int paidTotal;
@@ -130,7 +134,7 @@ abstract final class GroupSheetPdf {
   static final PdfColor _head = PdfColor.fromHex('#EEF0F7');
 
   static const String _legend =
-      'ح حاضر · غ غائب · ر غائب برخصة · الخانة الزرقاء حصة مدفوعة. '
+      'ح حاضر · غ غائب · ر غائب برخصة · تحت العلامة وقت الدخول · الخانة الزرقاء حصة مدفوعة. '
       'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.';
 
   /// صفحات الورقة بتصميم المدرسة [layout]: التلاميذ مقسومون على الصفحات بـ[PrintLayout.rowsPerPage]،
@@ -266,12 +270,14 @@ abstract final class GroupSheetPdf {
     bool bold = false,
     double size = 8,
     pw.Alignment align = pw.Alignment.center,
+    pw.TextAlign? textAlign,
   }) => pw.Container(
     color: fill,
     alignment: align,
     padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
     child: PdfText.of(
       text,
+      textAlign: textAlign,
       style: pw.TextStyle(
         color: _ink,
         fontSize: size,
@@ -279,6 +285,53 @@ abstract final class GroupSheetPdf {
       ),
     ),
   );
+
+  /// ارتفاع صف التلميذ: سطر بخط 8 وهامشاه.
+  static const double _rowHeight = 21;
+
+  /// خانة حصة: العلامة، وتحتها وقت الدخول صغيراً. يتداخل فراغ سطريهما فيبقى الصف بارتفاعه المعتاد،
+  /// ولا تطول الورقة ولا تصغر.
+  static pw.Widget _mark(String mark, String time, {PdfColor? fill}) =>
+      time.isEmpty
+      ? _cell(mark, fill: fill, bold: true)
+      : pw.Container(
+          color: fill,
+          alignment: pw.Alignment.center,
+          child: pw.SizedBox(
+            height: _rowHeight,
+            child: pw.Stack(
+              overflow: pw.Overflow.visible,
+              children: [
+                pw.Positioned(
+                  top: -3,
+                  left: 0,
+                  right: 0,
+                  child: pw.Center(
+                    child: PdfText.of(
+                      mark,
+                      style: pw.TextStyle(
+                        color: _ink,
+                        fontSize: 8,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                pw.Positioned(
+                  bottom: -1,
+                  left: 0,
+                  right: 0,
+                  child: pw.Center(
+                    child: PdfText.of(
+                      time,
+                      style: pw.TextStyle(color: _ink, fontSize: 6.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
 
   static pw.Widget _table(GroupSheetData data) {
     final n = data.sessionLabels.length;
@@ -304,7 +357,7 @@ abstract final class GroupSheetPdf {
           children: rtl([
             _cell('التلميذ', bold: true, align: pw.Alignment.centerRight),
             for (final label in data.sessionLabels)
-              _cell(label, bold: true, size: 7),
+              _cell(label, bold: true, size: 7, textAlign: pw.TextAlign.center),
             _cell('حضر', bold: true),
             if (owner) _cell('دفع التلميذ', bold: true, size: 7),
             _cell('حق الأستاذ', bold: true, size: 7),
@@ -313,16 +366,18 @@ abstract final class GroupSheetPdf {
         ),
         for (final row in data.rows)
           pw.TableRow(
+            // خانة بلا وقت بجانب خانة بوقت: لونها يملأ ارتفاع الصف كله.
+            verticalAlignment: pw.TableCellVerticalAlignment.full,
             children: rtl([
               _cell(
                 row.note.isEmpty ? row.name : '${row.name} (${row.note})',
                 align: pw.Alignment.centerRight,
               ),
               for (var i = 0; i < n; i++)
-                _cell(
+                _mark(
                   i < row.marks.length ? row.marks[i] : '',
+                  i < row.times.length ? row.times[i] : '',
                   fill: row.paidSessions.contains(i) ? _paid : null,
-                  bold: true,
                 ),
               _cell('${row.present}'),
               if (owner) _cell(Money.format(row.paid)),
