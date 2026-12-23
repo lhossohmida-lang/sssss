@@ -1,3 +1,5 @@
+import '../../domain/setting_keys.dart';
+
 /// الجداول المحلية فقط التي لا تُرسل إلى الخادم.
 const Set<String> localOnlyTables = {
   'outbox',
@@ -18,4 +20,9 @@ const Map<String, String> deviceFileColumns = {
   'invoice_photo_local_path': 'invoice_photo_url',
   'attachment_local_path': 'attachment_url',
   'local_path': 'file_url',
+};
+
+/// مثل [deviceFileColumns] لما يُحفظ في الإعدادات: مفتاح المسار على الجهاز، ومعه مفتاح رابط الملف.
+const Map<String, String> deviceFileSettings = {
+  SettingKeys.schoolLogoLocal: SettingKeys.schoolLogo,
 };

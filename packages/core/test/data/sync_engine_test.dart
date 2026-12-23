@@ -157,6 +157,55 @@ void main() {
       expect((await student()).photoLocalPath, isNull);
     });
 
+    group('شعار المدرسة في الإعدادات', () {
+      Future<void> put(String key, String value) => a.writer.save(
+        a.db.settings,
+        SettingsCompanion.insert(key: key, value: value, updatedAt: 0),
+        key: {'key': key},
+      );
+      Future<String?> value(String key) async => (await (a.db.select(
+        a.db.settings,
+      )..where((s) => s.key.equals(key))).getSingleOrNull())?.value;
+      Future<bool> setting(String key, String value) =>
+          engineA.applyRemoteChange('settings', {
+            'key': key,
+            'value': value,
+            'updated_at': a.time + 1000,
+            'deleted_at': null,
+          });
+
+      test('المسار يبقى على جهازه والرابط يُرسل', () async {
+        await put(SettingKeys.schoolLogo, 'photos/school/logo-1.jpg');
+        await put(SettingKeys.schoolLogoLocal, mine);
+        await engineA.pushOutbox();
+        final sent = {
+          for (final row in remote.rows('settings')) row['key']: row['value'],
+        };
+        expect(sent[SettingKeys.schoolLogo], 'photos/school/logo-1.jpg');
+        // فارغ لا محذوف: النسخ المثبّتة قبل هذه تجلب الشعار من رابطه حين يصلها فارغاً.
+        expect(sent[SettingKeys.schoolLogoLocal], '');
+        expect(await value(SettingKeys.schoolLogoLocal), mine);
+      });
+
+      test('مسار جاء من الخادم لا يُؤخذ', () async {
+        expect(await setting(SettingKeys.schoolLogoLocal, other), isFalse);
+        expect(await value(SettingKeys.schoolLogoLocal), isNull);
+        await put(SettingKeys.schoolLogoLocal, mine);
+        expect(await setting(SettingKeys.schoolLogoLocal, other), isFalse);
+        expect(await value(SettingKeys.schoolLogoLocal), mine);
+      });
+
+      test('شعار بُدّل من جهاز آخر: يُترك المسار القديم', () async {
+        await put(SettingKeys.schoolLogo, 'photos/school/logo-1.jpg');
+        await put(SettingKeys.schoolLogoLocal, mine);
+        await setting(SettingKeys.schoolLogo, 'photos/school/logo-1.jpg');
+        expect(await value(SettingKeys.schoolLogoLocal), mine);
+        await setting(SettingKeys.schoolLogo, 'photos/school/logo-2.jpg');
+        expect(await value(SettingKeys.schoolLogoLocal), '');
+        expect(await value(SettingKeys.schoolLogo), 'photos/school/logo-2.jpg');
+      });
+    });
+
     test('كل عمود مسار في الجداول المزامَنة معروف ومعه رابطه', () {
       for (final table in a.db.allTables) {
         if (localOnlyTables.contains(table.actualTableName)) continue;
