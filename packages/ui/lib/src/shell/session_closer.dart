@@ -8,6 +8,9 @@ import 'package:school_core/school_core.dart';
 ///
 /// يعمل عند فتح التطبيق ثم كل [period]؛ فإن كان التطبيق مغلقاً وقت نهاية
 /// الحصة فُرّغ ما فات عند أول فتح. لا يتداخل تشغيلان، ولا يوقفه خطأ طارئ.
+///
+/// ما فات قد يكون سُجّل على جهاز آخر أو من تطبيق الأستاذ، فأول تشغيل، وكل تشغيل بعد توقف أطول من
+/// [longPause] (جهاز نام أو تطبيق بقي في الخلفية)، ينتظر [beforeClosing] قبل أن يكتب شيئاً.
 class SessionCloser {
   SessionCloser(
     this.service, {
@@ -15,6 +18,7 @@ class SessionCloser {
     this.classes,
     this.classFeeReminders,
     this.teacherNotes,
+    this.beforeClosing,
     this.afterClosing,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
@@ -31,9 +35,19 @@ class SessionCloser {
   /// رسائل ملاحظات الأساتذة الجديدة لأولياء الأمور (§4.16): تصل بالمزامنة فتوضع في الطابور هنا.
   final Future<int> Function(DateTime now)? teacherNotes;
 
+  /// يجلب ما سجّلته بقية الأجهزة قبل الإغلاق (جولة مزامنة كاملة بمهلة)؛ `null` دون خادم. فشله لا يمنع
+  /// الإغلاق: العمل دون إنترنت يبقى كما هو.
+  final Future<Object?> Function()? beforeClosing;
+
   /// يُستدعى بعد كل جولة إغلاق (حتى إن لم تُغلق حصة): أرشفة سجلات الحضور. فشله لا يوقف الإغلاق.
   final Future<AttendanceArchiveReport> Function()? afterClosing;
   final DateTime Function() _clock;
+
+  /// توقف أطول من هذا بين تشغيلين يعني أن بيانات الجهاز قد تكون قديمة.
+  static const Duration longPause = Duration(minutes: 5);
+
+  /// وقت انتهاء آخر تشغيل، أو `null` قبل الأول.
+  DateTime? _lastRun;
 
   Timer? _timer;
   bool _running = false;
@@ -57,6 +71,8 @@ class SessionCloser {
     if (_running || _disposed) return 0;
     _running = true;
     try {
+      await _catchUp();
+      if (_disposed) return 0;
       final now = _clock();
       var closed = await service.closeDueSessions(now);
       final classes = this.classes;
@@ -73,7 +89,21 @@ class SessionCloser {
       debugPrint('تعذّر إغلاق الحصص المنتهية: ${withoutPrivateData(error)}');
       return 0;
     } finally {
+      _lastRun = _clock();
       _running = false;
+    }
+  }
+
+  /// ينتظر [beforeClosing] في أول تشغيل وبعد كل توقف طويل.
+  Future<void> _catchUp() async {
+    final wait = beforeClosing;
+    if (wait == null) return;
+    final last = _lastRun;
+    if (last != null && _clock().difference(last).abs() <= longPause) return;
+    try {
+      await wait();
+    } on Object catch (error) {
+      debugPrint('تعذّر انتظار المزامنة: ${withoutPrivateData(error)}');
     }
   }
 

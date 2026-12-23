@@ -945,6 +945,7 @@ final Provider<void> sessionCloserProvider = Provider<void>((ref) {
     classes: ref.watch(classAttendanceServiceProvider),
     classFeeReminders: sms.classFeeAutoReminders,
     teacherNotes: sms.teacherNotesDue,
+    beforeClosing: () async => runtime.sync?.waitForFullRound(),
     afterClosing: ref.watch(attendanceArchiveServiceProvider).archiveNew,
   )..start();
   ref.onDispose(closer.dispose);

@@ -88,6 +88,10 @@ class SyncCoordinator {
   bool _again = false;
   bool _started = false;
 
+  /// بداية الجولة الجارية (أو الأخيرة)، وبداية آخر جولة اكتمل دفعها وسحبها بلا خطأ (ميلي ثانية).
+  int? _roundStartedAt;
+  int? _fullRoundStartedAt;
+
   /// آخر حالة معروفة.
   SyncStatus get status => _current;
 
@@ -143,6 +147,52 @@ class SyncCoordinator {
     return run;
   }
 
+  /// ينتظر جولة كاملة (دفع ثم سحب) حديثة، فيكون ما سجّلته بقية الأجهزة قد وصل إلى هذا الجهاز. تكفي جولة
+  /// بدأت خلال الدقيقة الأخيرة، وإلا بدأت واحدة. يعيد `true` إن اكتملت.
+  ///
+  /// لا ينتظر بلا نهاية: يعيد `false` إن سكت الخادم مدة [timeout]، أو تعذّرت الجولات المعادة كل
+  /// [retryEvery] طوالها (لا إنترنت). أما خادم يجيب وعنده الكثير (جهاز غاب طويلاً) فيُنتظر حتى يتم السحب.
+  Future<bool> waitForFullRound({
+    Duration timeout = const Duration(seconds: 30),
+    Duration retryEvery = const Duration(seconds: 5),
+  }) async {
+    if (!_started) return false;
+    final since = _clock() - const Duration(minutes: 1).inMilliseconds;
+    bool done() => (_fullRoundStartedAt ?? since - 1) >= since;
+    if (done()) return true;
+    // جولة جارية حديثة تكفي؛ وجولة قديمة (بدأت قبل أن ينام الجهاز) تُعاد بعدها أخرى.
+    if (_running == null || (_roundStartedAt ?? 0) < since) {
+      unawaited(syncNow());
+    }
+    const step = Duration(milliseconds: 50);
+    var responses = engine.responses;
+    var silence = Duration.zero;
+    var stopped = Duration.zero;
+    var failures = 0;
+    // تُعدّ الخطوات لا الساعة: نوم الجهاز أثناء الانتظار لا يُحسب من المهلة.
+    while (_started) {
+      await Future<void>.delayed(step);
+      if (done()) return true;
+      silence += step;
+      if (engine.responses != responses) {
+        responses = engine.responses;
+        silence = Duration.zero;
+      }
+      if (silence >= timeout) return false;
+      if (_running != null) {
+        stopped = Duration.zero;
+        continue;
+      }
+      stopped += step;
+      if (stopped < retryEvery) continue;
+      stopped = Duration.zero;
+      failures++;
+      if (retryEvery * failures >= timeout) return false;
+      unawaited(syncNow());
+    }
+    return false;
+  }
+
   Future<void> _runLoop() async {
     do {
       _again = false;
@@ -154,9 +204,11 @@ class SyncCoordinator {
           lastSuccessAt: _current.lastSuccessAt,
         ),
       );
+      final startedAt = _roundStartedAt = _clock();
       SyncReport report;
       try {
         report = await engine.syncOnce();
+        if (report.error == null) _fullRoundStartedAt = startedAt;
       } on Object catch (e) {
         // لا تنهار الجولة بخطأ غير متوقَّع: تُعرض كتعذّر مؤقت وتُعاد.
         report = SyncReport(
