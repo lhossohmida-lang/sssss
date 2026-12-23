@@ -311,6 +311,10 @@ class PayoutService {
 
   static const String fieldAmount = 'amount';
 
+  /// لمن يسلّم الخلاصات ولا يملك إضافة دفعة، حين يبقى من الخلاص جزء.
+  static const String partlySettledNeedsAdd =
+      'دُفع للأستاذ جزء من هذا الخلاص، وتسليم الباقي يحتاج صلاحية «إضافة» في خلاص الأساتذة';
+
   /// حساب الأستاذ عن الفوج [groupId] (R12): ما يستحقه من دوراته كلها حتى الآن، وما دُفع له، والباقي.
   Future<TeacherAccount> teacherAccount(String groupId) async {
     final group = await (db.select(
@@ -896,13 +900,93 @@ class PayoutService {
     });
   }
 
+  /// ما غطّته دفعات «دفع الأستاذ» من كل خلاصة لم تُسلَّم بعد: معرّفها ← المبلغ. تُنسب الدفعات كما في
+  /// [allocateTeacherPayments] (الأقدم أولاً)، فدفعة لم تكفِ خلاصة كاملة تُحسب منها ولا يُدفع مرتين.
+  static Future<Map<String, int>> partlySettled(
+    AppDatabase db, {
+    String? groupId,
+    String? teacherId,
+  }) async {
+    final rows = await db
+        .customSelect(
+          'SELECT p.id, p.group_id, p.teacher_id, p.amount, c.credit FROM teacher_payouts p '
+          'JOIN (SELECT tp.group_id, SUM(tp.amount) - COALESCE(('
+          'SELECT SUM(a.amount) FROM teacher_payouts a '
+          'WHERE a.group_id = tp.group_id AND a.deleted_at IS NULL '
+          'AND a.paid_at IS NOT NULL AND a.paid_by LIKE ?), 0) AS credit '
+          'FROM teacher_payments tp WHERE tp.deleted_at IS NULL '
+          '${groupId == null ? '' : 'AND tp.group_id = ? '}'
+          'GROUP BY tp.group_id) c ON c.group_id = p.group_id '
+          'WHERE p.deleted_at IS NULL AND p.paid_at IS NULL AND c.credit > 0 '
+          'ORDER BY p.group_id, p.cycle_number, p.created_at',
+          variables: [
+            const Variable<String>('$settledByPayments%'),
+            if (groupId != null) Variable<String>(groupId),
+          ],
+          readsFrom: {db.teacherPayouts, db.teacherPayments},
+        )
+        .get();
+    final settled = <String, int>{};
+    String? group;
+    var credit = 0;
+    for (final row in rows) {
+      if (row.read<String>('group_id') != group) {
+        group = row.read<String>('group_id');
+        credit = row.read<int>('credit');
+      }
+      if (credit <= 0) continue;
+      final amount = row.read<int>('amount');
+      final part = amount > credit ? credit : amount;
+      credit -= part;
+      if (teacherId == null || row.read<String>('teacher_id') == teacherId) {
+        settled[row.read<String>('id')] = part;
+      }
+    }
+    return settled;
+  }
+
   /// يسجّل تسليم المال للأستاذ. يعيد `false` إن كان مسلَّماً من قبل.
-  Future<bool> markPaid(String payoutId, {required String paidBy}) {
+  ///
+  /// خلاصة دُفع جزء منها بزر «دفع الأستاذ» يُدفع باقيها وحده دفعةً بوصل من [receiptPrefix]، فتغطيها دفعاته.
+  /// الدفعة صف جديد يطلب له الخادم صلاحية «إضافة» في خلاص الأساتذة: من لا يملكها يُمرَّر له `null`
+  /// فتُرفض برسالة. و[confirmed] المبلغ الذي أكّده المستخدم: إن تغيّر الباقي منذ عُرض عليه لا يُسلَّم شيء.
+  Future<bool> markPaid(
+    String payoutId, {
+    required String paidBy,
+    String? receiptPrefix,
+    int? confirmed,
+  }) {
     return db.transaction(() async {
       final payout = await (db.select(
         db.teacherPayouts,
       )..where((p) => p.id.equals(payoutId))).getSingle();
       if (payout.paidAt != null) return false;
+      final settled = (await partlySettled(
+        db,
+        groupId: payout.groupId,
+      ))[payout.id];
+      final due = payout.amount - (settled ?? 0);
+      if (confirmed != null && confirmed != due) {
+        throw ValidationException.field(
+          fieldAmount,
+          'تغيّر الباقي للأستاذ عن هذا الخلاص وصار ${Money.format(due)}. راجعه ثم سلّمه',
+        );
+      }
+      if (settled != null) {
+        if (due <= 0) {
+          await allocateTeacherPayments(payout.groupId);
+          return true;
+        }
+        if (receiptPrefix == null) {
+          throw ValidationException.field(fieldAmount, partlySettledNeedsAdd);
+        }
+        await payTeacher(
+          groupId: payout.groupId,
+          amount: due,
+          receiptPrefix: receiptPrefix,
+        );
+        return true;
+      }
       await writer.save(
         db.teacherPayouts,
         payout.copyWith(paidAt: Value(writer.now()), paidBy: Value(paidBy)),

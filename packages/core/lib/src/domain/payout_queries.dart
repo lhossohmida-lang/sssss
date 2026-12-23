@@ -22,6 +22,7 @@ class PayoutItem {
     required this.teacherName,
     required this.groupNumber,
     required this.subjectName,
+    this.settled = 0,
   });
 
   final TeacherPayoutRow payout;
@@ -29,8 +30,14 @@ class PayoutItem {
   final int groupNumber;
   final String subjectName;
 
+  /// ما غطّته دفعات «دفع الأستاذ» من خلاص لم يُسلَّم بعد ([PayoutService.partlySettled]).
+  final int settled;
+
   String get id => payout.id;
   int get amount => payout.amount;
+
+  /// المبلغ الذي يُعرض: الباقي للتسليم، أو مبلغ الخلاص كاملاً إن سُلِّم.
+  int get due => amount - settled;
   bool get isPaid => payout.paidAt != null;
   bool get isRelease => payout.kind == PayoutService.kindRelease;
 
@@ -88,10 +95,10 @@ class PayoutSummary {
     required this.pending,
   });
 
-  /// مجموع خلاصات لم تُسلَّم بعد.
+  /// مجموع ما بقي للتسليم من خلاصات لم تُسلَّم بعد.
   final int unpaid;
 
-  /// مجموع ما سُلِّم.
+  /// مجموع ما سُلِّم، ومعه ما دُفع من خلاص لم يكتمل تسليمه.
   final int paid;
 
   /// نصيب معلّق في الدورات المنتهية حتى يدفع التلاميذ.
@@ -112,9 +119,11 @@ class PayoutQueries {
   }) {
     return db
         .customSelect(
-          'SELECT 1',
+          // نص خاص بكل مراقبة: drift يتشارك البث بين استعلامين بالنص نفسه، فلا يُعتدّ حينها إلا بجداول أولهما.
+          'SELECT 1 AS payout_list',
           readsFrom: {
             db.teacherPayouts,
+            db.teacherPayments,
             db.teachers,
             db.groups,
             db.subjects,
@@ -157,6 +166,7 @@ class PayoutQueries {
               .get())
         p.id: p,
     };
+    final settled = await PayoutService.partlySettled(db);
     return [
       for (final row in rows)
         PayoutItem(
@@ -164,6 +174,7 @@ class PayoutQueries {
           teacherName: row.read<String>('teacher'),
           groupNumber: row.read<int>('number'),
           subjectName: row.read<String>('subject'),
+          settled: settled[row.read<String>('id')] ?? 0,
         ),
     ];
   }
@@ -172,9 +183,10 @@ class PayoutQueries {
   Stream<PayoutSummary> watchSummary({String? teacherId}) {
     return db
         .customSelect(
-          'SELECT 1',
+          'SELECT 1 AS payout_summary',
           readsFrom: {
             db.teacherPayouts,
+            db.teacherPayments,
             db.payments,
             db.attendance,
             db.groupStudents,
@@ -203,6 +215,10 @@ class PayoutQueries {
           readsFrom: {db.teacherPayouts},
         )
         .getSingle();
+    final settled = (await PayoutService.partlySettled(
+      db,
+      teacherId: teacherId,
+    )).values.fold(0, (a, b) => a + b);
     // النصيب المعلّق: لكل دورة منتهية (لها خلاص دورة) ما لم يُفرَج عنه بعد.
     final cycles = await db
         .customSelect(
@@ -227,8 +243,8 @@ class PayoutQueries {
       }
     }
     return PayoutSummary(
-      unpaid: totals.read<int>('unpaid'),
-      paid: totals.read<int>('paid'),
+      unpaid: totals.read<int>('unpaid') - settled,
+      paid: totals.read<int>('paid') + settled,
       pending: pending,
     );
   }

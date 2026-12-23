@@ -5,6 +5,7 @@ import '../data/local/sync_writer.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
 import 'payment_service.dart';
+import 'payout_service.dart';
 import 'teacher_attendance.dart';
 import 'waiting_group_service.dart';
 import 'waiting_service.dart';
@@ -62,7 +63,7 @@ class DashboardStats {
   final int duesTotal;
   final int duesStudents;
 
-  /// خلاصات الأساتذة غير المسلَّمة: مجموعها وعددها.
+  /// خلاصات الأساتذة غير المسلَّمة: مجموع ما بقي منها وعددها.
   final int payoutsUnpaid;
   final int payoutsUnpaidCount;
 
@@ -109,7 +110,8 @@ class DashboardQueries {
   Stream<DashboardStats> watch() {
     return db
         .customSelect(
-          'SELECT 1',
+          // نص خاص باللوحة: drift يتشارك البث بين استعلامين بالنص نفسه.
+          'SELECT 1 AS dashboard',
           readsFrom: {
             db.students,
             db.groups,
@@ -119,6 +121,7 @@ class DashboardQueries {
             db.groupStudents,
             db.studentCredits,
             db.teacherPayouts,
+            db.teacherPayments,
             db.waitingLists,
             db.waitingEntries,
             db.sessionRequests,
@@ -194,6 +197,8 @@ class DashboardQueries {
         )
         .getSingle();
 
+    final settled = await PayoutService.partlySettled(db);
+
     final dues = await DuesService(db, writer).cycleDues(unpaidOnly: true);
     final duesTotal = dues.fold<int>(0, (sum, d) => sum + d.remaining);
     final duesStudents = {for (final d in dues) d.studentId}.length;
@@ -228,7 +233,9 @@ class DashboardQueries {
       ),
       duesTotal: duesTotal,
       duesStudents: duesStudents,
-      payoutsUnpaid: counts.read<int>('payouts_sum'),
+      payoutsUnpaid:
+          counts.read<int>('payouts_sum') -
+          settled.values.fold(0, (a, b) => a + b),
       payoutsUnpaidCount: counts.read<int>('payouts_count'),
       waitingReady: waiting.where((l) => l.reachedThreshold).length,
       pendingRequests: counts.read<int>('requests'),

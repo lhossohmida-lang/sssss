@@ -106,4 +106,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('سُلِّم 20'), findsOneWidget);
   });
+
+  appTest('سُلِّم له جزء من الخلاص: يرى الباقي', (tester) async {
+    final runtime = await openPayout(tester);
+    await runDb(tester, () async {
+      final db = runtime.db;
+      await PayoutService(
+        db,
+        runtime.writer,
+        DuesService(db, runtime.writer),
+      ).payTeacher(groupId: 'g1', amount: 400, receiptPrefix: 'ABC');
+    });
+    await tester.pumpAndSettle();
+    final part = 'دُفع منه ${Money.format(400)} من ${Money.format(1000)}';
+    expect(find.text(part), findsOneWidget);
+    expect(find.text(Money.format(600)), findsNWidgets(2));
+    await tester.tap(find.text(part));
+    await tester.pumpAndSettle();
+    expect(find.text('الباقي للتسليم. $part'), findsOneWidget);
+  });
 }
