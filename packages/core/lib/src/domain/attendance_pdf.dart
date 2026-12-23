@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'date_key.dart';
 import 'enums.dart';
 import 'group_service.dart';
+import 'pdf_long_table.dart';
 import 'pdf_text.dart';
 
 /// سطر تلميذ في سجل حضور حصة.
@@ -84,6 +85,7 @@ abstract final class AttendancePdf {
     );
     doc.addPage(
       pw.MultiPage(
+        maxPages: PdfLongTable.maxPages,
         pageFormat: PdfPageFormat.a4,
         textDirection: pw.TextDirection.rtl,
         margin: const pw.EdgeInsets.all(28),
@@ -157,7 +159,7 @@ abstract final class AttendancePdf {
     style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
   );
 
-  static pw.Widget _table(AttendanceSheetData data) => pw.Table(
+  static pw.Widget _table(AttendanceSheetData data) => PdfLongTable(
     border: pw.TableBorder.all(color: PdfColor.fromHex('#D9DDE7'), width: .5),
     columnWidths: const {
       0: pw.FlexColumnWidth(1),
