@@ -1,7 +1,6 @@
-import 'package:drift/drift.dart';
-
 import '../data/local/app_database.dart';
 import 'dues_service.dart';
+import 'existing_students.dart';
 import 'group_sql.dart';
 
 /// بند مستحق: دورة واحدة في مجموعة بما بقي منها.
@@ -151,11 +150,8 @@ class DuesReports {
   Future<Map<String, ({String name, String phone})>> _students(
     List<String> ids,
   ) async {
-    final rows = await (db.select(
-      db.students,
-    )..where((s) => s.id.isIn(ids) & s.deletedAt.isNull())).get();
     return {
-      for (final s in rows)
+      for (final s in (await liveStudents(db, ids)).values)
         s.id: (name: '${s.firstName} ${s.lastName}', phone: s.parentPhone),
     };
   }
@@ -163,13 +159,13 @@ class DuesReports {
   Future<Map<String, ({String subject, int number})>> _groups(
     List<String> ids,
   ) async {
-    final marks = List.filled(ids.length, '?').join(', ');
     final rows = await db
         .customSelect(
           'SELECT g.id, g.number, ${GroupSql.subjectLabel} AS subject FROM groups g '
           'JOIN subjects sub ON sub.id = g.subject_id '
-          'WHERE g.id IN ($marks) AND g.deleted_at IS NULL',
-          variables: [for (final id in ids) Variable<String>(id)],
+          'WHERE g.id IN (SELECT value FROM json_each(?)) '
+          'AND g.deleted_at IS NULL',
+          variables: [idList(ids)],
           readsFrom: {db.groups, db.subjects},
         )
         .get();
