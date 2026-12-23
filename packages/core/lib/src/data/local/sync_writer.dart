@@ -553,22 +553,28 @@ class SyncWriter {
     Map<String, Object?> payload,
     int stamp,
   ) async {
-    final waiting = await db
-        .customSelect(
-          'SELECT MIN(seq) AS seq FROM outbox '
-          'WHERE target_table = ? AND row_id = ?',
-          variables: [Variable<String>(table), Variable<String>(rowId)],
-        )
-        .getSingle();
-    await _dequeue(table, rowId);
+    final body = jsonEncode(payload);
+    final replaced =
+        await (db.update(db.outbox)..where(
+              (o) => o.targetTable.equals(table) & o.rowId.equals(rowId),
+            ))
+            .write(
+              OutboxCompanion(
+                payload: Value(body),
+                createdAt: Value(stamp),
+                attempts: const Value(0),
+                lastError: const Value(null),
+                nextAttemptAt: const Value(0),
+              ),
+            );
+    if (replaced > 0) return;
     await db
         .into(db.outbox)
         .insert(
           OutboxCompanion.insert(
-            seq: Value.absentIfNull(waiting.read<int?>('seq')),
             targetTable: table,
             rowId: rowId,
-            payload: jsonEncode(payload),
+            payload: body,
             createdAt: stamp,
           ),
         );

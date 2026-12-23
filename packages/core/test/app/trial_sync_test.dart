@@ -72,8 +72,14 @@ class _Relay implements TrialRelay {
   final _Server server;
   final String device;
 
+  /// ما يحدث على الجهاز والإرسال جارٍ: مرة واحدة.
+  Future<void> Function()? during;
+
   @override
   Future<void> push(List<TrialRelayChange> changes) async {
+    final edit = during;
+    during = null;
+    await edit?.call();
     if (server.offline) {
       throw const RemoteException('offline', permanent: false);
     }
@@ -303,6 +309,18 @@ void main() {
     expect(await names(phone), ['أحمد', 'سارة', 'هدى']);
     await pcSync.syncOnce();
     expect(await names(pc), ['أحمد', 'سارة', 'هدى']);
+  });
+
+  test('تلميذ عُدّل والإرسال جارٍ يصل تعديله بعده', () async {
+    await twoTrialsThenLink();
+    final relay = _Relay(server, 'pc')
+      ..during = () => writerOf(
+        pc,
+      ).patch(pc.students, key: {'id': 's1'}, values: {'first_name': 'أحمد ب'});
+    final pcSync = TrialSyncEngine(pc, relay, clock: () => clock);
+    expect((await pcSync.syncOnce()).error, isNull);
+    expect(await pcSync.pendingCount(), 0);
+    expect(server.rows['A']!['students|s1']!.data['first_name'], 'أحمد ب');
   });
 
   test('دون إنترنت يبقى الطابور ويُرسل عند العودة', () async {

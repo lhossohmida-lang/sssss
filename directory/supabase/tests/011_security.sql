@@ -194,7 +194,10 @@ begin
   perform test.expect(a = b, 'شبكة واحدة عنوان واحد');
   perform test.expect(a <> c, 'شبكتان عنوانان');
   perform test.expect(v4 <> mapped and v4 <> odd and odd is not null, 'لكل عنوان بصمته');
-  perform test.expect(v4 ~ '^ip:[0-9a-f]{64}$' and v4 !~ '203', 'العنوان لا يُحفظ');
+  -- 64 رقماً ست عشرياً لا غير، وليست بصمة العنوان وحده (تُحزر بتجربة العناوين كلها).
+  perform test.expect(v4 ~ '^ip:[0-9a-f]{64}$', 'العنوان لا يُحفظ');
+  perform test.expect(v4 <> 'ip:' || encode(sha256(convert_to('203.0.113.5', 'UTF8')), 'hex')
+    and v4 <> 'ip:' || encode(sha256(convert_to('203.0.113.5/32', 'UTF8')), 'hex'), 'البصمة بسرّ الدليل');
   perform test.expect(app.client_key() is null, 'دون ترويسة: بلا عنوان');
 end $$;
 
