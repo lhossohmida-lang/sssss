@@ -1275,4 +1275,110 @@ end
 $$;
 drop table auth.sessions;
 
+-- ===========================================================================
+-- A4. التخزين: بديل محلي لمخطط storage بأعمدته التي تقرؤها القواعد
+-- ===========================================================================
+
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean default false,
+                              file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (bucket_id text, name text, owner text, metadata jsonb, primary key (bucket_id, name));
+alter table storage.objects enable row level security;
+grant usage on schema storage to authenticated, anon;
+grant select, insert, update, delete on storage.objects to authenticated, anon;
+insert into storage.buckets (id, name) values ('photos', 'photos'), ('files', 'files');
+select app.apply_storage_rules();
+select app.apply_storage_rules();
+
+select test.same_list('قواعد التخزين',
+  array(select polname::text from pg_policy where polrelid = 'storage.objects'::regclass),
+  array['school_read', 'school_photos_write', 'school_photos_update', 'school_files_write']);
+select test.expect((select bool_and(not public and allowed_mime_types is not null
+    and not allowed_mime_types && array['text/html', 'image/svg+xml', 'application/javascript', '*/*'])
+  from storage.buckets), 'المخزنان خاصان وأنواع ملفاتهما محددة');
+
+insert into storage.objects (bucket_id, name, owner)
+select split_part(p, ':', 1), split_part(p, ':', 2), 'z-acc-owner' from unnest(array[
+  'photos:school/logo-1.jpg', 'photos:students/z-s1-17000.jpg', 'photos:students/z-s2-17000.jpg',
+  'photos:teachers/z-t1-17000.jpg', 'photos:teachers/z-t2-17000.jpg', 'photos:expenses/z-own-17000.jpg',
+  'files:groups/z-g1/f.pdf', 'files:groups/z-g2/f.pdf', 'files:chat/z-room/z-msg.pdf', 'files:chat/z-other/m.pdf',
+  'files:notice/a.txt']) p;
+insert into storage.objects (bucket_id, name, owner) values ('files', 'groups/z-g2/old.pdf', 'z-acc-t1');
+
+-- ما يقرؤه حساب، وما يقدر على رفعه أو الكتابة فوقه من المسارات نفسها.
+create function test.reads(p_acc text) returns text[] language plpgsql as $$
+declare
+  seen text[];
+begin
+  perform test.login(p_acc);
+  select coalesce(array_agg(name), '{}') into seen from storage.objects;
+  perform test.logout();
+  return seen;
+end
+$$;
+create function test.writes(p_acc text) returns text[] language plpgsql as $$
+declare
+  p text;
+  n int;
+  done text[] := '{}';
+begin
+  perform test.login(p_acc);
+  foreach p in array array['photos:school/n-1.jpg', 'photos:students/z-s1-2.jpg', 'photos:teachers/z-t1-2.jpg',
+                           'photos:expenses/e-2.jpg', 'photos:other/x.jpg', 'files:groups/z-g1/n.pdf',
+                           'files:groups/z-g2/n.pdf', 'files:chat/z-room/n.pdf', 'files:chat/z-other/n.pdf',
+                           'files:other/x.txt'] loop
+    begin
+      insert into storage.objects (bucket_id, name, owner) values (split_part(p, ':', 1), split_part(p, ':', 2), p_acc);
+      done := done || ('+' || split_part(p, ':', 2));
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  foreach p in array array['photos:school/logo-1.jpg', 'photos:students/z-s1-17000.jpg', 'photos:expenses/z-own-17000.jpg',
+                           'files:groups/z-g1/f.pdf', 'files:chat/z-room/z-msg.pdf'] loop
+    begin
+      update storage.objects set metadata = '{}' where bucket_id = split_part(p, ':', 1) and name = split_part(p, ':', 2);
+      get diagnostics n = row_count;
+      if n > 0 then done := done || ('=' || split_part(p, ':', 2)); end if;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  delete from storage.objects;
+  get diagnostics n = row_count;
+  if n > 0 then done := done || 'حذف'::text; end if;
+  perform test.logout();
+  delete from storage.objects where name ~ '(/n[-.]|-2[.]jpg|^other/)';
+  return done;
+end
+$$;
+
+-- z-t2 يدرّس الآن في قسم ابنه (z-pe3)، فبطاقته وصورته ظاهرتان له.
+select test.same_list('الوليّ يقرأ الملفات', test.reads('z-acc-p1'),
+  array['school/logo-1.jpg', 'students/z-s1-17000.jpg', 'teachers/z-t1-17000.jpg', 'teachers/z-t2-17000.jpg',
+        'groups/z-g1/f.pdf', 'chat/z-room/z-msg.pdf', 'notice/a.txt']);
+select test.same_list('وليّ آخر يقرأ الملفات', test.reads('z-acc-p2'),
+  array['school/logo-1.jpg', 'students/z-s2-17000.jpg', 'teachers/z-t2-17000.jpg', 'groups/z-g2/f.pdf',
+        'groups/z-g2/old.pdf', 'notice/a.txt']);
+select test.same_list('الأستاذ يقرأ الملفات', test.reads('z-acc-t1'),
+  array['school/logo-1.jpg', 'students/z-s1-17000.jpg', 'teachers/z-t1-17000.jpg', 'groups/z-g1/f.pdf',
+        'chat/z-room/z-msg.pdf', 'notice/a.txt', 'groups/z-g2/old.pdf']);
+select test.same_list('الحساب المعطَّل يقرأ الملفات', test.reads('z-acc-off'), '{}');
+select test.same_list('جلسة بلا حساب تقرأ الملفات', test.reads('z-nobody'), '{}');
+update workers set permissions = '{}', updated_at = 30 where id = 'z-w1';
+select test.same_list('عامل بلا صلاحية يقرأ الملفات', test.reads('z-acc-w1'), array['school/logo-1.jpg', 'notice/a.txt']);
+select test.same_list('عامل بلا صلاحية يكتب', test.writes('z-acc-w1'), '{}');
+update workers set permissions = '{"students":["view","add"],"expenses":["view","edit"]}', updated_at = 31 where id = 'z-w1';
+select test.same_list('عامل التلاميذ والمصاريف يقرأ', test.reads('z-acc-w1'),
+  array['school/logo-1.jpg', 'students/z-s1-17000.jpg', 'students/z-s2-17000.jpg', 'expenses/z-own-17000.jpg', 'notice/a.txt']);
+select test.same_list('عامل التلاميذ والمصاريف يكتب', test.writes('z-acc-w1'),
+  array['+students/z-s1-2.jpg', '+expenses/e-2.jpg', '=students/z-s1-17000.jpg', '=expenses/z-own-17000.jpg']);
+select test.same_list('الوليّ يكتب', test.writes('z-acc-p1'), array['+chat/z-room/n.pdf']);
+select test.same_list('الأستاذ يكتب', test.writes('z-acc-t1'), array['+groups/z-g1/n.pdf', '+chat/z-room/n.pdf']);
+select test.same_list('الحساب المعطَّل يكتب', test.writes('z-acc-off'), '{}');
+select test.expect(cardinality(test.reads('z-acc-owner')) = 12, 'صاحب المدرسة يقرأ الملفات كلها');
+select test.expect(cardinality(test.writes('z-acc-owner')) = 13, 'صاحب المدرسة يكتب في المخزنين، ولا حذف ولا كتابة فوق ملف');
+select set_config('role', 'anon', false);
+select test.sees('select 1 from storage.objects', 0, 'الزائر لا يقرأ ملفاً');
+select test.denied($$insert into storage.objects (bucket_id, name, owner) values ('files', 'other/z', null)$$, 'الزائر لا يرفع ملفاً');
+select test.logout();
+
 rollback;
