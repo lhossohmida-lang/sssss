@@ -269,76 +269,91 @@ class _StudentMultiPickerState extends ConsumerState<_StudentMultiPicker> {
       TargetPlatform.linux,
       TargetPlatform.macOS,
     }.contains(Theme.of(context).platform);
+    final narrow = MediaQuery.sizeOf(context).width < 480;
+    // من حُدّد في سنة ثم غُيّرت السنة يبقى محدَّداً ولا يظهر في القائمة: يُذكر عدده.
+    final elsewhere = _level == StudentLevelFilter.any
+        ? 0
+        : _selected.values
+              .where((item) => item.student.levelId != _level.id)
+              .length;
+    final search = ClayTextField(
+      controller: _controller,
+      hint: tr('ابحث بالاسم أو اللقب أو هاتف الوليّ'),
+      prefixIcon: ClayIcons.search,
+      autofocus: desktop,
+      onChanged: _onChanged,
+    );
+    final year = levels.isEmpty
+        ? null
+        : ClayDropdown<StudentLevelFilter>(
+            key: const ValueKey('picker-year'),
+            searchable: false,
+            value: _level,
+            options: [
+              ClayOption(
+                value: StudentLevelFilter.any,
+                label: tr('كل السنوات'),
+              ),
+              for (final level in levels)
+                ClayOption(
+                  value: StudentLevelFilter.level(level.id),
+                  label: level.name,
+                ),
+              ClayOption(
+                value: StudentLevelFilter.without,
+                label: tr('بلا سنة'),
+              ),
+            ],
+            onChanged: (value) =>
+                setState(() => _level = value ?? StudentLevelFilter.any),
+          );
     return SizedBox(
       height: height,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: ClayTextField(
-                  controller: _controller,
-                  hint: tr('ابحث بالاسم أو اللقب أو هاتف الوليّ'),
-                  prefixIcon: ClayIcons.search,
-                  autofocus: desktop,
-                  onChanged: _onChanged,
-                ),
-              ),
-              if (levels.isNotEmpty) ...[
-                const SizedBox(width: ClaySpacing.sm),
-                Expanded(
-                  flex: 2,
-                  child: ClayDropdown<StudentLevelFilter>(
-                    key: const ValueKey('picker-year'),
-                    searchable: false,
-                    value: _level,
-                    options: [
-                      ClayOption(
-                        value: StudentLevelFilter.any,
-                        label: tr('كل السنوات'),
-                      ),
-                      for (final level in levels)
-                        ClayOption(
-                          value: StudentLevelFilter.level(level.id),
-                          label: level.name,
-                        ),
-                      ClayOption(
-                        value: StudentLevelFilter.without,
-                        label: tr('بلا سنة'),
-                      ),
-                    ],
-                    onChanged: (value) => setState(
-                      () => _level = value ?? StudentLevelFilter.any,
-                    ),
-                  ),
-                ),
+          if (narrow) ...[
+            search,
+            if (year != null) ...[const SizedBox(height: ClaySpacing.sm), year],
+          ] else
+            Row(
+              children: [
+                Expanded(flex: 3, child: search),
+                if (year != null) ...[
+                  const SizedBox(width: ClaySpacing.sm),
+                  Expanded(flex: 2, child: year),
+                ],
               ],
-            ],
-          ),
-          Wrap(
-            spacing: ClaySpacing.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                _selected.isEmpty
-                    ? tr('اضغط على تلميذ لتحديده')
-                    : tr('المحدَّد: {0}', [_selected.length]),
-                style: text.bodySmall!.copyWith(color: p.textMuted),
-              ),
-              TextButton(
-                key: const ValueKey('picker-select-all'),
-                onPressed: _selecting ? null : _selectAll,
-                child: Text(tr('تحديد الكل')),
-              ),
-              if (_selected.isNotEmpty)
-                TextButton(
-                  onPressed: () => setState(_selected.clear),
-                  child: Text(tr('إلغاء التحديد')),
+            ),
+          // لوحة المفاتيح مفتوحة على هاتف: المكان لنتائج البحث، والعدد على الزر.
+          if (MediaQuery.viewInsetsOf(context).bottom == 0)
+            Wrap(
+              spacing: ClaySpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  _selected.isEmpty
+                      ? tr('اضغط على تلميذ لتحديده')
+                      : elsewhere == 0
+                      ? tr('المحدَّد: {0}', [_selected.length])
+                      : tr('المحدَّد: {0}، منهم {1} من سنة أخرى', [
+                          _selected.length,
+                          elsewhere,
+                        ]),
+                  style: text.bodySmall!.copyWith(color: p.textMuted),
                 ),
-            ],
-          ),
+                TextButton(
+                  key: const ValueKey('picker-select-all'),
+                  onPressed: _selecting ? null : _selectAll,
+                  child: Text(tr('تحديد الكل')),
+                ),
+                if (_selected.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(_selected.clear),
+                    child: Text(tr('إلغاء التحديد')),
+                  ),
+              ],
+            ),
           Expanded(
             child: PagedStudentList(
               query: _query,

@@ -84,6 +84,8 @@ class SyncCoordinator {
   StreamSubscription<RemoteChange>? _remoteChanges;
   Timer? _debounceTimer;
   Timer? _periodic;
+  Timer? _retry;
+  int _failures = 0;
   Future<void>? _running;
   bool _again = false;
   bool _started = false;
@@ -115,7 +117,27 @@ class SyncCoordinator {
       onError: (Object _) => requestSync(),
     );
     _periodic = Timer.periodic(interval, (_) => requestSync());
+    unawaited(_firstRound());
+  }
+
+  /// ما رفضه الخادم في تشغيل سابق يُعاد مرة عند كل تشغيل: قد يكون سببه زال (صلاحية أُعطيت، أو سجل وصل بعده).
+  /// الخادم يتجاهل ما صار قديماً، وما رُفض من جديد يُركن كما كان.
+  Future<void> _firstRound() async {
+    try {
+      await engine.retryRejected();
+    } on Object catch (_) {
+      // يبقى مركوناً.
+    }
     requestSync();
+  }
+
+  /// جولة تعذّرت: تُعاد بعد 5 ثوان ثم أبعد فأبعد حتى الجولة الدورية، فلا ينتظر ما سُجّل دقيقتين بعد انقطاع قصير.
+  void _retryLater() {
+    if (!_started) return;
+    final wait = Duration(seconds: 5 * (1 << (_failures > 4 ? 4 : _failures)));
+    _failures++;
+    _retry?.cancel();
+    if (wait < interval) _retry = Timer(wait, requestSync);
   }
 
   /// تغيير لحظي من الخادم. إن رفضته قاعدة الجهاز (صف يشير إلى ما لم يُسحب بعد) يُترك للسحب التالي
@@ -227,8 +249,11 @@ class SyncCoordinator {
             lastSuccessAt: _current.lastSuccessAt,
           ),
         );
+        _retryLater();
         return;
       }
+      _failures = 0;
+      _retry?.cancel();
       // هذا المنسّق يرفع مخازن Supabase فقط. طابور Drive له اعتماد OAuth
       // ومخزن مستقل، ويعالجه تطبيق الإدارة بعد التحقق من حساب المالك.
       await uploads?.processPending(buckets: const {'photos', 'files'});
@@ -259,6 +284,7 @@ class SyncCoordinator {
     _started = false;
     _debounceTimer?.cancel();
     _periodic?.cancel();
+    _retry?.cancel();
     await _writes?.cancel();
     await _remoteChanges?.cancel();
     await _running;

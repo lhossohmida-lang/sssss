@@ -86,6 +86,10 @@ void main() {
         'شحال من تلميذ ما خلصش', // نفي بالدارجة
         'هل غاب أمين اليوم؟', // اسم
         'من غاب البارح؟', // يوم آخر
+        'كم أستاذ هنا الآن؟', // من هو حاضر لا كم في السجل
+        'شحال من تلميذ راه لهنا دوك',
+        'شحال من خدامين راهم لهنا دروك',
+        'شحال قبضت أنا اليوم', // ما قبضه السائل وحده
         'كم غياباً هذا الشهر؟',
         'شحال قبضنا من التلاميذ اليوم', // موضوعان
         'شحال قبضنا اليوم والبارح', // فترتان
@@ -167,13 +171,13 @@ void main() {
       final stats = await DashboardQueries(db, writer).load(now: now);
       expect(
         await ask('شحال من تلميذ عندنا'),
-        'عدد التلاميذ الآن: ${stats.students}.',
+        'عدد التلاميذ المسجَّلين: ${stats.students}.',
       );
       expect(stats.students, 60);
-      expect(await ask('كم أستاذاً عندنا؟'), 'عدد الأساتذة الآن: 3.');
+      expect(await ask('كم أستاذاً عندنا؟'), 'عدد الأساتذة المسجَّلين: 3.');
       expect(
         await ask('كم فوجاً عندنا؟'),
-        'عدد الأفواج النشطة الآن: ${stats.activeGroups}.',
+        'عدد الأفواج النشطة: ${stats.activeGroups}.',
       );
       expect(
         await ask('كم الديون؟'),
@@ -181,6 +185,52 @@ void main() {
             ? 'لا مستحقات على التلاميذ الآن.'
             : 'المستحقات على التلاميذ الآن: ${Money.format(stats.duesTotal)}، '
                   'على ${stats.duesStudents} تلميذ.',
+      );
+    });
+
+    test('ضيف الحصة الواحدة لا يُعدّ من التلاميذ', () async {
+      await db.customStatement(
+        'UPDATE students SET single_use = 1 '
+        'WHERE id IN (SELECT id FROM students LIMIT 7)',
+      );
+      final stats = await DashboardQueries(db, writer).load(now: now);
+      expect(stats.students, 53);
+      expect(await ask('كم تلميذاً عندنا؟'), 'عدد التلاميذ المسجَّلين: 53.');
+    });
+
+    test('الغائب برخصة يُذكر وحده ولا يُحسب مع الغائبين', () async {
+      final id = await sessionToday();
+      final names = [
+        for (final row
+            in await db
+                .customSelect(
+                  "SELECT s.first_name || ' ' || s.last_name AS name, a.id "
+                  'FROM attendance a JOIN students s ON s.id = a.student_id '
+                  "WHERE a.session_id = ? AND a.status = 'absent' "
+                  'AND a.deleted_at IS NULL ORDER BY a.id',
+                  variables: [Variable(id)],
+                )
+                .get())
+          (row.read<String>('id'), row.read<String>('name')),
+      ];
+      await db.customStatement(
+        "UPDATE attendance SET status = 'excused' WHERE id = ?",
+        [names.first.$1],
+      );
+      if (names.length > 1) {
+        final reply = (await ask('من غاب اليوم؟'))!.split('\n');
+        expect(reply[0], startsWith('الغائبون اليوم: ${names.length - 1} '));
+        expect(reply[1], 'وغائب برخصة: 1.');
+        expect(reply.last, '• ${names.first.$2} (برخصة)');
+      }
+      await db.customStatement(
+        "UPDATE attendance SET status = 'excused' "
+        "WHERE session_id = ? AND status = 'absent'",
+        [id],
+      );
+      expect(
+        await ask('شحال غايب اليوم'),
+        'لا غائب بلا رخصة اليوم حتى الآن.\nوغائب برخصة: ${names.length}.',
       );
     });
 

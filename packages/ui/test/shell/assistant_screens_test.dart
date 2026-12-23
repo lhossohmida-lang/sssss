@@ -169,7 +169,7 @@ void main() {
     expect(find.byType(ClayChip), findsNWidgets(3));
     await tester.tap(find.widgetWithText(ClayChip, 'كم تلميذاً عندنا؟'));
     await tester.pumpAndSettle();
-    expect(find.text('عدد التلاميذ الآن: 0.'), findsOneWidget);
+    expect(find.text('عدد التلاميذ المسجَّلين: 0.'), findsOneWidget);
     expect(find.byType(ClayChip), findsNothing);
     expect(model.calls, 0);
   });

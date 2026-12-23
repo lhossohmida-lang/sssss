@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,30 @@ import 'package:school_core/src/data/remote/synced_tables.dart';
 import '../support/fake_remote.dart';
 import '../support/fixtures.dart';
 import '../support/remote_files.dart';
+
+/// خادم يتأخر جوابه بعد الحفظ.
+class _SlowRemote implements RemoteStore {
+  _SlowRemote(this.inner);
+
+  final FakeRemote inner;
+
+  @override
+  Future<void> upsert(
+    String table,
+    List<Map<String, Object?>> rows, {
+    bool insertOnly = false,
+  }) async {
+    await inner.upsert(table, rows, insertOnly: insertOnly);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> pull(
+    String table, {
+    required int afterSyncedAt,
+    required int limit,
+  }) => inner.pull(table, afterSyncedAt: afterSyncedAt, limit: limit);
+}
 
 void main() {
   late FakeRemote remote;
@@ -491,13 +516,13 @@ void main() {
       remote.offline = false;
       expect(
         (await engineA.pushOutbox()).pushed,
-        1,
-        reason: 'الصف المؤجَّل لا يُعاد قبل وقته، وما بعده يمرّ',
+        0,
+        reason: 'الصف المؤجَّل لا يُعاد قبل وقته، وما بعده لا يسبقه',
       );
 
       a.time += 5000;
       final retried = await engineA.pushOutbox();
-      expect(retried.pushed, 1);
+      expect(retried.pushed, 2);
       expect(retried.isClean, isTrue);
       expect(remote.rows('rooms'), hasLength(1));
     });
@@ -514,6 +539,141 @@ void main() {
       }
       expect(delays.take(4), [5000, 10000, 20000, 40000]);
       expect(delays.last, 600000);
+    });
+
+    // حصة قسم وحضورها كما يكتبهما الأستاذ: الخادم يرفض حضوراً لا يجد حصته.
+    Future<void> queue(String table, String id, Map<String, Object?> extra) => a
+        .db
+        .into(a.db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            targetTable: table,
+            rowId: id,
+            createdAt: ++a.time,
+            payload: jsonEncode({
+              'id': id,
+              'created_at': a.time,
+              'updated_at': a.time,
+              'deleted_at': null,
+              ...extra,
+            }),
+          ),
+        );
+
+    Future<void> classSession({int students = 40}) async {
+      await queue('class_sessions', 'cs', {'class_id': 'c'});
+      for (var i = 0; i < students; i++) {
+        await queue('class_attendance', 'ca$i', {
+          'session_id': 'cs',
+          'student_id': 's$i',
+          'status': 'present',
+        });
+      }
+    }
+
+    void refuseOrphans() => remote.reject = (table, row) =>
+        table == 'class_attendance' &&
+            remote.row('class_sessions', '${row['session_id']}') == null
+        ? 'لا حصة'
+        : null;
+
+    test('تعذّر إرسال الحصة: حضورها لا يسبقها فلا يُرفض', () async {
+      refuseOrphans();
+      await classSession();
+      var broken = true;
+      remote.fail = (table, _) => table == 'class_sessions' && broken
+          ? const RemoteException('خطأ في الخادم', permanent: false)
+          : null;
+      await engineA.pushOutbox();
+      broken = false;
+      a.time += 1000;
+      expect((await engineA.pushOutbox()).pushed, 0);
+      a.time += 5000;
+      expect((await engineA.pushOutbox()).pushed, 41);
+      expect(await engineA.rejectedCount(), 0);
+      expect(remote.rows('class_attendance'), hasLength(40));
+    });
+
+    test('انقطع الإنترنت ورجع: يخرج كل شيء حالاً وبترتيبه', () async {
+      refuseOrphans();
+      await classSession();
+      var broken = true;
+      remote.fail = (_, _) => broken
+          ? const RemoteException('لا إنترنت', permanent: false, linkDown: true)
+          : null;
+      for (var i = 0; i < 20; i++) {
+        await engineA.pushOutbox();
+      }
+      final first = (await a.db.select(a.db.outbox).get()).first;
+      expect((first.targetTable, first.nextAttemptAt), ('class_sessions', 0));
+      broken = false;
+      expect((await engineA.pushOutbox()).pushed, 41);
+      expect(await engineA.rejectedCount(), 0);
+    });
+
+    test('صف يعطّله الخادم كل مرة لا يحبس الطابور إلى الأبد', () async {
+      await saveRoom(a, 'r1', 'معطّلة');
+      await a.db.customStatement(
+        "DELETE FROM outbox WHERE target_table = 'audit_log'",
+      );
+      await classSession(students: 1);
+      remote.fail = (table, _) => table == 'rooms'
+          ? const RemoteException('خطأ في الخادم', permanent: false)
+          : null;
+      for (var i = 0; i < 6; i++) {
+        expect((await engineA.pushOutbox()).pushed, 0);
+        a.time += 5000 * (1 << i) - 1;
+        if (i < 5) a.time += 1;
+      }
+      expect((await engineA.pushOutbox()).pushed, 2);
+      expect(remote.rows('class_attendance'), hasLength(1));
+    });
+
+    test('شبكة لا تكفي مهلتها لطلب كبير: يصغر حتى يمرّ', () async {
+      await classSession(students: 60);
+      remote.fail = (_, rows) => rows.length > 1
+          ? const RemoteException('مهلة', permanent: false, linkDown: true)
+          : null;
+      for (var i = 0; i < 400 && await engineA.pendingCount() > 0; i++) {
+        await engineA.pushOutbox();
+      }
+      expect(await engineA.pendingCount(), 0);
+      expect(remote.rows('class_attendance'), hasLength(60));
+    });
+
+    test('حصة عُدّلت وهي تنتظر تبقى قبل حضورها', () async {
+      await saveRoom(a, 'r1', 'أول');
+      await saveRoom(a, 'r2', 'ثان');
+      await saveRoom(a, 'r1', 'أول معدَّل');
+      final rows = await (a.db.select(
+        a.db.outbox,
+      )..where((o) => o.targetTable.equals('rooms'))).get();
+      expect([for (final r in rows) r.rowId], ['r1', 'r2']);
+      expect(rows.first.payload, contains('أول معدَّل'));
+      expect(rows.first.attempts, 0);
+    });
+
+    test('تعديل كُتب أثناء إرسال سابقه لا يضيع', () async {
+      await saveRoom(a, 'r1', 'قبل');
+      var edited = false;
+      remote.reject = (table, _) {
+        if (table == 'rooms' && !edited) {
+          edited = true;
+          unawaited(saveRoom(a, 'r1', 'بعد'));
+        }
+        return null;
+      };
+      final slow = _SlowRemote(remote);
+      final engine = SyncEngine(
+        a.db,
+        slow,
+        tables: SyncProfile.forRole(UserRole.owner),
+        clock: () => a.time,
+      );
+      await engine.pushOutbox();
+      await engine.pushOutbox();
+      expect(remote.row('rooms', 'r1')!['name'], 'بعد');
+      expect(await engine.pendingCount(), 0);
     });
 
     test('الصف المرفوض نهائياً يُركن وحده والباقي يمرّ', () async {
@@ -584,6 +744,80 @@ void main() {
   });
 
   group('السحب', () {
+    // «synced_at» يؤخذ أثناء الكتابة، والدفعة الكبيرة قد تظهر بعد صف رقمه أعلى.
+    test('دفعة تأخر ظهورها عن صف بعدها تصل في السحب التالي', () async {
+      final b = TestEnv();
+      addTearDown(b.close);
+      final engineB = engineFor(b);
+      await saveRoom(a, 'r0', 'قديمة');
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      b.time += 60000;
+      await engineB.pullAll();
+
+      for (var i = 0; i < 100; i++) {
+        await saveRoom(a, 'big$i', 'دفعة $i');
+      }
+      await engineA.pushOutbox();
+      remote.uncommitted.addAll([for (var i = 0; i < 100; i++) 'big$i']);
+      await saveRoom(a, 'late', 'بعدها');
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      expect(await room(b, 'late'), isNotNull);
+      expect(await room(b, 'big7'), isNull);
+
+      remote.uncommitted.clear();
+      b.time += 11000;
+      final report = await engineB.pullAll();
+      expect(await room(b, 'big7'), isNotNull);
+      expect(
+        report.pulled,
+        greaterThanOrEqualTo(100),
+        reason: 'ما كان غائباً وحده يُعدّ',
+      );
+    });
+
+    test('مراجعة ما وصل مرة واحدة: لا يُنزَّل في كل جولة', () async {
+      final b = TestEnv();
+      addTearDown(b.close);
+      final engineB = engineFor(b);
+      for (var i = 0; i < 50; i++) {
+        await saveRoom(a, 'r$i', 'قاعة $i');
+      }
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      b.time += 11000;
+      final before = remote.pulledRows;
+      final again = await engineB.pullAll();
+      expect(again.pulled, 0, reason: 'موجود عندنا: لا يُكتب ولا يُعدّ');
+      expect(remote.pulledRows - before, lessThanOrEqualTo(100));
+      for (var i = 0; i < 5; i++) {
+        b.time += 60000;
+        final start = remote.pulledRows;
+        await engineB.pullAll();
+        expect(remote.pulledRows, start);
+      }
+    });
+
+    test('سحب انقطع قبل أن يكمل: تبقى مراجعته للجولة التالية', () async {
+      final b = TestEnv();
+      addTearDown(b.close);
+      final engineB = engineFor(b);
+      await saveRoom(a, 'r1', 'قاعة');
+      await engineA.pushOutbox();
+      remote.uncommitted.add('r1');
+      await saveRoom(a, 'r2', 'بعدها');
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      remote.uncommitted.clear();
+      b.time += 11000;
+      remote.offline = true;
+      await engineB.pullAll();
+      remote.offline = false;
+      await engineB.pullAll();
+      expect(await room(b, 'r1'), isNotNull);
+    });
+
     late TestEnv b;
     late SyncEngine engineB;
 

@@ -546,18 +546,26 @@ class SyncWriter {
   }
 
   /// يضع السجل في طابور الدفع. عملية معلّقة أقدم لنفس السجل تُستبدل،
-  /// فيُرسل إلى الخادم آخر حالة فقط.
+  /// فيُرسل إلى الخادم آخر حالة فقط، وفي مكانها من الطابور: حصة سُجّل حضورها ثم أُغلقت دون إنترنت تبقى قبل حضورها.
   Future<void> _enqueue(
     String table,
     String rowId,
     Map<String, Object?> payload,
     int stamp,
   ) async {
+    final waiting = await db
+        .customSelect(
+          'SELECT MIN(seq) AS seq FROM outbox '
+          'WHERE target_table = ? AND row_id = ?',
+          variables: [Variable<String>(table), Variable<String>(rowId)],
+        )
+        .getSingle();
     await _dequeue(table, rowId);
     await db
         .into(db.outbox)
         .insert(
           OutboxCompanion.insert(
+            seq: Value.absentIfNull(waiting.read<int?>('seq')),
             targetTable: table,
             rowId: rowId,
             payload: jsonEncode(payload),

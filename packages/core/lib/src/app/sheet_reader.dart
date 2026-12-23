@@ -155,6 +155,27 @@ class SheetStudent {
     paymentDate: paymentDate ?? this.paymentDate,
     free: free ?? this.free,
   );
+
+  /// هذا التلميذ مع ما قُرئ عنه في صورة ثانية: ما كُتب هنا يبقى، وما نقص يُكمَل. [added]: أعمدة الصورة الثانية حصص
+  /// أخرى فالحصص المدفوعة فيها تُضاف؛ وإلا فهي الخانات نفسها ويؤخذ أكبر العددين.
+  SheetStudent _with(SheetStudent more, {required bool added}) {
+    int sum(int a, int b) => added ? a + b : (a > b ? a : b);
+    final paid = sum(paidSessions, more.paidSessions);
+    return copyWith(
+      phone: phone.isEmpty ? more.phone : phone,
+      marks: [
+        for (final (i, mark) in marks.indexed)
+          mark == SheetMark.none ? more.marks[i] : mark,
+      ],
+      registrationPaid: registrationPaid || more.registrationPaid,
+      transport: transport || more.transport,
+      transportPrice: transportPrice > 0 ? transportPrice : more.transportPrice,
+      paidSessions: paid,
+      freeSessions: sum(freeSessions, more.freeSessions),
+      paymentDate: paymentDate.isEmpty ? more.paymentDate : paymentDate,
+      free: paid == 0 && (free || more.free),
+    );
+  }
 }
 
 /// ما قُرئ من صورة ورقة حضور فوج: رأسها، وتواريخ أعمدة الحصص (`YYYY-MM-DD` مرتبة)، والتلاميذ.
@@ -219,7 +240,8 @@ class SheetReading {
   final List<SheetStudent> students;
 
   /// ورقة [next] من الفوج نفسه مضافةً إلى هذه: التواريخ مجتمعة مرتبة، وخانات كل تلميذ تحت تواريخها،
-  /// والرأس من الأولى. سطر ظهر في الصورتين (الاسم والهاتف نفسهما) لا يتكرر.
+  /// والرأس من الأولى. سطر ظهر في الصورتين (الاسم والهاتف نفسهما) لا يتكرر، ويُجمع ما فيهما: قد تكون الثانية
+  /// تكملة التلاميذ أنفسهم بتواريخ لاحقة.
   SheetReading merge(SheetReading next) {
     final all = {...dates, ...next.dates}.toList()..sort();
     List<SheetStudent> align(SheetReading reading) {
@@ -238,10 +260,29 @@ class SheetReading {
       ];
     }
 
-    final known = {
-      for (final s in students)
-        if (s.phone.isNotEmpty) (s.name, s.phone),
-    };
+    // تواريخ أخرى كلها: الورقة تكملة التلاميذ أنفسهم، فالاسم وحده يكفي وإن لم يُكتب الهاتف (ما لم يتكرر الاسم).
+    final continued =
+        next.dates.isNotEmpty &&
+        dates.isNotEmpty &&
+        !next.dates.any(dates.contains);
+    bool once(SheetReading reading, String name) =>
+        reading.students.where((s) => s.name == name).length == 1;
+    bool same(SheetStudent a, SheetStudent b) =>
+        a.name == b.name &&
+        (a.phone == b.phone && a.phone.isNotEmpty ||
+            continued &&
+                (a.phone.isEmpty || b.phone.isEmpty) &&
+                once(this, a.name) &&
+                once(next, a.name));
+    final merged = align(this);
+    for (final s in align(next)) {
+      final at = merged.indexWhere((m) => same(m, s));
+      if (at < 0) {
+        merged.add(s);
+      } else {
+        merged[at] = merged[at]._with(s, added: continued);
+      }
+    }
     return SheetReading(
       teacher: teacher.isEmpty ? next.teacher : teacher,
       subject: subject.isEmpty ? next.subject : subject,
@@ -249,11 +290,7 @@ class SheetReading {
       time: time.isEmpty ? next.time : time,
       group: group.isEmpty ? next.group : group,
       dates: all,
-      students: [
-        ...align(this),
-        for (final s in align(next))
-          if (!known.contains((s.name, s.phone))) s,
-      ],
+      students: merged,
     );
   }
 

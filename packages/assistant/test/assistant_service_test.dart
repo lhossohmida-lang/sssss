@@ -222,7 +222,7 @@ void main() {
 
       expect(
         (await assistant.ask('شحال من تلميذ عندنا')).text,
-        'عدد التلاميذ الآن: 0.',
+        'عدد التلاميذ المسجَّلين: 0.',
       );
       expect(model.requests, 0);
 
@@ -230,7 +230,10 @@ void main() {
       expect(model.requests, 1);
       expect(
         model.lastMessages.map((m) => m.content),
-        containsAllInOrder(['شحال من تلميذ عندنا', 'عدد التلاميذ الآن: 0.']),
+        containsAllInOrder([
+          'شحال من تلميذ عندنا',
+          'عدد التلاميذ المسجَّلين: 0.',
+        ]),
       );
     });
 

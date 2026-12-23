@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart' show QueryRow, Variable;
 import 'package:school_core/school_core.dart';
 
 import 'assistant_service.dart';
@@ -57,6 +57,8 @@ class QuickQuestion {
       }
     }
     if (periods.length > 1) return null;
+    // «كم أستاذ هنا الآن؟»: من هو حاضر في هذه اللحظة، لا كم في السجل.
+    if (words.any(_here.contains) && words.any(_now.contains)) return null;
     final period = periods.firstOrNull;
 
     // «كم تلميذاً غاب اليوم؟»: موضوعه الغياب.
@@ -202,8 +204,14 @@ class QuickQuestion {
     'دراهم', 'الدراهم', 'دينار', 'مال', 'المال', 'مبلغ', 'المبلغ', //
   };
 
+  static const Set<String> _here = {'هنا', 'لهنا', 'اهنا', 'هنايا'};
+
+  static const Set<String> _now = {
+    'الان', 'دوك', 'درك', 'دروك', 'ضرك', 'حاليا', 'راه', 'راهم', 'راهي', //
+  };
+
   static const Set<String> _fillers = {
-    'من', 'في', 'هو', 'هي', 'هم', 'هل', 'يا', 'ال', 'كل', 'انت', 'انا', //
+    'من', 'في', 'هو', 'هي', 'هم', 'هل', 'يا', 'ال', 'كل', 'انت', //
     'راه', 'راهم', 'راهي', 'رانا', 'واش', 'لي', 'اللي', 'الي', 'الذين',
     'كاين', 'كاينين', 'كاينه', 'يوجد', 'هناك', 'هنا', 'لهنا', 'فيها', 'فيه',
     'عندي', 'عندنا', 'لدي', 'لدينا', 'المدرسه', 'مدرستي', 'مدرستنا',
@@ -245,16 +253,18 @@ class QuickAnswers {
         session.can(module, PermissionAction.view);
     return switch (asked.topic) {
       QuickTopic.students when can(PermissionModule.students) => tr(
-        'عدد التلاميذ الآن: {0}.',
+        'عدد التلاميذ المسجَّلين: {0}.',
         [
           await _count(
             context,
-            'SELECT COUNT(*) AS c FROM students WHERE deleted_at IS NULL',
+            // ضيف الحصة الواحدة لا يُعدّ من تلاميذ المدرسة، كما في الرئيسية.
+            'SELECT COUNT(*) AS c FROM students '
+            'WHERE deleted_at IS NULL AND single_use = 0',
           ),
         ],
       ),
       QuickTopic.teachers when can(PermissionModule.teachers) => tr(
-        'عدد الأساتذة الآن: {0}.',
+        'عدد الأساتذة المسجَّلين: {0}.',
         [
           await _count(
             context,
@@ -263,7 +273,7 @@ class QuickAnswers {
         ],
       ),
       QuickTopic.workers when can(PermissionModule.workers) => tr(
-        'عدد العمال الآن: {0}.',
+        'عدد العمال المسجَّلين: {0}.',
         [
           await _count(
             context,
@@ -272,7 +282,7 @@ class QuickAnswers {
         ],
       ),
       QuickTopic.groups when can(PermissionModule.groups) => tr(
-        'عدد الأفواج النشطة الآن: {0}.',
+        'عدد الأفواج النشطة: {0}.',
         [
           await _count(
             context,
@@ -343,7 +353,6 @@ class QuickAnswers {
     if (asked.names && !namesAllowed) return null;
     final today = DateKey.of(context.now);
     final absent = asked.topic == QuickTopic.absent;
-    final status = absent ? 'absent' : 'present';
     final inClasses = await _count(
       context,
       'SELECT COUNT(*) AS c FROM class_attendance a '
@@ -356,18 +365,20 @@ class QuickAnswers {
     final rows = await context.db
         .customSelect(
           "SELECT s.id, s.first_name || ' ' || s.last_name AS name, "
-          'COUNT(*) AS times FROM ('
-          'SELECT a.student_id FROM attendance a '
+          "COALESCE(SUM(x.status <> 'excused'), 0) AS times, "
+          "COALESCE(SUM(x.status = 'excused'), 0) AS excused FROM ("
+          'SELECT a.student_id, a.status FROM attendance a '
           'JOIN sessions se ON se.id = a.session_id '
           'WHERE se.date = ?1 AND se.deleted_at IS NULL '
-          'AND a.deleted_at IS NULL AND a.status = ?2 '
-          'UNION ALL SELECT a.student_id FROM class_attendance a '
+          'AND a.deleted_at IS NULL '
+          'UNION ALL SELECT a.student_id, a.status FROM class_attendance a '
           'JOIN class_sessions se ON se.id = a.session_id '
           'WHERE se.date = ?1 AND se.deleted_at IS NULL '
-          'AND a.deleted_at IS NULL AND a.status = ?2) x '
+          'AND a.deleted_at IS NULL) x '
           'JOIN students s ON s.id = x.student_id AND s.deleted_at IS NULL '
+          "WHERE x.status IN (${absent ? "'absent', 'excused'" : "'present'"}) "
           'GROUP BY s.id ORDER BY s.last_name, s.first_name, s.id',
-          variables: [Variable(today), Variable(status)],
+          variables: [Variable(today)],
         )
         .get();
     if (rows.isEmpty) {
@@ -375,22 +386,44 @@ class QuickAnswers {
           ? tr('لا غياب مسجَّل اليوم حتى الآن.')
           : tr('لا حضور مسجَّل اليوم حتى الآن.');
     }
+    if (absent) return _absences(rows, names: asked.names);
     final times = rows.fold<int>(0, (sum, r) => sum + r.read<int>('times'));
-    final head = absent
-        ? tr('الغائبون اليوم: {0} تلميذ، في {1} تسجيل غياب.', [
-            rows.length,
-            times,
-          ])
-        : tr('الحاضرون اليوم: {0} تلميذ، في {1} تسجيل حضور.', [
-            rows.length,
-            times,
-          ]);
-    if (!asked.names) return head;
+    return tr('الحاضرون اليوم: {0} تلميذ، في {1} تسجيل حضور.', [
+      rows.length,
+      times,
+    ]);
+  }
+
+  /// الغائبون: بلا رخصة أولاً، ثم من غيابه برخصة وحدها معلَّماً بها.
+  static String _absences(List<QueryRow> rows, {required bool names}) {
+    final absent = [
+      for (final row in rows)
+        if (row.read<int>('times') > 0) row,
+    ];
+    final excused = [
+      for (final row in rows)
+        if (row.read<int>('times') == 0) row,
+    ];
+    final times = absent.fold<int>(0, (sum, r) => sum + r.read<int>('times'));
+    final listed = [
+      for (final row in absent) '• ${row.read<String>('name')}',
+      for (final row in excused)
+        '• ${tr('{0} (برخصة)', [row.read<String>('name')])}',
+    ];
     return [
-      head,
-      for (final row in rows.take(maxNames)) '• ${row.read<String>('name')}',
-      if (rows.length > maxNames)
-        tr('و{0} آخرون في شاشة الحضور.', [rows.length - maxNames]),
+      if (absent.isEmpty)
+        tr('لا غائب بلا رخصة اليوم حتى الآن.')
+      else
+        tr('الغائبون اليوم: {0} تلميذ، في {1} تسجيل غياب.', [
+          absent.length,
+          times,
+        ]),
+      if (excused.isNotEmpty) tr('وغائب برخصة: {0}.', [excused.length]),
+      if (names) ...[
+        ...listed.take(maxNames),
+        if (listed.length > maxNames)
+          tr('و{0} آخرون في شاشة الحضور.', [listed.length - maxNames]),
+      ],
     ].join('\n');
   }
 

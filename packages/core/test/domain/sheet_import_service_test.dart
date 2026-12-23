@@ -120,6 +120,62 @@ void main() {
       expect(merged.students.first.paidSessions, 2);
     });
 
+    SheetReading photo(
+      List<String> dates,
+      List<SheetMark> marks, {
+      String phone = '0550111222',
+      int paid = 0,
+      String first = 'أحمد',
+    }) => SheetReading(
+      dates: dates,
+      students: [
+        SheetStudent(
+          firstName: first,
+          lastName: 'بن علي',
+          phone: phone,
+          marks: marks,
+          paidSessions: paid,
+        ),
+      ],
+    );
+
+    test('ورقة ثانية للتلاميذ أنفسهم بتواريخ لاحقة: تُجمع خاناتهم وحصصهم', () {
+      for (final phone in ['0550111222', '']) {
+        final all = photo(
+          ['2026-11-07', '2026-11-10'],
+          [p, a],
+          paid: 2,
+          phone: phone,
+        ).merge(photo(['2026-11-14', '2026-11-17'], [p, p], paid: 1));
+        expect(all.students, hasLength(1));
+        expect(all.students.single.marks, [p, a, p, p]);
+        expect(all.students.single.paidSessions, 3);
+        expect(all.students.single.phone, '0550111222');
+      }
+    });
+
+    test('الورقة نفسها مصوَّرة مرتين: لا تُضاعف الحصص المدفوعة', () {
+      final all = photo(
+        ['2026-11-07'],
+        [n],
+        paid: 4,
+      ).merge(photo(['2026-11-07'], [p], paid: 4));
+      expect(all.students.single.marks, [p]);
+      expect(all.students.single.paidSessions, 4);
+    });
+
+    test('اسم متكرر بلا هاتف لا يُجمع مع غيره', () {
+      final twice = SheetReading(
+        dates: const ['2026-11-07'],
+        students: [
+          ...photo(['2026-11-07'], [p], phone: '').students,
+          ...photo(['2026-11-07'], [a], phone: '').students,
+        ],
+      );
+      final all = twice.merge(photo(['2026-11-14'], [p], phone: ''));
+      expect(all.students, hasLength(3));
+    });
+
     test('صفحات أكثر من حدّ الصورة الواحدة تُدخل كلها', () async {
       SheetReading page(int from) => SheetReading(
         dates: const ['2026-11-14'],

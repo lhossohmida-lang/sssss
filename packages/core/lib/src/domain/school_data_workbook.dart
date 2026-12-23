@@ -249,9 +249,19 @@ class SchoolDataWorkbook {
   /// أقصى ما تقبله خلية Excel الواحدة من الحروف: ما زاد يُفسد الملف عند فتحه في Excel.
   static const int maxCellLength = 32767;
 
+  /// موضع بداية الجزء [part]: لا يُقطع رمز من وحدتين (إيموجي) في نصفه.
+  static int _partStart(String value, int part) {
+    final at = part * _partLength;
+    if (at >= value.length) return value.length;
+    return at > 0 && value.codeUnitAt(at) & 0xFC00 == 0xDC00 ? at - 1 : at;
+  }
+
+  static const int _partLength = maxCellLength - 1;
+
   /// عدد الخلايا التي يحتاجها [value].
-  static int _parts(Object? value) => value is String && value.isNotEmpty
-      ? (value.length / maxCellLength).ceil()
+  static int _parts(Object? value) =>
+      value is String && value.length > maxCellLength
+      ? (value.length / _partLength).ceil()
       : 1;
 
   /// الجزء [part] (من صفر) من [value] كما هو إن كان قصيراً.
@@ -259,12 +269,9 @@ class SchoolDataWorkbook {
     if (value is! String || value.length <= maxCellLength) {
       return part == 0 ? value : null;
     }
-    final start = part * maxCellLength;
+    final start = _partStart(value, part);
     if (start >= value.length) return null;
-    return value.substring(
-      start,
-      math.min(start + maxCellLength, value.length),
-    );
+    return value.substring(start, _partStart(value, part + 1));
   }
 
   static CellValue? _cell(Object? value) => switch (value) {

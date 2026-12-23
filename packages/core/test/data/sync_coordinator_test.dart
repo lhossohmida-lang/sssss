@@ -119,6 +119,32 @@ void main() {
     expect(coordinator.status.lastSuccessAt, isNotNull);
   });
 
+  test('ما رُفض في تشغيل سابق يُعاد مرة عند التشغيل', () async {
+    remote.reject = (table, _) => table == 'rooms' ? 'ممنوع' : null;
+    await saveRoom('r1', 'القاعة 1');
+    await coordinator.engine.pushOutbox();
+    expect(await coordinator.engine.rejectedCount(), 1);
+
+    remote.reject = null;
+    coordinator.start();
+    await until(() => remote.rows('rooms').isNotEmpty);
+    await until(() => coordinator.status.phase == SyncPhase.idle);
+    expect(await coordinator.engine.rejectedCount(), 0);
+  });
+
+  test('بعد انقطاع قصير تُعاد الجولة دون انتظار الدورية', () async {
+    remote.fail = (_, _) =>
+        const RemoteException('لا إنترنت', permanent: false, linkDown: true);
+    coordinator.start();
+    await saveRoom('r1', 'القاعة 1');
+    await until(() => coordinator.status.phase == SyncPhase.offline);
+    remote.fail = null;
+    for (var i = 0; i < 80 && remote.rows('rooms').isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(remote.rows('rooms'), hasLength(1));
+  });
+
   test('كتابات متتالية تُجمَّع في جولة واحدة', () async {
     // مهلة تجميع أطول من زمن الكتابات الخمس حتى لا يعتمد الاختبار على
     // سرعة الجهاز.

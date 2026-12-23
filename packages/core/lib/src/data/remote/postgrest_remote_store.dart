@@ -133,7 +133,11 @@ class PostgrestRemoteStore implements RemoteStore, SchoolEpochSource {
   Future<Map<String, String>> _headers() async {
     final token = await accessToken();
     if (token == null) {
-      throw const RemoteException('لم يُسجَّل الدخول', permanent: false);
+      throw const RemoteException(
+        'لم يُسجَّل الدخول',
+        permanent: false,
+        linkDown: true,
+      );
     }
     return {'apikey': apiKey, 'Authorization': 'Bearer $token'};
   }
@@ -142,13 +146,29 @@ class PostgrestRemoteStore implements RemoteStore, SchoolEpochSource {
     try {
       return await request().timeout(timeout);
     } on TimeoutException {
-      throw const RemoteException('انتهت مهلة الاتصال', permanent: false);
+      throw const RemoteException(
+        'انتهت مهلة الاتصال',
+        permanent: false,
+        linkDown: true,
+      );
     } on SocketException {
-      throw const RemoteException('لا يوجد اتصال بالإنترنت', permanent: false);
+      throw const RemoteException(
+        'لا يوجد اتصال بالإنترنت',
+        permanent: false,
+        linkDown: true,
+      );
     } on http.ClientException {
-      throw const RemoteException('لا يوجد اتصال بالإنترنت', permanent: false);
+      throw const RemoteException(
+        'لا يوجد اتصال بالإنترنت',
+        permanent: false,
+        linkDown: true,
+      );
     } on HandshakeException {
-      throw const RemoteException('تعذّر الاتصال الآمن', permanent: false);
+      throw const RemoteException(
+        'تعذّر الاتصال الآمن',
+        permanent: false,
+        linkDown: true,
+      );
     }
   }
 
@@ -160,6 +180,8 @@ class PostgrestRemoteStore implements RemoteStore, SchoolEpochSource {
     throw RemoteException(
       'الخادم رفض الطلب ($status): ${_message(response)}',
       permanent: !transient,
+      // 500 خطأ في كتابة هذه الصفوف؛ وما فوقه الخادم أو بوابته متوقفان.
+      linkDown: transient && status != 500,
     );
   }
 

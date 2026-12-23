@@ -118,6 +118,33 @@ void main() {
     expect(rows[2], ['p2', 'قصير', '', '', 'ثانٍ']);
   });
 
+  test('القطع بين خليتين لا يشطر رمزاً (إيموجي)', () {
+    for (var pad = 0; pad < 3; pad++) {
+      final long = '${'ا' * (SchoolDataWorkbook.maxCellLength - pad)}😀😀تتمة';
+      final book = Excel.decodeBytes(
+        SchoolDataWorkbook.buildSync([
+          {
+            'name': 't',
+            'sheet': 'ورقة',
+            'columns': ['x'],
+            'rows': [
+              [long],
+            ],
+          },
+        ]),
+      );
+      final cells = [
+        for (final cell in book.tables['ورقة']!.rows[1])
+          cell?.value?.toString() ?? '',
+      ];
+      expect(cells.join(), long, reason: 'pad $pad');
+      expect(
+        cells.every((c) => c.length <= SchoolDataWorkbook.maxCellLength),
+        isTrue,
+      );
+    }
+  });
+
   test('مرة واحدة في اليوم، وتُحذف النسخ الأقدم من المدة', () async {
     final s = service(keep: 2);
     expect(await s.runDaily(temp.path), isNotNull);

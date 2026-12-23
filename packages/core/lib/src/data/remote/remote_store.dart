@@ -1,12 +1,20 @@
 /// فشل في الاتصال بالخادم أو رفض منه.
 class RemoteException implements Exception {
-  const RemoteException(this.message, {required this.permanent});
+  const RemoteException(
+    this.message, {
+    required this.permanent,
+    this.linkDown = false,
+  });
 
   final String message;
 
   /// `true`: الخادم رفض البيانات (صلاحيات أو قيد)، وإعادة المحاولة لن تنفع.
   /// `false`: عطل مؤقت (لا إنترنت، مهلة، خطأ في الخادم) وتُعاد المحاولة.
   final bool permanent;
+
+  /// العطل في الطريق إلى الخادم (لا إنترنت، مهلة، جلسة دخول منتهية، خادم متوقف) لا في هذه الصفوف: يصيب أي
+  /// طلب، فالمحاولة التالية تبدأ من أول ما ينتظر ولا يسبقه غيره.
+  final bool linkDown;
 
   @override
   String toString() => message;

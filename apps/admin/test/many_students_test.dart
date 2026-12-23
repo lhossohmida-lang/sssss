@@ -207,6 +207,29 @@ void main() {
       await tester.tap(selectAll());
       await tester.pumpAndSettle();
       expect(find.text('المحدَّد: 31'), findsOneWidget);
+      // بُدّلت السنة: من حُدّد يبقى، ويُذكر أنه ليس في هذه القائمة.
+      await tester.tap(find.byKey(const ValueKey('picker-year')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('بلا سنة').last);
+      await tester.pumpAndSettle();
+      expect(find.text('المحدَّد: 31، منهم 31 من سنة أخرى'), findsOneWidget);
+    });
+
+    appTest('على هاتف صغير: السنة تحت البحث بعرض كامل، والنتائج تظهر فوق '
+        'لوحة المفاتيح', (tester) async {
+      await openClass(tester);
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpAndSettle();
+      await openPicker(tester);
+      final year = tester.getSize(find.byKey(const ValueKey('picker-year')));
+      expect(year.width, greaterThan(250));
+      expect(selectAll(), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+      await tester.pumpAndSettle();
+      expect(selectAll(), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     appTest('توليد رسوم قسم كبير: قائمة محدودة الارتفاع، وتحديد الكل وإلغاؤه', (

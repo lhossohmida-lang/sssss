@@ -3409,7 +3409,7 @@ const Map<String, String> frenchStrings = {
   '{0} برخصة من الإدارة لم يتغيّروا':
       "{0} absence(s) autorisée(s) par l'administration, inchangée(s)",
   '{0} لم يعودوا من تلاميذ الحصة':
-      "{0} élève(s) ne font plus partie de la séance",
+      '{0} élève(s) ne font plus partie de la séance',
   'تعذّر التسجيل، ولم يتغيّر حضور أحد. أعد المحاولة':
       "Échec de l'enregistrement, aucune présence n'a changé. Réessayez",
   'عاد الحضور كما كان': 'Les présences sont revenues comme avant',
@@ -3431,7 +3431,7 @@ const Map<String, String> frenchStrings = {
       "Absence autorisée par l'administration, qui seule peut la modifier",
   'ليس من هذه الحصة': 'Pas de cette séance',
   'ليس من تلاميذ هذه الحصة، ولم يُسجَّل':
-      "Pas un élève de cette séance, non enregistré",
+      'Pas un élève de cette séance, non enregistré',
   'ليست بطاقة تلميذ': "Ce n'est pas une carte d'élève",
   'لم يُسجَّل شيء': "Rien n'a été enregistré",
   'بطاقة غير معروفة': 'Carte inconnue',
@@ -3455,15 +3455,18 @@ const Map<String, String> frenchStrings = {
       'Tous les élèves sont déjà dans cette classe',
   'كل التلاميذ المسجَّلين في هذه الحصة أصلاً':
       'Tous les élèves sont déjà dans cette séance',
-  'كل التلاميذ المسجَّلين مشاركون أصلاً': "Tous les élèves participent déjà",
-  'عدد التلاميذ الآن: {0}.': "Nombre d'élèves actuellement : {0}.",
-  'عدد الأساتذة الآن: {0}.': "Nombre d'enseignants actuellement : {0}.",
-  'عدد العمال الآن: {0}.': "Nombre d'employés actuellement : {0}.",
-  'عدد الأفواج النشطة الآن: {0}.':
-      'Nombre de groupes actifs actuellement : {0}.',
+  'كل التلاميذ المسجَّلين مشاركون أصلاً': 'Tous les élèves participent déjà',
+  'عدد التلاميذ المسجَّلين: {0}.': "Nombre d'élèves inscrits : {0}.",
+  'عدد الأساتذة المسجَّلين: {0}.': "Nombre d'enseignants inscrits : {0}.",
+  'عدد العمال المسجَّلين: {0}.': "Nombre d'employés inscrits : {0}.",
+  'عدد الأفواج النشطة: {0}.': 'Nombre de groupes actifs : {0}.',
   'حصص اليوم: {0} (دون الملغاة).': "Séances aujourd'hui : {0} (hors annulées).",
   'لا غياب مسجَّل اليوم حتى الآن.':
       "Aucune absence enregistrée aujourd'hui pour l'instant.",
+  'لا غائب بلا رخصة اليوم حتى الآن.':
+      "Aucune absence non autorisée aujourd'hui pour l'instant.",
+  'وغائب برخصة: {0}.': 'Et absents avec autorisation : {0}.',
+  '{0} (برخصة)': '{0} (avec autorisation)',
   'لا حضور مسجَّل اليوم حتى الآن.':
       "Aucune présence enregistrée aujourd'hui pour l'instant.",
   'الغائبون اليوم: {0} تلميذ، في {1} تسجيل غياب.':
@@ -3474,7 +3477,7 @@ const Map<String, String> frenchStrings = {
   'مقبوضات الأفواج {0}: {1}.': 'Encaissements des groupes ({0}) : {1}.',
   'المقبوضات {0}: {1}.': 'Encaissements ({0}) : {1}.',
   'هذا الشهر': 'ce mois-ci',
-  'لا مستحقات على التلاميذ الآن.': "Aucun impayé des élèves actuellement.",
+  'لا مستحقات على التلاميذ الآن.': 'Aucun impayé des élèves actuellement.',
   'المستحقات على التلاميذ الآن: {0}، على {1} تلميذ.':
       'Impayés des élèves actuellement : {0}, pour {1} élève(s).',
   'كم تلميذاً عندنا؟': "Combien d'élèves ?",
@@ -3492,4 +3495,6 @@ const Map<String, String> frenchStrings = {
       "L'assistant n'est pas disponible maintenant. Réessayez plus tard.",
   'عدد كبير من التلاميذ': "Un grand nombre d'élèves",
   'لا حدّ لعدد تلاميذ الفوج ولا القسم. عند إضافة تلاميذ مسجَّلين من قبل: ابحث أو اختر السنة، ثم «تحديد الكل» أو من تريد، ويُضافون دفعة واحدة.': "Aucune limite au nombre d'élèves d'un groupe ou d'une classe. Pour ajouter des élèves déjà inscrits : cherchez ou choisissez l'année, puis « Tout sélectionner » ou ceux que vous voulez, et ils sont ajoutés en une fois.",
+  'المحدَّد: {0}، منهم {1} من سنة أخرى':
+      "Sélectionnés : {0}, dont {1} d'une autre année",
 };

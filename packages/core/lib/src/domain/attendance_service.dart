@@ -499,7 +499,8 @@ class AttendanceService {
   }
 
   /// يسجّل حاضراً كل من لم يُسجَّل له شيء بعد، بوقت دخول هو الآن إن كان أثناء الحصة. يعيد عددهم.
-  Future<int> markAllPresent(String sessionId) =>
+  /// [canExcuse]: من الإدارة، فتُحدَّث خلاصة الأستاذ المفتوحة كما في [markMany].
+  Future<int> markAllPresent(String sessionId, {bool canExcuse = false}) =>
       writer.runUndoGroup('تسجيل الكل حاضراً', () {
         return db.transaction(() async {
           final session = await _openSession(sessionId);
@@ -509,6 +510,9 @@ class AttendanceService {
             AttendanceStatus.present,
             stamp: writer.now(),
           );
+          if (canExcuse && result.recorded > 0) {
+            await _payouts.syncOpenPayouts(session.groupId);
+          }
           return result.recorded;
         });
       });

@@ -438,7 +438,10 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
           kind: ClayButtonKind.secondary,
           expand: true,
           loading: _busy,
-          onPressed: () => _run(() async => service.markAllPresent(session.id)),
+          onPressed: () => _run(
+            () async =>
+                service.markAllPresent(session.id, canExcuse: widget.canExcuse),
+          ),
         ),
     ];
     return [
