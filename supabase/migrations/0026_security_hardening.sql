@@ -718,6 +718,7 @@ create or replace function app.keep_teacher_class_session() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_kept class_sessions%rowtype;
+  v_since date;
   v_subject text;
 begin
   if app.role() is distinct from 'teacher' then
@@ -738,8 +739,11 @@ begin
     if new.date <> to_char(new.date::date, 'YYYY-MM-DD') then
       raise exception 'تاريخ حصة القسم غير صالح' using errcode = '42501';
     end if;
-    -- ورقة أسبوع قديم تُفتح في التطبيق للاطلاع: حصة عمرها أكثر من أسبوعين لا ينشئها الأستاذ، ولا تُرفض العملية.
-    if new.date::date < app.school_day() - 14 then
+    -- كم يرجع الأستاذ ليسجّل: أسبوعان، وشهر متى كانت الخانة في البرنامج يومها (أجور الأقسام شهرية). والأقدم تُهمل ولا
+    -- تُرفض: شاشته تنشئ الحصة بمجرد فتح ورقتها، ولو للاطلاع.
+    select (to_timestamp(p.created_at / 1000.0) at time zone 'Africa/Algiers')::date into v_since
+      from class_periods p where p.id = new.period_id;
+    if new.date::date < greatest(app.school_day() - 31, least(app.school_day() - 14, v_since)) then
       return null;
     end if;
     v_subject := app.own_slot_subject(new.period_id, new.date::date);

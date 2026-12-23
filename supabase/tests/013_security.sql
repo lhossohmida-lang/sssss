@@ -1278,13 +1278,17 @@ insert into class_periods (id, created_at, updated_at, class_id, weekday, start_
 select 'z-pa' || d, 1, 1, 'z-c1', d, 700, 760, 'z-sub', 'z-t1' from generate_series(1, 7) d
 union all
 select 'z-pb' || d, 1, 1, 'z-c1', d, 800, 860, 'z-sub2', 'z-t2' from generate_series(1, 7) d;
+-- وخانات للأول أُضيفت إلى البرنامج اليوم.
+insert into class_periods (id, created_at, updated_at, class_id, weekday, start_minutes, end_minutes, subject_id, teacher_id)
+select 'z-pn' || d, test.now_ms(), 1, 'z-c1', d, 900, 960, 'z-sub', 'z-t1' from generate_series(1, 7) d;
 -- صف حصة كما ينشئه تطبيق الأستاذ لخانة من [p_slot] قبل [p_ago] أيام.
 create function test.lesson(p_id text, p_slot text, p_ago int, p_more jsonb default '{}') returns text
 language sql stable as $$
   select test.push('class_sessions', jsonb_build_object(
     'id', p_id, 'period_id', p_slot || extract(isodow from test.today() - p_ago), 'class_id', 'z-c1',
-    'date', (test.today() - p_ago)::text, 'start_minutes', case p_slot when 'z-pa' then 700 else 800 end,
-    'end_minutes', case p_slot when 'z-pa' then 760 else 860 end, 'subject_id', 'z-sub', 'teacher_id', 'z-t1',
+    'date', (test.today() - p_ago)::text,
+    'start_minutes', case p_slot when 'z-pa' then 700 when 'z-pb' then 800 else 900 end,
+    'end_minutes', case p_slot when 'z-pa' then 760 when 'z-pb' then 860 else 960 end, 'subject_id', 'z-sub', 'teacher_id', 'z-t1',
     'status', 'normal', 'teacher_status', 'scheduled', 'teacher_late_minutes', 0,
     'created_at', test.now_ms(), 'updated_at', test.now_ms()) || p_more)
 $$;
@@ -1295,8 +1299,11 @@ select test.allowed(test.lesson('z-l1', 'z-pa', 2, '{"held_at":5,"teacher_status
 select test.sees($$select 1 from class_sessions where id = 'z-l1' and held_at = 5 and teacher_status = 'present'$$, 1,
   'انعقادها محفوظ');
 select test.allowed(test.lesson('z-l2', 'z-pa', 14), 'حصة قبل أسبوعين');
--- شاشة الأستاذ تفتح ورقة أي أسبوع مضى: القديمة لا تُحفظ ولا تُرفض، ولا يُسجَّل فيها حضور.
-select test.ignored(test.lesson('z-l3', 'z-pa', 15, '{"held_at":5}'), 'حصة أقدم من أسبوعين لا تُحفظ');
+-- شاشة الأستاذ تفتح ورقة أي أسبوع مضى: القديمة لا تُحفظ ولا يُسجَّل فيها حضور، وفتحها لا يُرفض.
+select test.allowed(test.lesson('z-l15', 'z-pa', 31), 'حصة قبل شهر من خانة كانت في البرنامج');
+select test.allowed(test.lesson('z-l16', 'z-pn', 14), 'خانة أُضيفت اليوم: حصة قبل أسبوعين');
+select test.ignored(test.lesson('z-l17', 'z-pn', 15), 'وأقدم من أسبوعين لا تُحفظ');
+select test.ignored(test.lesson('z-l3', 'z-pa', 32, '{"held_at":5}'), 'حصة أقدم من شهر لا تُحفظ');
 select test.sees($$select 1 from class_sessions where id = 'z-l3'$$, 0, 'الحصة القديمة ليست على الخادم');
 select test.denied(test.push('class_attendance', '{"id":"z-la3","session_id":"z-l3","student_id":"z-s1","status":"present"}'),
   'لا حضور في حصة قديمة لم تُسجَّل يومها');
