@@ -3371,4 +3371,20 @@ const Map<String, String> frenchStrings = {
   'يُحسب له أجر ساعات الحصص المنعقدة.':
       'Il est payé pour les heures des séances tenues.',
   'بعد الدمج ترى أجهزة الحسابين البيانات نفسها: تأكد أولاً أنها لشخص واحد.': 'Après la fusion, les appareils des deux comptes voient les mêmes données : vérifiez d\'abord qu\'ils appartiennent à la même personne.',
+  'دورات انتهت': 'Formations terminées',
+  'دورة انتهت': 'Formation terminée',
+  'فوج مؤرشف': 'Groupe archivé',
+  'فتح الفوج': 'Ouvrir le groupe',
+  '{0} دورة · أوقات حصصها وخلاص أساتذتها':
+      '{0} formation(s) · horaires des séances et paie des enseignants',
+  '{0} · فوج {1}': '{0} · Groupe {1}',
+  '{0} · {1} تلميذ\n{2} حصة · أُرشفت {3}':
+      '{0} · {1} élève(s)\n{2} séance(s) · archivé le {3}',
+  'يبقى تصحيح حضوره ودفع ما بقي والطباعة. لا يُضاف إليه تلميذ ولا يتغيّر جدوله.': 'On peut encore corriger les présences, payer le reste et imprimer. Plus d\'ajout d\'élève ni de changement d\'horaire.',
+  'دُفع منه {0} من {1}': 'Déjà payé {0} sur {1}',
+  'الباقي للتسليم. {0}': 'Reste à remettre. {0}',
+  '{0}، وهذا هو الباقي.': '{0} ; ceci est le reste.',
+  'تعذّر التسليم': 'Échec de la remise',
+  'دُفع للأستاذ جزء من هذا الخلاص، وتسليم الباقي يحتاج صلاحية «إضافة» في خلاص الأساتذة': 'Une partie de cette paie a déjà été versée ; remettre le reste exige la permission « Ajouter » dans la paie des enseignants',
+  'اضغط خانة تلميذ لتغيير حضوره أو دفع حصته، ورقم الحصة لفتح ورقة حضورها، واسم التلميذ لبطاقته ودفعاته.': 'Touchez la case d\'un élève pour changer sa présence ou payer sa séance, le numéro de la séance pour ouvrir sa feuille de présence, et le nom de l\'élève pour sa carte et ses paiements.',
 };
