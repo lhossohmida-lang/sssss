@@ -304,6 +304,25 @@ void main() {
   });
 
   group('الدفع', () {
+    test('عمود غاب عن صف انتظر منذ نسخة أقدم لا يُمحى على الخادم', () async {
+      await saveRoom(a, 'r1', 'القاعة 1', capacity: 30);
+      await engineA.pushOutbox();
+      a.time += 1000;
+      await saveRoom(a, 'r1', 'القاعة 2', capacity: 30);
+      // كتبته نسخة لا تعرف عمود السعة.
+      final waiting = await (a.db.select(
+        a.db.outbox,
+      )..where((o) => o.targetTable.equals('rooms'))).getSingle();
+      final payload = (jsonDecode(waiting.payload) as Map<String, Object?>)
+        ..remove('capacity');
+      await (a.db.update(a.db.outbox)..where((o) => o.seq.equals(waiting.seq)))
+          .write(OutboxCompanion(payload: Value(jsonEncode(payload))));
+      await engineA.pushOutbox();
+      final sent = remote.row('rooms', 'r1')!;
+      expect(sent['name'], 'القاعة 2');
+      expect(sent['capacity'], 30);
+    });
+
     test('يرسل الطابور بالترتيب ويفرغه', () async {
       await saveRoom(a, 'r1', 'القاعة 1');
       await saveRoom(a, 'r2', 'القاعة 2');

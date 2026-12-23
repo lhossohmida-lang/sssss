@@ -529,7 +529,8 @@ class SyncEngine {
   /// SQLite يخزّن المنطقي 0/1؛ الخادم يريده true/false.
   ///
   /// مسار الملف على الجهاز ([deviceFileColumns]) يُرسل فارغاً لا محذوفاً: مسار تركته نسخة أقدم على الخادم يُمحى، وإلا
-  /// بقي جهازها يعرض ملفه القديم بعد أن تبدّل الرابط.
+  /// بقي جهازها يعرض ملفه القديم بعد أن تبدّل الرابط. وعمود لا تعرفه حمولة كتبتها نسخة أقدم وانتظرت في الطابور لا
+  /// يُرسل، فلا يمحو ما على الخادم.
   Map<String, Object?> _toRemote(String table, Map<String, Object?> payload) {
     final info = _tables[table]!;
     final result = <String, Object?>{};
@@ -538,6 +539,7 @@ class SyncEngine {
         result[column.name] = null;
         continue;
       }
+      if (!payload.containsKey(column.name)) continue;
       final value = payload[column.name];
       result[column.name] = column.type == DriftSqlType.bool && value is num
           ? value != 0
