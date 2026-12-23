@@ -55,7 +55,7 @@ Future<void> type(WidgetTester tester, String path) async {
 Future<void> enableAllFeatures(WidgetTester tester, AppRuntime runtime) =>
     tester.runAsync(() async {
       final db = runtime.db;
-      final settings = const SchoolSettings(
+      const settings = SchoolSettings(
         schoolName: 'مدرسة النجاح',
         featuresChosen: true,
         privateClassesEnabled: true,
@@ -161,15 +161,14 @@ void main() {
       for (final page in adminPages) {
         final module = page.requires;
         final needs = <PermissionModule, Set<PermissionAction>>{
-          if (module != null)
-            module:
-                page.anyActions ??
-                {
-                  if (page.action case final action?)
-                    action
-                  else
-                    ...module.actions,
-                },
+          ?module:
+              page.anyActions ??
+              {
+                if (page.action case final action?)
+                  action
+                else
+                  ...module.actions,
+              },
         };
         for (final entry in needs.entries) {
           expect(
