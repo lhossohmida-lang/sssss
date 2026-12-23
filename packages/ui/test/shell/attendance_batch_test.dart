@@ -11,8 +11,13 @@ import 'package:school_ui/testing.dart';
 import '../support/golden_support.dart';
 
 class _NoUndo extends Fake implements UndoService {
+  _NoUndo({this.broken = false});
+
+  final bool broken;
+
   @override
-  Stream<UndoOperation?> watchLatest() => Stream.value(null);
+  Stream<UndoOperation?> watchLatest() =>
+      broken ? Stream.error(StateError('undo')) : Stream.value(null);
 }
 
 /// ورقة وهمية: تحفظ ما سُجّل كما تفعل القاعدة، وتعيد القائمة الجديدة.
@@ -102,6 +107,7 @@ Future<_SheetState> _show(
   Future<void> Function()? record,
   Size size = const Size(360, 640),
   double textScale = 1,
+  bool brokenUndo = false,
 }) async {
   tester.view.physicalSize = size;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -109,7 +115,9 @@ Future<_SheetState> _show(
   final key = GlobalKey<_SheetState>();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [undoServiceProvider.overrideWithValue(_NoUndo())],
+      overrides: [
+        undoServiceProvider.overrideWithValue(_NoUndo(broken: brokenUndo)),
+      ],
       child: ClayApp(
         app: AppIdentity.teacher,
         home: _Sheet(
@@ -323,9 +331,22 @@ void main() {
     expect(_label(tester, AttendanceStatus.present), 'حاضر (1)');
   });
 
-  appTest('وقت الدخول: الآن أثناء الحصة، ويُختار غيره ويُلغى', (tester) async {
-    final sheet = await _show(tester, students: _class(5));
-    expect(find.text('الدخول: الآن'), findsOneWidget);
+  appTest('سُجّل الحضور وتعذّر ما بعده: لا يُقال إنه لم يُسجَّل', (
+    tester,
+  ) async {
+    await _show(tester, students: _class(3), brokenUndo: true);
+    await tester.tap(find.byKey(const Key('batch-s1')));
+    await tester.pump();
+    await tester.tap(_mark(AttendanceStatus.present));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('تعذّر التسجيل'), findsNothing);
+    expect(find.text('سُجّل 1 حاضراً، وقت الدخول 10:07'), findsOneWidget);
+    expect(find.text('تراجع'), findsNothing);
+    expect(_label(tester, AttendanceStatus.present), 'حاضر (0)');
+  });
+
+  /// يختار 10:07 من شريط الدفعة.
+  Future<void> pickTime(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('batch-time')));
     await tester.pumpAndSettle();
     expect(find.text('وقت دخول المحدَّدين'), findsOneWidget);
@@ -343,22 +364,32 @@ void main() {
     await tester.tap(find.widgetWithText(ClayButton, 'تأكيد'));
     await tester.pumpAndSettle();
     expect(find.text('الدخول: 10:07'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('batch-s1')));
-    await tester.pump();
-    await tester.tap(_mark(AttendanceStatus.present));
-    await tester.pumpAndSettle();
-    expect(sheet.calls.single.$3, DateTime(2026, 11, 14, 10, 7));
-    expect(find.text('حاضر · دخل 10:07'), findsOneWidget);
+  }
 
-    // الغائب لا وقت له ولو اختير وقت.
+  appTest('وقت الدخول: الآن أثناء الحصة، ويُختار غيره لدفعة واحدة ويُلغى', (
+    tester,
+  ) async {
+    final sheet = await _show(tester, students: _class(5));
+    expect(find.text('الدخول: الآن'), findsOneWidget);
+    await pickTime(tester);
+    await tester.tap(find.byKey(const Key('batch-time-clear')));
+    await tester.pump();
+    expect(find.text('الدخول: الآن'), findsOneWidget);
+
+    await pickTime(tester);
+    // الغائب لا وقت له، ويبقى الوقت لمن بعده.
     await tester.tap(find.byKey(const Key('batch-s2')));
     await tester.pump();
     await tester.tap(_mark(AttendanceStatus.absent));
     await tester.pumpAndSettle();
     expect(sheet.calls.last.$3, isNull);
-
-    await tester.tap(find.byKey(const Key('batch-time-clear')));
+    await tester.tap(find.byKey(const Key('batch-s1')));
     await tester.pump();
+    await tester.tap(_mark(AttendanceStatus.present));
+    await tester.pumpAndSettle();
+    expect(sheet.calls.last.$3, DateTime(2026, 11, 14, 10, 7));
+    expect(find.text('حاضر · دخل 10:07'), findsOneWidget);
+    // من يدخل بعدها يُسجَّل بوقت الآن.
     expect(find.text('الدخول: الآن'), findsOneWidget);
   });
 
@@ -372,6 +403,16 @@ void main() {
     await tester.tap(_mark(AttendanceStatus.present));
     await tester.pumpAndSettle();
     expect(find.text('سُجّل 1 حاضراً، بلا وقت دخول'), findsOneWidget);
+
+    // حصة مضت: الوقت المختار يبقى لبقية التلاميذ.
+    final sheet = await _show(tester, students: _class(3), during: false);
+    await pickTime(tester);
+    await tester.tap(find.byKey(const Key('batch-s1')));
+    await tester.pump();
+    await tester.tap(_mark(AttendanceStatus.present));
+    await tester.pumpAndSettle();
+    expect(sheet.calls.single.$3, DateTime(2026, 11, 14, 10, 7));
+    expect(find.text('الدخول: 10:07'), findsOneWidget);
 
     await _show(tester, students: _class(2), timed: false);
     expect(find.byKey(const Key('batch-time')), findsNothing);

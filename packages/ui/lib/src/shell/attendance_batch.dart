@@ -208,30 +208,32 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
       _shown = {for (final id in picked) id: status};
       _selected.clear();
     });
+    final BatchMarkResult result;
     try {
-      final result = await widget.onRecord(picked, status, enteredAt);
-      if (!mounted) return;
-      await _announce(messenger, result, status);
-      if (!mounted) return;
-      _search.clear();
-      _visible = null;
-      final done =
-          hadOpen && widget.students.every((s) => _statusOf(s) != null);
-      setState(() {
-        _writing = false;
-        // وإلا بقي ما ضُغط ظاهراً حتى تصل القائمة الجديدة.
-        if (_refreshed) _shown = const {};
-      });
-      if (done) widget.onClose();
+      result = await widget.onRecord(picked, status, enteredAt);
     } on ValidationException catch (e) {
-      _undoShown(messenger, picked, e.toString());
+      return _undoShown(messenger, picked, e.toString());
     } on Object {
-      _undoShown(
+      return _undoShown(
         messenger,
         picked,
         tr('تعذّر التسجيل، ولم يتغيّر حضور أحد. أعد المحاولة'),
       );
     }
+    if (!mounted) return;
+    await _announce(messenger, result, status);
+    if (!mounted) return;
+    _search.clear();
+    _visible = null;
+    final done = hadOpen && widget.students.every((s) => _statusOf(s) != null);
+    setState(() {
+      _writing = false;
+      // وإلا بقي ما ضُغط ظاهراً حتى تصل القائمة الجديدة.
+      if (_refreshed) _shown = const {};
+      // الوقت المختار لدفعته وحدها: من يدخل بعدها يُسجَّل بوقت الآن. وخارج الحصة يبقى لبقية التلاميذ.
+      if (enteredAt != null && time!.isDuring(DateTime.now())) _minutes = null;
+    });
+    if (done) widget.onClose();
   }
 
   /// لم يُكتب شيء: تعود الحالات كما كانت، ويبقى التحديد لإعادة المحاولة.
@@ -258,15 +260,21 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
     AttendanceStatus status,
   ) async {
     final undo = ref.read(undoServiceProvider);
-    final operation = result.recorded == 0
-        ? null
-        : await undo.watchLatest().first;
+    UndoOperation? operation;
+    if (result.recorded > 0) {
+      try {
+        operation = await undo.watchLatest().first;
+      } on Object {
+        // سُجّل الحضور؛ يُعلَن دون زر التراجع.
+      }
+    }
+    final operationId = operation?.id;
     final entered = result.enteredAt;
     final present = status == AttendanceStatus.present;
     final message = [
-      if (result.recorded == 0)
-        tr('لم يتغيّر شيء: هذه حالتهم من قبل')
-      else if (present && widget.entryTime != null)
+      if (result.recorded == 0) ...[
+        if (result.unchanged > 0) tr('لم يتغيّر شيء: هذه حالتهم من قبل'),
+      ] else if (present && widget.entryTime != null)
         entered == null
             ? tr('سُجّل {0} حاضراً، بلا وقت دخول', [result.recorded])
             : tr('سُجّل {0} حاضراً، وقت الدخول {1}', [
@@ -285,14 +293,14 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          duration: Duration(seconds: operation == null ? 4 : 8),
+          duration: Duration(seconds: operationId == null ? 4 : 8),
           persist: false,
-          action: operation == null
+          action: operationId == null
               ? null
               : SnackBarAction(
                   label: tr('تراجع'),
                   onPressed: () =>
-                      unawaited(_undo(messenger, undo.writer, operation.id)),
+                      unawaited(_undo(messenger, undo.writer, operationId)),
                 ),
         ),
       );
