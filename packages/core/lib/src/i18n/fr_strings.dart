@@ -3315,4 +3315,26 @@ const Map<String, String> frenchStrings = {
   'يمين': 'Droite',
   'وصل دفع التلميذ': 'Reçu de paiement de l\'élève',
   'يُحذف تصميم «{0}» وتعود الورقة كما كانت.': 'La mise en page « {0} » est supprimée et le document revient à son état initial.',
+  ' · تبدأ {0}': ' · début {0}',
+  ' · دخل {0}': ' · entré à {0}',
+  'فوق رقم الحصة وقت بدايتها، وفوق علامة التلميذ وقت دخوله.': "Au-dessus du numéro : l'heure de début de la séance ; au-dessus du signe de l'élève : son heure d'entrée.",
+  'وقت الدخول': "Heure d'entrée",
+  '{0}: دخل {1}': '{0} : entré à {1}',
+  'أقسام مخفية في مدرستك: {0}': 'Classes masquées dans votre école : {0}',
+  'خانة «الأقسام» معطّلة في إعدادات المدرسة، فلا تظهر على أي جهاز. بيانات الأقسام كلها محفوظة.': 'L\'onglet « Classes » est désactivé dans les paramètres de l\'école et n\'apparaît sur aucun appareil. Toutes les données des classes sont conservées.',
+  'إظهار الأقسام': 'Afficher les classes',
+  'أبقها مخفية': 'Les laisser masquées',
+  'ظهرت «الأقسام» في القائمة الجانبية.':
+      '« Classes » est maintenant dans le menu latéral.',
+  'ظهرت «الأقسام» في الشريط أسفل الشاشة.':
+      '« Classes » est maintenant dans la barre en bas de l\'écran.',
+  'الأقسام (غير مفعّلة)': 'Classes (désactivé)',
+  'اضغط لتظهر خانتها في التطبيق':
+      'Touchez pour afficher l\'onglet dans l\'application',
+  'تفعيل الأقسام': 'Activer les classes',
+  '«الأقسام» للمدرسة الخاصة: سنوات دراسية وأقسام ببرنامج أسبوعي. تفعيلها يُظهر خانتها على كل أجهزة المدرسة، ولا يغيّر الأفواج ولا أي بيانات. ويمكنك إيقافها متى شئت من الإعدادات.': '« Classes » sert à l\'école privée : années scolaires et classes avec un emploi du temps hebdomadaire. L\'activation affiche l\'onglet sur tous les appareils de l\'école, sans modifier les groupes ni aucune donnée. Vous pouvez la désactiver à tout moment dans les paramètres.',
+  'تفعيل': 'Activer',
+  'لم تُحفظ الإعدادات. صحّح الخانة المكتوب تحتها بالأحمر.':
+      'Paramètres non enregistrés. Corrigez le champ signalé en rouge.',
+  'اضغط «حفظ الإعدادات» أسفل الصفحة ليُطبَّق هذا التغيير.': 'Touchez « Enregistrer les paramètres » en bas de la page pour appliquer ce changement.',
 };

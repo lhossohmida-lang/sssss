@@ -531,7 +531,7 @@ class _HiddenClassesCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr('في مدرستك {0} قسم مخفي', [count]),
+              tr('أقسام مخفية في مدرستك: {0}', [count]),
               style: text.titleMedium,
             ),
             const SizedBox(height: ClaySpacing.xs),

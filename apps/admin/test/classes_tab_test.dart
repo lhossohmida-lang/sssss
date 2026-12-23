@@ -223,35 +223,29 @@ void main() {
       expect(_navItem('التلاميذ'), findsOneWidget);
     });
 
-    appTest(
-      'الشريط بكل خاناته وخط الهاتف مكبَّر 1.3: الخانات الست ولا اسم «الأقسام» يُقطع',
-      (tester) async {
-        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await _open(tester, settings: _school(classes: true), classCount: 1);
-        const labels = [
-          'الرئيسية',
-          'التلاميذ',
-          'أفواج الدعم',
-          'الأقسام',
-          'الماسح',
-          'المزيد',
-        ];
-        for (final label in labels) {
-          expect(_navItem(label), findsOneWidget, reason: label);
-          final text = tester.renderObject<RenderParagraph>(
-            find.descendant(
-              of: _navItem(label),
-              matching: find.byType(RichText),
-            ),
-          );
-          // «أفواج الدعم» وحده يُختصر عند 1.3، وعلاجه في الشريط المشترك (`ClayBottomNav`).
-          if (label == 'أفواج الدعم') continue;
-          expect(text.didExceedMaxLines, isFalse, reason: '$label مقطوع');
-        }
-        expect(tester.takeException(), isNull);
-      },
-    );
+    appTest('الشريط بكل خاناته وخط الهاتف مكبَّر 1.3: كل اسم ظاهر كاملاً', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(tester, settings: _school(classes: true), classCount: 1);
+      const labels = [
+        'الرئيسية',
+        'التلاميذ',
+        'أفواج الدعم',
+        'الأقسام',
+        'الماسح',
+        'المزيد',
+      ];
+      for (final label in labels) {
+        expect(_navItem(label), findsOneWidget, reason: label);
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(of: _navItem(label), matching: find.byType(RichText)),
+        );
+        expect(text.didExceedMaxLines, isFalse, reason: '$label مقطوع');
+      }
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('إعادة الأقسام المعطّلة', () {
@@ -263,11 +257,11 @@ void main() {
           settings: _school(classes: false),
           classCount: 3,
         );
-        expect(find.text('في مدرستك 3 قسم مخفي'), findsOneWidget);
+        expect(find.text('أقسام مخفية في مدرستك: 3'), findsOneWidget);
         await tester.tap(find.widgetWithText(ClayButton, _showLabel));
         await tester.pumpAndSettle();
         expect(_navItem('الأقسام'), findsOneWidget);
-        expect(find.text('في مدرستك 3 قسم مخفي'), findsNothing);
+        expect(find.text('أقسام مخفية في مدرستك: 3'), findsNothing);
         expect(
           find.text('ظهرت «الأقسام» في الشريط أسفل الشاشة.'),
           findsOneWidget,
@@ -292,7 +286,7 @@ void main() {
         );
         await tester.tap(find.widgetWithText(ClayButton, _keepLabel));
         await tester.pumpAndSettle();
-        expect(find.text('في مدرستك 1 قسم مخفي'), findsNothing);
+        expect(find.text('أقسام مخفية في مدرستك: 1'), findsNothing);
         expect(_navItem('الأقسام'), findsNothing);
         expect(await _writtenSettings(tester, runtime), isEmpty);
         // ومن أرادها لاحقاً وجدها في «المزيد».
@@ -312,11 +306,11 @@ void main() {
       );
       await tester.tap(find.widgetWithText(ClayButton, _keepLabel));
       await tester.pumpAndSettle();
-      expect(find.text('في مدرستك 1 قسم مخفي'), findsNothing);
+      expect(find.text('أقسام مخفية في مدرستك: 1'), findsNothing);
       const key = SettingKeys.featurePrivateClasses;
       await _arrives(tester, runtime, key, 'true');
       await _arrives(tester, runtime, key, 'false');
-      expect(find.text('في مدرستك 1 قسم مخفي'), findsOneWidget);
+      expect(find.text('أقسام مخفية في مدرستك: 1'), findsOneWidget);
     });
 
     appTest('مدرسة بلا أقسام: لا بطاقة، والسطر في «المزيد» يفعّلها بتأكيد', (
@@ -377,7 +371,7 @@ void main() {
           classCount: 2,
         );
         final matcher = sees ? findsOneWidget : findsNothing;
-        expect(find.text('في مدرستك 2 قسم مخفي'), matcher);
+        expect(find.text('أقسام مخفية في مدرستك: 2'), matcher);
         await tester.tap(_navItem('المزيد'));
         await tester.pumpAndSettle();
         expect(find.text('دليل الاستخدام'), findsOneWidget);
