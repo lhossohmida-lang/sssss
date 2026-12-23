@@ -117,7 +117,9 @@ class GuestsSheet extends ConsumerWidget {
     AddedGuests result,
     List<StudentListItem> picked,
   ) {
-    var message = tr('أُضيف {0} تلميذاً إلى الحصة', [result.added.length]);
+    var message = result.added.isEmpty
+        ? tr('لم يُضَف أحد')
+        : tr('أُضيف {0} تلميذاً إلى الحصة', [result.added.length]);
     if (result.skipped.isNotEmpty) {
       message = tr('{0}. تعذّرت إضافة: {1}', [
         message,
