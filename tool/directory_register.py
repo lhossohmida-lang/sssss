@@ -205,12 +205,17 @@ def verify(environ: dict[str, str]) -> list[str]:
     status, _ = sb.call("GET", f"{url}/rest/v1/schools?select=id&limit=1", headers)
     if status == 200:
         raise sb.ApiError("جدول schools مقروء بالمفتاح العام! يجب أن تبقى الجداول مغلقة", status)
-    # جداول التجارب (ترحيلا 0004 و0009): مغلقة بالمفتاح العام؛ غيابها (404) مقبول قبل تطبيق الترحيل.
+    # وبقية الجداول: مغلقة بالمفتاح العام؛ غيابها (404) مقبول قبل تطبيق ترحيلها.
     for table, column in (
+        ("staff_phones", "phone_hash"),
+        ("school_payments", "id"),
+        ("recovery_requests", "id"),
+        ("developer_devices", "installation_id"),
         ("trial_devices", "device_hash"),
         ("trial_accounts", "id"),
         ("trial_signals", "signal_hash"),
         ("trial_link_codes", "code_hash"),
+        ("trial_rows", "row_key"),
     ):
         status, _ = sb.call("GET", f"{url}/rest/v1/{table}?select={column}&limit=1", headers)
         if status == 200:

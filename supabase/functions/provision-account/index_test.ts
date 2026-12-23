@@ -316,3 +316,93 @@ Deno.test("an account made offline keeps its client-chosen id, also on a retry",
   const bad = await run({ role: "owner" }, { ...body, id: "not-a-uuid" }, withId);
   assert(bad.status === 400, "a malformed id is refused");
 });
+
+Deno.test("a request larger than its limit is refused before anything is asked of the server", async () => {
+  configure();
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (() => {
+    calls++;
+    return Promise.resolve(new Response("unexpected", { status: 500 }));
+  }) as typeof fetch;
+  try {
+    const response = await handle(request({ email: "0550123456@school.local", password: PASSWORD, role: "parent", padding: "x".repeat(20_000) }));
+    const text = await response.text();
+    assert(response.status === 413 && text.includes("request_too_large"), `${response.status} ${text}`);
+    assert(calls === 0, `${calls} calls`);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+/** صف حساب محفوظ بالمعرّف المطلوب، والباقي لخدمة الدخول. */
+async function withRow(
+  caller: { role: string; permissions?: unknown },
+  row: Record<string, unknown> | null,
+  body: Record<string, unknown>,
+): Promise<{ status: number; text: string; created: number; rowKeys: (string | null)[] }> {
+  const original = globalThis.fetch;
+  configure();
+  let created = 0;
+  const rowKeys: (string | null)[] = [];
+  const base = platform(caller, (url, init) => {
+    if (url.pathname !== "/auth/v1/admin/users" || init?.method !== "POST") return undefined;
+    created++;
+    return Response.json({ id: body.id });
+  });
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname === "/rest/v1/user_accounts" && url.searchParams.get("id") === `eq.${body.id}`) {
+      rowKeys.push(new Headers(init?.headers).get("apikey"));
+      return Promise.resolve(Response.json(row === null ? [] : [{ id: body.id, ...row }]));
+    }
+    return base(input, init);
+  }) as typeof fetch;
+  try {
+    const response = await handle(request(body));
+    return { status: response.status, text: await response.text(), created, rowKeys };
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+Deno.test("an id that already has an account keeps its role and needs the edit permission", async () => {
+  const id = "8f0e2a4c-1b3d-4e5f-9a7b-6c5d4e3f2a1b";
+  const body = { email: "0550123456@school.local", password: PASSWORD, role: "teacher", id };
+  const adds = { role: "worker", permissions: { teachers: ["add"] } };
+  const edits = { role: "worker", permissions: { teachers: ["add", "edit"] } };
+
+  const free = await withRow(adds, null, body);
+  assert(free.status === 200 && free.created === 1, `free id: ${free.status}`);
+  assert(free.rowKeys.join() === "sb_secret_test", "the saved account is read with the server key");
+  for (const role of ["owner", "worker", "parent"]) {
+    const other = await withRow(edits, { role }, body);
+    assert(other.status === 403 && other.created === 0, `${role}: ${other.status} ${other.created}`);
+  }
+  const same = await withRow(adds, { role: "teacher" }, body);
+  assert(same.status === 403 && same.created === 0, `add is not edit: ${same.status}`);
+  const allowed = await withRow(edits, { role: "teacher" }, body);
+  assert(allowed.status === 200 && allowed.created === 1, `edit: ${allowed.status}`);
+  const owner = await withRow({ role: "owner" }, { role: "teacher" }, body);
+  assert(owner.status === 200, `owner: ${owner.status}`);
+  const mismatch = await withRow({ role: "owner" }, { role: "parent" }, body);
+  assert(mismatch.status === 403 && mismatch.created === 0, `another role: ${mismatch.status}`);
+});
+
+Deno.test("a retry also registers the phone the first try could not", async () => {
+  const id = "8f0e2a4c-1b3d-4e5f-9a7b-6c5d4e3f2a1b";
+  const body = { email: "0550123456@school.local", password: PASSWORD, role: "worker", id };
+  const exists: Route = (url, init) => {
+    if (url.pathname === "/auth/v1/admin/users" && init?.method === "POST") return new Response("", { status: 422 });
+    if (url.pathname === `/auth/v1/admin/users/${id}` && init?.method === undefined) {
+      return Response.json({ id, email: "0550123456@school.local" });
+    }
+    if (init?.method === "DELETE") throw new Error("an existing user is never deleted");
+    return undefined;
+  };
+  const calls: DirectoryCall[] = [];
+  const again = await withDirectory(() => run({ role: "owner" }, body, first(exists, directory(calls, true))));
+  assert(again.status === 200 && calls.length === 1 && calls[0].phone === "0550123456", `${again.status} ${calls.length}`);
+  const refused = await withDirectory(() => run({ role: "owner" }, body, first(exists, directory([], false))));
+  assert(refused.status === 502 && refused.text.includes("directory_unavailable"), `${refused.status} ${refused.text}`);
+});

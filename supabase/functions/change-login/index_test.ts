@@ -13,6 +13,8 @@ type Seen = {
   puts: { email: unknown; confirm: unknown; apikey: string | null }[];
   checks: { email: unknown; password: unknown }[];
   directory: { fn: string; phone: unknown }[];
+  /** جلسات أُغلقت: الرمز والنطاق. */
+  logouts: string[];
 };
 
 function configure(): void {
@@ -25,6 +27,8 @@ type Options = {
   role?: string;
   /** رد تعديل مستخدم Auth (الافتراضي 200). */
   putStatus?: number;
+  /** رد كل تعديل بترتيبه (إن اختلفت الردود). */
+  putStatuses?: number[];
   /** هل يقبل الدليل التسجيل؟ */
   directoryAccepts?: boolean;
 };
@@ -52,9 +56,13 @@ function platform(seen: Seen, options: Options): typeof fetch {
     } else if (url.pathname === "/auth/v1/admin/users/caller-1" && init?.method === "PUT") {
       const sent = JSON.parse(String(init.body));
       seen.puts.push({ email: sent.email, confirm: sent.email_confirm, apikey: headers.get("apikey") });
-      response = (options.putStatus ?? 200) === 200
+      const status = options.putStatuses?.[seen.puts.length - 1] ?? options.putStatus ?? 200;
+      response = status === 200
         ? Response.json({ id: "caller-1" })
-        : Response.json({ error_code: "email_exists" }, { status: options.putStatus });
+        : Response.json({ error_code: "email_exists" }, { status });
+    } else if (url.pathname === "/auth/v1/logout") {
+      seen.logouts.push(`${headers.get("authorization")} ${url.searchParams.get("scope")}`);
+      response = new Response(null, { status: 204 });
     } else if (url.pathname.startsWith("/rest/v1/rpc/school_")) {
       const sent = JSON.parse(String(init?.body));
       seen.directory.push({ fn: url.pathname.split("/").pop() ?? "", phone: sent.p_phone });
@@ -77,7 +85,7 @@ async function run(
   options: Options = {},
   withDirectory = false,
 ): Promise<{ status: number; text: string; seen: Seen }> {
-  const seen: Seen = { puts: [], checks: [], directory: [] };
+  const seen: Seen = { puts: [], checks: [], directory: [], logouts: [] };
   const original = globalThis.fetch;
   configure();
   if (withDirectory) {
@@ -196,7 +204,7 @@ Deno.test("without a directory no directory call is made", async () => {
 Deno.test("no bearer token or an invalid session is a 401", async () => {
   configure();
   const original = globalThis.fetch;
-  globalThis.fetch = platform({ puts: [], checks: [], directory: [] }, {});
+  globalThis.fetch = platform({ puts: [], checks: [], directory: [], logouts: [] }, {});
   try {
     assert((await handle(request(good, ""))).status === 401, "missing header");
     assert((await handle(request(good, "Bearer expired"))).status === 401, "invalid session");
@@ -218,4 +226,41 @@ Deno.test("without server keys the function reports it is not configured", async
       else Deno.env.set(name, value);
     }
   }
+});
+
+Deno.test("a request larger than its limit is refused before anything is asked of the server", async () => {
+  configure();
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (() => {
+    calls++;
+    return Promise.resolve(new Response("unexpected", { status: 500 }));
+  }) as typeof fetch;
+  try {
+    const response = await handle(request({ ...good, padding: "x".repeat(20_000) }));
+    const text = await response.text();
+    assert(response.status === 413 && text.includes("request_too_large"), `${response.status} ${text}`);
+    assert(calls === 0, `${calls} calls`);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+Deno.test("the session opened to prove the password is closed, and no other", async () => {
+  const result = await run(good);
+  assert(result.status === 200, String(result.status));
+  assert(result.seen.logouts.join() === "Bearer token local", result.seen.logouts.join());
+});
+
+Deno.test("a restore that fails once is tried again", async () => {
+  const result = await run(good, { directoryAccepts: false, putStatuses: [200, 500, 200] }, true);
+  assert(result.status === 502 && result.text.includes("directory_unavailable"), `${result.status} ${result.text}`);
+  assert(result.seen.puts.map((p) => p.email).join() === [NEW_EMAIL, OLD_EMAIL, OLD_EMAIL].join(), "two tries");
+});
+
+Deno.test("when the old login cannot be restored the answer says the login did change", async () => {
+  const result = await run(good, { directoryAccepts: false, putStatuses: [200, 500, 500] }, true);
+  assert(result.status === 200, `${result.status} ${result.text}`);
+  const body = JSON.parse(result.text);
+  assert(body.ok === true && body.directory_pending === true, result.text);
 });

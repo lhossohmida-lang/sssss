@@ -318,3 +318,19 @@ Deno.test("malformed json is a 400", async () => {
   );
   assert(response.status === 400, String(response.status));
 });
+
+Deno.test("a request larger than its limit is refused before anything is asked of the server", async () => {
+  configure();
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (() => {
+    calls++;
+    return Promise.resolve(new Response("unexpected", { status: 500 }));
+  }) as typeof fetch;
+  try {
+    const response = await handle(request({ current_password: PASSWORD, confirm: "RESET-SCHOOL", padding: "x".repeat(20_000) }));
+    assert(response.status === 413 && calls === 0, `${response.status}, ${calls} calls`);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -3,12 +3,15 @@
 // المستهدف مطابقاً لسياسات RLS قبل أي تغيير.
 import {
   adminHeaders,
+  bodyRejection,
   canManage,
   corsHeaders,
   getCaller,
   isRecord,
   json,
+  MAX_ACCOUNT_BODY_BYTES,
   publishableKey,
+  readJson,
   rejection,
   secretKey,
   validPassword,
@@ -29,9 +32,9 @@ export async function handle(req: Request): Promise<Response> {
   try {
     let body: unknown;
     try {
-      body = await req.json();
-    } catch {
-      return json(400, { error: "invalid_json" });
+      body = await readJson(req, MAX_ACCOUNT_BODY_BYTES);
+    } catch (error) {
+      return bodyRejection(error);
     }
     if (!isRecord(body) || !validUuid(body.id) || !validPassword(body.password)) {
       return json(400, { error: "invalid_request" });

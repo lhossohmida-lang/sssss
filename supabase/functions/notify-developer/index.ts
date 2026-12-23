@@ -1,7 +1,7 @@
 // إشعار المطوّر بطلب استعادة كلمة سر جديد. تُنشر في مشروع دليل المدارس وحده (مسار directory-deploy)، ويستدعيها
 // مشغِّل قاعدة الدليل (pg_net) بسرّ مشترك في الترويسة x-notify-secret. تقرأ الطلب واسم مدرسته بمفتاح الدليل السرّي
 // وترسل إلى أجهزة المطوّر المسجّلة (معرّفات تثبيت Firebase) دون رقم الهاتف ولا الرمز. لا يُسجَّل هنا أي نص ولا مفتاح.
-import { adminHeaders, isRecord, json, secretKey } from "../_shared/accounts.ts";
+import { adminHeaders, bodyRejection, isRecord, json, readJson, secretKey } from "../_shared/accounts.ts";
 import {
   accessToken,
   parseServiceAccount,
@@ -10,6 +10,8 @@ import {
 } from "../_shared/fcm.ts";
 
 const MAX_DEVICES = 20;
+/** الطلب معرّف صف لا غير. */
+const MAX_BODY_BYTES = 4 * 1024;
 
 const ROLE_LABELS: Record<string, string> = {
   owner: "صاحب مدرسة",
@@ -56,9 +58,9 @@ export async function handle(req: Request): Promise<Response> {
 
   let body: unknown;
   try {
-    body = await req.json();
-  } catch {
-    return json(400, { error: "invalid_json" });
+    body = await readJson(req, MAX_BODY_BYTES);
+  } catch (error) {
+    return bodyRejection(error);
   }
   if (!isRecord(body) || typeof body.id !== "string" || !/^[0-9a-f-]{36}$/.test(body.id)) {
     return json(400, { error: "invalid_request" });

@@ -156,3 +156,34 @@ Deno.test("a resolved request or no devices sends nothing", async () => {
   const second = await withWorld(empty, {}, () => handle(call({ id: REQUEST })));
   assert((await second.json()).sent === 0 && empty.fcm.length === 0, "Sent without devices");
 });
+
+/** جسم كبير يُولَّد قطعة قطعة: كم سُحب منه؟ */
+function heavyBody(pulled: { bytes: number }, total: number): ReadableStream<Uint8Array> {
+  const chunk = new TextEncoder().encode(" ".repeat(16_384));
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled.bytes >= total) return controller.close();
+      pulled.bytes += chunk.length;
+      controller.enqueue(chunk);
+    },
+  }, { highWaterMark: 0 });
+}
+
+Deno.test("without the secret the body is not even read, and with it the body is small", async () => {
+  const world = seeded();
+  const send = (secret: string, pulled: { bytes: number }) =>
+    withWorld(world, {}, () =>
+      handle(
+        new Request("https://functions.test/notify-developer", {
+          method: "POST",
+          headers: { "x-notify-secret": secret },
+          body: heavyBody(pulled, 10_000_000),
+        }),
+      ));
+  const refused = { bytes: 0 };
+  assert((await send("wrong", refused)).status === 401 && refused.bytes === 0, `${refused.bytes} bytes were read`);
+  const large = { bytes: 0 };
+  const response = await send(SECRET, large);
+  assert(response.status === 413 && large.bytes < 100_000, `status ${response.status}, ${large.bytes} bytes`);
+  assert(world.fcm.length === 0, "nothing was sent");
+});

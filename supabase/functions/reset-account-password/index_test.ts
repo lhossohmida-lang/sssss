@@ -134,3 +134,25 @@ Deno.test("a failing auth service gives a 502 and logs no password", async () =>
     console.error = original;
   }
 });
+
+Deno.test("a request larger than its limit is refused before anything is asked of the server", async () => {
+  configure();
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (() => {
+    calls++;
+    return Promise.resolve(new Response("unexpected", { status: 500 }));
+  }) as typeof fetch;
+  try {
+    const response = await handle(new Request("https://functions.test/reset-account-password", {
+      method: "POST",
+      headers: { authorization: "Bearer user-jwt" },
+      body: JSON.stringify({ id: TARGET, password: PASSWORD, padding: "x".repeat(20_000) }),
+    }));
+    const text = await response.text();
+    assert(response.status === 413 && text.includes("request_too_large"), `${response.status} ${text}`);
+    assert(calls === 0, `${calls} calls`);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

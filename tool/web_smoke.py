@@ -21,6 +21,9 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import web_headers
 
 # ما يجب أن يظهر في الشاشة الأولى (البناء العام يضمّن دليل المدارس).
 FIRST_SCREENS = {
@@ -54,15 +57,38 @@ class WebOutcome:
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    """خادم محلي يعطي مع كل ملف رؤوسه من _headers، كما يعطيها الموقع المنشور."""
+
+    def __init__(self, *args, rules: list[web_headers.HeaderRule], **kwargs):
+        self._rules = rules
+        super().__init__(*args, **kwargs)
+
     def log_message(self, *args):  # noqa: D401 — بلا سجل لكل طلب
         pass
 
+    def end_headers(self) -> None:
+        for name, value in web_headers.headers_for(self._rules, urlsplit(self.path).path).items():
+            # نوع الملف يرسله الخادم نفسه (mimetypes أعلاه).
+            if name.lower() != "content-type":
+                self.send_header(name, value)
+        super().end_headers()
+
 
 def serve(root: Path) -> tuple[socketserver.TCPServer, str]:
-    handler = functools.partial(_QuietHandler, directory=str(root))
+    file = root / "_headers"
+    rules = web_headers.parse(file.read_text(encoding="utf-8")) if file.exists() else []
+    handler = functools.partial(_QuietHandler, directory=str(root), rules=rules)
     server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"
+
+
+def policy_warnings(console: list[str]) -> list[str]:
+    """ما خالف سياسة _headers في سجل المتصفح: مرة لكل مخالفة، تنبيهاً لا يمنع النشر."""
+    found = dict.fromkeys(
+        " ".join(text.split())[:300] for text in console if "content security policy" in text.lower()
+    )
+    return [f"سياسة المحتوى: {text}" for text in list(found)[:10]]
 
 
 def visible_texts(page) -> list[str]:
@@ -96,6 +122,8 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
     page = context.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    console: list[str] = []
+    page.on("console", lambda message: console.append(message.text))
     url = f"{base}/{app}/"
     try:
         start = time.monotonic()
@@ -164,6 +192,7 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
         fatal = [e for e in errors if "ResizeObserver" not in e]
         if fatal:
             outcome.problems.append("أخطاء الصفحة: " + " | ".join(e[:160] for e in fatal[:3]))
+        outcome.warnings += policy_warnings(console)
         context.close()
     return outcome
 

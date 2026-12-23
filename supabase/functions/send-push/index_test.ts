@@ -305,3 +305,34 @@ Deno.test("a token endpoint failure is a clean 502 without details", async () =>
   assert(response.status === 502 && JSON.parse(text).error === "push_failed", text);
   assert(!text.includes(SECRET) && !text.includes("PRIVATE KEY"), "Secret leaked");
 });
+
+/** جسم كبير يُولَّد قطعة قطعة: كم سُحب منه؟ */
+function heavyBody(pulled: { bytes: number }, total: number): ReadableStream<Uint8Array> {
+  const chunk = new TextEncoder().encode(" ".repeat(16_384));
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled.bytes >= total) return controller.close();
+      pulled.bytes += chunk.length;
+      controller.enqueue(chunk);
+    },
+  }, { highWaterMark: 0 });
+}
+
+Deno.test("without the secret the body is not even read, and with it the body is small", async () => {
+  const world = seeded();
+  const send = (secret: string, pulled: { bytes: number }) =>
+    withWorld(world, {}, account, () =>
+      handle(
+        new Request("https://functions.test/send-push", {
+          method: "POST",
+          headers: { "x-push-secret": secret },
+          body: heavyBody(pulled, 10_000_000),
+        }),
+      ));
+  const refused = { bytes: 0 };
+  assert((await send("wrong", refused)).status === 401 && refused.bytes === 0, `${refused.bytes} bytes were read`);
+  const large = { bytes: 0 };
+  const response = await send(SECRET, large);
+  assert(response.status === 413 && large.bytes < 100_000, `status ${response.status}, ${large.bytes} bytes`);
+  assert(world.supabaseKeys.length === 0 && world.tokens.length === 0, "nothing was asked of any server");
+});

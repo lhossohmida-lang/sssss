@@ -12,7 +12,18 @@
 // يستدعيها تطبيق الإدارة برمز جلسة مستخدم المدرسة (لا رمز الدليل، فهي منشورة دون فحص JWT في البوابة):
 // تتحقق الدالة بنفسها أن عنوان المدرسة مسجَّل في الدليل، ثم من الجلسة لدى خادم المدرسة نفسه (مالك أو عامل).
 // لا تُحفظ الصورة ولا تُسجَّل الأسماء ولا الأرقام ولا ردّ النموذج: السجل فيه سبب الفشل واسم النموذج فقط.
-import { getCaller, isRecord, json, rejection, adminHeaders, corsHeaders, secretKey } from "../_shared/accounts.ts";
+import {
+  adminHeaders,
+  BodyError,
+  bodyRejection,
+  corsHeaders,
+  getCaller,
+  isRecord,
+  json,
+  readJson,
+  rejection,
+  secretKey,
+} from "../_shared/accounts.ts";
 import { canTryNext, modelChain, ProviderError } from "../assistant/index.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
@@ -506,11 +517,10 @@ export async function handle(req: Request): Promise<Response> {
 
   let body: unknown;
   try {
-    const raw = await req.text();
-    if (raw.length > MAX_BODY_BYTES) return json(413, { error: "image_too_large" });
-    body = JSON.parse(raw);
-  } catch {
-    return json(400, { error: "invalid_json" });
+    body = await readJson(req, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof BodyError && error.status === 413) return json(413, { error: "image_too_large" });
+    return bodyRejection(error);
   }
   if (!isRecord(body)) return json(400, { error: "invalid_request" });
   const schoolUrl = typeof body.school_url === "string" ? body.school_url.replace(/\/$/, "") : "";

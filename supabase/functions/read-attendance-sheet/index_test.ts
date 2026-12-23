@@ -8,6 +8,7 @@ import {
   handle,
   latinDigits,
   mark,
+  MAX_BODY_BYTES,
   normalizeDate,
   normalizeSheet,
   paymentDate,
@@ -618,3 +619,108 @@ Deno.test(
     });
   })(),
 );
+
+/** جسم كبير يُولَّد قطعة قطعة: كم سُحب منه؟ */
+function heavyBody(pulled: { bytes: number }, total: number): ReadableStream<Uint8Array> {
+  const chunk = new TextEncoder().encode(" ".repeat(16_384));
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled.bytes >= total) return controller.close();
+      pulled.bytes += chunk.length;
+      controller.enqueue(chunk);
+    },
+  }, { highWaterMark: 0 });
+}
+
+Deno.test(
+  "handle: دون جلسة لا يُقرأ الجسم، والجسم يُقرأ إلى حدّه فقط",
+  (() => {
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "owner",
+      replies: [],
+      models: [],
+      bodies: [],
+    };
+    return withWorld(world, async () => {
+      const send = (headers: Record<string, string>, pulled: { bytes: number }) =>
+        handle(
+          new Request("https://directory/functions/v1/read-attendance-sheet", {
+            method: "POST",
+            headers,
+            body: heavyBody(pulled, 40_000_000),
+          }),
+        );
+      const none = { bytes: 0 };
+      equal((await send({}, none)).status, 401, "no session");
+      equal(none.bytes, 0, "bytes read without a session");
+      const large = { bytes: 0 };
+      const response = await send({ Authorization: "Bearer school-jwt" }, large);
+      equal(response.status, 413, "too large");
+      equal((await response.json()).error, "image_too_large", "code");
+      assert(large.bytes < MAX_BODY_BYTES + 100_000, `${large.bytes} bytes were read`);
+      equal(world.models.length, 0, "لا استدعاء للنموذج");
+    });
+  })(),
+);
+
+Deno.test(
+  "handle: الهوية تُفحص عند مدرسة مسجّلة وحدها، ولا يُسأل خادم آخر ولا النموذج قبلها",
+  (() => {
+    const world: World = {
+      schools: { [SCHOOL]: "sb_publishable_school" },
+      role: "owner",
+      replies: [],
+      models: [],
+      bodies: [],
+    };
+    return withWorld(world, async () => {
+      // خادم الاختبار يرمي عند أي عنوان غير متوقع: مدرسة غير مسجّلة لا يصلها طلب ولا رمز الجلسة.
+      const other = "https://zzzzzzzzzzzzzzzzzzzz.supabase.co";
+      equal((await handle(request({ ...valid, school_url: other }))).status, 403, "unknown school");
+      for (
+        const url of [
+          "https://abcdefghijklmnopqrst.supabase.co.example.com",
+          "https://abcdefghijklmnopqrst.supabase.co@example.com",
+          "https://abcdefghijklmnopqrst.supabase.co/path",
+          "http://abcdefghijklmnopqrst.supabase.co",
+          "https://127.0.0.1",
+        ]
+      ) {
+        equal((await handle(request({ ...valid, school_url: url }))).status, 400, url);
+      }
+      equal((await handle(request(valid, "stolen"))).status, 401, "bad session");
+      equal(world.models.length, 0, "لا استدعاء للنموذج");
+    });
+  })(),
+);
+
+Deno.test("handle: رفض المزوّد يصل رمزاً لا نصاً، ولا يُسجَّل نصّه ولا المفتاح", async () => {
+  const key = "AIza-sentinel-key";
+  const world: World = {
+    schools: { [SCHOOL]: "sb_publishable_school" },
+    role: "owner",
+    env: { GEMINI_API_KEY: key },
+    replies: Array.from({ length: 6 }, () => () =>
+      Response.json({ error: { status: "PERMISSION_DENIED", message: `raw detail ${key}` } }, { status: 403 })),
+    models: [],
+    bodies: [],
+  };
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => {
+    logged.push(args.map(String).join(" "));
+  };
+  try {
+    await withWorld(world, async () => {
+      const response = await handle(request(valid));
+      const text = await response.text();
+      equal(response.status, 502, "status");
+      equal(text, JSON.stringify({ error: "model_rejected" }), "body");
+    })();
+  } finally {
+    console.error = original;
+  }
+  const log = logged.join("\n");
+  assert(!log.includes(key) && !log.includes("raw detail"), "the provider's text or the key was logged");
+});
