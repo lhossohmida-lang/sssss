@@ -79,7 +79,7 @@ create policy p_active_update on public.push_installations as restrictive
 -- ---------------------------------------------------------------------------
 
 -- «آخر تعديل يفوز» كما كان. وقت تعديل يسبق ساعة الخادم بأكثر من يوم (ساعة جهاز خاطئة) يُحفظ بوقت الخادم، وصف
--- محفوظ بوقت كهذا يقبل أي تعديل بعده.
+-- محفوظ بوقت كهذا يقبل أي تعديل بعده. وما يرسله الأستاذ والوليّ لا يسبق وقت الخادم أبداً، فتعديل الإدارة بعده ينفذ.
 create or replace function public.sync_stamp()
 returns trigger language plpgsql as $$
 declare
@@ -91,7 +91,8 @@ begin
        and old.updated_at <= v_now + 86400000 then
       return null;
     end if;
-    if new.updated_at > v_now + 86400000 then
+    if new.updated_at > v_now
+       and (new.updated_at > v_now + 86400000 or app.role() in ('teacher', 'parent')) then
       new.updated_at := v_now;
     end if;
   elsif tg_op = 'UPDATE' and new.updated_at < old.updated_at then
@@ -248,6 +249,11 @@ select app.set_rules('sms_queue',
 -- 5. المحادثات والملاحظات
 -- ---------------------------------------------------------------------------
 
+-- منشئ الغرفة يرى أعضاءها، فيضيف نفسه ومن يراسله: «إضافة أو تحديث» تشترط أن يرى الحساب الصف الذي يضيفه.
+alter policy p_select on public.chat_members
+  using (app.can('chat', 'view') or app.can('chat', 'edit')
+    or app.is_room_member(room_id) or app.created_room(room_id));
+
 -- الرسالة لمرسلها وغرفتها: لا ينتقل أيّهما، ونصّها ومرفقها لمرسلها وحده، والمحذوفة لا يعيدها إلا المشرف.
 create or replace function app.keep_chat_message() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -277,7 +283,59 @@ drop trigger if exists trg_keep_chat_message on public.chat_messages;
 create trigger trg_keep_chat_message before update on public.chat_messages
   for each row execute function app.keep_chat_message();
 
--- الملاحظة تبقى كما كُتبت: ما يتغير بعد إرسالها هو القراءة والإخفاء والحذف (حارس 0021 يحدد لمن).
+-- حارس الملاحظات كما في 0021، وقواعد الإضافة فيه لملاحظة جديدة فعلاً: الجهاز يرسل «إضافة أو تحديث»، فالملاحظة
+-- المحفوظة (يعلّمها الوليّ مقروءة) يفحصها فرع التعديل وحده.
+create or replace function app.guard_student_note() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_now bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+  v_day bigint;
+  today_count int;
+begin
+  if tg_op = 'INSERT' and exists (select 1 from student_notes n where n.id = new.id) then
+    return new;
+  end if;
+  if app.role() = 'teacher' then
+    if tg_op = 'INSERT' then
+      -- تاريخ الملاحظة لا يُرجَع أكثر من أسبوع (كتابة دون اتصال) ولا يُقدَّم، فلا يُتحايل على الحد.
+      if new.created_at < v_now - 7 * 86400000 or new.created_at > v_now + 86400000 then
+        raise exception 'تاريخ الملاحظة غير صالح' using errcode = '42501';
+      end if;
+      v_day := (extract(epoch from date_trunc('day',
+        to_timestamp(new.created_at / 1000.0))) * 1000)::bigint;
+      select count(*) into today_count from student_notes
+       where teacher_id = new.teacher_id
+         and created_at >= v_day and created_at < v_day + 86400000;
+      if today_count >= 25 then
+        raise exception 'بلغت حد الملاحظات اليومي (25)' using errcode = '42501';
+      end if;
+      if length(new.body) > 500 then
+        raise exception 'الملاحظة أطول من 500 حرف' using errcode = '42501';
+      end if;
+    elsif new.student_id is distinct from old.student_id
+       or new.teacher_id is distinct from old.teacher_id
+       or new.hidden_at is distinct from old.hidden_at
+       or new.read_at is distinct from old.read_at then
+      raise exception 'لا يتغير هذا في الملاحظة' using errcode = '42501';
+    end if;
+  elsif app.role() = 'parent' then
+    if tg_op = 'INSERT'
+       or new.student_id is distinct from old.student_id
+       or new.teacher_id is distinct from old.teacher_id
+       or new.group_id is distinct from old.group_id
+       or new.class_id is distinct from old.class_id
+       or new.kind is distinct from old.kind
+       or new.body is distinct from old.body
+       or new.hidden_at is distinct from old.hidden_at
+       or new.deleted_at is distinct from old.deleted_at then
+      raise exception 'الوليّ يعلّم الملاحظة مقروءة فقط' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end
+$$;
+
+-- الملاحظة تبقى كما كُتبت: ما يتغير بعد إرسالها هو القراءة والإخفاء والحذف (الحارس أعلاه يحدد لمن).
 create or replace function app.keep_student_note() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -286,8 +344,9 @@ begin
   end if;
   if tg_op = 'INSERT' then
     if app.role() = 'teacher' then
-      new.read_at := null;
-      new.hidden_at := null;
+      -- من الأستاذ: فارغان في ملاحظة جديدة، وكما حُفظا في ملاحظة يرسلها من جديد.
+      select n.read_at, n.hidden_at into new.read_at, new.hidden_at
+        from student_notes n where n.id = new.id;
     end if;
     return new;
   end if;
@@ -308,7 +367,7 @@ create trigger trg_keep_student_note before insert or update on public.student_n
 -- 6. الحذف النهائي وإعادة ما حُذف
 -- ---------------------------------------------------------------------------
 
--- خلاصة كل سجل مُحي (الحقول التي تعرّفه وحدها)، ليعود التراجع به كما كان. داخلي لا يبلغه أي حساب.
+-- خلاصة كل سجل مُحي، ليعود التراجع به كما كان. داخلي لا يبلغه أي حساب.
 do $$
 begin
   if to_regclass('app.purged_records') is null then
@@ -319,7 +378,7 @@ begin
       purged_at timestamptz not null default now(),
       primary key (entity, target_id)
     );
-    -- ما حُذف قبل هذا الملف لا خلاصة له: يعود بالقاعدة السابقة.
+    -- ما حُذف قبل هذا الملف لا خلاصة له (من يعيده: app.may_restore).
     insert into app.purged_records (entity, target_id)
       select distinct d.entity, d.target_id from public.deleted_records d;
   end if;
@@ -340,22 +399,11 @@ drop trigger if exists trg_clear_purged_records on public.deleted_records;
 create trigger trg_clear_purged_records after truncate on public.deleted_records
   for each statement execute function app.clear_purged_records();
 
+-- السجل كله عدا أوقات المزامنة: ما تغيّره المزامنة نفسها بين الحذف والتراجع.
 create or replace function app.purge_snapshot(tbl text, rec jsonb) returns jsonb
 language sql immutable as $$
-  select case tbl
-    when 'attendance' then jsonb_build_object(
-      'session_id', rec -> 'session_id', 'student_id', rec -> 'student_id',
-      'status', rec -> 'status')
-    when 'payments' then jsonb_build_object(
-      'student_id', rec -> 'student_id', 'type', rec -> 'type',
-      'group_id', rec -> 'group_id', 'cycle_number', rec -> 'cycle_number',
-      'amount', rec -> 'amount', 'received_by', rec -> 'received_by',
-      'receipt_number', rec -> 'receipt_number')
-    when 'teacher_payments' then jsonb_build_object(
-      'teacher_id', rec -> 'teacher_id', 'group_id', rec -> 'group_id',
-      'amount', rec -> 'amount', 'paid_by', rec -> 'paid_by',
-      'receipt_number', rec -> 'receipt_number')
-  end
+  select case when tbl in ('attendance', 'payments', 'teacher_payments')
+    then rec - 'updated_at' - 'synced_at' - 'deleted_at' end
 $$;
 
 -- كما في 0016، والأستاذ لا يمحو غياباً رخّصته الإدارة ولا يمسّ أثر حضور فوج غيره.
@@ -429,7 +477,8 @@ drop trigger if exists trg_guard_deleted_record on public.deleted_records;
 create trigger trg_guard_deleted_record before insert or update on public.deleted_records
   for each row execute function app.guard_deleted_record();
 
--- التراجع عن حذف نهائي: السجل نفسه الذي مُحي هنا، ومن له تعديل الجدول يعيده بتعديله.
+-- التراجع عن حذف نهائي: السجل نفسه الذي مُحي هنا، ومن له تعديل الجدول يعيده بتعديله. وما لا خلاصة له من المال
+-- يعيده من له التعديل، ومن الحضور تعيده الإدارة (الأستاذ يسجّل حضور فوجه من جديد بقاعدته).
 create or replace function app.may_restore(tbl text, rid text, rec jsonb) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select app.may_purge(tbl, rid)
@@ -439,7 +488,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     and exists (
       select 1 from app.purged_records p
        where p.entity = tbl and p.target_id = rid
-         and (p.snapshot is null
+         and ((p.snapshot is null and tbl = 'attendance' and app.is_staff())
            or p.snapshot = app.purge_snapshot(tbl, rec)
            or app.can(case tbl when 'teacher_payments' then 'payouts' else tbl end, 'edit')))
 $$;
@@ -447,6 +496,18 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 7. حضور الأفواج والنتائج والطلبات
 -- ---------------------------------------------------------------------------
+
+-- يوم المدرسة: تاريخ اليوم في الجزائر كما تكتبه التطبيقات (الخادم على توقيت UTC، فيومه يتأخر ساعة).
+create or replace function app.school_day() returns date
+language sql stable set search_path = '' as $$
+  select (now() at time zone 'Africa/Algiers')::date
+$$;
+
+-- حان يوم الحصة: الأستاذ لا يسجّل حضوراً قبله.
+create or replace function app.session_day_came(sid text) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from sessions s where s.id = sid and s.date::date <= app.school_day())
+$$;
 
 -- التلميذ من فوج الحصة (ولو غادره) أو ضيفها.
 create or replace function app.student_in_session(sid text, stu text) returns boolean
@@ -479,6 +540,7 @@ select app.set_rules('attendance',
   $$app.can('attendance', 'add') or app.can('scanner', 'use')
     or (app.teaches_group(app.session_group(session_id))
         and status <> 'excused'
+        and app.session_day_came(session_id)
         and app.student_in_session(session_id, student_id))
     or app.may_restore('attendance', id, to_jsonb(attendance))$$,
   $$app.can('attendance', 'edit') or app.can('scanner', 'use')
@@ -547,7 +609,7 @@ select app.set_rules('session_requests',
       or coalesce(app.session_group(session_id), group_id) = group_id)$$,
   $$app.can('requests', 'edit')$$);
 
--- الأستاذ لا يغيّر رقم الحصة في دورتها ولا يعيد فتح حصة أُغلقت (بجانب حارس المواعيد في 0002).
+-- الأستاذ لا يغيّر رقم الحصة في دورتها ولا يعيد فتح حصة أُغلقت (بجانب حارس المواعيد في 0025).
 create or replace function app.keep_teacher_session() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -604,6 +666,11 @@ language sql stable security definer set search_path = public, pg_temp as $$
               and p.teacher_id = app.entity_id())))
 $$;
 
+create or replace function app.class_session_day_came(sid text) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from class_sessions s where s.id = sid and s.date::date <= app.school_day())
+$$;
+
 create or replace function app.student_in_class(cid text, stu text) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
@@ -619,29 +686,78 @@ select app.staff_rules('class_attendance', 'classes',
   'app.teaches_class(app.class_of_session(session_id)) or app.parent_of(student_id)',
   $$app.teaches_class(app.class_of_session(session_id))
     and app.own_class_session(session_id)
+    and app.class_session_day_came(session_id)
     and app.student_in_class(app.class_of_session(session_id), student_id)$$,
   $$app.teaches_class(app.class_of_session(session_id))
     and app.own_class_session(session_id)$$);
 
--- الأستاذ ينشئ حصة خانته هو، ويسجّل انعقادها وحضوره ما دامت الإدارة لم تسجّلهما، ولا يعيّن بديلاً.
+-- مادة خانة القسم إن كانت للأستاذ يوم [day]: خانته الآن، أو كانت له ثم تغيّرت قبل أن يصل ما سجّله دون اتصال. سطر
+-- الإدارة في السجل يحفظ ما كانت عليه؛ فإن وصل التغيير ولم يصل سطره بعد (انقطع الإرسال بينهما) كفى أن الحصة سبقته.
+create or replace function app.own_slot_subject(pid text, day date) returns text
+language sql stable security definer set search_path = public, pg_temp as $$
+  with lines as materialized (
+    select l.created_at, l."before"::jsonb as was
+      from audit_log l join user_accounts a on a.id = l.user_id
+     where l.entity = 'class_periods' and l.entity_id = pid and a.role in ('owner', 'worker'))
+  select coalesce(
+    (select p.subject_id from class_periods p
+      where p.id = pid and p.deleted_at is null and p.teacher_id = app.entity_id()),
+    (select x.was ->> 'subject_id' from lines x
+      where x.was ->> 'teacher_id' = app.entity_id()
+        and (to_timestamp(x.created_at / 1000.0) at time zone 'Africa/Algiers')::date >= day
+      order by x.created_at limit 1),
+    (select p.subject_id from class_periods p
+      where p.id = pid and p.deleted_at is null
+        and (to_timestamp(p.updated_at / 1000.0) at time zone 'Africa/Algiers')::date >= day
+        and not exists (select 1 from lines x where x.created_at >= p.updated_at)))
+$$;
+
+-- الأستاذ ينشئ حصة خانته هو، ويسجّل انعقادها وحضوره ما دامت الإدارة لم تسجّلهما، ولا يعيّن بديلاً. وحصة لم يحن يومها
+-- لا تنعقد. الجهاز يرسل «إضافة أو تحديث»، فتمرّ حصة محفوظة بفرع INSERT أيضاً: لا يُرفض إرسالها بعد أن تغيّر البرنامج.
 create or replace function app.keep_teacher_class_session() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
+  v_kept class_sessions%rowtype;
+  v_since date;
   v_subject text;
 begin
   if app.role() is distinct from 'teacher' then
     return new;
   end if;
   if tg_op = 'INSERT' then
-    select p.subject_id into v_subject from class_periods p
-     where p.id = new.period_id and p.deleted_at is null
-       and p.teacher_id = app.entity_id();
-    if not found then
+    select * into v_kept from class_sessions s where s.id = new.id;
+    if found then
+      -- موعدها ومادتها وأستاذها كما حُفظت؛ وما يسجّله الأستاذ يفحصه فرع UPDATE.
+      v_kept.updated_at := new.updated_at;
+      v_kept.held_at := new.held_at;
+      v_kept.closed_at := new.closed_at;
+      v_kept.teacher_status := new.teacher_status;
+      v_kept.teacher_late_minutes := new.teacher_late_minutes;
+      return v_kept;
+    end if;
+    -- التاريخ بصيغة التطبيق وحدها: عليها يقوم «حصة واحدة للخانة في اليوم».
+    if new.date <> to_char(new.date::date, 'YYYY-MM-DD') then
+      raise exception 'تاريخ حصة القسم غير صالح' using errcode = '42501';
+    end if;
+    -- كم يرجع الأستاذ ليسجّل: أسبوعان، وشهر متى كانت الخانة في البرنامج يومها (أجور الأقسام شهرية). والأقدم تُهمل ولا
+    -- تُرفض: شاشته تنشئ الحصة بمجرد فتح ورقتها، ولو للاطلاع.
+    select (to_timestamp(p.created_at / 1000.0) at time zone 'Africa/Algiers')::date into v_since
+      from class_periods p where p.id = new.period_id;
+    if new.date::date < greatest(app.school_day() - 31, least(app.school_day() - 14, v_since)) then
+      return null;
+    end if;
+    v_subject := app.own_slot_subject(new.period_id, new.date::date);
+    if v_subject is null then
       raise exception 'الأستاذ لا ينشئ حصة قسم خارج برنامجه' using errcode = '42501';
     end if;
     new.subject_id := v_subject;
     new.substitute_teacher_id := null;
     new.closed_at := null;
+    if new.date::date > app.school_day() then
+      new.held_at := null;
+      new.teacher_status := 'scheduled';
+      new.teacher_late_minutes := 0;
+    end if;
     return new;
   end if;
   new.created_at := old.created_at;
@@ -649,6 +765,12 @@ begin
   new.held_at := coalesce(old.held_at, new.held_at);
   new.closed_at := coalesce(old.closed_at, new.closed_at);
   if old.teacher_status <> 'scheduled' then
+    new.teacher_status := old.teacher_status;
+    new.teacher_late_minutes := old.teacher_late_minutes;
+  end if;
+  if old.date::date > app.school_day() then
+    new.held_at := old.held_at;
+    new.closed_at := old.closed_at;
     new.teacher_status := old.teacher_status;
     new.teacher_late_minutes := old.teacher_late_minutes;
   end if;

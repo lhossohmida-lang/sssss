@@ -215,7 +215,8 @@ select test.same_list('جداول بلا تثبيت المعرّف',
 -- ===========================================================================
 --
 -- لكل جدول صفّان محفوظان وصفّان جديدان: own (يخص الأستاذ z-t1 والوليّ z-p1 أو الحساب نفسه) وother (يخص z-t2 وz-p2
--- أو حساباً آخر). في الأجسام: @me معرّف الحساب، @ent صاحبه، @role دوره، @peer وَ@peerrole من يراسله.
+-- أو حساباً آخر). في الأجسام: @me معرّف الحساب، @ent صاحبه، @role دوره، @peer وَ@peerrole من يراسله، و@sat و@sun آخر
+-- سبت وآخر أحد (حصة جديدة من أستاذ لا تكون قديمة).
 
 create table test.fx (
   tbl text, who text, kind text, body jsonb,
@@ -232,6 +233,19 @@ language sql stable as $$
     from pg_attribute a
    where a.attrelid = format('public.%I', p_tbl)::regclass and a.attnum > 0
      and not a.attisdropped and a.attnotnull and not a.atthasdef
+$$;
+
+-- ما يرسله التطبيق في كل كتابة: الصف كاملاً «إضافة أو تحديث»، ولو كان الصف محفوظاً.
+create function test.push(p_tbl text, p_row jsonb) returns text
+language sql stable as $$
+  select format('insert into public.%1$I (%2$s) select %2$s from jsonb_populate_record(null::public.%1$I, %3$L::jsonb) '
+                'on conflict (%4$s) do update set %5$s',
+                p_tbl, string_agg(quote_ident(k), ', '), test.fill(p_tbl, p_row),
+                (select string_agg(quote_ident(a.attname), ', ') from pg_index i
+                   join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+                  where i.indrelid = format('public.%I', p_tbl)::regclass and i.indisprimary),
+                string_agg(format('%1$I = excluded.%1$I', k), ', '))
+    from jsonb_object_keys(test.fill(p_tbl, p_row)) k
 $$;
 
 create function test.fx_add(p_tbl text, p_own jsonb, p_other jsonb, n_own jsonb, n_other jsonb)
@@ -335,12 +349,12 @@ select test.fx_add('waiting_entries',
   '{"id":"z-other","waiting_list_id":"z-own","student_id":"z-s2"}',
   '{"id":"z-new1","waiting_list_id":"z-other","student_id":"z-s1"}',
   '{"id":"z-new2","waiting_list_id":"z-other","student_id":"z-s2"}');
--- 2026-11-14 و2026-11-21 يوما سبت.
+-- 2026-11-14 يوم سبت.
 select test.fx_add('sessions',
   '{"id":"z-se1","group_id":"z-g1","date":"2026-11-14","start_minutes":600,"end_minutes":690,"status":"normal"}',
   '{"id":"z-se2","group_id":"z-g2","date":"2026-11-14","start_minutes":600,"end_minutes":690,"status":"normal"}',
-  '{"id":"z-new1","group_id":"z-g1","date":"2026-11-21","start_minutes":600,"end_minutes":690,"status":"normal"}',
-  '{"id":"z-new2","group_id":"z-g2","date":"2026-11-21","start_minutes":600,"end_minutes":690,"status":"normal"}');
+  '{"id":"z-new1","group_id":"z-g1","date":"@sat","start_minutes":600,"end_minutes":690,"status":"normal"}',
+  '{"id":"z-new2","group_id":"z-g2","date":"@sat","start_minutes":600,"end_minutes":690,"status":"normal"}');
 select test.fx_add('attendance',
   '{"id":"z-at1","session_id":"z-se1","student_id":"z-s1","status":"present"}',
   '{"id":"z-at2","session_id":"z-se2","student_id":"z-s2","status":"present"}',
@@ -424,12 +438,12 @@ select test.fx_add('class_periods', '{"id":"z-pe1"}', '{"id":"z-pe2"}',
   '{"id":"z-new1","class_id":"z-c1","teacher_id":"z-t1"}', '{"id":"z-new2","class_id":"z-c2","teacher_id":"z-t2"}');
 select test.fx_add('class_students', '{"id":"z-ck1"}', '{"id":"z-ck2"}',
   '{"id":"z-new1","class_id":"z-c1","student_id":"z-s2"}', '{"id":"z-new2","class_id":"z-c2","student_id":"z-s1"}');
--- 2026-12-13 و2026-12-20 يوما أحد.
+-- 2026-11-15 يوم أحد.
 select test.fx_add('class_sessions',
-  '{"id":"z-cs1","period_id":"z-pe1","class_id":"z-c1","date":"2026-12-13","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
-  '{"id":"z-cs2","period_id":"z-pe2","class_id":"z-c2","date":"2026-12-13","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}',
-  '{"id":"z-new1","period_id":"z-pe1","class_id":"z-c1","date":"2026-12-20","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
-  '{"id":"z-new2","period_id":"z-pe2","class_id":"z-c2","date":"2026-12-20","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}');
+  '{"id":"z-cs1","period_id":"z-pe1","class_id":"z-c1","date":"2026-11-15","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
+  '{"id":"z-cs2","period_id":"z-pe2","class_id":"z-c2","date":"2026-11-15","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}',
+  '{"id":"z-new1","period_id":"z-pe1","class_id":"z-c1","date":"@sun","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t1","status":"normal","teacher_status":"scheduled"}',
+  '{"id":"z-new2","period_id":"z-pe2","class_id":"z-c2","date":"@sun","start_minutes":480,"end_minutes":540,"subject_id":"z-sub","teacher_id":"z-t2","status":"normal","teacher_status":"scheduled"}');
 select test.fx_add('class_attendance',
   '{"id":"z-own","session_id":"z-cs1","student_id":"z-s1","status":"present"}',
   '{"id":"z-other","session_id":"z-cs2","student_id":"z-s2","status":"present"}',
@@ -475,6 +489,7 @@ language sql stable as $$
 $$;
 
 -- محاولة واحدة باسم الدور الحالي، يُلغى أثرها. النتيجة: هل حدث ما طُلب فعلاً؟
+-- وإضافة يقدر عليها أستاذ أو وليّ أو صاحب المدرسة يجب أن تنجح بالصيغة التي يرسلها التطبيق أيضاً.
 create function test.attempt(p_op text, p_tbl text, p_where text, p_body jsonb) returns boolean
 language plpgsql as $$
 declare
@@ -514,15 +529,36 @@ begin
     when others then
       raise exception 'خطأ غير متوقع في % على %: % (%)', p_op, p_tbl, sqlerrm, sqlstate;
   end;
+  if done and p_op = 'ins' then
+    begin
+      if app.role() <> 'worker' then
+        execute test.push(p_tbl, p_body);
+      end if;
+      raise exception using errcode = 'ZZ001';
+    exception
+      when sqlstate 'ZZ001' then null;
+      when insufficient_privilege then
+        raise exception 'إضافة إلى % مرفوضة بصيغة التطبيق وحدها: %', p_tbl, sqlerrm;
+    end;
+  end if;
   return done;
 end
+$$;
+
+-- يوم المدرسة (الجزائر)، وآخر يوم [p_weekday] حلّ فيه أو قبله.
+create function test.today() returns date
+language sql stable as $$ select (now() at time zone 'Africa/Algiers')::date $$;
+create function test.last_day(p_weekday int) returns text
+language sql stable as $$
+  select (test.today() - (extract(isodow from test.today())::int - p_weekday + 7) % 7)::text
 $$;
 
 -- صفوف الحساب [p_acc] بعد تعويض ما يخصه.
 create function test.fx_for(p_acc text) returns table (tbl text, who text, kind text, body jsonb)
 language sql stable as $$
   select f.tbl, f.who, f.kind,
-         replace(replace(replace(replace(replace(replace(f.body::text,
+         replace(replace(replace(replace(replace(replace(replace(replace(f.body::text,
+           '@sat', test.last_day(6)), '@sun', test.last_day(7)),
            '"@now"', (extract(epoch from now()) * 1000)::bigint::text),
            '@me', p_acc), '@role', coalesce(a.role, 'parent')),
            '@peerrole', case when a.role = 'parent' then 'teacher' else 'parent' end),
@@ -812,6 +848,36 @@ end
 $$;
 create function test.now_ms() returns bigint
 language sql as $$ select (extract(epoch from clock_timestamp()) * 1000)::bigint $$;
+
+-- نسخة الجهاز من صف محفوظ، ومعها ما غيّره.
+create function test.copy(p_tbl text, p_id text) returns jsonb
+language plpgsql stable security definer as $$
+declare
+  kept jsonb;
+begin
+  execute format('select to_jsonb(t) - ''synced_at'' from public.%I t where t.id = $1', p_tbl) into strict kept using p_id;
+  return kept;
+end
+$$;
+create function test.resend(p_tbl text, p_id text, p_change jsonb) returns text
+language sql as $$
+  select test.push(p_tbl, c || jsonb_build_object('updated_at', greatest(test.now_ms(), (c ->> 'updated_at')::bigint + 1))
+                            || p_change)
+    from test.copy(p_tbl, p_id) c
+$$;
+-- صف يُهمل دون أن تُرفض العملية (رفضها يركن العملية في جهاز سليم).
+create function test.ignored(statement text, label text) returns void
+language plpgsql as $$
+declare
+  n int;
+begin
+  execute statement;
+  get diagnostics n = row_count;
+  if n > 0 then
+    raise exception 'FAILED: %', label;
+  end if;
+end
+$$;
 grant execute on all functions in schema test to authenticated, anon;
 
 -- ---- العروض للقراءة
@@ -1036,6 +1102,16 @@ select test.denied(
                           receipt_number, note)
     values ('z-pay', 1, 10, 'z-s1', 'month', 'z-g1', 1, 500, 'z-acc-owner', 'Z-90', '')$$,
   'التراجع لا يعيد الدفعة بمبلغ آخر');
+select test.denied(
+  $$insert into payments (id, created_at, updated_at, student_id, type, group_id, cycle_number, amount, received_by,
+                          receipt_number, note)
+    values ('z-pay', 777, 10, 'z-s1', 'month', 'z-g1', 1, 2000, 'z-acc-owner', 'Z-90', '')$$,
+  'التراجع لا يعيد الدفعة بتاريخ آخر');
+select test.denied(
+  $$insert into payments (id, created_at, updated_at, student_id, type, group_id, cycle_number, amount, received_by,
+                          receipt_number, note)
+    values ('z-pay', 1, 10, 'z-s1', 'month', 'z-g1', 1, 2000, 'z-acc-owner', 'Z-90', 'ملاحظة أخرى')$$,
+  'التراجع لا يعيد الدفعة بملاحظة أخرى');
 select test.allowed(
   $$insert into payments (id, created_at, updated_at, student_id, type, group_id, cycle_number, amount, received_by,
                           receipt_number, note)
@@ -1057,6 +1133,63 @@ select test.denied(
                                   paid_at, paid_by, note)
     values ('z-forged', 9, 9, 'z-t1', 'z-g1', 9000, 'Z-92', 0, 9, 'z-acc-owner', '')$$,
   'صلاحية الحذف لا تضيف دفعة أستاذ');
+select test.logout();
+insert into teacher_payments (id, created_at, updated_at, teacher_id, group_id, amount, receipt_number, due_before,
+                              paid_at, paid_by, note, details)
+values ('z-tpay', 1, 1, 'z-t1', 'z-g1', 3000, 'Z-93', 100, 7, 'z-acc-owner', '', '{"lines":1}');
+create temp table sent as select test.copy('teacher_payments', 'z-tpay') as body;
+grant select on sent to authenticated;
+select test.login('z-acc-w1');
+select test.allowed(
+  $$insert into deleted_records (id, created_at, updated_at, entity, target_id, deleted_by)
+    values ('z-d8', 9, 9, 'teacher_payments', 'z-tpay', 'z-acc-w1')$$, 'يحذف دفعة أستاذ نهائياً');
+select test.allowed($$update deleted_records set deleted_at = 10, updated_at = 10 where id = 'z-d8'$$, 'يتراجع عن حذفها');
+select test.denied(test.push('teacher_payments', body || '{"due_before":999999}'), 'دفعة الأستاذ لا تعود بمستحق آخر') from sent;
+select test.denied(test.push('teacher_payments', body || '{"paid_at":1}'), 'دفعة الأستاذ لا تعود بتاريخ آخر') from sent;
+select test.denied(test.push('teacher_payments', body || '{"details":"x"}'), 'دفعة الأستاذ لا تعود بتفاصيل أخرى') from sent;
+select test.allowed(test.push('teacher_payments', body || '{"updated_at":11}'), 'دفعة الأستاذ تعود كما كانت') from sent;
+select test.logout();
+drop table sent;
+
+-- ما حُذف قبل هذا الترحيل لا خلاصة له: الحضور يعود كما كان يعود، والمال يعيده من له تعديله.
+insert into deleted_records (id, created_at, updated_at, entity, target_id, deleted_by)
+values ('z-d9', 1, 1, 'payments', 'z-pay0', 'z-acc-owner'), ('z-d10', 1, 1, 'teacher_payments', 'z-tpay0', 'z-acc-owner'),
+       ('z-d11', 1, 1, 'attendance', 'z-at0', 'z-acc-owner');
+insert into app.purged_records (entity, target_id)
+values ('payments', 'z-pay0'), ('teacher_payments', 'z-tpay0'), ('attendance', 'z-at0');
+insert into sessions (id, created_at, updated_at, group_id, cycle_number, session_number, date, start_minutes,
+                      end_minutes, status)
+values ('z-se3', 1, 1, 'z-g1', 1, 2, '2026-11-07', 600, 690, 'normal'),
+       ('z-se4', 1, 1, 'z-g2', 1, 2, '2026-11-07', 600, 690, 'normal');
+update workers set permissions = '{"payments":["view","delete"],"payouts":["view","delete"],"attendance":["view","delete"]}',
+       updated_at = 24 where id = 'z-w1';
+select test.login('z-acc-w1');
+select test.allowed($$update deleted_records set deleted_at = 12, updated_at = 12 where id in ('z-d9', 'z-d10', 'z-d11')$$,
+  'تراجع عن حذف قديم');
+select test.denied(test.push('payments',
+  '{"id":"z-pay0","student_id":"z-s1","type":"month","group_id":"z-g1","amount":9000,"received_by":"z-acc-owner","receipt_number":"Z-94"}'),
+  'دفعة حُذفت من قبل لا يعيدها من له الحذف وحده');
+select test.denied(test.push('teacher_payments',
+  '{"id":"z-tpay0","teacher_id":"z-t1","group_id":"z-g1","amount":9000,"paid_by":"z-acc-owner","receipt_number":"Z-95"}'),
+  'ولا دفعة أستاذ');
+select test.logout();
+select test.login('z-acc-t1');
+select test.denied(
+  $$insert into attendance (id, created_at, updated_at, session_id, student_id, status, method)
+    values ('z-at0', 1, 13, 'z-se4', 'z-s2', 'present', 'manual')$$, 'حضور حُذف من قبل لا يعيده الأستاذ في فوج غيره');
+select test.denied(
+  $$insert into attendance (id, created_at, updated_at, session_id, student_id, status, method)
+    values ('z-at0', 1, 13, 'z-se3', 'z-s1', 'excused', 'manual')$$, 'ولا يعيده مرخَّصاً');
+select test.logout();
+select test.login('z-acc-w1');
+select test.allowed(test.push('attendance', '{"id":"z-at0","session_id":"z-se3","student_id":"z-s1","status":"present"}'),
+  'حضور حُذف من قبل يعيده من له الحذف');
+select test.logout();
+update workers set permissions = '{"payments":["view","edit","delete"]}', updated_at = 25 where id = 'z-w1';
+select test.login('z-acc-w1');
+select test.allowed(test.push('payments',
+  '{"id":"z-pay0","student_id":"z-s1","type":"month","group_id":"z-g1","amount":2000,"received_by":"z-acc-owner","receipt_number":"Z-94"}'),
+  'دفعة حُذفت من قبل يعيدها من له التعديل');
 select test.logout();
 -- إعادة تعيين المدرسة تفرّغ خلاصات ما حُذف.
 savepoint before_reset;
@@ -1097,7 +1230,7 @@ insert into class_periods (id, created_at, updated_at, class_id, weekday, start_
 values ('z-pe3', 1, 1, 'z-c1', 7, 540, 600, 'z-sub2', 'z-t2');
 insert into class_sessions (id, created_at, updated_at, period_id, class_id, date, start_minutes, end_minutes, subject_id,
                             teacher_id, status, teacher_status, teacher_late_minutes)
-values ('z-cs3', 1, 1, 'z-pe3', 'z-c1', '2026-12-13', 540, 600, 'z-sub2', 'z-t2', 'normal', 'scheduled', 0);
+values ('z-cs3', 1, 1, 'z-pe3', 'z-c1', '2026-11-15', 540, 600, 'z-sub2', 'z-t2', 'normal', 'scheduled', 0);
 select test.login('z-acc-t1');
 select test.sees($$select 1 from class_sessions where id = 'z-cs3'$$, 1, 'أستاذ القسم يرى حصص القسم كلها');
 select test.denied(
@@ -1117,7 +1250,7 @@ select test.denied(
 select test.denied(
   $$insert into class_sessions (id, created_at, updated_at, period_id, class_id, date, start_minutes, end_minutes,
                                 subject_id, teacher_id, status, teacher_status, teacher_late_minutes)
-    values ('z-cs4', 1, 1, 'z-pe3', 'z-c1', '2026-12-20', 540, 600, 'z-sub2', 'z-t1', 'normal', 'present', 0)$$,
+    values ('z-cs4', 1, 1, 'z-pe3', 'z-c1', test.last_day(7), 540, 600, 'z-sub2', 'z-t1', 'normal', 'present', 0)$$,
   'الأستاذ لا ينشئ حصة خانة أستاذ آخر باسمه');
 select test.allowed(
   $$insert into class_attendance (id, created_at, updated_at, session_id, student_id, status, method, marked_by, late_minutes)
@@ -1139,6 +1272,252 @@ select test.sees(
   $$select 1 from class_sessions where id = 'z-cs1' and teacher_status = 'absent' and substitute_teacher_id is null$$, 1,
   'ما سجّلته الإدارة من حضور الأستاذ يبقى');
 select test.logout();
+
+-- حصة قسم في كل يوم للأستاذ الأول، وأخرى للثاني.
+insert into class_periods (id, created_at, updated_at, class_id, weekday, start_minutes, end_minutes, subject_id, teacher_id)
+select 'z-pa' || d, 1, 1, 'z-c1', d, 700, 760, 'z-sub', 'z-t1' from generate_series(1, 7) d
+union all
+select 'z-pb' || d, 1, 1, 'z-c1', d, 800, 860, 'z-sub2', 'z-t2' from generate_series(1, 7) d;
+-- وخانات للأول أُضيفت إلى البرنامج اليوم.
+insert into class_periods (id, created_at, updated_at, class_id, weekday, start_minutes, end_minutes, subject_id, teacher_id)
+select 'z-pn' || d, test.now_ms(), 1, 'z-c1', d, 900, 960, 'z-sub', 'z-t1' from generate_series(1, 7) d;
+-- صف حصة كما ينشئه تطبيق الأستاذ لخانة من [p_slot] قبل [p_ago] أيام.
+create function test.lesson(p_id text, p_slot text, p_ago int, p_more jsonb default '{}') returns text
+language sql stable as $$
+  select test.push('class_sessions', jsonb_build_object(
+    'id', p_id, 'period_id', p_slot || extract(isodow from test.today() - p_ago), 'class_id', 'z-c1',
+    'date', (test.today() - p_ago)::text,
+    'start_minutes', case p_slot when 'z-pa' then 700 when 'z-pb' then 800 else 900 end,
+    'end_minutes', case p_slot when 'z-pa' then 760 when 'z-pb' then 860 else 960 end, 'subject_id', 'z-sub', 'teacher_id', 'z-t1',
+    'status', 'normal', 'teacher_status', 'scheduled', 'teacher_late_minutes', 0,
+    'created_at', test.now_ms(), 'updated_at', test.now_ms()) || p_more)
+$$;
+grant execute on all functions in schema test to authenticated, anon;
+
+select test.login('z-acc-t1');
+select test.allowed(test.lesson('z-l1', 'z-pa', 2, '{"held_at":5,"teacher_status":"present"}'), 'الأستاذ يسجّل حصة أول أمس');
+select test.sees($$select 1 from class_sessions where id = 'z-l1' and held_at = 5 and teacher_status = 'present'$$, 1,
+  'انعقادها محفوظ');
+select test.allowed(test.lesson('z-l2', 'z-pa', 14), 'حصة قبل أسبوعين');
+-- شاشة الأستاذ تفتح ورقة أي أسبوع مضى: القديمة لا تُحفظ ولا يُسجَّل فيها حضور، وفتحها لا يُرفض.
+select test.allowed(test.lesson('z-l15', 'z-pa', 31), 'حصة قبل شهر من خانة كانت في البرنامج');
+select test.allowed(test.lesson('z-l16', 'z-pn', 14), 'خانة أُضيفت اليوم: حصة قبل أسبوعين');
+select test.ignored(test.lesson('z-l17', 'z-pn', 15), 'وأقدم من أسبوعين لا تُحفظ');
+select test.ignored(test.lesson('z-l3', 'z-pa', 32, '{"held_at":5}'), 'حصة أقدم من شهر لا تُحفظ');
+select test.sees($$select 1 from class_sessions where id = 'z-l3'$$, 0, 'الحصة القديمة ليست على الخادم');
+select test.denied(test.push('class_attendance', '{"id":"z-la3","session_id":"z-l3","student_id":"z-s1","status":"present"}'),
+  'لا حضور في حصة قديمة لم تُسجَّل يومها');
+select test.denied(test.lesson('z-l4', 'z-pa', 3, jsonb_build_object('date', to_char(test.today() - 3, 'YYYYMMDD'))),
+  'تاريخ حصة القسم بصيغة التطبيق');
+select test.denied(test.lesson('z-l4', 'z-pb', 3), 'خانة لم تكن له');
+select test.logout();
+
+-- حصة لم يحن يومها: لا تنعقد ولا يُسجَّل فيها حضور، بإضافة ولا بتعديل، من أستاذها أو بديله.
+select test.login('z-acc-t1');
+select test.allowed(test.lesson('z-l5', 'z-pa', -1, '{"held_at":5,"teacher_status":"late","teacher_late_minutes":9}'),
+  'حصة الغد لا تُرفض');
+select test.sees($$select 1 from class_sessions where id = 'z-l5' and held_at is null and teacher_status = 'scheduled'
+    and teacher_late_minutes = 0$$, 1, 'حصة الغد لم تنعقد');
+select test.allowed(
+  $$update class_sessions set held_at = 5, closed_at = 5, teacher_status = 'present', teacher_late_minutes = 3,
+      updated_at = test.now_ms() where id = 'z-l5'$$, 'تعديل حصة الغد لا يُرفض');
+select test.allowed(test.resend('class_sessions', 'z-l5', '{"held_at":5,"teacher_status":"present"}'),
+  'إعادة إرسالها لا تُرفض');
+select test.sees($$select 1 from class_sessions where id = 'z-l5' and held_at is null and closed_at is null
+    and teacher_status = 'scheduled' and teacher_late_minutes = 0$$, 1, 'حصة الغد ما زالت لم تنعقد');
+select test.denied(test.push('class_attendance', '{"id":"z-la5","session_id":"z-l5","student_id":"z-s1","status":"present"}'),
+  'لا حضور في حصة الغد');
+select test.logout();
+insert into class_sessions (id, created_at, updated_at, period_id, class_id, date, start_minutes, end_minutes, subject_id,
+                            teacher_id, status, teacher_status, teacher_late_minutes, substitute_teacher_id)
+values ('z-l6', 1, 1, null, 'z-c1', (test.today() + 2)::text, 900, 960, 'z-sub2', 'z-t2', 'makeup', 'scheduled', 0, 'z-t1');
+select test.login('z-acc-t1');
+select test.allowed($$update class_sessions set held_at = 5, teacher_status = 'present', updated_at = 5 where id = 'z-l6'$$,
+  'البديل يحدّث حصة قادمة');
+select test.sees($$select 1 from class_sessions where id = 'z-l6' and held_at is null and teacher_status = 'scheduled'$$, 1,
+  'والحصة القادمة لم تنعقد');
+select test.logout();
+-- يوم المدرسة لا يوم الخادم.
+do $$
+declare
+  zone text;
+begin
+  foreach zone in array array['Pacific/Kiritimati', 'Etc/GMT+12', 'UTC'] loop
+    perform set_config('timezone', zone, true);
+    delete from class_sessions where id in ('z-l7', 'z-l8', 'z-l9');
+    perform test.login('z-acc-t1');
+    perform test.allowed(test.lesson('z-l7', 'z-pa', 0, '{"held_at":5}'), 'حصة اليوم، ' || zone);
+    perform test.sees($q$select 1 from class_sessions where id = 'z-l7' and held_at = 5$q$, 1, 'انعقدت اليوم، ' || zone);
+    update class_sessions set held_at = 5, updated_at = test.now_ms() where id = 'z-l5';
+    perform test.sees($q$select 1 from class_sessions where id = 'z-l5' and held_at is null$q$, 1, 'الغد لم يحن، ' || zone);
+    perform test.allowed(test.push('class_attendance',
+      '{"id":"z-la7","session_id":"z-l7","student_id":"z-s1","status":"present"}'), 'حضور اليوم، ' || zone);
+    perform test.denied(test.push('class_attendance',
+      '{"id":"z-la8","session_id":"z-l5","student_id":"z-s1","status":"present"}'), 'حضور الغد، ' || zone);
+    perform test.logout();
+    delete from class_attendance where id = 'z-la7';
+  end loop;
+  perform set_config('timezone', 'UTC', true);
+end
+$$;
+-- وحضور الأفواج كذلك.
+insert into sessions (id, created_at, updated_at, group_id, cycle_number, session_number, date, start_minutes,
+                      end_minutes, status)
+values ('z-se5', 1, 1, 'z-g1', 1, 3, test.today()::text, 600, 690, 'normal'),
+       ('z-se6', 1, 1, 'z-g1', 1, 4, (test.today() + 1)::text, 600, 690, 'normal');
+select test.login('z-acc-t1');
+select test.allowed(test.push('attendance', '{"id":"z-at5","session_id":"z-se5","student_id":"z-s1","status":"present"}'),
+  'حضور حصة اليوم');
+select test.denied(test.push('attendance', '{"id":"z-at6","session_id":"z-se6","student_id":"z-s1","status":"present"}'),
+  'لا حضور في حصة لم يحن يومها');
+select test.logout();
+-- ومن غيّرته الإدارة مسبقاً (غياب معلوم) لا يُرفض ما يرسله الأستاذ عنه.
+insert into attendance (id, created_at, updated_at, session_id, student_id, status, method)
+values ('z-at6', 1, 1, 'z-se6', 'z-s1', 'excused', 'manual');
+select test.login('z-acc-t1');
+select test.allowed(test.resend('attendance', 'z-at6', '{"status":"absent"}'), 'صف محفوظ لا يُرفض');
+select test.sees($$select 1 from attendance where id = 'z-at6' and status = 'excused'$$, 1, 'والرخصة باقية');
+select test.logout();
+
+-- تغيّر البرنامج بعد الحصة: ما سجّله الأستاذ فيها يصل، والمحفوظ من موعدها ومادتها يبقى.
+update class_periods set subject_id = 'z-sub2', updated_at = test.now_ms() - 11 * 86400000 where id like 'z-pa%';
+select test.login('z-acc-t1');
+select test.allowed(test.resend('class_sessions', 'z-l2', '{"held_at":6}'), 'حصة تُرسل بعد أن تغيّرت مادة خانتها');
+select test.sees($$select 1 from class_sessions where id = 'z-l2' and held_at = 6 and subject_id = 'z-sub'$$, 1,
+  'الحصة بمادتها يومها');
+select test.allowed(test.lesson('z-l2', 'z-pa', 14, '{"held_at":6,"subject_id":"z-sub2"}'), 'نسخة الجهاز بالمادة الجديدة');
+select test.sees($$select 1 from class_sessions where id = 'z-l2' and subject_id = 'z-sub'$$, 1, 'المادة المحفوظة تبقى');
+select test.logout();
+-- الخانات الآن للأستاذ الثاني: قبل 10 أيام خانات أول أمس، واليوم بقيتها. ومع كل تغيير سطر في السجل بوقته نفسه.
+insert into audit_log (id, user_id, user_name, action, entity, entity_id, "before", "after", created_at, updated_at)
+select 'z-log' || p.id, 'z-acc-owner', 'المدير', 'update', 'class_periods', p.id,
+       (to_jsonb(p) || '{"subject_id":"z-sub"}')::text, (to_jsonb(p) || '{"teacher_id":"z-t2"}')::text, x.at, x.at
+  from class_periods p, lateral (select test.now_ms()
+    - case when p.weekday = extract(isodow from test.today() - 2) then 10 * 86400000 else 0 end as at) x
+ where p.id like 'z-pa%';
+update class_periods p set teacher_id = 'z-t2', updated_at = l.created_at from audit_log l where l.id = 'z-log' || p.id;
+select test.login('z-acc-t1');
+select test.allowed(test.resend('class_sessions', 'z-l2', '{"closed_at":7}'), 'حصته تُرسل بعد أن صارت الخانة لغيره');
+select test.sees($$select 1 from class_sessions where id = 'z-l2' and closed_at = 7 and teacher_id = 'z-t1'$$, 1,
+  'وهي باقية باسمه');
+select test.allowed(test.lesson('z-l10', 'z-pa', 6, '{"held_at":8,"subject_id":"z-sub2"}'), 'حصة درّسها دون اتصال قبل التغيير');
+select test.sees($$select 1 from class_sessions where id = 'z-l10' and held_at = 8 and subject_id = 'z-sub'$$, 1,
+  'بمادة الخانة يومها');
+select test.allowed(test.push('class_attendance', '{"id":"z-la10","session_id":"z-l10","student_id":"z-s1","status":"present"}'),
+  'ومعها حضورها');
+select test.denied(test.lesson('z-l11', 'z-pa', 9), 'حصة بعد أن انتقلت الخانة');
+select test.allowed(test.push('audit_log', jsonb_build_object('id', 'z-log-t', 'user_id', 'z-acc-t1', 'entity', 'class_periods',
+    'entity_id', 'z-pb' || extract(isodow from test.today() - 4), 'before', '{"teacher_id":"z-t1","subject_id":"z-sub"}',
+    'created_at', test.now_ms())), 'سطر من الأستاذ في السجل');
+select test.denied(test.lesson('z-l12', 'z-pb', 4), 'ما كانت عليه الخانة من سجل الإدارة وحده');
+select test.logout();
+-- وصل التغيير وانقطع الإرسال قبل سطره في السجل؛ ثم وصل السطر، ولم تكن الخانة له.
+update class_periods set updated_at = test.now_ms() where id = 'z-pb' || extract(isodow from test.today() - 5);
+select test.login('z-acc-t1');
+select test.allowed(test.lesson('z-l13', 'z-pb', 12), 'حصة سبقت تغييراً لم يصل سطره بعد');
+select test.logout();
+insert into audit_log (id, user_id, user_name, action, entity, entity_id, "before", created_at, updated_at)
+select 'z-log-b', 'z-acc-owner', 'المدير', 'update', 'class_periods', p.id, to_jsonb(p)::text, p.updated_at, p.updated_at
+  from class_periods p where p.id = 'z-pb' || extract(isodow from test.today() - 5);
+select test.login('z-acc-t1');
+select test.denied(test.lesson('z-l14', 'z-pb', 5), 'والسطر يقول إنها لغيره');
+select test.logout();
+
+-- ---- محادثة جديدة كما يرسلها تطبيقا الأستاذ والوليّ: الغرفة ثم عضواها ثم الرسالة
+do $$
+declare
+  me text;
+  other text;
+begin
+  foreach me in array array['z-acc-t1', 'z-acc-p1'] loop
+    other := case me when 'z-acc-t1' then 'z-acc-p1' else 'z-acc-t1' end;
+    perform test.login(me);
+    perform test.allowed(test.push('chat_rooms', jsonb_build_object('id', me || '-r', 'type', 'private', 'created_by', me)), me || ': غرفة');
+    perform test.allowed(test.push('chat_members', jsonb_build_object('id', me || '-m1', 'room_id', me || '-r', 'user_id', me,
+      'user_role', app.role())), me || ': منشئ الغرفة عضو فيها');
+    perform test.allowed(test.push('chat_members', jsonb_build_object('id', me || '-m2', 'room_id', me || '-r', 'user_id', other,
+      'user_role', case app.role() when 'teacher' then 'parent' else 'teacher' end)), me || ': من يراسله');
+    perform test.allowed(test.push('chat_messages', jsonb_build_object('id', me || '-msg', 'room_id', me || '-r', 'sender_id', me,
+      'sender_role', app.role(), 'content', 'السلام عليكم')), me || ': رسالة');
+    perform test.logout();
+    perform test.login(other);
+    perform test.sees(format('select 1 from chat_messages where id = %L', me || '-msg'), 1, me || ': الرسالة وصلت');
+    perform test.logout();
+    perform test.login('z-acc-t2');
+    perform test.sees(format('select 1 from chat_members where room_id = %L', me || '-r'), 0, 'أعضاء الغرفة لأهلها');
+    perform test.denied(test.push('chat_members', jsonb_build_object('id', me || '-m3', 'room_id', me || '-r', 'user_id', 'z-acc-t2',
+      'user_role', 'teacher')), 'لا يدخل غرفة لم ينشئها');
+    perform test.logout();
+  end loop;
+end
+$$;
+
+-- ---- الملاحظة بين الأستاذ والوليّ
+insert into student_notes (id, created_at, updated_at, student_id, teacher_id, kind, body)
+values ('z-nt', test.now_ms() - 10 * 86400000, 1, 'z-s1', 'z-t1', 'praise', 'أحسن');
+select test.login('z-acc-p1');
+select test.allowed(test.resend('student_notes', 'z-nt', '{"read_at":7}'), 'الوليّ يعلّم الملاحظة مقروءة');
+select test.sees($$select 1 from student_notes where id = 'z-nt' and read_at = 7$$, 1, 'القراءة محفوظة');
+select test.denied(test.resend('student_notes', 'z-nt', '{"body":"غيره"}'), 'الوليّ لا يغيّر الملاحظة');
+select test.denied(test.push('student_notes', jsonb_build_object('id', 'z-nt2', 'student_id', 'z-s1', 'teacher_id', 'z-t1',
+  'kind', 'praise', 'created_at', test.now_ms())), 'الوليّ لا يكتب ملاحظة');
+select test.logout();
+update student_notes set hidden_at = 8 where id = 'z-nt';
+select test.login('z-acc-t1');
+select test.allowed(test.resend('student_notes', 'z-nt', '{"read_at":null,"hidden_at":null}'),
+  'نسخة الأستاذ من ملاحظته لا تُرفض');
+select test.sees($$select 1 from student_notes where id = 'z-nt' and read_at = 7 and hidden_at = 8$$, 1,
+  'القراءة والإخفاء باقيان');
+select test.logout();
+
+-- ---- وقت جهاز الأستاذ والوليّ لا يسبق وقت الخادم: تعديل الإدارة بعده ينفذ
+select test.login('z-acc-t1');
+select test.allowed($$update attendance set status = 'absent', updated_at = test.now_ms() + 300000 where id = 'z-at5'$$,
+  'حضور من جهاز ساعته متقدمة');
+select test.logout();
+select test.login('z-acc-owner');
+select test.allowed($$update attendance set status = 'present', updated_at = test.now_ms() where id = 'z-at5'$$,
+  'تصحيح الإدارة بعده يُطبَّق');
+select test.logout();
+select test.login('z-acc-p1');
+select test.allowed(test.resend('chat_members', 'z-m1', jsonb_build_object('last_read_at', 9, 'updated_at', test.now_ms() + 80000000)),
+  'قراءة من هاتف ساعته متقدمة');
+select test.expect((select updated_at <= test.now_ms() from chat_members where id = 'z-m1'), 'وقتها وقت الخادم');
+select test.logout();
+
+-- ---- بقية ما يكتبه تطبيقا الأستاذ والوليّ على صف محفوظ، بالصيغة التي يرسلانها
+insert into notifications (id, created_at, updated_at, user_id, sender_id, title, body, kind)
+values ('z-n2', 1, 1, 'z-acc-t1', 'z-acc-owner', 'عنوان', 'نص', 'info'), ('z-n3', 1, 1, 'z-acc-p1', 'z-acc-owner', 'عنوان', 'نص', 'info');
+insert into group_files (id, created_at, updated_at, group_id, title, file_name, size_bytes, uploaded_by)
+values ('z-gf', 1, 1, 'z-g1', 'درس', 'a.pdf', 1, 'z-t1');
+do $$
+declare
+  w record;
+begin
+  for w in select * from (values
+      ('z-acc-t1', 'attendance', 'z-at5', '{"status":"absent"}'),
+      ('z-acc-t1', 'class_sessions', 'z-l10', '{"teacher_status":"present"}'),
+      ('z-acc-t1', 'class_attendance', 'z-la10', '{"status":"absent"}'),
+      ('z-acc-t1', 'class_attendance', 'z-la10', '{"deleted_at":5}'),
+      ('z-acc-t1', 'grades', 'z-own', '{"score":12}'),
+      ('z-acc-t1', 'group_files', 'z-gf', '{"file_url":"groups/z-g1/a.pdf"}'),
+      ('z-acc-t1', 'notifications', 'z-n2', '{"read_at":5}'),
+      ('z-acc-t1', 'user_accounts', 'z-acc-t1', '{"must_change_password":false}'),
+      ('z-acc-t1', 'chat_rooms', 'z-acc-t1-r', '{"last_message_at":5}'),
+      ('z-acc-t1', 'chat_members', 'z-m2', '{"last_read_at":5}'),
+      ('z-acc-t1', 'chat_messages', 'z-acc-t1-msg', '{"attachment_url":"chat/z/a.pdf"}'),
+      ('z-acc-p1', 'notifications', 'z-n3', '{"read_at":5}'),
+      ('z-acc-p1', 'user_accounts', 'z-acc-p1', '{"must_change_password":false}'),
+      ('z-acc-p1', 'chat_rooms', 'z-acc-p1-r', '{"last_message_at":5}'),
+      ('z-acc-p1', 'chat_messages', 'z-acc-p1-msg', '{"attachment_url":"chat/z/a.pdf"}'),
+      ('z-acc-p1', 'chat_messages', 'z-acc-p1-msg', '{"deleted_at":5}')) x(acc, tbl, id, change) loop
+    perform test.login(w.acc);
+    perform test.allowed(test.resend(w.tbl, w.id, w.change::jsonb), w.acc || ' ' || w.tbl || ' ' || w.change);
+    perform test.logout();
+    perform test.expect(test.copy(w.tbl, w.id) @> w.change::jsonb, w.acc || ' ' || w.tbl || ' محفوظ ' || w.change);
+  end loop;
+end
+$$;
 
 -- ---- طلبات التسجيل: عدد معقول للحساب
 insert into join_requests (id, created_at, updated_at, source, subject_id, student_id, parent_id, contact_name, phone,
