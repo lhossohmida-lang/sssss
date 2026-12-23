@@ -101,7 +101,7 @@ select test.allowed(
   $$insert into class_sessions (id, created_at, updated_at, period_id, class_id, date,
       start_minutes, end_minutes, subject_id, teacher_id, status, teacher_status,
       teacher_late_minutes, substitute_teacher_id, held_at, closed_at)
-    values ('k-ses', 1, 1, 'k-per', 'k-c1', '2026-12-13', 480, 540, 'k-sub', 'k-t1', 'normal',
+    values ('k-ses', 1, 1, 'k-per', 'k-c1', to_char((now() at time zone 'Africa/Algiers')::date - extract(isodow from now() at time zone 'Africa/Algiers')::int % 7, 'YYYY-MM-DD'), 480, 540, 'k-sub', 'k-t1', 'normal',
       'scheduled', 0, null, null, null)$$,
   'الأستاذ ينشئ حصة القسم في موعد البرنامج');
 select test.allowed(

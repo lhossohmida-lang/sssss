@@ -297,6 +297,23 @@ void main() {
       expect(await service.resolve(), isNull);
     });
 
+    test('مسار خارج مجلد الصور لا يُحذف عند الإزالة', () async {
+      final outside = await Directory.systemTemp.createTemp('elsewhere_');
+      addTearDown(() => outside.delete(recursive: true));
+      final foreign = File('${outside.path}/keep.txt')..writeAsStringSync('x');
+      await env.writer.save(
+        env.db.settings,
+        SettingsCompanion.insert(
+          key: SettingKeys.schoolLogoLocal,
+          value: foreign.path,
+          updatedAt: 1,
+        ),
+        key: {'key': SettingKeys.schoolLogoLocal},
+      );
+      await service.clear();
+      expect(foreign.existsSync(), isTrue);
+    });
+
     test('صورة تالفة: FormatException', () async {
       await expectLater(
         service.set(Uint8List.fromList([1, 2, 3])),

@@ -365,6 +365,35 @@ void main() {
       expect(after, hasLength(8));
     });
 
+    test(
+      'حصة سُجّل وقتها الفعلي تبقى عند تغيير الجدول، ولو لم تُغلق',
+      () async {
+        final g = await create();
+        final first = (await sessions(g.id)).first;
+        final day = DateKey.parse(first.date);
+        await SessionTimeService(
+          env.db,
+          env.writer,
+          PayoutService(env.db, env.writer, DuesService(env.db, env.writer)),
+          clock: () => DateTime(day.year, day.month, day.day + 1),
+        ).setActual(first.id, start: 610, end: 700);
+        await service.update(
+          g.id,
+          teacherId: 't1',
+          roomId: 'r1',
+          slots: const [
+            GroupSlotInput(weekday: 3, startMinutes: 600, endMinutes: 690),
+          ],
+          today: start,
+        );
+        final after = await sessions(g.id);
+        expect(after, hasLength(8));
+        final kept = after.firstWhere((s) => s.id == first.id);
+        expect(kept.actualStartMinutes, 610);
+        expect(kept.actualEndMinutes, 700);
+      },
+    );
+
     test('تعارض عند التعديل يُرفض، والفوج لا تتعارض مع نفسها', () async {
       final a = await create();
       final b = await create(

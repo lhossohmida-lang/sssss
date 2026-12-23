@@ -32,6 +32,19 @@ enum SheetMark {
   };
 }
 
+/// عدد موجب قرأه النموذج، أو `0` لما ليس عدداً معقولاً (نص، سالب، لا نهائي، أكبر من [max]).
+int _positive(Object? value, int max) =>
+    value is num && value.isFinite && value > 0 && value <= max
+    ? value.round()
+    : 0;
+
+/// [value] نصاً لا يتجاوز [max] حرفاً، وفارغاً لما ليس نصاً أو عدداً.
+String _shortText(Object? value, [int max = 120]) {
+  if (value is! String && value is! num) return '';
+  final text = '$value'.trim();
+  return text.length <= max ? text : text.substring(0, max);
+}
+
 /// تلميذ قرأه النموذج من الورقة (أو صحّحه المستخدم في المراجعة).
 class SheetStudent {
   const SheetStudent({
@@ -50,28 +63,22 @@ class SheetStudent {
 
   /// من «الاسم واللقب» كما كُتب: الكلمة الأولى اسم والباقي لقب (تُصحَّح في المراجعة).
   factory SheetStudent.fromJson(Map<String, Object?> json, int dateCount) {
-    final words = '${json['name'] ?? ''}'
-        .trim()
+    final words = _shortText(json['name'])
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
         .toList();
     final raw = json['attendance'];
     final marks = raw is List ? raw : const <Object?>[];
-    final amount = json['transport_amount'];
-    final paid = json['paid_sessions'];
-    final freeCount = json['free_sessions'];
-    final paidSessions = paid is num && paid > 0 ? paid.round() : 0;
-    final freeSessions = freeCount is num && freeCount > 0
-        ? freeCount.round()
-        : 0;
-    final date = '${json['payment_date'] ?? ''}'.trim();
+    final paidSessions = _positive(json['paid_sessions'], 100);
+    final freeSessions = _positive(json['free_sessions'], 100);
+    final date = _shortText(json['payment_date']);
     return SheetStudent(
       firstName: words.isEmpty ? '' : words.first,
       lastName: words.length < 2 ? '' : words.skip(1).join(' '),
-      phone: '${json['phone'] ?? ''}'.replaceAll(RegExp(r'\D'), ''),
+      phone: _shortText(json['phone'], 30).replaceAll(RegExp(r'\D'), ''),
       registrationPaid: json['registration_paid'] == true,
       transport: json['transport'] == true,
-      transportPrice: amount is num && amount > 0 ? amount.round() : 0,
+      transportPrice: _positive(json['transport_amount'], 10000000),
       paidSessions: paidSessions,
       freeSessions: freeSessions,
       paymentDate: RegExp(r'^\d{2}/\d{2}$').hasMatch(date) ? date : '',
@@ -148,6 +155,27 @@ class SheetStudent {
     paymentDate: paymentDate ?? this.paymentDate,
     free: free ?? this.free,
   );
+
+  /// هذا التلميذ مع ما قُرئ عنه في صورة ثانية: ما كُتب هنا يبقى، وما نقص يُكمَل. [added]: أعمدة الصورة الثانية حصص
+  /// أخرى فالحصص المدفوعة فيها تُضاف؛ وإلا فهي الخانات نفسها ويؤخذ أكبر العددين.
+  SheetStudent _with(SheetStudent more, {required bool added}) {
+    int sum(int a, int b) => added ? a + b : (a > b ? a : b);
+    final paid = sum(paidSessions, more.paidSessions);
+    return copyWith(
+      phone: phone.isEmpty ? more.phone : phone,
+      marks: [
+        for (final (i, mark) in marks.indexed)
+          mark == SheetMark.none ? more.marks[i] : mark,
+      ],
+      registrationPaid: registrationPaid || more.registrationPaid,
+      transport: transport || more.transport,
+      transportPrice: transportPrice > 0 ? transportPrice : more.transportPrice,
+      paidSessions: paid,
+      freeSessions: sum(freeSessions, more.freeSessions),
+      paymentDate: paymentDate.isEmpty ? more.paymentDate : paymentDate,
+      free: paid == 0 && (free || more.free),
+    );
+  }
 }
 
 /// ما قُرئ من صورة ورقة حضور فوج: رأسها، وتواريخ أعمدة الحصص (`YYYY-MM-DD` مرتبة)، والتلاميذ.
@@ -170,27 +198,38 @@ class SheetReading {
         ? json['dates']! as List
         : const <Object?>[];
     final dates = [
-      for (final d in rawDates)
+      for (final d in rawDates.take(maxDates))
         if (d is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(d)) d,
     ];
     final rawStudents = json['students'] is List
         ? json['students']! as List
         : const <Object?>[];
-    final price = header['price'];
+    final price = _positive(header['price'], 10000000);
     return SheetReading(
-      teacher: '${header['teacher'] ?? ''}',
-      subject: '${header['subject'] ?? ''}',
-      price: price is num && price > 0 ? price.round() : null,
-      time: '${header['time'] ?? ''}',
-      group: '${header['group'] ?? ''}',
+      teacher: _shortText(header['teacher']),
+      subject: _shortText(header['subject']),
+      price: price == 0 ? null : price,
+      time: _shortText(header['time']),
+      group: _shortText(header['group']),
       dates: dates,
       students: [
-        for (final s in rawStudents)
+        for (final s in rawStudents.take(maxStudents))
           if (s is Map)
             SheetStudent.fromJson(s.cast<String, Object?>(), dates.length),
       ],
     );
   }
+
+  /// أقصى ما يُقبل من صورة واحدة: الورقة أقل من ذلك بكثير، وما زاد ردّ تالف. ليس حداً للفوج: تُقرأ
+  /// أوراقه صورة بعد صورة وتُجمع ([merge]).
+  static const int maxDates = 60;
+  static const int maxStudents = 300;
+
+  /// أقصى ما تعيده خدمة القراءة من صورة واحدة: من بلغه قد تكون في ورقته أسطر لم تُقرأ.
+  static const int photoLimit = 80;
+
+  /// بلغت الصورة أقصى ما يُقرأ منها ([photoLimit]).
+  bool get mayBeCut => students.length >= photoLimit;
 
   final String teacher;
   final String subject;
@@ -199,6 +238,61 @@ class SheetReading {
   final String group;
   final List<String> dates;
   final List<SheetStudent> students;
+
+  /// ورقة [next] من الفوج نفسه مضافةً إلى هذه: التواريخ مجتمعة مرتبة، وخانات كل تلميذ تحت تواريخها،
+  /// والرأس من الأولى. سطر ظهر في الصورتين (الاسم والهاتف نفسهما) لا يتكرر، ويُجمع ما فيهما: قد تكون الثانية
+  /// تكملة التلاميذ أنفسهم بتواريخ لاحقة.
+  SheetReading merge(SheetReading next) {
+    final all = {...dates, ...next.dates}.toList()..sort();
+    List<SheetStudent> align(SheetReading reading) {
+      final at = [for (final date in all) reading.dates.indexOf(date)];
+      return [
+        for (final s in reading.students)
+          s.copyWith(
+            marks: [
+              for (final i in at)
+                if (i < 0 || i >= s.marks.length)
+                  SheetMark.none
+                else
+                  s.marks[i],
+            ],
+          ),
+      ];
+    }
+
+    // تواريخ أخرى كلها: الورقة تكملة التلاميذ أنفسهم، فالاسم وحده يكفي وإن لم يُكتب الهاتف (ما لم يتكرر الاسم).
+    final continued =
+        next.dates.isNotEmpty &&
+        dates.isNotEmpty &&
+        !next.dates.any(dates.contains);
+    bool once(SheetReading reading, String name) =>
+        reading.students.where((s) => s.name == name).length == 1;
+    bool same(SheetStudent a, SheetStudent b) =>
+        a.name == b.name &&
+        (a.phone == b.phone && a.phone.isNotEmpty ||
+            continued &&
+                (a.phone.isEmpty || b.phone.isEmpty) &&
+                once(this, a.name) &&
+                once(next, a.name));
+    final merged = align(this);
+    for (final s in align(next)) {
+      final at = merged.indexWhere((m) => same(m, s));
+      if (at < 0) {
+        merged.add(s);
+      } else {
+        merged[at] = merged[at]._with(s, added: continued);
+      }
+    }
+    return SheetReading(
+      teacher: teacher.isEmpty ? next.teacher : teacher,
+      subject: subject.isEmpty ? next.subject : subject,
+      price: price ?? next.price,
+      time: time.isEmpty ? next.time : time,
+      group: group.isEmpty ? next.group : group,
+      dates: all,
+      students: merged,
+    );
+  }
 
   SheetReading copyWith({List<SheetStudent>? students}) => SheetReading(
     teacher: teacher,

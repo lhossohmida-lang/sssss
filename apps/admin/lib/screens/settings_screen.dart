@@ -55,26 +55,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.initState();
     _loadLogo();
     ref.read(settingsServiceProvider).load().then((settings) {
-      if (!mounted) return;
-      setState(() {
-        _loaded = settings;
-        _name.text = settings.schoolName;
-        _address.text = settings.schoolAddress;
-        _phone.text = settings.schoolPhone;
-        _fee.text = '${settings.registrationFee}';
-        _margin.text = '${settings.scanMarginMinutes}';
-        _grace.text = '${settings.graceMinutes}';
-        _threshold.text = '${settings.duesSessionThreshold}';
-        _workerHalf.text = '${settings.workerHalfDayMinutes}';
-        _workerFull.text = '${settings.workerFullDayMinutes}';
-        _classGrace.text = '${settings.classFeeGraceDays}';
-        _supportGroups = settings.supportGroupsEnabled;
-        _privateClasses = settings.privateClassesEnabled;
-        _classFeeAutoReminder = settings.classFeeAutoReminder;
-        _period = settings.registrationFeePeriod;
-        _semesters = settings.semesters;
-      });
+      if (mounted) setState(() => _show(settings));
     });
+  }
+
+  /// يملأ الخانات بما هو محفوظ: عند الفتح، وبعد كل حفظ (قد يكون جهاز آخر غيّر ما لم يُلمس هنا).
+  void _show(SchoolSettings settings) {
+    void put(TextEditingController field, String value) {
+      if (field.text != value) field.text = value;
+    }
+
+    _loaded = settings;
+    put(_name, settings.schoolName);
+    put(_address, settings.schoolAddress);
+    put(_phone, settings.schoolPhone);
+    put(_fee, '${settings.registrationFee}');
+    put(_margin, '${settings.scanMarginMinutes}');
+    put(_grace, '${settings.graceMinutes}');
+    put(_threshold, '${settings.duesSessionThreshold}');
+    put(_workerHalf, '${settings.workerHalfDayMinutes}');
+    put(_workerFull, '${settings.workerFullDayMinutes}');
+    put(_classGrace, '${settings.classFeeGraceDays}');
+    _supportGroups = settings.supportGroupsEnabled;
+    _privateClasses = settings.privateClassesEnabled;
+    _classFeeAutoReminder = settings.classFeeAutoReminder;
+    _period = settings.registrationFeePeriod;
+    _semesters = settings.semesters;
   }
 
   Future<void> _loadLogo() async {
@@ -179,14 +185,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _message = null;
       _errors = const {};
     });
+    // الخطأ يُكتب تحت خانته، وقد تكون أعلى الصفحة بعيداً عن زر الحفظ: يُقال هنا أيضاً إن شيئاً لم يُحفظ.
+    final notSaved = tr(
+      'لم تُحفظ الإعدادات. صحّح الخانة المكتوب تحتها بالأحمر.',
+    );
     final settings = _collect();
-    if (settings == null) return;
+    if (settings == null) {
+      setState(() => _message = notSaved);
+      return;
+    }
     setState(() => _saving = true);
     try {
-      await ref.read(settingsServiceProvider).save(settings);
-      if (mounted) setState(() => _message = tr('تم حفظ الإعدادات'));
+      final service = ref.read(settingsServiceProvider);
+      await service.save(settings, base: _loaded);
+      final saved = await service.load();
+      if (mounted) {
+        setState(() {
+          _show(saved);
+          _message = tr('تم حفظ الإعدادات');
+        });
+      }
     } on SettingsValidationException catch (e) {
-      if (mounted) setState(() => _errors = e.errors);
+      if (mounted) {
+        setState(() {
+          _errors = e.errors;
+          _message = notSaved;
+        });
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -610,6 +635,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ? (value) => _setFeature(classes: value)
                             : null,
                       ),
+                      // المفتاح هنا لا يُطبَّق إلا بالحفظ: من شغّله وخرج لم يتغيّر عنده شيء.
+                      if (_supportGroups != _loaded!.supportGroupsEnabled ||
+                          _privateClasses != _loaded!.privateClassesEnabled)
+                        Text(
+                          tr(
+                            'اضغط «حفظ الإعدادات» أسفل الصفحة ليُطبَّق هذا التغيير.',
+                          ),
+                          style: text.bodySmall!.copyWith(
+                            color: p.status.warning,
+                          ),
+                        ),
                       if (_errors[SettingKeys.featureSupportGroups] != null)
                         Text(
                           _errors[SettingKeys.featureSupportGroups]!,

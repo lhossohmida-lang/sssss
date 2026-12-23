@@ -8,11 +8,13 @@
 // المجاني openrouter/free تلقائياً، أما النموذج المدفوع فلا يسقط أبداً إلى نموذج مجاني لأن
 // المجانية قد تسجّل المحادثات وتتدرّب عليها.
 import {
+  bodyRejection,
   corsHeaders,
   getCaller,
   isRecord,
   json,
   publishableKey,
+  readJson,
   rejection,
 } from "../_shared/accounts.ts";
 
@@ -22,6 +24,12 @@ const MODEL_TIMEOUT_MS = 45_000;
 const TOTAL_BUDGET_MS = 100_000;
 const MIN_ATTEMPT_MS = 5_000;
 const MAX_LISTED_MODELS = 3;
+/** نموذج مجاني لم يجب بعد هذا الوقت: يُسأل التالي معه، ويُؤخذ أول جواب. */
+const FREE_HEDGE_MS = 15_000;
+/** المجاني مزدحم كله: انتظار قصير ثم محاولة أخيرة، فالموجّه المجاني يختار نموذجاً آخر. */
+const FREE_RETRY_WAIT_MS = 4_000;
+/** أكبر طلب: المحادثة وتعريف الأدوات. */
+const MAX_BODY_BYTES = 96_000;
 
 const toolPermission: Record<string, string[]> = {
   my_children: [],
@@ -299,6 +307,7 @@ export function modelChain(configured: string | undefined, baseUrl: string): str
 
 /** هل يُجرَّب النموذج التالي بعد هذا الفشل؟ أخطاء المفتاح والرصيد (401/402/403) لا تتغير بتغيير النموذج. */
 export function canTryNext(error: ProviderError): boolean {
+  if (error.code === "model_daily_limit") return false; // حدّ الحساب كله، لا حدّ نموذج
   if (error.code !== "model_rejected") return true; // 429 أو مهلة أو تعذّر اتصال أو ردّ غير صالح
   const status = error.upstream ?? 0;
   return status >= 500 || status === 400 || status === 404 || status === 408;
@@ -306,7 +315,30 @@ export function canTryNext(error: ProviderError): boolean {
 
 export type ChainReply = ModelReply & { model: string };
 
-/** يسأل النماذج بالترتيب ويعيد ردّ أول ناجح مع اسمه؛ وإن فشلت كلها يُرمى آخر فشل. */
+/** سلسلة كلها مجانية (على OpenRouter): لا كلفة في سؤال نموذجين معاً ولا في محاولة أخيرة. */
+function isFreeChain(models: string[]): boolean {
+  return models.includes(DEFAULT_MODEL) && models.every((m) => m.endsWith(":free") || m === DEFAULT_MODEL);
+}
+
+/** نماذج ردّت «مزدحم» قبل قليل: سؤالها أولاً يضيع طلباً من الحد اليومي ووقت المستخدم. */
+const busyUntil = new Map<string, number>();
+const BUSY_MEMORY_MS = 120_000;
+
+function leastBusyFirst(models: string[]): string[] {
+  const busy = (model: string) => (busyUntil.get(model) ?? 0) > Date.now();
+  return [...models.filter((m) => !busy(m)), ...models.filter(busy)];
+}
+
+/** للاختبارات: ينسى ازدحام النماذج. */
+export function forgetBusyModels(): void {
+  busyUntil.clear();
+}
+
+/**
+ * يسأل النماذج بالترتيب ويعيد ردّ أول ناجح مع اسمه؛ وإن فشلت كلها يُرمى آخر فشل.
+ * السلسلة المجانية: لا ينتظر النموذج البطيء وحده (التالي بعد [FREE_HEDGE_MS])، ومتى كانت كلها
+ * مزدحمة فمحاولة أخيرة واحدة بعد انتظار قصير. الحد اليومي لا تنفع معه محاولة.
+ */
 export async function askModels(
   config: { baseUrl: string; apiKey: string; models: string[] },
   system: string,
@@ -314,32 +346,99 @@ export async function askModels(
   tools: ChatTool[],
   allowed: Set<string>,
   budgetMs = TOTAL_BUDGET_MS,
+  hedgeMs = FREE_HEDGE_MS,
+  retryWaitMs = FREE_RETRY_WAIT_MS,
 ): Promise<ChainReply> {
   const started = Date.now();
+  const remaining = () => budgetMs - (Date.now() - started);
+  const free = isFreeChain(config.models);
+  const stop = new AbortController();
+  const queue = free ? leastBusyFirst(config.models) : [...config.models];
+  const running = new Map<number, Promise<{ id: number; reply?: ChainReply; error?: unknown }>>();
   let last: ProviderError | undefined;
-  for (const model of config.models) {
-    const remaining = budgetMs - (Date.now() - started);
-    if (last !== undefined && remaining < MIN_ATTEMPT_MS) break;
-    try {
-      const reply = await askModel(
+  let asked = 0;
+  let retried = false;
+
+  const start = (model: string) => {
+    const id = asked++;
+    running.set(
+      id,
+      askModel(
         { baseUrl: config.baseUrl, apiKey: config.apiKey, model },
         system,
         messages,
         tools,
         allowed,
-        Math.min(MODEL_TIMEOUT_MS, Math.max(remaining, MIN_ATTEMPT_MS)),
-      );
-      return { ...reply, model };
-    } catch (error) {
-      if (!(error instanceof ProviderError)) throw error;
-      last = error;
-      // اسم النموذج إعداد لا سرّ؛ يُسجَّل لتشخيص بدائله دون أي نص محادثة.
-      console.error("Assistant model attempt failed", model, error.code);
-      if (!canTryNext(error)) throw error;
+        Math.min(MODEL_TIMEOUT_MS, Math.max(remaining(), MIN_ATTEMPT_MS)),
+        stop.signal,
+      ).then((reply) => ({ id, reply: { ...reply, model } }), (error) => {
+        // اسم النموذج إعداد لا سرّ؛ يُسجَّل لتشخيص بدائله دون أي نص محادثة.
+        if (error instanceof ProviderError && !stop.signal.aborted) {
+          console.error("Assistant model attempt failed", model, error.code);
+          if (error.code === "model_rate_limited") busyUntil.set(model, Date.now() + BUSY_MEMORY_MS);
+        }
+        return { id, error };
+      }),
+    );
+  };
+
+  try {
+    while (true) {
+      if (running.size === 0) {
+        if (last !== undefined && remaining() < MIN_ATTEMPT_MS) break;
+        let next = queue.shift();
+        if (next === undefined && free && !retried && last?.code === "model_rate_limited") {
+          if (remaining() < retryWaitMs + MIN_ATTEMPT_MS) break;
+          retried = true;
+          await new Promise((resolve) => setTimeout(resolve, retryWaitMs));
+          next = DEFAULT_MODEL;
+        }
+        if (next === undefined) break;
+        start(next);
+      }
+      const hedge = free && queue.length > 0 && remaining() > hedgeMs + MIN_ATTEMPT_MS;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const done = await Promise.race([
+        ...running.values(),
+        ...(hedge ? [new Promise<null>((resolve) => timer = setTimeout(() => resolve(null), hedgeMs))] : []),
+      ]).finally(() => clearTimeout(timer));
+      if (done === null) {
+        start(queue.shift()!);
+        continue;
+      }
+      running.delete(done.id);
+      if (done.reply !== undefined) return done.reply;
+      if (!(done.error instanceof ProviderError)) throw done.error;
+      // الحد اليومي هو السبب الذي ينفع المستخدم: لا يخفيه فشل نموذج سُئل معه.
+      if (last?.code !== "model_daily_limit") last = done.error;
+      if (!canTryNext(last)) {
+        if (running.size === 0) throw last;
+        // نموذج سُئل معه ما زال يعمل: يُنتظر جوابه، ولا يُسأل غيره.
+        queue.length = 0;
+        retried = true;
+      }
     }
+    throw last ?? new ProviderError(502, "model_unreachable");
+  } finally {
+    stop.abort();
   }
-  throw last ?? new ProviderError(502, "model_unreachable");
 }
+
+/**
+ * هل الحد اليومي المجاني **للحساب كله** هو ما انتهى؟ (لا يُسجَّل نصه ولا يُعاد.)
+ * كلام المزوّد الأصلي في metadata وحدّ نموذج بعينه لا يُحسبان: للموجّه المجاني فيهما جواب.
+ */
+async function isDailyLimit(response: Response): Promise<boolean> {
+  try {
+    const payload: unknown = JSON.parse(await response.text());
+    const error = isRecord(payload) ? payload.error : undefined;
+    return isRecord(error) && typeof error.message === "string" && /free-models-per-day/i.test(error.message);
+  } catch {
+    return false;
+  }
+}
+
+const isTimeout = (error: unknown) => error instanceof DOMException && error.name === "TimeoutError";
 
 export async function askModel(
   config: ModelConfig,
@@ -348,6 +447,7 @@ export async function askModel(
   tools: ChatTool[],
   allowed: Set<string>,
   timeoutMs = MODEL_TIMEOUT_MS,
+  stop?: AbortSignal,
 ): Promise<ModelReply> {
   let response: Response;
   try {
@@ -364,23 +464,27 @@ export async function askModel(
         max_tokens: 1200,
         ...(tools.length > 0 ? { tools, tool_choice: "auto", parallel_tool_calls: false } : {}),
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: stop === undefined
+        ? AbortSignal.timeout(timeoutMs)
+        : AbortSignal.any([AbortSignal.timeout(timeoutMs), stop]),
     });
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new ProviderError(504, "model_timeout");
-    }
+    if (isTimeout(error)) throw new ProviderError(504, "model_timeout");
     throw new ProviderError(502, "model_unreachable");
   }
   if (!response.ok) {
+    if (response.status === 429) {
+      throw new ProviderError(429, await isDailyLimit(response) ? "model_daily_limit" : "model_rate_limited", 429);
+    }
     await response.body?.cancel();
-    if (response.status === 429) throw new ProviderError(429, "model_rate_limited", 429);
     throw new ProviderError(502, "model_rejected", response.status);
   }
   let payload: unknown;
   try {
     payload = await response.json();
-  } catch {
+  } catch (error) {
+    // الترويسة تصل قبل الجواب: المهلة هنا مهلة نموذج بطيء لا ردّ فاسد.
+    if (isTimeout(error)) throw new ProviderError(504, "model_timeout");
     throw new ProviderError(502, "model_bad_response");
   }
   try {
@@ -406,20 +510,11 @@ export async function handle(req: Request): Promise<Response> {
 
   try {
     const caller = await getCaller(authorization, supabaseUrl, publishable);
-    let rawBody: string;
-    try {
-      rawBody = await req.text();
-    } catch {
-      return json(400, { error: "invalid_json" });
-    }
-    if (new TextEncoder().encode(rawBody).length > 96_000) {
-      return json(413, { error: "request_too_large" });
-    }
     let body: unknown;
     try {
-      body = JSON.parse(rawBody);
-    } catch {
-      return json(400, { error: "invalid_json" });
+      body = await readJson(req, MAX_BODY_BYTES);
+    } catch (error) {
+      return bodyRejection(error);
     }
     if (!isRecord(body) || body.role !== caller.role) {
       return json(403, { error: "role_mismatch" });
@@ -435,6 +530,7 @@ export async function handle(req: Request): Promise<Response> {
       return json(413, { error: "conversation_too_large" });
     }
 
+    const started = Date.now();
     const reply = await askModels(
       { baseUrl, apiKey: llmKey, models: modelChain(Deno.env.get("LLM_MODEL"), baseUrl) },
       systemPrompt(caller.role),
@@ -442,6 +538,8 @@ export async function handle(req: Request): Promise<Response> {
       tools,
       allowed,
     );
+    // أي نموذج أجاب وفي كم: ليُعرف إن خرج الجواب ولم يصل إلى الهاتف. لا نص هنا.
+    console.log("Assistant answered", reply.model, `${Date.now() - started}ms`);
     return json(200, { content: reply.content, toolCalls: reply.toolCalls, model: reply.model });
   } catch (error) {
     if (error instanceof Response) return rejection(error);

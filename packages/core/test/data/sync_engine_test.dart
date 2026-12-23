@@ -1,12 +1,40 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:school_core/school_core.dart';
 import 'package:school_core/src/data/remote/synced_tables.dart';
 
 import '../support/fake_remote.dart';
 import '../support/fixtures.dart';
+import '../support/remote_files.dart';
+
+/// خادم يتأخر جوابه بعد الحفظ.
+class _SlowRemote implements RemoteStore {
+  _SlowRemote(this.inner);
+
+  final FakeRemote inner;
+
+  @override
+  Future<void> upsert(
+    String table,
+    List<Map<String, Object?>> rows, {
+    bool insertOnly = false,
+  }) async {
+    await inner.upsert(table, rows, insertOnly: insertOnly);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> pull(
+    String table, {
+    required int afterSyncedAt,
+    required int limit,
+  }) => inner.pull(table, afterSyncedAt: afterSyncedAt, limit: limit);
+}
 
 void main() {
   late FakeRemote remote;
@@ -56,7 +84,270 @@ void main() {
 
   tearDown(() => a.close());
 
+  group('مسار الملف على الجهاز', () {
+    const mine = '/this-device/photos/s1.jpg';
+    const other = '/other-device/anything';
+
+    Future<void> saveStudent({String? path, String? url}) => a.writer.save(
+      a.db.students,
+      StudentsCompanion.insert(
+        id: 's1',
+        createdAt: 0,
+        updatedAt: 0,
+        firstName: 'أحمد',
+        lastName: 'ب',
+        parentPhone: '0550123456',
+        qrCode: 'S-AAAAAAAAAA',
+        photoLocalPath: Value(path),
+        photoUrl: Value(url),
+      ),
+      key: const {'id': 's1'},
+    );
+
+    Future<StudentRow> student() => (a.db.select(
+      a.db.students,
+    )..where((s) => s.id.equals('s1'))).getSingle();
+
+    /// صف التلميذ نفسه وقد عدّله جهاز آخر بعد هذا الجهاز.
+    Future<void> arrives(Map<String, Object?> changes) async {
+      final row = await student();
+      final applied = await engineA.applyRemoteChange('students', {
+        ...row.toJson().map(
+          (key, value) => MapEntry(
+            key.replaceAllMapped(
+              RegExp('[A-Z]'),
+              (m) => '_${m[0]!.toLowerCase()}',
+            ),
+            value,
+          ),
+        ),
+        'updated_at': row.updatedAt + 1000,
+        ...changes,
+      });
+      expect(applied, isTrue);
+    }
+
+    test('يُرسل فارغاً إلى الخادم، ويُرسل الرابط', () async {
+      await saveStudent(path: mine, url: 'photos/students/s1-1.jpg');
+      await engineA.pushOutbox();
+      final sent = remote.row('students', 's1')!;
+      // فارغ لا محذوف: مسار تركته نسخة أقدم على الخادم يُمحى، فلا يعرض جهازها صورته القديمة.
+      expect(sent.keys, contains('photo_local_path'));
+      expect(sent['photo_local_path'], isNull);
+      expect(sent['photo_url'], 'photos/students/s1-1.jpg');
+      expect((await student()).photoLocalPath, mine);
+    });
+
+    test(
+      'صورة بدّلها جهاز تصل إلى جهاز التقط الأولى، وكلٌّ يعرض الجديدة',
+      () async {
+        Uint8List picture(int red) {
+          final image = img.Image(width: 40, height: 40);
+          img.fill(image, color: img.ColorRgb8(red, 0, 0));
+          return Uint8List.fromList(img.encodeJpg(image));
+        }
+
+        final root = await Directory.systemTemp.createTemp('photo_sync_test');
+        addTearDown(() => root.delete(recursive: true));
+        final files = RecordingFileStore();
+        final b = TestEnv(idPrefix: 'b');
+        addTearDown(b.close);
+        final engineB = engineFor(b);
+        PhotoService photos(TestEnv env, String name) => PhotoService(
+          env.db,
+          env.writer,
+          directory: Directory('${root.path}/$name'),
+          files: files,
+          clock: () => env.time,
+        );
+        Future<void> upload(TestEnv env) => UploadWorker(
+          env.db,
+          env.writer,
+          files,
+          clock: () => env.time,
+        ).processPending();
+
+        // الأول أرسل صفه من نسخة أقدم ومعه مسار ملفه.
+        await saveStudent();
+        final first = await photos(
+          a,
+          'a',
+        ).attach(PhotoOwner.student, 's1', picture(10));
+        await upload(a);
+        final old = await a.db
+            .customSelect('SELECT * FROM students')
+            .getSingle();
+        await engineA.pushOutbox();
+        await remote.upsert('students', [
+          {...remote.row('students', 's1')!, 'photo_local_path': first},
+        ]);
+        expect(old.data['photo_local_path'], first);
+
+        b.time = 5000;
+        await engineB.syncOnce();
+        final second = await photos(
+          b,
+          'b',
+        ).attach(PhotoOwner.student, 's1', picture(250));
+        // قبل الرفع: الجهاز الذي التقطها يرسل ويسحب ويبقى يعرض ملفه، والرفع ينتظر.
+        await engineB.syncOnce();
+        expect(
+          (await photos(b, 'b').resolve(PhotoOwner.student, 's1'))!.path,
+          second,
+        );
+        await upload(b);
+        await engineB.syncOnce();
+        expect(
+          (await photos(b, 'b').resolve(PhotoOwner.student, 's1'))!.path,
+          second,
+        );
+        final sent = remote.row('students', 's1')!;
+        expect(sent['photo_local_path'], isNull);
+        expect(sent['photo_url'], isNotNull);
+        expect(sent['photo_url'], isNot(old.data['photo_url']));
+
+        a.time = 9000;
+        await engineA.syncOnce();
+        final shown = await photos(a, 'a').resolve(PhotoOwner.student, 's1');
+        expect(shown!.path, isNot(first));
+        expect(files.downloads, [sent['photo_url']]);
+      },
+    );
+
+    test('صف جديد من الخادم يُحفظ بلا مسار مهما أرسل', () async {
+      await saveStudent();
+      final row = await student();
+      await a.db.delete(a.db.students).go();
+      await engineA.applyRemoteChange('students', {
+        'id': row.id,
+        'created_at': 1,
+        'updated_at': 2,
+        'first_name': 'أحمد',
+        'last_name': 'ب',
+        'parent_phone': '0550123456',
+        'qr_code': 'S-AAAAAAAAAA',
+        'uses_transport': false,
+        'transport_price': 0,
+        'single_use': false,
+        'photo_url': 'photos/students/s1-1.jpg',
+        'photo_local_path': other,
+      });
+      expect((await student()).photoLocalPath, isNull);
+      expect((await student()).photoUrl, 'photos/students/s1-1.jpg');
+    });
+
+    test(
+      'تعديل من جهاز آخر لا يغيّر مسار هذا الجهاز ما دام الملف نفسه',
+      () async {
+        await saveStudent(path: mine);
+        await arrives({'first_name': 'محمد', 'photo_local_path': other});
+        expect((await student()).firstName, 'محمد');
+        expect((await student()).photoLocalPath, mine);
+
+        await saveStudent(path: mine, url: 'photos/students/s1-1.jpg');
+        await arrives({'photo_local_path': null});
+        expect((await student()).photoLocalPath, mine);
+      },
+    );
+
+    test('صورة بُدّلت أو أُزيلت من جهاز آخر: يُترك المسار القديم', () async {
+      await saveStudent(path: mine, url: 'photos/students/s1-1.jpg');
+      await arrives({
+        'photo_url': 'photos/students/s1-2.jpg',
+        'photo_local_path': other,
+      });
+      expect((await student()).photoLocalPath, isNull);
+      expect((await student()).photoUrl, 'photos/students/s1-2.jpg');
+
+      await saveStudent(path: mine, url: 'photos/students/s1-3.jpg');
+      await arrives({'photo_url': null});
+      expect((await student()).photoLocalPath, isNull);
+    });
+
+    group('شعار المدرسة في الإعدادات', () {
+      Future<void> put(String key, String value) => a.writer.save(
+        a.db.settings,
+        SettingsCompanion.insert(key: key, value: value, updatedAt: 0),
+        key: {'key': key},
+      );
+      Future<String?> value(String key) async => (await (a.db.select(
+        a.db.settings,
+      )..where((s) => s.key.equals(key))).getSingleOrNull())?.value;
+      Future<bool> setting(String key, String value) =>
+          engineA.applyRemoteChange('settings', {
+            'key': key,
+            'value': value,
+            'updated_at': a.time + 1000,
+            'deleted_at': null,
+          });
+
+      test('المسار يبقى على جهازه والرابط يُرسل', () async {
+        await put(SettingKeys.schoolLogo, 'photos/school/logo-1.jpg');
+        await put(SettingKeys.schoolLogoLocal, mine);
+        await engineA.pushOutbox();
+        final sent = {
+          for (final row in remote.rows('settings')) row['key']: row['value'],
+        };
+        expect(sent[SettingKeys.schoolLogo], 'photos/school/logo-1.jpg');
+        // فارغ لا محذوف: النسخ المثبّتة قبل هذه تجلب الشعار من رابطه حين يصلها فارغاً.
+        expect(sent[SettingKeys.schoolLogoLocal], '');
+        expect(await value(SettingKeys.schoolLogoLocal), mine);
+      });
+
+      test('مسار جاء من الخادم لا يُؤخذ', () async {
+        expect(await setting(SettingKeys.schoolLogoLocal, other), isFalse);
+        expect(await value(SettingKeys.schoolLogoLocal), isNull);
+        await put(SettingKeys.schoolLogoLocal, mine);
+        expect(await setting(SettingKeys.schoolLogoLocal, other), isFalse);
+        expect(await value(SettingKeys.schoolLogoLocal), mine);
+      });
+
+      test('شعار بُدّل من جهاز آخر: يُترك المسار القديم', () async {
+        await put(SettingKeys.schoolLogo, 'photos/school/logo-1.jpg');
+        await put(SettingKeys.schoolLogoLocal, mine);
+        await setting(SettingKeys.schoolLogo, 'photos/school/logo-1.jpg');
+        expect(await value(SettingKeys.schoolLogoLocal), mine);
+        await setting(SettingKeys.schoolLogo, 'photos/school/logo-2.jpg');
+        expect(await value(SettingKeys.schoolLogoLocal), '');
+        expect(await value(SettingKeys.schoolLogo), 'photos/school/logo-2.jpg');
+      });
+    });
+
+    test('كل عمود مسار في الجداول المزامَنة معروف ومعه رابطه', () {
+      for (final table in a.db.allTables) {
+        if (localOnlyTables.contains(table.actualTableName)) continue;
+        final names = {for (final c in table.$columns) c.name};
+        for (final name in names.where((n) => n.endsWith('local_path'))) {
+          expect(
+            names,
+            contains(deviceFileColumns[name]),
+            reason: '${table.actualTableName}.$name',
+          );
+        }
+      }
+    });
+  });
+
   group('الدفع', () {
+    test('عمود غاب عن صف انتظر منذ نسخة أقدم لا يُمحى على الخادم', () async {
+      await saveRoom(a, 'r1', 'القاعة 1', capacity: 30);
+      await engineA.pushOutbox();
+      a.time += 1000;
+      await saveRoom(a, 'r1', 'القاعة 2', capacity: 30);
+      // كتبته نسخة لا تعرف عمود السعة.
+      final waiting = await (a.db.select(
+        a.db.outbox,
+      )..where((o) => o.targetTable.equals('rooms'))).getSingle();
+      final payload = (jsonDecode(waiting.payload) as Map<String, Object?>)
+        ..remove('capacity');
+      await (a.db.update(a.db.outbox)..where((o) => o.seq.equals(waiting.seq)))
+          .write(OutboxCompanion(payload: Value(jsonEncode(payload))));
+      await engineA.pushOutbox();
+      final sent = remote.row('rooms', 'r1')!;
+      expect(sent['name'], 'القاعة 2');
+      expect(sent['capacity'], 30);
+    });
+
     test('يرسل الطابور بالترتيب ويفرغه', () async {
       await saveRoom(a, 'r1', 'القاعة 1');
       await saveRoom(a, 'r2', 'القاعة 2');
@@ -121,6 +412,94 @@ void main() {
       expect(remote.calls, ['upsert:rooms:5']);
     });
 
+    test(
+      'إضافة تلاميذ كثيرين دفعة واحدة: طلبات بالدفعات لا طلب لكل صف',
+      () async {
+        await a.writer.runUndoGroup('قاعات', () async {
+          for (var i = 0; i < 250; i++) {
+            await saveRoom(a, 'r$i', 'ق$i');
+          }
+        });
+        final report = await engineA.pushOutbox();
+        expect(report.pushed, 500, reason: '250 قاعة و250 سجل عمليات');
+        expect(remote.rows('rooms'), hasLength(250));
+        expect(remote.rows('audit_log'), hasLength(250));
+        // 5 دفعات من مئة صف، في كل منها طلب للقاعات وطلب للسجل.
+        expect(remote.calls, [
+          for (var i = 0; i < 5; i++) ...[
+            'upsert:rooms:50',
+            'upsert:audit_log:50',
+          ],
+        ]);
+      },
+    );
+
+    test('ترتيب الجداول محفوظ: الأب قبل ابنه، والسجل في آخر الدفعة', () async {
+      Future<void> student(String id) => a.writer.save(
+        a.db.students,
+        StudentsCompanion.insert(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          firstName: 'أحمد',
+          lastName: id,
+          parentPhone: '0550123456',
+          qrCode: 'S-$id',
+        ),
+        key: {'id': id},
+      );
+      await saveRoom(a, 'r1', 'ق1');
+      await student('s1');
+      await student('s2');
+      await saveRoom(a, 'r2', 'ق2');
+      await engineA.pushOutbox();
+      expect(remote.calls, [
+        'upsert:rooms:1',
+        'upsert:students:2',
+        'upsert:rooms:1',
+        'upsert:audit_log:4',
+      ]);
+    });
+
+    test('سجل واحد لا يجتمع مرتين في طلب', () async {
+      await a.db.batch((b) {
+        for (final (seq, id) in ['r1', 'r2', 'r1', 'r3'].indexed) {
+          b.insert(
+            a.db.outbox,
+            OutboxCompanion.insert(
+              targetTable: 'rooms',
+              rowId: id,
+              payload: jsonEncode({
+                'id': id,
+                'created_at': 1,
+                'updated_at': 1 + seq,
+                'deleted_at': null,
+                'name': 'ق$seq',
+                'capacity': 5,
+              }),
+              createdAt: 1,
+            ),
+          );
+        }
+      });
+      await engineA.pushOutbox();
+      expect(remote.calls, ['upsert:rooms:2', 'upsert:rooms:2']);
+      expect(remote.row('rooms', 'r1')!['name'], 'ق2');
+    });
+
+    test('سجل رفضه الخادم لا يُركن معه غيره من دفعته', () async {
+      remote.reject = (table, row) =>
+          table == 'rooms' && row['id'] == 'r3' ? 'مرفوض' : null;
+      for (var i = 0; i < 6; i++) {
+        await saveRoom(a, 'r$i', 'ق$i');
+      }
+      final report = await engineA.pushOutbox();
+      expect(report.rejected, 1);
+      expect(report.pushed, 11);
+      expect(remote.rows('rooms'), hasLength(5));
+      expect(remote.rows('audit_log'), hasLength(6));
+    });
+
     test('انقطاع الإنترنت: الطابور يبقى ويُعاد لاحقاً بتأخير متزايد', () async {
       await saveRoom(a, 'r1', 'القاعة 1');
       remote.offline = true;
@@ -137,13 +516,13 @@ void main() {
       remote.offline = false;
       expect(
         (await engineA.pushOutbox()).pushed,
-        1,
-        reason: 'الصف المؤجَّل لا يُعاد قبل وقته، وما بعده يمرّ',
+        0,
+        reason: 'الصف المؤجَّل لا يُعاد قبل وقته، وما بعده لا يسبقه',
       );
 
       a.time += 5000;
       final retried = await engineA.pushOutbox();
-      expect(retried.pushed, 1);
+      expect(retried.pushed, 2);
       expect(retried.isClean, isTrue);
       expect(remote.rows('rooms'), hasLength(1));
     });
@@ -160,6 +539,141 @@ void main() {
       }
       expect(delays.take(4), [5000, 10000, 20000, 40000]);
       expect(delays.last, 600000);
+    });
+
+    // حصة قسم وحضورها كما يكتبهما الأستاذ: الخادم يرفض حضوراً لا يجد حصته.
+    Future<void> queue(String table, String id, Map<String, Object?> extra) => a
+        .db
+        .into(a.db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            targetTable: table,
+            rowId: id,
+            createdAt: ++a.time,
+            payload: jsonEncode({
+              'id': id,
+              'created_at': a.time,
+              'updated_at': a.time,
+              'deleted_at': null,
+              ...extra,
+            }),
+          ),
+        );
+
+    Future<void> classSession({int students = 40}) async {
+      await queue('class_sessions', 'cs', {'class_id': 'c'});
+      for (var i = 0; i < students; i++) {
+        await queue('class_attendance', 'ca$i', {
+          'session_id': 'cs',
+          'student_id': 's$i',
+          'status': 'present',
+        });
+      }
+    }
+
+    void refuseOrphans() => remote.reject = (table, row) =>
+        table == 'class_attendance' &&
+            remote.row('class_sessions', '${row['session_id']}') == null
+        ? 'لا حصة'
+        : null;
+
+    test('تعذّر إرسال الحصة: حضورها لا يسبقها فلا يُرفض', () async {
+      refuseOrphans();
+      await classSession();
+      var broken = true;
+      remote.fail = (table, _) => table == 'class_sessions' && broken
+          ? const RemoteException('خطأ في الخادم', permanent: false)
+          : null;
+      await engineA.pushOutbox();
+      broken = false;
+      a.time += 1000;
+      expect((await engineA.pushOutbox()).pushed, 0);
+      a.time += 5000;
+      expect((await engineA.pushOutbox()).pushed, 41);
+      expect(await engineA.rejectedCount(), 0);
+      expect(remote.rows('class_attendance'), hasLength(40));
+    });
+
+    test('انقطع الإنترنت ورجع: يخرج كل شيء حالاً وبترتيبه', () async {
+      refuseOrphans();
+      await classSession();
+      var broken = true;
+      remote.fail = (_, _) => broken
+          ? const RemoteException('لا إنترنت', permanent: false, linkDown: true)
+          : null;
+      for (var i = 0; i < 20; i++) {
+        await engineA.pushOutbox();
+      }
+      final first = (await a.db.select(a.db.outbox).get()).first;
+      expect((first.targetTable, first.nextAttemptAt), ('class_sessions', 0));
+      broken = false;
+      expect((await engineA.pushOutbox()).pushed, 41);
+      expect(await engineA.rejectedCount(), 0);
+    });
+
+    test('صف يعطّله الخادم كل مرة لا يحبس الطابور إلى الأبد', () async {
+      await saveRoom(a, 'r1', 'معطّلة');
+      await a.db.customStatement(
+        "DELETE FROM outbox WHERE target_table = 'audit_log'",
+      );
+      await classSession(students: 1);
+      remote.fail = (table, _) => table == 'rooms'
+          ? const RemoteException('خطأ في الخادم', permanent: false)
+          : null;
+      for (var i = 0; i < 6; i++) {
+        expect((await engineA.pushOutbox()).pushed, 0);
+        a.time += 5000 * (1 << i) - 1;
+        if (i < 5) a.time += 1;
+      }
+      expect((await engineA.pushOutbox()).pushed, 2);
+      expect(remote.rows('class_attendance'), hasLength(1));
+    });
+
+    test('شبكة لا تكفي مهلتها لطلب كبير: يصغر حتى يمرّ', () async {
+      await classSession(students: 60);
+      remote.fail = (_, rows) => rows.length > 1
+          ? const RemoteException('مهلة', permanent: false, linkDown: true)
+          : null;
+      for (var i = 0; i < 400 && await engineA.pendingCount() > 0; i++) {
+        await engineA.pushOutbox();
+      }
+      expect(await engineA.pendingCount(), 0);
+      expect(remote.rows('class_attendance'), hasLength(60));
+    });
+
+    test('حصة عُدّلت وهي تنتظر تبقى قبل حضورها', () async {
+      await saveRoom(a, 'r1', 'أول');
+      await saveRoom(a, 'r2', 'ثان');
+      await saveRoom(a, 'r1', 'أول معدَّل');
+      final rows = await (a.db.select(
+        a.db.outbox,
+      )..where((o) => o.targetTable.equals('rooms'))).get();
+      expect([for (final r in rows) r.rowId], ['r1', 'r2']);
+      expect(rows.first.payload, contains('أول معدَّل'));
+      expect(rows.first.attempts, 0);
+    });
+
+    test('تعديل كُتب أثناء إرسال سابقه لا يضيع', () async {
+      await saveRoom(a, 'r1', 'قبل');
+      var edited = false;
+      remote.reject = (table, _) {
+        if (table == 'rooms' && !edited) {
+          edited = true;
+          unawaited(saveRoom(a, 'r1', 'بعد'));
+        }
+        return null;
+      };
+      final slow = _SlowRemote(remote);
+      final engine = SyncEngine(
+        a.db,
+        slow,
+        tables: SyncProfile.forRole(UserRole.owner),
+        clock: () => a.time,
+      );
+      await engine.pushOutbox();
+      await engine.pushOutbox();
+      expect(remote.row('rooms', 'r1')!['name'], 'بعد');
+      expect(await engine.pendingCount(), 0);
     });
 
     test('الصف المرفوض نهائياً يُركن وحده والباقي يمرّ', () async {
@@ -230,6 +744,80 @@ void main() {
   });
 
   group('السحب', () {
+    // «synced_at» يؤخذ أثناء الكتابة، والدفعة الكبيرة قد تظهر بعد صف رقمه أعلى.
+    test('دفعة تأخر ظهورها عن صف بعدها تصل في السحب التالي', () async {
+      final b = TestEnv();
+      addTearDown(b.close);
+      final engineB = engineFor(b);
+      await saveRoom(a, 'r0', 'قديمة');
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      b.time += 60000;
+      await engineB.pullAll();
+
+      for (var i = 0; i < 100; i++) {
+        await saveRoom(a, 'big$i', 'دفعة $i');
+      }
+      await engineA.pushOutbox();
+      remote.uncommitted.addAll([for (var i = 0; i < 100; i++) 'big$i']);
+      await saveRoom(a, 'late', 'بعدها');
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      expect(await room(b, 'late'), isNotNull);
+      expect(await room(b, 'big7'), isNull);
+
+      remote.uncommitted.clear();
+      b.time += 11000;
+      final report = await engineB.pullAll();
+      expect(await room(b, 'big7'), isNotNull);
+      expect(
+        report.pulled,
+        greaterThanOrEqualTo(100),
+        reason: 'ما كان غائباً وحده يُعدّ',
+      );
+    });
+
+    test('مراجعة ما وصل مرة واحدة: لا يُنزَّل في كل جولة', () async {
+      final b = TestEnv();
+      addTearDown(b.close);
+      final engineB = engineFor(b);
+      for (var i = 0; i < 50; i++) {
+        await saveRoom(a, 'r$i', 'قاعة $i');
+      }
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      b.time += 11000;
+      final before = remote.pulledRows;
+      final again = await engineB.pullAll();
+      expect(again.pulled, 0, reason: 'موجود عندنا: لا يُكتب ولا يُعدّ');
+      expect(remote.pulledRows - before, lessThanOrEqualTo(100));
+      for (var i = 0; i < 5; i++) {
+        b.time += 60000;
+        final start = remote.pulledRows;
+        await engineB.pullAll();
+        expect(remote.pulledRows, start);
+      }
+    });
+
+    test('سحب انقطع قبل أن يكمل: تبقى مراجعته للجولة التالية', () async {
+      final b = TestEnv();
+      addTearDown(b.close);
+      final engineB = engineFor(b);
+      await saveRoom(a, 'r1', 'قاعة');
+      await engineA.pushOutbox();
+      remote.uncommitted.add('r1');
+      await saveRoom(a, 'r2', 'بعدها');
+      await engineA.pushOutbox();
+      await engineB.pullAll();
+      remote.uncommitted.clear();
+      b.time += 11000;
+      remote.offline = true;
+      await engineB.pullAll();
+      remote.offline = false;
+      await engineB.pullAll();
+      expect(await room(b, 'r1'), isNotNull);
+    });
+
     late TestEnv b;
     late SyncEngine engineB;
 
@@ -258,6 +846,27 @@ void main() {
 
       remote.calls.clear();
       expect((await engineB.syncOnce()).pulled, 0, reason: 'المؤشر تقدّم');
+    });
+
+    test('خطأ قاعدة الجهاز أثناء السحب يُبلَّغ دون قيم الصف', () async {
+      await remote.upsert('students', [
+        {
+          'id': 's1',
+          'created_at': 1,
+          'updated_at': 1,
+          'deleted_at': null,
+          'first_name': null,
+          'last_name': 'بلقاسم',
+          'parent_phone': '0550123456',
+          'uses_transport': false,
+          'transport_price': 0,
+          'qr_code': 'S-AAAAAAAAAA',
+        },
+      ]);
+      final report = await engineA.pullAll();
+      expect(report.error, contains('students.first_name'));
+      expect(report.error, isNot(contains('0550123456')));
+      expect(report.error, isNot(contains('بلقاسم')));
     });
 
     test('القيم المنطقية والعشرية تُحوَّل عند السحب', () async {

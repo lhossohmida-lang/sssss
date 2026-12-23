@@ -41,6 +41,7 @@ async function call(config: DirectoryConfig, name: string, phone: string): Promi
         p_register_key: config.registerKey,
         p_phone: phone,
       }),
+      signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) return false;
     const result: unknown = await response.json();

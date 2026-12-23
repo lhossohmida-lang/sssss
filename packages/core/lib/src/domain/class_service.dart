@@ -6,6 +6,7 @@ import 'catalog_service.dart';
 import 'class_fee_service.dart';
 import 'date_key.dart';
 import 'dues_service.dart';
+import 'existing_students.dart';
 import 'schedule_service.dart';
 import 'settings_service.dart';
 import 'stable_id.dart';
@@ -428,44 +429,94 @@ class ClassService {
   /// يضيف تلميذاً إلى القسم. للتلميذ قسم واحد فقط في وقت واحد؛ ومن عاد إلى
   /// قسم غادره يُستأنف سطره القديم بدل سطر جديد.
   Future<void> addStudent(String classId, String studentId) async {
+    final result = await addStudents(classId, [studentId]);
+    final reason = result.skipped[studentId];
+    if (reason != null) throw ValidationException.field('student', reason);
+  }
+
+  /// يضيف [studentIds] إلى القسم، مهما كثروا، في معاملة وعملية تراجع واحدة. من تعذّرت إضافته (في هذا
+  /// القسم أو في قسم آخر، أو محذوف) لا يوقف الباقين: يأتي في [ExistingStudentsResult.skipped] بسببه.
+  Future<ExistingStudentsResult> addStudents(
+    String classId,
+    Iterable<String> studentIds,
+  ) async {
     final target = await _class(classId);
-    final current = await classOf(studentId);
-    if (current != null) {
-      throw ValidationException.field(
-        'student',
-        current.id == classId
-            ? 'التلميذ في هذا القسم من قبل'
-            : 'التلميذ في القسم ${current.name}. أخرجه منه أولاً',
-      );
-    }
-    final id = StableId.classStudent(classId, studentId);
+    final wanted = studentIds.toSet();
     // تُقرأ الإعدادات قبل أي كتابة.
     final settings = await SettingsService(db, writer).load();
     final feeAmount = target.registrationFee ?? settings.registrationFee;
-    await writer.runUndoGroup('إضافة تلميذ إلى القسم ${target.name}', () async {
-      await writer.save(
-        db.classStudents,
-        ClassStudentsCompanion.insert(
-          id: id,
-          createdAt: 0,
-          updatedAt: 0,
-          classId: classId,
-          studentId: studentId,
-          joinedAt: writer.now(),
-          leftAt: const Value(null),
+    return writer.runUndoGroup(
+      wanted.length == 1
+          ? 'إضافة تلميذ إلى القسم ${target.name}'
+          : 'إضافة تلاميذ إلى القسم ${target.name}',
+      () => db.transaction(() async {
+        final known = await liveStudents(db, wanted);
+        final current = await _currentClasses(wanted);
+        final added = <String>[];
+        final skipped = <String, String>{};
+        for (final studentId in wanted) {
+          final inClass = current[studentId];
+          if (!known.containsKey(studentId)) {
+            skipped[studentId] = missingStudentReason;
+            continue;
+          }
+          if (inClass != null) {
+            skipped[studentId] = inClass.id == classId
+                ? 'التلميذ في هذا القسم من قبل'
+                : 'التلميذ في القسم ${inClass.name}. أخرجه منه أولاً';
+            continue;
+          }
+          final id = StableId.classStudent(classId, studentId);
+          await writer.save(
+            db.classStudents,
+            ClassStudentsCompanion.insert(
+              id: id,
+              createdAt: 0,
+              updatedAt: 0,
+              classId: classId,
+              studentId: studentId,
+              joinedAt: writer.now(),
+              leftAt: const Value(null),
+            ),
+            key: {'id': id},
+          );
+          added.add(studentId);
+        }
+        // حقوق التسجيل: مبلغ القسم أو مبلغ إعدادات المدرسة، مرة واحدة في الفترة
+        // (تلميذ في فوج دعم وقسم معاً لا يدفعها مرتين). الصفر لا يُنشئ شيئاً.
+        if (feeAmount > 0 && added.isNotEmpty) {
+          await DuesService(db, writer).ensureRegistrationFees(
+            studentIds: added,
+            periodKey: settings.feePeriodKey(DateKey.of(_clock())),
+            amount: feeAmount,
+          );
+        }
+        return ExistingStudentsResult(added: added, skipped: skipped);
+      }),
+    );
+  }
+
+  /// القسم الحالي لكل من في قسم من [studentIds]: معرّف التلميذ ← قسمه.
+  Future<Map<String, ({String id, String name})>> _currentClasses(
+    Set<String> studentIds,
+  ) async {
+    final rows = await db
+        .customSelect(
+          'SELECT cs.student_id, c.id, c.name FROM class_students cs '
+          'JOIN school_classes c ON c.id = cs.class_id AND c.deleted_at IS NULL '
+          'WHERE cs.deleted_at IS NULL AND cs.left_at IS NULL '
+          'AND cs.student_id IN (SELECT value FROM json_each(?))',
+          variables: [idList(studentIds)],
+          readsFrom: {db.classStudents, db.schoolClasses},
+        )
+        .get();
+    return {
+      for (final row in rows)
+        row.read<String>('student_id'): (
+          id: row.read<String>('id'),
+          name: row.read<String>('name'),
         ),
-        key: {'id': id},
-      );
-      // حقوق التسجيل: مبلغ القسم أو مبلغ إعدادات المدرسة، مرة واحدة في الفترة
-      // (تلميذ في فوج دعم وقسم معاً لا يدفعها مرتين). الصفر لا يُنشئ شيئاً.
-      if (feeAmount > 0) {
-        await DuesService(db, writer).ensureRegistrationFee(
-          studentId: studentId,
-          periodKey: settings.feePeriodKey(DateKey.of(_clock())),
-          amount: feeAmount,
-        );
-      }
-    });
+    };
   }
 
   /// يُخرج التلميذ من القسم (يبقى حضوره ورسومه في السجل).

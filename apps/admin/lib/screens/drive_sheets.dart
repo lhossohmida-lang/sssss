@@ -141,6 +141,7 @@ class DriveSheetsUploader {
                 [
                   r.name,
                   r.marks,
+                  r.times,
                   (r.paidSessions.toList()..sort()),
                   r.present,
                   r.paid,

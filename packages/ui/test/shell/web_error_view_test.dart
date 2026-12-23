@@ -20,4 +20,29 @@ void main() {
     expect(report.data, contains('Platform._operatingSystem'));
     expect(report.data, contains('exampleProvider'));
   });
+
+  testWidgets('لقطة شاشة الخطأ لا تحمل هواتف الناس ولا قيم الصف', (
+    tester,
+  ) async {
+    const failure =
+        'SqliteException(1299): NOT NULL constraint failed: students.first_name\n'
+        '  Causing statement: INSERT INTO "students" VALUES (?, ?), '
+        'parameters: s1, 0550123456';
+    WebFailureLog.record('provider: exampleProvider\n$failure');
+    await tester.pumpWidget(
+      WebErrorView(
+        details: FlutterErrorDetails(
+          exception: StateError('تعذّر الاتصال بـ0661234567'),
+          stack: StackTrace.current,
+        ),
+      ),
+    );
+    final report = tester
+        .widget<SelectableText>(find.byType(SelectableText))
+        .data!;
+    expect(report, contains('students.first_name'));
+    expect(report, contains('تعذّر الاتصال'));
+    expect(report, isNot(contains('0550123456')));
+    expect(report, isNot(contains('0661234567')));
+  });
 }

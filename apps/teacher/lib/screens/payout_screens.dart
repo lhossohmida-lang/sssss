@@ -13,6 +13,12 @@ String _dateText(int millis) {
       '${DateKey.formatMinutes(DateKey.minutesOf(t))}';
 }
 
+/// «دُفع منه 2 400 دج من 4 800 دج» لخلاص سُلِّم جزء منه.
+String _partlySettled(PayoutItem item) => tr('دُفع منه {0} من {1}', [
+  Money.format(item.settled),
+  Money.format(item.amount),
+]);
+
 /// خلاصي: ما يستحقه الأستاذ من نصيبه عن دوراته المكتملة وما سُلِّم له وما
 /// بقي معلّقاً حتى يسدّد التلاميذ، مع قائمة خلاصاته وتفصيلها.
 class TeacherPayoutScreen extends ConsumerStatefulWidget {
@@ -134,17 +140,16 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
                   final item = items[i];
                   return ClayListTile(
                     title: item.groupLabel,
-                    subtitle: item.kindLabel,
+                    subtitle: item.settled > 0
+                        ? _partlySettled(item)
+                        : item.kindLabel,
                     onTap: () => context.push('/payouts/${item.id}'),
                     trailing: [
                       Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(
-                            Money.format(item.amount),
-                            style: text.titleSmall,
-                          ),
+                          Text(Money.format(item.due), style: text.titleSmall),
                           item.isPaid
                               ? ClayBadge(
                                   label: tr('مسلَّم'),
@@ -208,9 +213,14 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: ClaySpacing.sm),
                       Text(
-                        Money.format(item.amount),
+                        Money.format(item.due),
                         style: text.headlineSmall!.copyWith(color: p.accent),
                       ),
+                      if (item.settled > 0)
+                        Text(
+                          tr('الباقي للتسليم. {0}', [_partlySettled(item)]),
+                          style: text.bodyMedium,
+                        ),
                       Text(
                         d.payModel == GroupPayModel.perHour
                             ? tr('أجر الساعة {0}', [Money.format(d.hourlyRate)])
@@ -248,9 +258,9 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                   itemBuilder: (context, i) {
                     final l = d.lines[i].line;
                     return ClayListTile(
-                      title: d.lines[i].name,
+                      title: l.isSession ? l.sessionWhen : d.lines[i].name,
                       subtitle: l.isSession
-                          ? tr('حصة منعقدة بالساعة')
+                          ? PayoutLine.durationLabel(l.minutes)
                           : tr('حضر {0} · غطّى دفعه {1} حصة', [
                               l.attended,
                               l.covered,

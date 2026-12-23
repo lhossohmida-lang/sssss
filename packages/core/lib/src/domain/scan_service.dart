@@ -353,6 +353,8 @@ class ScanService {
           studentId: owner.id,
         );
       }
+    } else {
+      await _fillEntryTime(existing, stamp);
     }
 
     final info = await _groupInfo(session);
@@ -376,6 +378,17 @@ class ScanService {
       roomName: info.roomName,
       sessionId: session.id,
       sessionCreated: found.created,
+    );
+  }
+
+  /// حاضر سُجّل بلا وقت دخول (سُجّل قبل وقت الحصة مثلاً) ثم مسح رمزه أثناء حصته: يُكتب وقته وحده، وتبقى
+  /// طريقة تسجيله. من له وقت لا يتغيّر.
+  Future<void> _fillEntryTime(AttendanceRow row, int stamp) async {
+    if (row.scannedAt != null) return;
+    await writer.patch(
+      db.attendance,
+      key: {'id': row.id},
+      values: {'scanned_at': stamp},
     );
   }
 
@@ -888,6 +901,7 @@ class ScanService {
     if (existing != null &&
         existing.deletedAt == null &&
         existing.status == AttendanceStatus.present.code) {
+      await _fillEntryTime(existing, stamp);
       if (guest.usedAt == null) {
         await writer.patch(
           db.sessionGuests,

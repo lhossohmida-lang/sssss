@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -18,6 +18,7 @@ import 'device_reset.dart';
 import 'directory_screens.dart';
 import 'license_gate.dart';
 import 'pairing_screens.dart';
+import 'private_error_log.dart';
 import 'providers.dart';
 import 'pwa_install.dart';
 import 'qr_scanning.dart';
@@ -200,8 +201,9 @@ class SchoolBootstrap extends StatefulWidget {
   /// يمسح ملفات التطبيق على الجهاز (قواعد المدارس والصور والربط) وجلسات الدخول المحفوظة.
   /// يعيد ما تعذّر مسحه إلى [StateError] فيظهر للمستخدم بدل أن يبقى بيان قديم مخفياً.
   static Future<void> defaultWipe(AppIdentity app) async {
-    final report = await DeviceDataWiper(app).wipe();
+    // الجلسات أولاً: لا يبقى الحساب مفتوحاً إن تعذّر مسح ملف.
     await DeviceDataWiper.clearAuthSessions();
+    final report = await DeviceDataWiper(app).wipe();
     if (!report.complete) {
       throw StateError(tr('تعذّر مسح: {0}', [report.failures.join('، ')]));
     }
@@ -283,6 +285,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   void initState() {
     super.initState();
     installWebErrorView();
+    // نسخة الإصدار وحدها: الاختبارات والتطوير يحتاجان الخطأ كاملاً.
+    if (kReleaseMode) installPrivateErrorLog();
     _directory = widget.directory ?? _environmentDirectory();
     _licenses = widget.licenseService ?? _environmentLicenses();
     _claims = widget.trialClaims ?? _environmentClaims();
@@ -811,7 +815,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       runtime = await widget.startRuntime(widget.app, config);
     } on Object catch (error, stack) {
       // في سجل التطبيق (وحدة تحكم المتصفح في نسخة الويب) لتشخيص سبب التعذّر.
-      debugPrint('school-start-failed: $error \n$stack');
+      debugPrint('school-start-failed: ${withoutPrivateData(error)} \n$stack');
       _fail(epoch);
       return;
     }
@@ -1010,6 +1014,13 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         await old.auth.signOut().timeout(const Duration(seconds: 5));
       } on Object {
         // لا يمنع المسح.
+      }
+      if (kIsWeb) {
+        try {
+          await eraseDeviceDatabase(old.db);
+        } on Object {
+          // قاعدة تالفة: يبقى حذفها كاملة أدناه.
+        }
       }
       await widget.stopRuntime(old);
     }

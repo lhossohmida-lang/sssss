@@ -85,7 +85,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -304,6 +304,26 @@ class AppDatabase extends _$AppDatabase {
         if (!columns.contains('hourly_rate')) {
           await m.addColumn(groups, groups.hourlyRate);
         }
+      }
+      // 17: وقت بداية الحصة ونهايتها الفعليان (الترحيل 0025 على الخادم).
+      if (from < 17 && to >= 17) {
+        final columns = {
+          for (final row in await customSelect(
+            "SELECT name FROM pragma_table_info('sessions')",
+          ).get())
+            row.read<String>('name'),
+        };
+        if (!columns.contains('actual_start_minutes')) {
+          await m.addColumn(sessions, sessions.actualStartMinutes);
+        }
+        if (!columns.contains('actual_end_minutes')) {
+          await m.addColumn(sessions, sessions.actualEndMinutes);
+        }
+        // صفّ وصل من الخادم قبل هذه الترقية خُزّن بلا الأعمدة الجديدة (ومنها أعمدة 16)، ولا يعود ما لم
+        // يتغيّر: يُسحب الجدولان من أولهما مرة واحدة.
+        await customStatement(
+          "DELETE FROM sync_state WHERE target_table IN ('sessions', 'groups')",
+        );
       }
     },
     beforeOpen: (details) async {

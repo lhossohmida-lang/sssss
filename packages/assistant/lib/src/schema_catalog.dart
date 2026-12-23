@@ -183,6 +183,9 @@ abstract final class AssistantSchema {
             'normal عادية / cancelled ملغاة / makeup تعويضية / added مضافة',
         'session_number': 'ترتيبها في الدورة (NULL للملغاة)',
         'closed_at': 'وقت الإغلاق (غُيّب من لم يحضر)',
+        'actual_start_minutes': 'البداية الفعلية بدقائق اليوم في فوج الدورة؛ NULL كما بُرمجت (start_minutes). منها أجر الساعات',
+        'actual_end_minutes':
+            'النهاية الفعلية بدقائق اليوم؛ NULL كما بُرمجت (end_minutes)',
       },
     ),
     AssistantTable(
@@ -422,6 +425,34 @@ abstract final class AssistantSchema {
   static Set<String> knownTables(AppDatabase db) => {
     for (final table in db.allTables) table.actualTableName,
   };
+
+  /// رسائل تحمل اسم دخول وكلمة سر مؤقتة: تُعدّ، ولا يُقرأ نصها.
+  static const Set<String> _credentialMessages = {
+    SmsTemplateKeys.accountCreated,
+    SmsTemplateKeys.passwordReset,
+  };
+
+  /// لكل جدول يحق لـ[session] قراءته: استعلامه بلا الأعمدة المحجوبة. ونصوص رسائل بيانات الدخول، ورموز
+  /// البطاقات داخل سجل العمليات، وسطور دفتر الديون لغير صاحب المدرسة لا تصل النموذج.
+  static Map<String, String> sourcesFor(AppDatabase db, AuthSession session) {
+    final hiddenKeys = hiddenColumns.map((c) => "'\$.$c'").join(', ');
+    String expression(String table, String column) => switch ((table, column)) {
+      ('sms_queue', 'message') =>
+        "CASE WHEN kind IN (${_credentialMessages.map((k) => "'$k'").join(', ')}) "
+            "THEN '(رسالة بيانات دخول)' ELSE message END AS message",
+      ('audit_log', 'before' || 'after') =>
+        'CASE WHEN json_valid("$column") '
+            'THEN json_remove("$column", $hiddenKeys) END AS "$column"',
+      _ => '"$column"',
+    };
+    return {
+      for (final table in visibleTo(session))
+        table.name:
+            'SELECT ${columnsOf(db, table.name).map((c) => expression(table.name, c['name']! as String)).join(', ')} '
+            'FROM main."${table.name}"'
+            "${table.name == 'audit_log' && session.role != UserRole.owner ? " WHERE entity <> 'staff_debts'" : ''}",
+    };
+  }
 
   /// أعمدة جدول مع أنواعها وشرحها، دون الأعمدة المحجوبة.
   static List<Map<String, Object?>> columnsOf(AppDatabase db, String name) {

@@ -889,6 +889,8 @@ create table if not exists public."sessions" (
   "room_id" text,
   "status" text not null,
   "closed_at" bigint,
+  "actual_start_minutes" bigint,
+  "actual_end_minutes" bigint,
   "synced_at" bigint not null default 0,
   primary key ("id")
 );

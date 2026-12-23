@@ -231,10 +231,12 @@ final List<AppPage> adminPages = [
       initialTab: state.uri.queryParameters['tab'] == 'attendance' ? 1 : 0,
     ),
   ),
+  // الخادم لا يقبل إضافة عامل أو تعديل صفّه (أجره وصلاحياته) إلا من صاحب المدرسة، فهذه الصفحات له وحده.
   AppPage(
     path: '/workers/new',
     requires: PermissionModule.workers,
     action: PermissionAction.add,
+    ownerOnly: true,
     builder: (context, state) => const WorkerFormScreen(),
   ),
   // بعد `/workers/new` حتى لا يُقرأ «new» معرّفاً لعامل.
@@ -248,6 +250,7 @@ final List<AppPage> adminPages = [
     path: '/workers/:id/edit',
     requires: PermissionModule.workers,
     action: PermissionAction.edit,
+    ownerOnly: true,
     builder: (context, state) =>
         WorkerFormScreen(workerId: state.pathParameters['id']),
   ),
@@ -255,6 +258,7 @@ final List<AppPage> adminPages = [
     path: '/workers/:id/permissions',
     requires: PermissionModule.workers,
     action: PermissionAction.edit,
+    ownerOnly: true,
     builder: (context, state) =>
         WorkerPermissionsScreen(workerId: state.pathParameters['id']!),
   ),
@@ -567,6 +571,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/settings/printing/:kind',
     requires: PermissionModule.settings,
+    action: PermissionAction.edit,
     builder: (context, state) => PrintLayoutEditorScreen(
       kind:
           PrintDocKind.tryOf(state.pathParameters['kind']) ??

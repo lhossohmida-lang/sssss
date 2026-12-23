@@ -27,6 +27,61 @@ export function json(status: number, body: Record<string, unknown>): Response {
   });
 }
 
+/** أكبر طلب لدوال الحسابات: بضعة حقول نصية قصيرة. */
+export const MAX_ACCOUNT_BODY_BYTES = 16 * 1024;
+
+/** جسم طلب مرفوض: أكبر من حدّه (413) أو ليس JSON (400). */
+export class BodyError extends Error {
+  readonly status: 400 | 413;
+  readonly code: string;
+
+  constructor(status: 400 | 413, code: string) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** نص الجسم، أو BodyError متى تجاوز [maxBytes] (يتوقف السحب عندها فلا يُحمَّل ما بعدها في الذاكرة). */
+export async function readText(req: Request, maxBytes: number): Promise<string> {
+  if (Number(req.headers.get("content-length") ?? "0") > maxBytes) {
+    await req.body?.cancel().catch(() => undefined);
+    throw new BodyError(413, "request_too_large");
+  }
+  if (req.body === null) return "";
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new BodyError(413, "request_too_large");
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+/** الجسم JSON ضمن [maxBytes]، أو BodyError. */
+export async function readJson(req: Request, maxBytes: number): Promise<unknown> {
+  const text = await readText(req, maxBytes);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new BodyError(400, "invalid_json");
+  }
+}
+
+/** ردّ جسم مرفوض (وما انقطع أثناء قراءته كجسم غير صالح). */
+export function bodyRejection(error: unknown): Response {
+  return error instanceof BodyError
+    ? json(error.status, { error: error.code })
+    : json(400, { error: "invalid_json" });
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -108,6 +163,9 @@ export function canManage(
   return false;
 }
 
+/** مهلة كل سؤال عن المستدعي. */
+const CALLER_TIMEOUT_MS = 15_000;
+
 /** يتحقق من المستخدم من جلسته ويقرأ دوره وصلاحياته؛ يرمي Response عند الرفض. */
 export async function getCaller(
   authorization: string,
@@ -115,7 +173,8 @@ export async function getCaller(
   apiKey: string,
 ): Promise<Caller> {
   const headers = { apikey: apiKey, Authorization: authorization };
-  const auth = await fetch(`${supabaseUrl}/auth/v1/user`, { headers });
+  const get = (url: string | URL) => fetch(url, { headers, signal: AbortSignal.timeout(CALLER_TIMEOUT_MS) });
+  const auth = await get(`${supabaseUrl}/auth/v1/user`);
   if (!auth.ok) throw new Response("Unauthorized", { status: 401 });
   const user: unknown = await auth.json();
   if (!isRecord(user) || typeof user.id !== "string") {
@@ -128,7 +187,7 @@ export async function getCaller(
     id: `eq.${user.id}`,
     deleted_at: "is.null",
   }).toString();
-  const accountResponse = await fetch(accountUrl, { headers });
+  const accountResponse = await get(accountUrl);
   if (!accountResponse.ok) throw new Response("Account unavailable", { status: 403 });
   const accounts: unknown = await accountResponse.json();
   const account = Array.isArray(accounts) && accounts.length === 1 ? accounts[0] : null;
@@ -146,7 +205,7 @@ export async function getCaller(
       id: `eq.${entityId}`,
       deleted_at: "is.null",
     }).toString();
-    const workerResponse = await fetch(workerUrl, { headers });
+    const workerResponse = await get(workerUrl);
     if (!workerResponse.ok) throw new Response("Permissions unavailable", { status: 403 });
     const workers: unknown = await workerResponse.json();
     if (Array.isArray(workers) && workers.length === 1 && isRecord(workers[0])) {
@@ -165,6 +224,17 @@ export async function getCaller(
   }
   const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
   return { id: user.id, email, role, entityId, permissions };
+}
+
+/** يغلق الجلسة التي فتحها فحص كلمة السر الحالية ([check] ردّه)، وحدها دون بقية جلسات الحساب. تعذّره لا يُفشل شيئاً. */
+export async function closeSession(supabaseUrl: string, apiKey: string, check: Response): Promise<void> {
+  const opened: unknown = await check.json().catch(() => null);
+  if (!isRecord(opened) || typeof opened.access_token !== "string") return;
+  await fetch(`${supabaseUrl}/auth/v1/logout?scope=local`, {
+    method: "POST",
+    headers: { apikey: apiKey, Authorization: `Bearer ${opened.access_token}` },
+    signal: AbortSignal.timeout(CALLER_TIMEOUT_MS),
+  }).then((r) => r.body?.cancel()).catch(() => undefined);
 }
 
 /** يحوّل Response مرمياً من getCaller إلى رد نظيف (دون تفاصيل). */

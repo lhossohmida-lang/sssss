@@ -22,6 +22,8 @@ Future<AppRuntime> openTeacher(
   bool seed = true,
   FileSource? fileSource,
   PdfPresenter? pdfPresenter,
+  QrCodeSource Function()? qrCamera,
+  ScanFeedback? scanFeedback,
 }) async {
   final runtime = await bootApp(
     tester,
@@ -31,6 +33,8 @@ Future<AppRuntime> openTeacher(
     pages: teacherPages,
     fileSource: fileSource,
     pdfPresenter: pdfPresenter,
+    qrCamera: qrCamera,
+    scanFeedback: scanFeedback,
   );
   await loginWith(tester, teacher.email, teacher.password);
   if (!seed) return runtime;

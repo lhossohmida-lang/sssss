@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import 'attendance_service.dart';
+import 'card_scan.dart';
 import 'catalog_service.dart';
 import 'class_payout_service.dart';
 import 'class_service.dart';
@@ -206,19 +208,150 @@ class ClassAttendanceService {
   }
 
   /// يسجّل الحالة نفسها لكل من لم يُسجَّل حضوره بعد.
-  Future<int> markRest(String sessionId, AttendanceStatus status) async {
-    final roster = await watchRoster(sessionId).first;
-    final rest = [
-      for (final item in roster)
-        if (item.status == null) item.studentId,
-    ];
-    if (rest.isEmpty) return 0;
-    await writer.runUndoGroup('تسجيل حضور القسم', () async {
-      for (final studentId in rest) {
-        await mark(sessionId, studentId, status);
-      }
+  Future<int> markRest(String sessionId, AttendanceStatus status) =>
+      writer.runUndoGroup('تسجيل حضور القسم', () {
+        return db.transaction(() async {
+          final result = await _writeMany(sessionId, [
+            for (final item in await watchRoster(sessionId).first)
+              if (item.status == null) item.studentId,
+          ], status);
+          return result.recorded;
+        });
+      });
+
+  /// يسجّل الحالة نفسها لعدة تلاميذ من القسم دفعة واحدة: كلهم أو لا أحد، وتراجع واحد عنهم. حضور
+  /// الأقسام بلا وقت دخول. ومن خرج من القسم بعد تحديده يُتجاوز.
+  Future<BatchMarkResult> markMany(
+    String sessionId,
+    Iterable<String> studentIds,
+    AttendanceStatus status,
+  ) => writer.runUndoGroup('تسجيل حضور القسم', () {
+    return db.transaction(() async {
+      await _checkOpen(sessionId);
+      final roster = {
+        for (final item in await watchRoster(sessionId).first) item.studentId,
+      };
+      final wanted = studentIds.toSet();
+      final result = await _writeMany(
+        sessionId,
+        wanted.where(roster.contains),
+        status,
+      );
+      return BatchMarkResult(
+        recorded: result.recorded,
+        unchanged: result.unchanged,
+        missing: wanted.difference(roster).length,
+      );
     });
-    return rest.length;
+  });
+
+  /// مسح بطاقة تلميذ من ورقة حضور القسم: يُسجَّل حاضراً (بلا وقت، ولا يُحسب تأخراً: الأستاذ قد يمسح
+  /// بعد دخولهم). لا يُكتب شيء لمن ليس من القسم.
+  Future<CardScanResult> scanCard(String sessionId, String code) async {
+    final owner = await CardOwner.find(db, code);
+    final studentId = owner.studentId;
+    if (studentId == null) return CardScanResult(owner.outcome!);
+    return writer.runUndoGroup('مسح بطاقة تلميذ', () {
+      return db.transaction(() async {
+        await _checkOpen(sessionId);
+        final inClass = (await watchRoster(
+          sessionId,
+        ).first).any((item) => item.studentId == studentId);
+        final result = inClass
+            ? await _writeMany(
+                sessionId,
+                [studentId],
+                AttendanceStatus.present,
+                method: AttendanceMethod.qr,
+              )
+            : null;
+        return CardScanResult(
+          result == null
+              ? CardScanOutcome.notInSession
+              : result.recorded == 0
+              ? CardScanOutcome.alreadyPresent
+              : CardScanOutcome.present,
+          studentId: studentId,
+          name: owner.name,
+        );
+      });
+    });
+  }
+
+  /// حصة ملغاة أو محذوفة لا يُسجَّل فيها.
+  Future<void> _checkOpen(String sessionId) async {
+    final session =
+        await (db.select(db.classSessions)
+              ..where((s) => s.id.equals(sessionId) & s.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (session == null) {
+      throw ValidationException.field('attendance', 'الحصة غير موجودة');
+    }
+    if (session.status == 'cancelled') {
+      throw ValidationException.field('attendance', 'الحصة ملغاة');
+    }
+  }
+
+  /// يكتب [status] لكل [studentIds] (وهم من القسم) داخل معاملة المستدعي، بقراءة واحدة لما سُجّل
+  /// ولرسائل الغياب المؤجلة.
+  Future<BatchMarkResult> _writeMany(
+    String sessionId,
+    Iterable<String> studentIds,
+    AttendanceStatus status, {
+    AttendanceMethod? method,
+  }) async {
+    final current = {
+      for (final row
+          in await (db.select(db.classAttendance)..where(
+                (a) => a.sessionId.equals(sessionId) & a.deletedAt.isNull(),
+              ))
+              .get())
+        row.id: row.status,
+    };
+    final markedBy = writer.actor().userId;
+    final written = <String>{};
+    var unchanged = 0;
+    for (final studentId in studentIds) {
+      final id = StableId.classAttendance(sessionId, studentId);
+      if (current[id] == status.code) {
+        unchanged++;
+        continue;
+      }
+      await writer.save(
+        db.classAttendance,
+        ClassAttendanceCompanion.insert(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          sessionId: sessionId,
+          studentId: studentId,
+          status: status.code,
+          method: method == null ? const Value.absent() : Value(method.code),
+          markedBy: Value(markedBy),
+        ),
+        key: {'id': id},
+      );
+      written.add(studentId);
+    }
+    if (written.isNotEmpty && status != AttendanceStatus.absent) {
+      final keys = {
+        for (final studentId in written)
+          SmsEventService.classAbsentKey(sessionId, studentId),
+      };
+      final pending =
+          await (db.select(db.smsQueue)..where(
+                (m) =>
+                    m.eventKey.like(
+                      '${SmsEventService.classAbsentKey(sessionId, '')}%',
+                    ) &
+                    m.status.equals(SmsStatus.pending.code),
+              ))
+              .get();
+      for (final message in pending) {
+        if (keys.contains(message.eventKey)) await sms.cancelQueued(message);
+      }
+    }
+    return BatchMarkResult(recorded: written.length, unchanged: unchanged);
   }
 
   /// يمحو تسجيل حضور تلميذ (ويُلغى تنبيه غيابه إن لم يُرسل بعد).

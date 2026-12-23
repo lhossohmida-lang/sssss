@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../app/private_text.dart';
 import '../../domain/device_preferences.dart';
 import '../local/app_database.dart';
 import '../local/school_data_reset.dart';
 import '../local/sync_writer.dart';
 import 'remote_store.dart';
 import 'sync_profile.dart';
+import 'synced_tables.dart';
 
 /// حصيلة جولة مزامنة.
 class SyncReport {
@@ -77,8 +79,23 @@ class SyncEngine {
 
   final Map<String, TableInfo<Table, Object?>> _tables = {};
 
+  /// تقدّمات مؤشر كل جدول التي لم تُراجَع بعد: المؤشر قبلها ووقتها ([_pullFrom]).
+  final Map<String, List<(int, int)>> _unchecked = {};
+
+  /// الجداول التي رُوجع آخرها بعد تشغيل التطبيق.
+  final Set<String> _startChecked = {};
+
+  int _responses = 0;
+
+  /// كم طلباً أجاب عنه الخادم منذ بناء المحرك: ما دام يزيد فالجولة تتقدّم ولو طالت.
+  int get responses => _responses;
+
   /// عملية مرفوضة نهائياً تُركن بهذا الوقت حتى يعيدها المستخدم يدوياً.
   static const int parked = 9000000000000000;
+
+  /// صف فشل بخطأ مؤقت من الخادم يُنتظر، ولا يسبقه ما كُتب بعده (حضور قبل حصته يرفضه الخادم)، حتى يبلغ هذا
+  /// العدد من المحاولات؛ ثم يُترك وحده فلا يحبس الطابور كله.
+  static const int _holdAttempts = 6;
 
   /// أقصى تأخير بين محاولتين.
   static const int _maxBackoffMs = 10 * 60 * 1000;
@@ -148,22 +165,24 @@ class SyncEngine {
 
     while (error == null) {
       final now = _clock();
+      final held = await _firstHeld(now);
       final batch =
           await (db.select(db.outbox)
-                ..where((o) => o.nextAttemptAt.isSmallerOrEqualValue(now))
+                ..where(
+                  (o) =>
+                      o.nextAttemptAt.isSmallerOrEqualValue(now) &
+                      (held == null
+                          ? const Constant(true)
+                          : o.seq.isSmallerThanValue(held)),
+                )
                 ..orderBy([(o) => OrderingTerm(expression: o.seq)])
                 ..limit(pushBatch))
               .get();
       if (batch.isEmpty) break;
 
-      // مجموعات متتالية من نفس الجدول تُرسل في طلب واحد مع حفظ الترتيب.
-      var index = 0;
-      while (index < batch.length && error == null) {
-        final table = batch[index].targetTable;
-        final group = <OutboxRow>[];
-        while (index < batch.length && batch[index].targetTable == table) {
-          group.add(batch[index++]);
-        }
+      for (final group in _requests(batch)) {
+        if (error != null) break;
+        final table = group.first.targetTable;
         if (skipTables.contains(table) || !_tables.containsKey(table)) {
           await _remove(group);
           continue;
@@ -174,7 +193,7 @@ class SyncEngine {
           pushed += group.length;
         } on RemoteException catch (e) {
           if (!e.permanent) {
-            await _backoff(group, e.message);
+            await _backoff(group, e);
             error = e.message;
           } else {
             // الخادم رفض المجموعة: تُرسل صفاً صفاً ليُركن المرفوض وحده.
@@ -185,7 +204,7 @@ class SyncEngine {
                 pushed++;
               } on RemoteException catch (single) {
                 if (!single.permanent) {
-                  await _backoff([row], single.message);
+                  await _backoff([row], single);
                   error = single.message;
                   break;
                 }
@@ -203,6 +222,60 @@ class SyncEngine {
       pending: await pendingCount(),
       error: error,
     );
+  }
+
+  /// يقسم الدفعة إلى طلبات: صفوف متتالية من الجدول نفسه في طلب واحد، مع حفظ الترتيب بين الجداول.
+  ///
+  /// سجل العمليات (جداول الإضافة فقط) لا يعتمد عليه جدول آخر، وسطره يلي كل كتابة: لو بقي في مكانه لخرج كل
+  /// صف في طلب وحده (إضافة ألف تلميذ إلى فوج: ألفا طلب). فتُؤجَّل أسطره إلى آخر الدفعة في طلب واحد. ولا
+  /// يجتمع سجل بعينه مرتين في طلب: الخادم يرفض تعديل صف مرتين في كتابة واحدة.
+  ///
+  /// وطلب تعذّر من قبل يُعاد أصغر ([_groupLimit]): على شبكة بطيئة لا تكفي المهلة لمئة صف وتكفي لصف.
+  static List<List<OutboxRow>> _requests(List<OutboxRow> batch) {
+    final requests = <List<OutboxRow>>[];
+    final logs = <String, List<OutboxRow>>{};
+    var inLast = <String>{};
+    for (final row in batch) {
+      final table = row.targetTable;
+      if (SyncProfile.insertOnly.contains(table)) {
+        logs.putIfAbsent(table, () => []).add(row);
+      } else if (requests.isNotEmpty &&
+          requests.last.first.targetTable == table &&
+          requests.last.length < _groupLimit(requests.last.first) &&
+          inLast.add(row.rowId)) {
+        requests.last.add(row);
+      } else {
+        requests.add([row]);
+        inLast = {row.rowId};
+      }
+    }
+    for (final rows in logs.values) {
+      for (var i = 0; i < rows.length;) {
+        final end = i + _groupLimit(rows[i]);
+        requests.add(rows.sublist(i, end < rows.length ? end : rows.length));
+        i = end;
+      }
+    }
+    return requests;
+  }
+
+  static int _groupLimit(OutboxRow first) => switch (first.attempts) {
+    0 => 1000,
+    1 => 25,
+    2 => 5,
+    _ => 1,
+  };
+
+  /// أول صف ينتظر إعادة محاولته ولا يجوز أن يسبقه ما بعده، أو `null`.
+  Future<int?> _firstHeld(int now) async {
+    final row = await db
+        .customSelect(
+          'SELECT MIN(seq) AS seq FROM outbox WHERE next_attempt_at > ? '
+          'AND next_attempt_at < $parked AND attempts < $_holdAttempts',
+          variables: [Variable<int>(now)],
+        )
+        .getSingle();
+    return row.read<int?>('seq');
   }
 
   /// عدد العمليات المنتظرة (دون المركونة).
@@ -228,28 +301,51 @@ class SyncEngine {
     return row.read<int>('c');
   }
 
-  Future<void> _send(String table, List<OutboxRow> rows) =>
-      remote.upsert(table, [
-        for (final row in rows)
-          _toRemote(table, jsonDecode(row.payload) as Map<String, Object?>),
-      ], insertOnly: SyncProfile.insertOnly.contains(table));
+  Future<void> _send(String table, List<OutboxRow> rows) async {
+    await remote.upsert(table, [
+      for (final row in rows)
+        _toRemote(table, jsonDecode(row.payload) as Map<String, Object?>),
+    ], insertOnly: SyncProfile.insertOnly.contains(table));
+    _responses++;
+  }
 
+  /// صف عُدّل أثناء إرساله يبقى في مكانه بوقت أحدث (`created_at`)، فلا يُحذف مع ما أُرسل ولا يؤخَّر.
   Future<void> _remove(List<OutboxRow> rows) => db.customUpdate(
-    'DELETE FROM outbox WHERE seq IN (${rows.map((r) => r.seq).join(', ')})',
+    'DELETE FROM outbox WHERE (seq, created_at) IN '
+    '(VALUES ${rows.map((r) => '(${r.seq}, ${r.createdAt})').join(', ')})',
     updates: {db.outbox},
     updateKind: UpdateKind.delete,
   );
 
-  Future<void> _backoff(List<OutboxRow> rows, String message) async {
+  UpdateStatement<$OutboxTable, OutboxRow> _same(OutboxRow row) => db.update(
+    db.outbox,
+  )..where((o) => o.seq.equals(row.seq) & o.createdAt.equals(row.createdAt));
+
+  Future<void> _backoff(List<OutboxRow> rows, RemoteException error) async {
     final now = _clock();
     for (final row in rows) {
-      final attempts = row.attempts + 1;
+      var attempts = row.attempts + 1;
+      if (error.linkDown) {
+        // لا ذنب للصف: لا مهلة عليه، والجولة التالية تبدأ به. المحاولات تصغّر الطلب ولا تُسقط ترتيبه.
+        if (attempts >= _holdAttempts) {
+          attempts = row.attempts >= _holdAttempts
+              ? row.attempts
+              : _holdAttempts - 1;
+        }
+        await _same(row).write(
+          OutboxCompanion(
+            attempts: Value(attempts),
+            lastError: Value(error.message),
+          ),
+        );
+        continue;
+      }
       final shift = attempts > 10 ? 10 : attempts;
       final delay = 5000 * (1 << (shift - 1));
-      await (db.update(db.outbox)..where((o) => o.seq.equals(row.seq))).write(
+      await _same(row).write(
         OutboxCompanion(
           attempts: Value(attempts),
-          lastError: Value(message),
+          lastError: Value(error.message),
           nextAttemptAt: Value(
             now + (delay > _maxBackoffMs ? _maxBackoffMs : delay),
           ),
@@ -258,14 +354,13 @@ class SyncEngine {
     }
   }
 
-  Future<void> _park(OutboxRow row, String message) =>
-      (db.update(db.outbox)..where((o) => o.seq.equals(row.seq))).write(
-        OutboxCompanion(
-          attempts: Value(row.attempts + 1),
-          lastError: Value(message),
-          nextAttemptAt: const Value(parked),
-        ),
-      );
+  Future<void> _park(OutboxRow row, String message) => _same(row).write(
+    OutboxCompanion(
+      attempts: Value(row.attempts + 1),
+      lastError: Value(message),
+      nextAttemptAt: const Value(parked),
+    ),
+  );
 
   // ---------------------------------------------------------------------------
   // السحب
@@ -304,11 +399,39 @@ class SyncEngine {
       return SyncReport(pulled: pulled, error: e.message);
     } on Object catch (e) {
       // خطأ محلي (قاعدة الجهاز): يُبلَّغ كخطأ جولة لا ينهار به التطبيق، وتُعاد الجولة لاحقاً.
-      return SyncReport(pulled: pulled, error: '$e');
+      return SyncReport(pulled: pulled, error: withoutPrivateData(e));
     } finally {
       await db.customStatement('PRAGMA foreign_keys = ON');
     }
     return SyncReport(pulled: pulled);
+  }
+
+  /// ما يعود السحب إليه قبل المؤشر عند أول سحب للجدول بعد تشغيل التطبيق (أرقام التسلسل مشتركة بين الجداول،
+  /// فهذا نحو 300 صف في الجولة كلها لا لكل جدول).
+  static const int _startOverlap = 300;
+
+  /// كم تبقى كتابة على الخادم قبل أن يُطمأن إلى أنها ظهرت للجميع.
+  static const int _commitWaitMs = 10 * 1000;
+
+  /// من أين يُسحب جدول مؤشره [cursor].
+  ///
+  /// رقم الصف (`synced_at`) يؤخذ أثناء الكتابة، والصف لا يظهر إلا عند تمامها: دفعة كبيرة قد تظهر بعد صف
+  /// رقمه أعلى من أرقامها، ومن سحب بينهما جاوزها مؤشره فلا يطلبها أبداً. فكل تقدّم للمؤشر يُراجَع مرة واحدة
+  /// بعد [_commitWaitMs] من موضعه قبل التقدّم، وعند تشغيل التطبيق يُراجَع آخر ما وصل.
+  int _pullFrom(String table, int cursor, int now) {
+    if (!_startChecked.contains(table)) {
+      return cursor > _startOverlap ? cursor - _startOverlap : 0;
+    }
+    final entries = _unchecked[table];
+    if (entries == null || entries.isEmpty) return cursor;
+    final (from, at) = entries.first;
+    return at <= now - _commitWaitMs && from < cursor ? from : cursor;
+  }
+
+  /// اكتمل سحب الجدول بطلب خرج عند [now]: ما كان ينتظر المراجعة قبله رُوجع.
+  void _checked(String table, int now) {
+    _startChecked.add(table);
+    _unchecked[table]?.removeWhere((e) => e.$2 <= now - _commitWaitMs);
   }
 
   /// يسحب [list] بترتيبها: الصفحة الأولى لكل جدول تُطلب مسبقاً، [pullParallel] طلبات معاً، وتُطبَّق
@@ -328,11 +451,13 @@ class SyncEngine {
     void startNext() {
       if (started.length >= list.length) return;
       final table = list[started.length];
-      final cursor = cursors[table.local] ?? 0;
+      final now = _clock();
+      final from = _pullFrom(table.local, cursors[table.local] ?? 0, now);
       started.add(
         _Prefetch(
-          cursor,
-          remote.pull(table.remote, afterSyncedAt: cursor, limit: pullBatch),
+          from,
+          now,
+          remote.pull(table.remote, afterSyncedAt: from, limit: pullBatch),
         ),
       );
     }
@@ -343,45 +468,44 @@ class SyncEngine {
     for (var i = 0; i < list.length; i++) {
       final prefetch = started[i];
       final rows = await prefetch.take();
+      _responses++;
       startNext();
-      onTable(
-        list[i],
-        await _pullTable(list[i], first: (prefetch.cursor, rows)),
-      );
+      onTable(list[i], await _pullTable(list[i], prefetch.from, rows));
+      _checked(list[i].local, prefetch.at);
     }
     // جولة توقفت بخطأ: ما طُلب بعده يُهمل (خطؤه ملتقط) ولا يتقدم مؤشره.
   }
 
+  /// يطبّق [rows]، وهي أول صفحة بعد [from] من الجدول، ثم يسحب ما بعدها حتى آخره.
   Future<int> _pullTable(
-    SyncTable table, {
-    (int, List<Map<String, Object?>>)? first,
-  }) async {
+    SyncTable table,
+    int from,
+    List<Map<String, Object?>> rows,
+  ) async {
     var applied = 0;
-    var prefetched = first;
-    while (true) {
+    var after = from;
+    while (rows.isNotEmpty) {
       final state = await (db.select(
         db.syncState,
       )..where((s) => s.targetTable.equals(table.local))).getSingleOrNull();
       final cursor = state?.lastPulledAt ?? 0;
-      final List<Map<String, Object?>> rows;
-      if (prefetched != null && prefetched.$1 == cursor) {
-        rows = prefetched.$2;
-      } else {
-        rows = await remote.pull(
-          table.remote,
-          afterSyncedAt: cursor,
-          limit: pullBatch,
-        );
-      }
-      prefetched = null;
-      if (rows.isEmpty) break;
-
+      var last = after;
       await db.transaction(() async {
-        var newCursor = cursor;
         for (final row in rows) {
-          if (await applyRemoteChange(table.local, row)) applied++;
           final synced = (row['synced_at'] as num?)?.toInt() ?? cursor;
-          if (synced > newCursor) newCursor = synced;
+          // صف قبل المؤشر من مراجعة ([_pullFrom]): إن كان عندنا فلا يُكتب ولا يُعدّ من جديد.
+          if (await applyRemoteChange(
+            table.local,
+            row,
+            skipSame: synced <= cursor,
+          )) {
+            applied++;
+          }
+          if (synced > last) last = synced;
+        }
+        final newCursor = last > cursor ? last : cursor;
+        if (newCursor > cursor) {
+          (_unchecked[table.local] ??= []).add((cursor, _clock()));
         }
         await db
             .into(db.syncState)
@@ -392,7 +516,14 @@ class SyncEngine {
               ),
             );
       });
-      if (rows.length < pullBatch) break;
+      if (rows.length < pullBatch || last <= after) break;
+      after = last;
+      rows = await remote.pull(
+        table.remote,
+        afterSyncedAt: after,
+        limit: pullBatch,
+      );
+      _responses++;
     }
     return applied;
   }
@@ -401,11 +532,24 @@ class SyncEngine {
   ///
   /// يعيد `true` إن كُتب الصف محلياً. لا يكتب في طابور الدفع ولا في سجل
   /// العمليات.
-  Future<bool> applyRemoteChange(String table, Map<String, Object?> row) async {
+  ///
+  /// مسار الملف على القرص ([deviceFileColumns]) لا يُؤخذ من الخادم: يبقى مسار هذا الجهاز ما دام رابط
+  /// الملف لم يتغير، فإن بُدّل الملف أو أُزيل من جهاز آخر لم يعد المسار القديم يخصه. ومثله مسار الشعار في الإعدادات
+  /// ([deviceFileSettings]).
+  ///
+  /// [skipSame]: صف له وقت التعديل نفسه عندنا لا يُكتب من جديد.
+  Future<bool> applyRemoteChange(
+    String table,
+    Map<String, Object?> row, {
+    bool skipSame = false,
+  }) async {
     final info = _tables[table];
     if (info == null) return false;
     final keyColumns = [for (final c in info.$primaryKey) c.name];
     if (keyColumns.any((c) => row[c] == null)) return false;
+    if (table == 'settings' && deviceFileSettings.containsKey(row['key'])) {
+      return false;
+    }
 
     // سجل حُذف نهائياً هنا ولم يصل حذفه إلى الخادم بعد: لا يعود.
     if (SyncWriter.purgeable.contains(table) &&
@@ -415,31 +559,68 @@ class SyncEngine {
 
     final where = keyColumns.map((c) => '"$c" = ?').join(' AND ');
     final keyValues = [for (final c in keyColumns) Variable<Object>(row[c]!)];
+    final columns = info.$columns;
+    final fileColumns = [
+      for (final column in columns)
+        if (deviceFileColumns[column.name] case final link?)
+          (path: column.name, link: link),
+    ];
+    final wanted = {
+      'updated_at',
+      for (final file in fileColumns) ...[file.path, file.link],
+      if (table == 'settings') 'value',
+    };
     final local = await db
         .customSelect(
-          'SELECT updated_at FROM "$table" WHERE $where',
+          'SELECT ${wanted.map((c) => '"$c"').join(', ')} FROM "$table" '
+          'WHERE $where',
           variables: keyValues,
         )
         .getSingleOrNull();
     final remoteStamp = (row['updated_at'] as num?)?.toInt() ?? 0;
-    if (local != null && local.read<int>('updated_at') > remoteStamp) {
-      return false;
+    if (local != null) {
+      final stamp = local.read<int>('updated_at');
+      if (stamp > remoteStamp || (skipSame && stamp == remoteStamp)) {
+        return false;
+      }
     }
 
-    final columns = info.$columns;
+    final values = {
+      ...row,
+      for (final file in fileColumns)
+        file.path: local != null && local.data[file.link] == row[file.link]
+            ? local.data[file.path]
+            : null,
+    };
     final names = columns.map((c) => '"${c.name}"').join(', ');
     final marks = List.filled(columns.length, '?').join(', ');
     await db.customInsert(
       'INSERT OR REPLACE INTO "$table" ($names) VALUES ($marks)',
       variables: [
-        for (final column in columns) _toLocal(column, row[column.name]),
+        for (final column in columns) _toLocal(column, values[column.name]),
       ],
       updates: {info},
     );
+    if (table == 'settings' && local?.data['value'] != row['value']) {
+      await _forgetSettingFile(row['key']! as String);
+    }
     if (table == 'deleted_records' && row['deleted_at'] == null) {
       await _purge(row['entity'] as String?, row['target_id'] as String?);
     }
     return true;
+  }
+
+  /// تغيّر رابط ملف في الإعدادات من جهاز آخر: المسار على هذا الجهاز لملف قديم، فيُترك ويُجلب الجديد من رابطه.
+  Future<void> _forgetSettingFile(String linkKey) async {
+    for (final MapEntry(key: path, value: link) in deviceFileSettings.entries) {
+      if (link != linkKey) continue;
+      await db.customUpdate(
+        "UPDATE settings SET value = '' WHERE key = ?",
+        variables: [Variable<String>(path)],
+        updates: {db.settings},
+        updateKind: UpdateKind.update,
+      );
+    }
   }
 
   Future<bool> _purged(String table, String rowId) async {
@@ -475,14 +656,27 @@ class SyncEngine {
   // ---------------------------------------------------------------------------
 
   /// SQLite يخزّن المنطقي 0/1؛ الخادم يريده true/false.
+  ///
+  /// مسار الملف على الجهاز ([deviceFileColumns]) يُرسل فارغاً لا محذوفاً: مسار تركته نسخة أقدم على الخادم يُمحى، وإلا
+  /// بقي جهازها يعرض ملفه القديم بعد أن تبدّل الرابط. وعمود لا تعرفه حمولة كتبتها نسخة أقدم وانتظرت في الطابور لا
+  /// يُرسل، فلا يمحو ما على الخادم.
   Map<String, Object?> _toRemote(String table, Map<String, Object?> payload) {
     final info = _tables[table]!;
     final result = <String, Object?>{};
     for (final column in info.$columns) {
+      if (deviceFileColumns.containsKey(column.name)) {
+        result[column.name] = null;
+        continue;
+      }
+      if (!payload.containsKey(column.name)) continue;
       final value = payload[column.name];
       result[column.name] = column.type == DriftSqlType.bool && value is num
           ? value != 0
           : value;
+    }
+    // يُرسل فارغاً لا محذوفاً: به تعرف النسخ الأقدم أن الشعار تغيّر فتجلبه من رابطه.
+    if (table == 'settings' && deviceFileSettings.containsKey(payload['key'])) {
+      result['value'] = '';
     }
     return result;
   }
@@ -513,14 +707,15 @@ class SyncEngine {
 /// صفحة أولى طُلبت مسبقاً لجدول، مع المؤشر الذي طُلبت به. يُلتقط خطؤها فور وقوعه (فلا يُعدّ خطأً غير
 /// معالَج إن لم يُنتظر بعد) ويُرمى من جديد عند [take].
 class _Prefetch {
-  _Prefetch(this.cursor, Future<List<Map<String, Object?>>> request)
+  _Prefetch(this.from, this.at, Future<List<Map<String, Object?>>> request)
     : _result = request.then<_PrefetchResult>(
         (rows) => (rows: rows, error: null, stack: null),
         onError: (Object error, StackTrace stack) =>
             (rows: null, error: error, stack: stack),
       );
 
-  final int cursor;
+  final int from;
+  final int at;
   final Future<_PrefetchResult> _result;
 
   Future<List<Map<String, Object?>>> take() async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:school_core/school_core.dart';
@@ -22,16 +23,50 @@ typedef AssistantFunctionInvoker = Future<Object?> Function(
 /// عميل Supabase Function. مفتاح النموذج يبقى في أسرار الخادم ولا يصل هنا.
 class SupabaseAssistantModelClient implements AssistantModelClient {
   SupabaseAssistantModelClient(SupabaseClient client)
-    : _invoke = _supabaseInvoker(client);
+    : _invoke = _supabaseInvoker(client),
+      _retryDelay = const Duration(seconds: 1);
 
   /// ينشئ عميلاً من جلسة Supabase التي هيّأها [AppRuntime] قبل فتح الشاشة.
   factory SupabaseAssistantModelClient.fromInitializedInstance() =>
       SupabaseAssistantModelClient(Supabase.instance.client);
 
   /// نقطة حقن لاختبارات العقد دون تهيئة Supabase أو استخدام شبكة.
-  SupabaseAssistantModelClient.withInvoker(this._invoke);
+  SupabaseAssistantModelClient.withInvoker(
+    this._invoke, {
+    this._retryDelay = Duration.zero,
+  });
 
   final AssistantFunctionInvoker _invoke;
+  final Duration _retryDelay;
+
+  /// أطول انتظار لجواب: فوق ميزانية الدالة (100 ث)، فلا تبقى الشاشة تنتظر اتصالاً مات.
+  static const Duration timeout = Duration(seconds: 115);
+
+  /// يستدعي الدالة، ويعيد مرة واحدة إن انقطع الاتصال (شبكة هاتف تتبدّل أثناء انتظار النموذج): طلب
+  /// الجواب لا يغيّر شيئاً فإعادته آمنة.
+  Future<Object?> _call(Map<String, Object?> body) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _invoke('assistant', body).timeout(timeout);
+      } on TimeoutException {
+        throw AssistantUnavailableException(
+          tr('تأخّر النموذج في الرد. حاول مرة أخرى.'),
+        );
+      } on FunctionException catch (error) {
+        if (error.status != 0) {
+          throw AssistantUnavailableException(_unavailableMessage(error));
+        }
+      } on Object {
+        // لم يصل الطلب أو لم يرجع جوابه: كالانقطاع.
+      }
+      if (attempt > 0) {
+        throw AssistantUnavailableException(
+          tr('انقطع الاتصال قبل وصول الجواب. تحقق من الإنترنت ثم أعد السؤال.'),
+        );
+      }
+      await Future<void>.delayed(_retryDelay);
+    }
+  }
 
   @override
   Future<AssistantModelResponse> complete({
@@ -45,7 +80,7 @@ class SupabaseAssistantModelClient implements AssistantModelClient {
       'tools': [for (final tool in tools) tool.toJson()],
     };
     try {
-      final raw = await _invoke('assistant', body);
+      final raw = await _call(body);
       if (raw is! Map) throw const FormatException('استجابة المساعد غير صالحة');
       final content = raw['content'];
       if (content != null && content is! String) {
@@ -65,8 +100,6 @@ class SupabaseAssistantModelClient implements AssistantModelClient {
       rethrow;
     } on FormatException {
       rethrow;
-    } on FunctionException catch (error) {
-      throw AssistantUnavailableException(_unavailableMessage(error.status));
     } on Object {
       throw const AssistantUnavailableException();
     }
@@ -97,13 +130,20 @@ class SupabaseAssistantModelClient implements AssistantModelClient {
   }
 }
 
-/// رسالة تناسب رمز رد الدالة: حدّ طلبات المزوّد، ومهلة النموذج، وإعداد ناقص.
-String _unavailableMessage(int status) => switch (status) {
-  429 => 'تجاوز المساعد حدّ الطلبات المسموح به مؤقتاً. حاول بعد دقيقة.',
-  504 => 'تأخّر النموذج في الرد. حاول مرة أخرى.',
-  503 => 'المساعد غير مهيّأ في هذه المدرسة بعد.',
-  _ => 'المساعد غير متاح الآن. حاول لاحقاً.',
-};
+/// رسالة تناسب ردّ الدالة: الحدّ اليومي المجاني، وزحام النموذج، ومهلته، وإعداد ناقص.
+String _unavailableMessage(FunctionException error) {
+  final details = error.details;
+  final code = details is Map ? details['error'] : null;
+  return switch (error.status) {
+    429 when code == 'model_daily_limit' => tr(
+      'انتهت الأسئلة المجانية لهذا اليوم، ويعود المساعد غداً. عدد التلاميذ والمقبوضات والغيابات يجيب عنها التطبيق دائماً.',
+    ),
+    429 => tr('تجاوز المساعد حدّ الطلبات المسموح به مؤقتاً. حاول بعد دقيقة.'),
+    504 => tr('تأخّر النموذج في الرد. حاول مرة أخرى.'),
+    503 => tr('المساعد غير مهيّأ في هذه المدرسة بعد.'),
+    _ => tr('المساعد غير متاح الآن. حاول لاحقاً.'),
+  };
+}
 
 AssistantFunctionInvoker _supabaseInvoker(SupabaseClient client) =>
     (String functionName, Map<String, Object?> body) async =>

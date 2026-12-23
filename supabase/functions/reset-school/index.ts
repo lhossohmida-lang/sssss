@@ -8,11 +8,15 @@
 // آمنة عند التكرار). لا تُسجَّل هنا كلمات سر ولا رموز ولا أرقام.
 import {
   adminHeaders,
+  bodyRejection,
+  closeSession,
   corsHeaders,
   getCaller,
   isRecord,
   json,
+  MAX_ACCOUNT_BODY_BYTES,
   publishableKey,
+  readJson,
   rejection,
   secretKey,
 } from "../_shared/accounts.ts";
@@ -87,9 +91,9 @@ export async function handle(req: Request): Promise<Response> {
   try {
     let body: unknown;
     try {
-      body = await req.json();
-    } catch {
-      return json(400, { error: "invalid_json" });
+      body = await readJson(req, MAX_ACCOUNT_BODY_BYTES);
+    } catch (error) {
+      return bodyRejection(error);
     }
     if (
       !isRecord(body) || typeof body.current_password !== "string" ||
@@ -110,6 +114,7 @@ export async function handle(req: Request): Promise<Response> {
     });
     if (check.status === 400 || check.status === 401) return json(403, { error: "wrong_password" });
     if (!check.ok) return json(502, { error: "auth_unavailable" });
+    await closeSession(supabaseUrl, publishable, check);
 
     const headers = { ...adminHeaders(secret), "Content-Type": "application/json" };
 

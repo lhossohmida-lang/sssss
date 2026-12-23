@@ -52,13 +52,17 @@ class WorkersScreen extends ConsumerWidget {
   }
 }
 
+/// صف العامل (أجره وصلاحياته وحسابه) لا يغيّره على الخادم إلا صاحب المدرسة.
+bool _isOwner(WidgetRef ref) =>
+    ref.watch(sessionProvider.select((s) => s.value?.role == UserRole.owner));
+
 /// قائمة العمال: اسم وأجر اليوم ونصفه، وإضافة عامل.
 class _WorkersList extends ConsumerWidget {
   const _WorkersList();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final canAdd = ref.can(PermissionModule.workers, PermissionAction.add);
+    final canAdd = _isOwner(ref);
     return ClayListPage<WorkerItem>(
       title: tr('العمال'),
       embedded: true,
@@ -366,11 +370,8 @@ class WorkerProfileScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     final workers = ref.watch(workersProvider);
-    final canEdit = ref.can(PermissionModule.workers, PermissionAction.edit);
-    final canDelete = ref.can(
-      PermissionModule.workers,
-      PermissionAction.delete,
-    );
+    final canEdit = _isOwner(ref);
+    final canDelete = canEdit;
     return Scaffold(
       appBar: ClayAppBar(title: tr('ملف العامل'), showBack: true),
       body: workers.when(

@@ -2,6 +2,7 @@ import {
   allowedTools,
   askModels,
   canTryNext,
+  forgetBusyModels,
   handle,
   modelChain,
   ProviderError,
@@ -518,6 +519,7 @@ function withProvider<T>(provider: (model: string) => Response | Promise<Respons
   const originalFetch = globalThis.fetch;
   const originalError = console.error;
   console.error = () => {};
+  forgetBusyModels();
   globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => {
     const model = JSON.parse(String(init?.body)).model as string;
     return Promise.resolve(provider(model));
@@ -605,6 +607,151 @@ Deno.test("an exhausted time budget skips the remaining models", async () => {
   assert(error instanceof ProviderError && error.status === 429, "the first failure should be reported");
 });
 
+const later = (ms: number, response: () => Response) =>
+  new Promise<Response>((resolve) => setTimeout(() => resolve(response()), ms));
+
+Deno.test("a slow free model does not hold the answer: the next one is asked beside it", async () => {
+  const asked: string[] = [];
+  const reply = await withProvider((model) => {
+    asked.push(model);
+    return model === "a:free" ? later(400, () => okReply("بطيء")) : okReply("سريع");
+  }, async () => {
+    const answer = await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools, 100_000, 30);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    return answer;
+  });
+  assert(reply.content === "سريع" && reply.model === "openrouter/free", `answered by ${reply.model}`);
+  assert(asked.join() === "a:free,openrouter/free", `asked ${asked.join()}`);
+});
+
+Deno.test("the slow first model still wins when it answers before the second", async () => {
+  const reply = await withProvider((model) =>
+    model === "a:free"
+      ? later(80, () => okReply("أول"))
+      : later(500, () => okReply("ثاني")), async () => {
+    const answer = await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools, 100_000, 20);
+    await new Promise((resolve) => setTimeout(resolve, 520));
+    return answer;
+  });
+  assert(reply.model === "a:free", `answered by ${reply.model}`);
+});
+
+Deno.test("a slow paid model is waited for alone", async () => {
+  const asked: string[] = [];
+  const reply = await withProvider((model) => {
+    asked.push(model);
+    return later(80, () => okReply("مدفوع"));
+  }, () => askModels(chain("paid/a", "paid/b"), "s", hello, [], noTools, 100_000, 10));
+  assert(reply.model === "paid/a" && asked.length === 1, `asked ${asked.join()}`);
+});
+
+Deno.test("when every free model is busy, the free router gets one last try after a pause", async () => {
+  const asked: string[] = [];
+  const reply = await withProvider((model) => {
+    asked.push(model);
+    return asked.length < 3 ? new Response("busy", { status: 429 }) : okReply("وصل");
+  }, () => askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools, 100_000, 15_000, 10));
+  assert(reply.content === "وصل", "no answer");
+  assert(asked.join() === "a:free,openrouter/free,openrouter/free", `asked ${asked.join()}`);
+
+  asked.length = 0;
+  let error: unknown;
+  await withProvider((model) => {
+    asked.push(model);
+    return new Response("busy", { status: 429 });
+  }, async () => {
+    try {
+      await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools, 100_000, 15_000, 10);
+    } catch (e) {
+      error = e;
+    }
+  });
+  assert(asked.length === 3, `asked ${asked.length} times`);
+  assert(error instanceof ProviderError && error.code === "model_rate_limited", "wrong error");
+});
+
+Deno.test("the free daily limit is named and not retried", async () => {
+  const asked: string[] = [];
+  let error: unknown;
+  await withProvider((model) => {
+    asked.push(model);
+    return Response.json({ error: { code: 429, message: "Rate limit exceeded: free-models-per-day" } }, { status: 429 });
+  }, async () => {
+    try {
+      await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools, 100_000, 15_000, 10);
+    } catch (e) {
+      error = e;
+    }
+  });
+  assert(asked.length === 1, `asked ${asked.join()}`);
+  assert(error instanceof ProviderError && error.code === "model_daily_limit" && error.status === 429, "wrong error");
+});
+
+Deno.test("one model's own daily limit does not stop the free router", async () => {
+  const bodies = [
+    { message: "Rate limit exceeded: limit_rpd/a. High demand for a:free - limited to 50 requests per day.", code: 429 },
+    { message: "Provider returned error", code: 429, metadata: { raw: "Rate limit reached for requests per day (RPD)" } },
+  ];
+  for (const error of bodies) {
+    const answer = await withProvider(
+      (model) => model === "a:free" ? Response.json({ error }, { status: 429 }) : okReply("تم"),
+      () => askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools),
+    );
+    assert(answer.model === "openrouter/free", `model ${answer.model}`);
+  }
+});
+
+Deno.test("the daily limit keeps its name when the slow first model fails after it", async () => {
+  let error: unknown;
+  await withProvider(async (model) => {
+    if (model === "openrouter/free") {
+      return Response.json({ error: { code: 429, message: "Rate limit exceeded: free-models-per-day" } }, { status: 429 });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    return new Response("busy", { status: 429 });
+  }, async () => {
+    try {
+      await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools, 100_000, 10, 10);
+    } catch (e) {
+      error = e;
+    }
+  });
+  assert(error instanceof ProviderError && error.code === "model_daily_limit", `got ${error}`);
+});
+
+Deno.test("a model that was busy a moment ago is asked last, so no request is wasted on it", async () => {
+  const asked: string[] = [];
+  await withProvider((model) => {
+    asked.push(model);
+    return model === "a:free" ? new Response("busy", { status: 429 }) : okReply("تم");
+  }, async () => {
+    for (let i = 0; i < 3; i++) {
+      await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools);
+    }
+  });
+  assert(asked.join() === "a:free,openrouter/free,openrouter/free,openrouter/free", `asked ${asked.join()}`);
+});
+
+Deno.test("a slow answer whose headers came first is still reported as slow", async () => {
+  let error: unknown;
+  await withProvider(
+    () =>
+      new Response(
+        new ReadableStream({
+          pull: () => Promise.reject(new DOMException("Signal timed out.", "TimeoutError")),
+        }),
+      ),
+    async () => {
+      try {
+        await askModels(chain("paid/a"), "s", hello, [], noTools);
+      } catch (e) {
+        error = e;
+      }
+    },
+  );
+  assert(error instanceof ProviderError && error.code === "model_timeout" && error.status === 504, `got ${error}`);
+});
+
 Deno.test("the whole function uses the free router when a free model is overloaded", async () => {
   const asked: string[] = [];
   const result = await withServer("parent", { LLM_MODEL: "google/gemma-4-31b-it:free" }, (_u, init) => {
@@ -637,4 +784,38 @@ Deno.test("the whole function never gives a paid model's conversation to a free 
     console.error = original;
   }
   assert(asked.join() === "anthropic/claude-sonnet-5-5", `asked ${asked.join()}`);
+});
+
+/** جسم كبير يُولَّد قطعة قطعة: كم سُحب منه؟ */
+function heavyBody(pulled: { bytes: number }, total: number): ReadableStream<Uint8Array> {
+  const chunk = new TextEncoder().encode(" ".repeat(16_384));
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled.bytes >= total) return controller.close();
+      pulled.bytes += chunk.length;
+      controller.enqueue(chunk);
+    },
+  }, { highWaterMark: 0 });
+}
+
+Deno.test("the session comes before the body, and the body is read up to its limit", async () => {
+  let called = false;
+  const send = (authorization: string, pulled: { bytes: number }) =>
+    withServer("parent", {}, (url, init) => {
+      called = true;
+      return answer(url, init);
+    }, () =>
+      handle(
+        new Request("https://functions.test/assistant", {
+          method: "POST",
+          headers: { authorization },
+          body: heavyBody(pulled, 10_000_000),
+        }),
+      ));
+  const refused = { bytes: 0 };
+  assert((await send("Bearer old", refused)).status === 401 && refused.bytes === 0, `${refused.bytes} bytes were read`);
+  const large = { bytes: 0 };
+  const response = await send("Bearer user-jwt", large);
+  assert(response.status === 413 && large.bytes < 200_000, `status ${response.status}, ${large.bytes} bytes`);
+  assert(!called, "the model was called");
 });

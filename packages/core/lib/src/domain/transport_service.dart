@@ -149,7 +149,7 @@ class TransportService {
       'OR s.transport_line_id <> ?) '
       'AND (? = \'\' OR s.first_name LIKE ? OR s.last_name LIKE ? '
       'OR s.parent_phone LIKE ?) '
-      'ORDER BY s.last_name, s.first_name, s.id LIMIT 500',
+      'ORDER BY s.last_name, s.first_name, s.id',
       variables: [
         Variable<String>(exceptLineId),
         Variable<String>(cleanQuery),

@@ -47,7 +47,11 @@ class GridStudent {
     this.creditSessionIds,
     this.free,
     this.otherGroups = const {},
+    this.enteredAt = const {},
   });
+
+  /// معرّف الحصة ← وقت دخوله إليها (مللي ثانية)، للحاضر الذي سُجّل وقته وحده.
+  final Map<String, int> enteredAt;
 
   /// معرّف الحصة ← رقم الفوج الآخر الذي حضرها معه (R25)؛ `null` إن لم يكن ذلك الفوج ظاهراً لهذا
   /// الحساب.
@@ -185,7 +189,8 @@ class GroupGridQueries {
   Stream<GroupGrid?> watch(String groupId, {int? cycleNumber}) {
     return db
         .customSelect(
-          'SELECT 1',
+          // نص خاص بالشبكة: drift يتشارك البث بين استعلامين بالنص نفسه، فلا يُعتدّ حينها إلا بجداول أولهما.
+          'SELECT 1 AS group_grid',
           readsFrom: {
             db.groups,
             db.sessions,
@@ -368,6 +373,7 @@ class GroupGridQueries {
     final attendanceRows = await db
         .customSelect(
           'SELECT a.session_id, a.student_id, a.status, a.attended_group_id, '
+          'a.scanned_at, se.date, '
           '(SELECT number FROM groups WHERE id = a.attended_group_id) AS other '
           'FROM attendance a '
           'JOIN sessions se ON se.id = a.session_id '
@@ -379,7 +385,28 @@ class GroupGridQueries {
         .get();
     final byStudent = <String, GridCells>{};
     final visits = <String, Map<String, int?>>{};
+    final entries = <String, Map<String, int>>{};
+    // وقت الدخول للحاضر وحده، وفي يوم الحصة: وقت من يوم آخر (غُيّر تاريخ الحصة بعده) لا يخصها. ومن
+    // حضرها في فوج آخر دخل في يوم حصة ذلك الفوج.
+    void enter(QueryRow row) {
+      final at = row.read<int?>('scanned_at');
+      if (at == null ||
+          row.read<String>('status') != AttendanceStatus.present.code) {
+        return;
+      }
+      final day = DateKey.of(DateTime.fromMillisecondsSinceEpoch(at));
+      if (day != row.read<String>('date') &&
+          row.read<String?>('attended_group_id') == null) {
+        return;
+      }
+      entries.putIfAbsent(
+        row.read<String>('student_id'),
+        () => {},
+      )[row.read<String>('session_id')] = at;
+    }
+
     for (final row in attendanceRows) {
+      enter(row);
       if (row.read<String?>('attended_group_id') != null) {
         visits.putIfAbsent(row.read<String>('student_id'), () => {})[row
             .read<String>('session_id')] = row.read<int?>(
@@ -468,13 +495,16 @@ class GroupGridQueries {
         }
         final reviewAttendance = await db
             .customSelect(
-              'SELECT a.session_id, a.student_id, a.status FROM attendance a '
+              'SELECT a.session_id, a.student_id, a.status, a.scanned_at, '
+              'a.attended_group_id, se.date FROM attendance a '
+              'JOIN sessions se ON se.id = a.session_id '
               'WHERE a.session_id IN ($marks) AND a.deleted_at IS NULL',
               variables: ids,
-              readsFrom: {db.attendance},
+              readsFrom: {db.attendance, db.sessions},
             )
             .get();
         for (final row in reviewAttendance) {
+          enter(row);
           byStudent.putIfAbsent(row.read<String>('student_id'), () => {})[row
               .read<String>('session_id')] = AttendanceStatus.fromCode(
             row.read<String>('status'),
@@ -526,6 +556,7 @@ class GroupGridQueries {
                 '${row.read<String>('last_name')}',
             cells: byStudent[row.read<String>('id')] ?? const {},
             otherGroups: visits[row.read<String>('id')] ?? const {},
+            enteredAt: entries[row.read<String>('id')] ?? const {},
             leftGroup: row.read<int?>('left_at') != null,
             free: FreeKind.of(
               row.read<String>('discount_type'),

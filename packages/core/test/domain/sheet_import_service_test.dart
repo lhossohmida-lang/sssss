@@ -89,6 +89,123 @@ void main() {
     transportPrice: 1500,
   );
 
+  group('أوراق فوج واحد في أكثر من صورة', () {
+    test('تُجمع بتواريخها وخاناتها، والسطر المكرر مرة واحدة', () {
+      const second = SheetReading(
+        dates: ['2026-11-07', '2026-11-14', '2026-11-24'],
+        students: [
+          sara,
+          SheetStudent(
+            firstName: 'منى',
+            lastName: 'حداد',
+            phone: '',
+            marks: [a, p, n],
+          ),
+        ],
+        teacher: 'كمال',
+      );
+      final merged = sheet([ahmed, sara]).merge(second);
+      expect(merged.teacher, 'كمال');
+      expect(merged.dates, [
+        '2026-11-07',
+        '2026-11-10',
+        '2026-11-14',
+        '2026-11-17',
+        '2026-11-21',
+        '2026-11-24',
+      ]);
+      expect(merged.students.map((s) => s.firstName), ['أحمد', 'سارة', 'منى']);
+      expect(merged.students.first.marks, [n, p, p, a, n, n]);
+      expect(merged.students.last.marks, [a, n, p, n, n, n]);
+      expect(merged.students.first.paidSessions, 2);
+    });
+
+    SheetReading photo(
+      List<String> dates,
+      List<SheetMark> marks, {
+      String phone = '0550111222',
+      int paid = 0,
+      String first = 'أحمد',
+    }) => SheetReading(
+      dates: dates,
+      students: [
+        SheetStudent(
+          firstName: first,
+          lastName: 'بن علي',
+          phone: phone,
+          marks: marks,
+          paidSessions: paid,
+        ),
+      ],
+    );
+
+    test('ورقة ثانية للتلاميذ أنفسهم بتواريخ لاحقة: تُجمع خاناتهم وحصصهم', () {
+      for (final phone in ['0550111222', '']) {
+        final all = photo(
+          ['2026-11-07', '2026-11-10'],
+          [p, a],
+          paid: 2,
+          phone: phone,
+        ).merge(photo(['2026-11-14', '2026-11-17'], [p, p], paid: 1));
+        expect(all.students, hasLength(1));
+        expect(all.students.single.marks, [p, a, p, p]);
+        expect(all.students.single.paidSessions, 3);
+        expect(all.students.single.phone, '0550111222');
+      }
+    });
+
+    test('الورقة نفسها مصوَّرة مرتين: لا تُضاعف الحصص المدفوعة', () {
+      final all = photo(
+        ['2026-11-07'],
+        [n],
+        paid: 4,
+      ).merge(photo(['2026-11-07'], [p], paid: 4));
+      expect(all.students.single.marks, [p]);
+      expect(all.students.single.paidSessions, 4);
+    });
+
+    test('اسم متكرر بلا هاتف لا يُجمع مع غيره', () {
+      final twice = SheetReading(
+        dates: const ['2026-11-07'],
+        students: [
+          ...photo(['2026-11-07'], [p], phone: '').students,
+          ...photo(['2026-11-07'], [a], phone: '').students,
+        ],
+      );
+      final all = twice.merge(photo(['2026-11-14'], [p], phone: ''));
+      expect(all.students, hasLength(3));
+    });
+
+    test('صفحات أكثر من حدّ الصورة الواحدة تُدخل كلها', () async {
+      SheetReading page(int from) => SheetReading(
+        dates: const ['2026-11-14'],
+        students: [
+          for (var i = from; i < from + SheetReading.photoLimit; i++)
+            SheetStudent(
+              firstName: 'تلميذ',
+              lastName: 'رقم $i',
+              phone: '',
+              marks: [i.isEven ? p : a],
+            ),
+        ],
+      );
+      expect(page(0).mayBeCut, isTrue);
+      expect(sheet([ahmed]).mayBeCut, isFalse);
+      final all = page(0).merge(page(80)).merge(page(160)).merge(page(240));
+      expect(all.students, hasLength(320));
+      final result = await service.apply(
+        'g1',
+        all,
+        settings: settings,
+        now: now,
+      );
+      expect(result.failed, isEmpty);
+      expect(result.added, hasLength(320));
+      expect(result.sessions, 1);
+      expect(await setup.students('g1'), hasLength(320));
+    });
+  });
+
   test(
     'فوج فارغ: التلاميذ ودفعاتهم وحقوق التسجيل والنقل والحصص الماضية بحضورها',
     () async {

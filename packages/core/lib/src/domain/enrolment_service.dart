@@ -6,6 +6,7 @@ import 'catalog_service.dart';
 import 'cycle_service.dart';
 import 'dues_service.dart';
 import 'enums.dart';
+import 'existing_students.dart';
 import 'group_price.dart';
 import 'money.dart';
 import 'pricing.dart';
@@ -194,14 +195,7 @@ class EnrolmentService {
     int? firstSession,
   }) {
     return db.transaction(() async {
-      final group = await (db.select(
-        db.groups,
-      )..where((g) => g.id.equals(groupId))).getSingleOrNull();
-      if (group == null ||
-          group.deletedAt != null ||
-          group.archivedAt != null) {
-        throw ValidationException.field(fieldGroup, 'الفوج غير متاح');
-      }
+      final group = await _openGroup(groupId);
       final price = monthlyPrice ?? await GroupPrice.of(db, group);
       final errors = priceErrors(
         price: price,
@@ -229,65 +223,171 @@ class EnrolmentService {
         ),
       );
       if (errors.isNotEmpty) throw ValidationException(errors);
-      final id = StableId.groupStudent(groupId, studentId);
-      final existing = await (db.select(
-        db.groupStudents,
-      )..where((e) => e.id.equals(id))).getSingleOrNull();
-      if (existing != null &&
-          existing.deletedAt == null &&
-          existing.leftAt == null) {
-        throw ValidationException.field(
-          fieldGroup,
-          'التلميذ منتسب إلى هذا الفوج',
-        );
+      final existing =
+          await (db.select(db.groupStudents)..where(
+                (e) =>
+                    e.groupId.equals(groupId) & e.studentId.equals(studentId),
+              ))
+              .getSingleOrNull();
+      if (existing != null && _isMember(existing)) {
+        throw ValidationException.field(fieldGroup, _alreadyMember);
       }
-      final held = await cycles.countedSessions(
-        groupId,
-        group.currentCycleNumber,
-        closedOnly: true,
-      );
-      // أول حصة له: ما اختاره المدير (يبدأ من الحصة 3 مثلاً)، وإلا التالية لما انعقد. ما قبلها من
-      // حصص الدورة رصيد يُخصم من الدورة التالية (يظهر فيها مدفوعاً مقدَّماً).
-      final automatic = held + 1 > group.sessionsPerCycle
-          ? group.sessionsPerCycle
-          : held + 1;
-      final start = firstSession == null
-          ? automatic
-          : firstSession.clamp(1, group.sessionsPerCycle);
-      final stamp = writer.now();
-      await writer.save(
-        db.groupStudents,
-        GroupStudentsCompanion.insert(
-          id: id,
-          createdAt: stamp,
-          updatedAt: stamp,
-          groupId: groupId,
-          studentId: studentId,
-          joinedAt: stamp,
-          joinedAtCycleNumber: Value(group.currentCycleNumber),
-          joinedAtSessionNumber: Value(start),
-          monthlyPrice: price,
-          discountType: Value(discountType.code),
-          discountValue: Value(
-            discountType == DiscountType.none ||
-                    discountType == DiscountType.exempt
-                ? 0
-                : discountValue,
-          ),
-          teacherAmount: Value(teacherAmount == rate ? null : teacherAmount),
-          leftAt: const Value(null),
-          deletedAt: const Value(null),
-        ),
-        key: {'id': id},
+      final id = await _saveEnrolment(
+        group,
+        studentId,
+        existing: existing,
+        price: price,
+        start: await _firstSession(group, firstSession),
+        discountType: discountType,
+        discountValue: discountValue,
+        teacherAmount: teacherAmount == rate ? null : teacherAmount,
       );
       await dues.createMidJoinCredit(studentId: studentId, groupId: groupId);
-      await _leaveWaiting(studentId, group.subjectId);
+      await _leaveWaiting({studentId}, group.subjectId);
       // فوج منتظِر بلغ عدد تلاميذه المطلوب: يُنبَّه المدير ليحدد تاريخ أول حصة.
       await _waitingGroups.checkReady(groupId);
       return (db.select(
         db.groupStudents,
       )..where((e) => e.id.equals(id))).getSingle();
     });
+  }
+
+  /// ينسب [studentIds] إلى الفوج بسعره دون تخفيض، مهما كثروا، في معاملة وعملية تراجع واحدة.
+  ///
+  /// ما لا يختلف بينهم (الفوج وسعره وما انعقد من دورته ومن فيه الآن) يُقرأ مرة واحدة لا لكل تلميذ. من
+  /// تعذّرت إضافته لا يوقف الباقين: يأتي في [ExistingStudentsResult.skipped] بسببه. ما عدا ذلك كما في
+  /// [enrol]: رصيد من التحق في منتصف الدورة، والخروج من قائمة الانتظار، وتنبيه الفوج المنتظِر إن اكتمل.
+  Future<ExistingStudentsResult> enrolAll({
+    required String groupId,
+    required Iterable<String> studentIds,
+    int? firstSession,
+  }) async {
+    final wanted = studentIds.toSet();
+    final group = await _openGroup(groupId);
+    return writer.runUndoGroup(
+      'إضافة تلاميذ إلى الفوج ${group.number}',
+      () => db.transaction(() async {
+        final price = await GroupPrice.of(db, group);
+        final errors = priceErrors(
+          price: price,
+          discountType: DiscountType.none,
+          discountValue: 0,
+        );
+        final rate = await groupRate(group);
+        errors.addAll(
+          teacherAmountErrors(teacherAmount: rate, groupRate: rate),
+        );
+        if (errors.isNotEmpty) throw ValidationException(errors);
+        final start = await _firstSession(group, firstSession);
+        final known = await liveStudents(db, wanted);
+        // من في الفوج الآن، ومن غادره أو حُذف منه (يعود بسطره نفسه).
+        final enrolled = {
+          for (final row in await (db.select(
+            db.groupStudents,
+          )..where((e) => e.groupId.equals(groupId))).get())
+            row.studentId: row,
+        };
+        final added = <String>[];
+        final skipped = <String, String>{};
+        for (final id in wanted) {
+          final existing = enrolled[id];
+          if (!known.containsKey(id)) {
+            skipped[id] = missingStudentReason;
+          } else if (existing != null && _isMember(existing)) {
+            skipped[id] = _alreadyMember;
+          } else {
+            await _saveEnrolment(
+              group,
+              id,
+              existing: existing,
+              price: price,
+              start: start,
+            );
+            added.add(id);
+          }
+        }
+        if (added.isEmpty) {
+          return ExistingStudentsResult(added: added, skipped: skipped);
+        }
+        await dues.createMidJoinCredits(groupId: groupId, studentIds: added);
+        await _leaveWaiting(added.toSet(), group.subjectId);
+        await _waitingGroups.checkReady(groupId);
+        return ExistingStudentsResult(added: added, skipped: skipped);
+      }),
+    );
+  }
+
+  static const String _alreadyMember = 'التلميذ منتسب إلى هذا الفوج';
+
+  /// هل هو في الفوج الآن (لم يغادره ولم يُحذف منه)؟
+  static bool _isMember(GroupStudentRow row) =>
+      row.deletedAt == null && row.leftAt == null;
+
+  /// الفوج الذي يقبل تلاميذ (حيّ غير مؤرشف)، أو يرمي [ValidationException].
+  Future<GroupRow> _openGroup(String groupId) async {
+    final group = await (db.select(
+      db.groups,
+    )..where((g) => g.id.equals(groupId))).getSingleOrNull();
+    if (group == null || group.deletedAt != null || group.archivedAt != null) {
+      throw ValidationException.field(fieldGroup, 'الفوج غير متاح');
+    }
+    return group;
+  }
+
+  /// أول حصة للملتحق الآن: ما اختاره المدير (يبدأ من الحصة 3 مثلاً)، وإلا التالية لما انعقد. ما قبلها من
+  /// حصص الدورة رصيد يُخصم من الدورة التالية (يظهر فيها مدفوعاً مقدَّماً).
+  Future<int> _firstSession(GroupRow group, int? chosen) async {
+    if (chosen != null) return chosen.clamp(1, group.sessionsPerCycle);
+    final held = await cycles.countedSessions(
+      group.id,
+      group.currentCycleNumber,
+      closedOnly: true,
+    );
+    return held + 1 > group.sessionsPerCycle
+        ? group.sessionsPerCycle
+        : held + 1;
+  }
+
+  /// يكتب سطر الانتساب ويعيد معرّفه. من غادر ثم عاد ([existing]) يُعاد بالسطر نفسه. [teacherAmount]
+  /// الفارغ نصيب الفوج كاملاً.
+  Future<String> _saveEnrolment(
+    GroupRow group,
+    String studentId, {
+    required GroupStudentRow? existing,
+    required int price,
+    required int start,
+    DiscountType discountType = DiscountType.none,
+    int discountValue = 0,
+    int? teacherAmount,
+  }) async {
+    final id = existing?.id ?? StableId.groupStudent(group.id, studentId);
+    final stamp = writer.now();
+    await writer.save(
+      db.groupStudents,
+      GroupStudentsCompanion.insert(
+        id: id,
+        createdAt: stamp,
+        updatedAt: stamp,
+        groupId: group.id,
+        studentId: studentId,
+        joinedAt: stamp,
+        joinedAtCycleNumber: Value(group.currentCycleNumber),
+        joinedAtSessionNumber: Value(start),
+        monthlyPrice: price,
+        discountType: Value(discountType.code),
+        discountValue: Value(
+          discountType == DiscountType.none ||
+                  discountType == DiscountType.exempt
+              ? 0
+              : discountValue,
+        ),
+        teacherAmount: Value(teacherAmount),
+        leftAt: const Value(null),
+        deletedAt: const Value(null),
+      ),
+      key: {'id': id},
+    );
+    return id;
   }
 
   /// يغيّر شروط انتساب قائم: التخفيض ومن يتحمّله (منها التلميذ المجاني بأنواعه الثلاثة).
@@ -414,32 +514,39 @@ class EnrolmentService {
     });
   }
 
-  /// يزيل التلميذ من قوائم انتظار المادة (بعد انتسابه إلى مجموعة فيها).
-  Future<void> _leaveWaiting(String studentId, String subjectId) async {
+  /// يزيل [studentIds] من قوائم انتظار المادة (بعد انتسابهم إلى مجموعة فيها).
+  Future<void> _leaveWaiting(Set<String> studentIds, String subjectId) async {
+    final only = studentIds.length == 1 ? studentIds.single : null;
     final rows = await db
         .customSelect(
-          'SELECT e.id, e.waiting_list_id FROM waiting_entries e '
+          'SELECT e.id, e.student_id, e.waiting_list_id FROM waiting_entries e '
           'JOIN waiting_lists l ON l.id = e.waiting_list_id '
-          'WHERE e.student_id = ? AND e.deleted_at IS NULL AND ('
+          'WHERE ${only == null ? '' : 'e.student_id = ? AND '}'
+          'e.deleted_at IS NULL AND ('
           'l.subject_id = ? OR l.subject_id IN ('
           // قائمة انتظار المادة العامة التي تحمل اسم مادة الفوج (فوج سنة خاصة من مادة عامة).
           'SELECT g.id FROM subjects g JOIN subjects sp ON sp.name = g.name '
           'WHERE sp.id = ? AND sp.level_id IS NOT NULL AND g.level_id IS NULL '
           'AND g.deleted_at IS NULL))',
           variables: [
-            Variable<String>(studentId),
+            if (only != null) Variable<String>(only),
             Variable<String>(subjectId),
             Variable<String>(subjectId),
           ],
           readsFrom: {db.waitingEntries, db.waitingLists, db.subjects},
         )
         .get();
+    final lists = <String>{};
     for (final row in rows) {
+      if (!studentIds.contains(row.read<String>('student_id'))) continue;
       await writer.softDelete(
         db.waitingEntries,
         key: {'id': row.read<String>('id')},
       );
-      await _waiting.checkThreshold(row.read<String>('waiting_list_id'));
+      lists.add(row.read<String>('waiting_list_id'));
+    }
+    for (final listId in lists) {
+      await _waiting.checkThreshold(listId);
     }
   }
 }

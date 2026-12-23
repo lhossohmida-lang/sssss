@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:excel_plus/excel_plus.dart';
@@ -11,6 +11,7 @@ import '../data/local/app_database.dart';
 import 'attendance_archive_service.dart';
 import 'attendance_workbook.dart';
 import 'device_preferences.dart';
+import 'sms_templates.dart';
 
 /// نسخة احتياطية يومية لكل بيانات المدرسة في ملف Excel واحد: ورقة لكل جدول (التلاميذ، الأساتذة،
 /// الأفواج، المدفوعات، المصاريف...). مع أوراق الحضور PDF هي النسخ الاحتياطية الوحيدة للتطبيق
@@ -115,6 +116,19 @@ class SchoolDataWorkbook {
   /// أعمدة لا تُصدَّر (معرّفات حسابات الدخول ورموز الدخول).
   static const Set<String> _skippedColumns = {'auth_user_id', 'password_hash'};
 
+  /// رسائل بيانات الدخول: يبقى سطر الرسالة وحالتها، ولا يُكتب نصها (فيه كلمة السر) في ملف على القرص.
+  static const Set<String> _credentialKinds = {
+    SmsTemplateKeys.accountCreated,
+    SmsTemplateKeys.passwordReset,
+  };
+
+  static Object? _exported(String table, String column, QueryRow row) =>
+      table == 'sms_queue' &&
+          column == 'message' &&
+          _credentialKinds.contains(row.data['kind'])
+      ? '(بيانات دخول)'
+      : row.data[column];
+
   /// اسم ملف يوم [date].
   static String fileNameFor(DateTime date) =>
       'بيانات-${date.year.toString().padLeft(4, '0')}-'
@@ -181,7 +195,8 @@ class SchoolDataWorkbook {
         'sheet': sheetNames[name] ?? name,
         'columns': columns,
         'rows': [
-          for (final row in rows) [for (final c in columns) row.data[c]],
+          for (final row in rows)
+            [for (final c in columns) _exported(name, c, row)],
         ],
       });
     }
@@ -201,20 +216,62 @@ class SchoolDataWorkbook {
         sheetName = _sheetName('${table['sheet']} $n');
       }
       used.add(sheetName);
+      final columns = (table['columns']! as List).cast<String>();
       final rows = (table['rows']! as List).cast<List<Object?>>();
       index.appendRow([TextCellValue(sheetName), IntCellValue(rows.length)]);
       final sheet = workbook[sheetName]..isRTL = true;
+      // تفصيل فوج كبير (راتب أستاذ بمئات التلاميذ) أطول مما تقبله خلية: تتمته في أعمدة بجانبه.
+      final parts = [
+        for (var c = 0; c < columns.length; c++)
+          rows.fold<int>(1, (most, row) => math.max(most, _parts(row[c]))),
+      ];
       sheet.appendRow([
-        for (final column in (table['columns']! as List).cast<String>())
-          TextCellValue(column),
+        for (var c = 0; c < columns.length; c++)
+          for (var part = 1; part <= parts[c]; part++)
+            TextCellValue(part == 1 ? columns[c] : '${columns[c]} ($part)'),
       ]);
       for (final row in rows) {
-        sheet.appendRow([for (final value in row) _cell(value)]);
+        sheet.appendRow([
+          for (var c = 0; c < columns.length; c++)
+            if (parts[c] == 1)
+              _cell(row[c])
+            else
+              for (var part = 0; part < parts[c]; part++)
+                _cell(_part(row[c], part)),
+        ]);
       }
     }
     final bytes = workbook.encode();
     if (bytes == null) throw StateError('تعذّر إنشاء ملف Excel');
     return Uint8List.fromList(bytes);
+  }
+
+  /// أقصى ما تقبله خلية Excel الواحدة من الحروف: ما زاد يُفسد الملف عند فتحه في Excel.
+  static const int maxCellLength = 32767;
+
+  /// موضع بداية الجزء [part]: لا يُقطع رمز من وحدتين (إيموجي) في نصفه.
+  static int _partStart(String value, int part) {
+    final at = part * _partLength;
+    if (at >= value.length) return value.length;
+    return at > 0 && value.codeUnitAt(at) & 0xFC00 == 0xDC00 ? at - 1 : at;
+  }
+
+  static const int _partLength = maxCellLength - 1;
+
+  /// عدد الخلايا التي يحتاجها [value].
+  static int _parts(Object? value) =>
+      value is String && value.length > maxCellLength
+      ? (value.length / _partLength).ceil()
+      : 1;
+
+  /// الجزء [part] (من صفر) من [value] كما هو إن كان قصيراً.
+  static Object? _part(Object? value, int part) {
+    if (value is! String || value.length <= maxCellLength) {
+      return part == 0 ? value : null;
+    }
+    final start = _partStart(value, part);
+    if (start >= value.length) return null;
+    return value.substring(start, _partStart(value, part + 1));
   }
 
   static CellValue? _cell(Object? value) => switch (value) {

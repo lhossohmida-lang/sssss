@@ -42,8 +42,12 @@ Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
             if (report.students.isNotEmpty) ...[
               const SizedBox(height: ClaySpacing.sm),
               Text(tr('اطبع كلمات السر الآن فلن تظهر ثانية:')),
-              for (final login in report.students)
-                SelectableText('${login.name}: ${login.password}'),
+              BoundedList(
+                count: report.students.length,
+                itemBuilder: (_, i) => SelectableText(
+                  '${report.students[i].name}: ${report.students[i].password}',
+                ),
+              ),
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
                 label: tr('طباعة كلمات السر'),
@@ -70,7 +74,10 @@ Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
             if (report.skipped.isNotEmpty) ...[
               const SizedBox(height: ClaySpacing.sm),
               Text(tr('لم يُحوَّلوا (صحّح ثم أعد التحويل):')),
-              for (final line in report.skipped) Text(line),
+              BoundedList(
+                count: report.skipped.length,
+                itemBuilder: (_, i) => Text(report.skipped[i]),
+              ),
             ],
           ],
         ),

@@ -4,11 +4,15 @@
 /// لا يعتمد على فحص نحوي كامل؛ يمرّ على الكلمات خارج النصوص فيمنع كل ما ليس قراءة
 /// (DML وDDL وPRAGMA وATTACH ...) وأي إشارة إلى جدول ليس مسموحاً (في FROM أو JOIN أو استعلام
 /// فرعي أو CTE) أو إلى عمود محجوب. أي شك يُرفض برسالة عربية يفهمها النموذج فيصحّح استعلامه.
+///
+/// ومع [sources] لا يعتمد المنع على هذا الفحص وحده: يُغلَّف الاستعلام بتعريف لكل جدول (CTE) يحلّ محل
+/// الجدول نفسه، فلا يبلغ الاستعلام إلا الأعمدة والصفوف المسموحة مهما كانت صيغته.
 class ReadOnlySql {
   ReadOnlySql({
     required this.allowedTables,
     required this.knownTables,
     this.hiddenColumns = const {},
+    this.sources,
   });
 
   /// أقصى صفوف تُعاد للنموذج.
@@ -25,6 +29,10 @@ class ReadOnlySql {
 
   /// أعمدة لا تُقرأ أبداً (رموز QR وروابط الملفات ومعرّفات المصادقة).
   final Set<String> hiddenColumns;
+
+  /// لكل جدول مسموح: استعلام قراءته بأعمدته وصفوفه المسموحة (باسم `main."…"`). وما لا مصدر له من
+  /// [knownTables] يُقرأ فارغاً.
+  final Map<String, String>? sources;
 
   /// كلمات تدل على غير القراءة أو على ما يستهلك الجهاز.
   static const Set<String> _forbidden = {
@@ -83,30 +91,81 @@ class ReadOnlySql {
         throw ArgumentError('الجدول «$word» غير متاح لهذا الحساب');
       }
     }
-    return 'SELECT * FROM ($text) LIMIT ${maxRows + 1}';
+    final query = 'SELECT * FROM ($text) LIMIT ${maxRows + 1}';
+    final tables = sources;
+    if (tables == null) return query;
+    // «NOT MATERIALIZED»: يدمجه SQLite في الاستعلام فتبقى الفهارس مستعملة كما لو قُرئ الجدول نفسه.
+    final definitions = [
+      for (final name in knownTables)
+        '"$name" AS NOT MATERIALIZED '
+            '(${allowedTables.contains(name) ? tables[name] ?? _nothing : _nothing})',
+    ];
+    return 'WITH ${definitions.join(', ')} $query';
   }
 
+  static const String _nothing = 'SELECT NULL WHERE 0';
+
+  /// أسماء قواعد الاتصال: الجدول يُقرأ باسمه وحده.
+  static const Set<String> _schemas = {'main', 'temp'};
+
+  /// كلمات يأتي بعدها اسم جدول لا نص.
+  static const Set<String> _beforeTable = {'from', 'join', 'in'};
+
   /// الكلمات خارج النصوص بأحرف صغيرة. يرفض التعليقات والفاصلة المنقوطة (استعلامات متعددة)
-  /// و`replace` حين لا تكون دالة نصية.
+  /// و`replace` حين لا تكون دالة نصية، والنص المفرد الاقتباس في موضع اسم (SQLite تقبله اسماً).
   List<String> _words(String text) {
     final words = <String>[];
+
+    /// ما سبق الموضع الحالي مباشرة: كلمة، أو رمز، أو `null` في البداية.
+    String? previous;
+
+    void identifier(String name, int end) {
+      final word = name.toLowerCase();
+      if (_schemas.contains(word) && _nextIs(text, end, '.')) {
+        throw ArgumentError('اكتب اسم الجدول وحده دون «$word» قبله');
+      }
+      words.add(word);
+      previous = word;
+    }
+
     var i = 0;
     while (i < text.length) {
       final c = text[i];
+      if (c.trim().isEmpty) {
+        i++;
+        continue;
+      }
       if (c == "'") {
-        i = _skipQuoted(text, i, "'");
+        final end = _skipQuoted(text, i, "'");
+        final distinct =
+            previous == 'from' &&
+            words.length > 1 &&
+            words[words.length - 2] == 'distinct';
+        if (previous == '.' ||
+            (_beforeTable.contains(previous) && !distinct) ||
+            _nextIs(text, end, '.')) {
+          throw ArgumentError(
+            "اكتب أسماء الجداول والأعمدة بلا علامة اقتباس مفردة ' حولها",
+          );
+        }
+        final value = text.substring(i + 1, end - 1).toLowerCase();
+        if (value.startsWith('sqlite_') || value.startsWith('pragma_')) {
+          throw ArgumentError('الكلمة «$value» غير مسموحة: القراءة فقط');
+        }
+        previous = "'";
+        i = end;
         continue;
       }
       if (c == '"' || c == '`') {
         final end = _skipQuoted(text, i, c);
-        words.add(text.substring(i + 1, end - 1).toLowerCase());
+        identifier(text.substring(i + 1, end - 1), end);
         i = end;
         continue;
       }
       if (c == '[') {
         final close = text.indexOf(']', i + 1);
         if (close < 0) throw ArgumentError('اقتباس غير مغلق في الاستعلام');
-        words.add(text.substring(i + 1, close).toLowerCase());
+        identifier(text.substring(i + 1, close), close + 1);
         i = close + 1;
         continue;
       }
@@ -132,13 +191,23 @@ class ReadOnlySql {
             throw ArgumentError('الكلمة «replace» غير مسموحة: القراءة فقط');
           }
         }
-        words.add(word);
+        identifier(word, j);
         i = j;
         continue;
       }
+      previous = c;
       i++;
     }
     return words;
+  }
+
+  /// هل أول رمز بعد [index] (متجاوزاً الفراغ) هو [symbol]؟
+  static bool _nextIs(String text, int index, String symbol) {
+    var i = index;
+    while (i < text.length && text[i].trim().isEmpty) {
+      i++;
+    }
+    return i < text.length && text[i] == symbol;
   }
 
   /// موضع ما بعد الاقتباس الذي يبدأ عند [start] ويُغلق بـ[quote] (والتكرار يعني حرفاً).

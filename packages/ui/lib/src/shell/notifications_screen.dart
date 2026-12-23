@@ -56,7 +56,7 @@ class NotificationsScreen extends ConsumerWidget {
               )..where((p) => p.id.equals(id))).getSingleOrNull();
         return participant == null
             ? '/activities?tab=events'
-            : '/events/${participant.eventId}';
+            : '/events/${Uri.encodeComponent(participant.eventId)}';
       case AppIdentity.teacher:
         return null;
     }

@@ -501,6 +501,19 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ClaySpacing.lg,
+              ClaySpacing.sm,
+              ClaySpacing.lg,
+              ClaySpacing.sm,
+            ),
+            child: Text(
+              tr(
+                'بعد الدمج ترى أجهزة الحسابين البيانات نفسها: تأكد أولاً أنها لشخص واحد.',
+              ),
+            ),
+          ),
           for (final o in others)
             SimpleDialogOption(
               key: ValueKey('merge-${o.id}'),

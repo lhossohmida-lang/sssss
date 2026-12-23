@@ -57,14 +57,19 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   /// السنة المختارة: معرّف المستوى، أو [_noLevel] للمادة العامة، و`null` في قائمة السنوات.
   String? _level;
 
+  /// هل تُعرض «دورات انتهت» بدل الأفواج النشطة؟
+  bool _ended = false;
+
   static const String _noLevel = '';
 
   static String _subjectKey(GroupItem item) =>
       item.baseSubjectName.trim().toLowerCase();
 
-  /// الصعود درجة: من أفواج السنة إلى سنوات المادة، ومنها إلى المواد.
+  /// الصعود درجة: من أفواج السنة إلى سنوات المادة، ومنها إلى المواد، ومن «دورات انتهت» إلى المواد.
   void _up() => setState(() {
-    if (_level != null) {
+    if (_ended) {
+      _ended = false;
+    } else if (_level != null) {
       _level = null;
     } else {
       _subject = null;
@@ -96,6 +101,16 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       for (final level in ref.watch(levelsProvider).value ?? const <LevelRow>[])
         level.id: level.sortOrder,
     };
+    final ended = ref.watch(endedCoursesProvider);
+    if (_ended && ended.isNotEmpty) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _up();
+        },
+        child: _endedView(ended),
+      );
+    }
     return PopScope(
       canPop: _subject == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -128,13 +143,27 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             });
           }
           final body = items.isEmpty
-              ? ClayEmptyView(
-                  title: tr('لا توجد أفواج بعد'),
-                  message: tr('أنشئ فوجاً بجدوله الأسبوعي لتُولَّد حصصه'),
-                  icon: ClayIcons.groups,
+              ? Column(
+                  children: [
+                    if (ended.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ClaySpacing.screenPadding,
+                          vertical: ClaySpacing.sm,
+                        ),
+                        child: _endedEntry(ended.length),
+                      ),
+                    Expanded(
+                      child: ClayEmptyView(
+                        title: tr('لا توجد أفواج بعد'),
+                        message: tr('أنشئ فوجاً بجدوله الأسبوعي لتُولَّد حصصه'),
+                        icon: ClayIcons.groups,
+                      ),
+                    ),
+                  ],
                 )
               : _subject == null
-              ? _subjectsView(items)
+              ? _subjectsView(items, ended.length)
               : _level == null
               ? _levelsView(inSubject, levelOrder)
               : _groupsView(inLevel);
@@ -185,19 +214,25 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   }
 
   /// «الأفواج › المادة › السنة»: كل جزء يعيد إلى مستواه.
-  Widget _breadcrumb(GroupItem subject, List<GroupItem> inLevel) {
+  Widget _breadcrumb(GroupItem subject, List<GroupItem> inLevel) => _crumbs([
+    (
+      tr('أفواج الدعم'),
+      () => setState(() {
+        _subject = null;
+        _level = null;
+      }),
+    ),
+    (
+      subject.baseSubjectName,
+      _level == null ? null : () => setState(() => _level = null),
+    ),
+    if (_level != null && inLevel.isNotEmpty)
+      (inLevel.first.levelName ?? tr('كل المستويات'), null),
+  ]);
+
+  Widget _crumbs(List<(String, VoidCallback?)> parts) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
-    Widget crumb(String label, VoidCallback? onTap) => TextButton(
-      onPressed: onTap,
-      child: Text(
-        label,
-        style: text.titleSmall!.copyWith(
-          color: onTap == null ? p.text : p.accent,
-        ),
-      ),
-    );
-    final chevron = Icon(Icons.chevron_left_rounded, color: p.textMuted);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: ClaySpacing.screenPadding,
@@ -205,29 +240,73 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          crumb(
-            tr('أفواج الدعم'),
-            () => setState(() {
-              _subject = null;
-              _level = null;
-            }),
-          ),
-          chevron,
-          crumb(
-            subject.baseSubjectName,
-            _level == null ? null : () => setState(() => _level = null),
-          ),
-          if (_level != null && inLevel.isNotEmpty) ...[
-            chevron,
-            crumb(inLevel.first.levelName ?? tr('كل المستويات'), null),
+          for (final (i, (label, onTap)) in parts.indexed) ...[
+            if (i > 0) Icon(Icons.chevron_left_rounded, color: p.textMuted),
+            TextButton(
+              onPressed: onTap,
+              child: Text(
+                label,
+                style: text.titleSmall!.copyWith(
+                  color: onTap == null ? p.text : p.accent,
+                ),
+              ),
+            ),
           ],
         ],
       ),
     );
   }
 
-  /// المواد: كل اسم مادة مرة واحدة مهما تعددت سنواته.
-  Widget _subjectsView(List<GroupItem> items) {
+  /// مدخل «دورات انتهت» تحت المواد: فوج الدورة يُؤرشف حين تنتهي آخر حصصه، ومنه يُعاد إلى صفحته.
+  Widget _endedEntry(int count) => ClayListTile(
+    key: const ValueKey('ended-courses'),
+    title: tr('دورات انتهت'),
+    subtitle: tr('{0} دورة · أوقات حصصها وخلاص أساتذتها', [count]),
+    trailing: const [Icon(Icons.chevron_left_rounded)],
+    onTap: () => setState(() => _ended = true),
+  );
+
+  /// دورات انتهت، الأحدث أولاً: للعرض وتسجيل وقت آخر الحصص ودفع الأستاذ من صفحة الفوج.
+  Widget _endedView(List<GroupItem> items) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _crumbs([
+        (tr('أفواج الدعم'), () => setState(() => _ended = false)),
+        (tr('دورات انتهت'), null),
+      ]),
+      Expanded(
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(
+            horizontal: ClaySpacing.screenPadding,
+            vertical: ClaySpacing.sm,
+          ),
+          itemCount: items.length,
+          itemExtent: 112,
+          itemBuilder: (context, i) {
+            final item = items[i];
+            final endedAt = DateTime.fromMillisecondsSinceEpoch(
+              item.group.archivedAt ?? 0,
+            );
+            return ClayListTile(
+              title: tr('{0} · فوج {1}', [item.subjectName, item.number]),
+              subtitle: tr('{0} · {1} تلميذ\n{2} حصة · أُرشفت {3}', [
+                item.teacherName,
+                item.studentCount,
+                item.group.sessionsPerCycle,
+                DateKey.of(endedAt),
+              ]),
+              subtitleLines: 2,
+              trailing: const [Icon(Icons.chevron_left_rounded)],
+              onTap: () => context.push('/groups/${item.id}'),
+            );
+          },
+        ),
+      ),
+    ],
+  );
+
+  /// المواد: كل اسم مادة مرة واحدة مهما تعددت سنواته، وتحتها [ended] دورة انتهت إن وُجدت.
+  Widget _subjectsView(List<GroupItem> items, int ended) {
     final bySubject = <String, List<GroupItem>>{};
     for (final item in items) {
       bySubject.putIfAbsent(_subjectKey(item), () => []).add(item);
@@ -243,8 +322,9 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         horizontal: ClaySpacing.screenPadding,
         vertical: ClaySpacing.sm,
       ),
-      itemCount: keys.length,
+      itemCount: keys.length + (ended > 0 ? 1 : 0),
       itemBuilder: (context, i) {
+        if (i == keys.length) return _endedEntry(ended);
         final group = bySubject[keys[i]]!;
         final years = {for (final item in group) item.levelId ?? _noLevel};
         final students = group.fold(0, (sum, item) => sum + item.studentCount);

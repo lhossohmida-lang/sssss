@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'dashboard_screen.dart' show canShowClasses, showClasses;
+
 /// مجموعة أقسام في قائمة «المزيد».
 enum MoreSection {
   teaching('التعليم'),
@@ -356,6 +358,11 @@ class _HelpRow extends _Row {
   const _HelpRow();
 }
 
+/// «الأقسام (غير مفعّلة)» أول «التعليم»: من يبحث عن خانة الأقسام في مدرسة عطّلتها يجدها هنا ويفعّلها.
+class _ClassesOffRow extends _Row {
+  const _ClassesOffRow();
+}
+
 /// قائمة «المزيد»: الأقسام التي لا يتسع لها الشريط السفلي مجمّعة بعناوين،
 /// وتظهر لكل مستخدم ما يملك صلاحيته فقط، والمجموعة الفارغة تختفي بعنوانها.
 /// وأعلاها بطاقة «حسابي» لكل مستخدم.
@@ -398,6 +405,25 @@ class MorePage extends ConsumerWidget {
     trailing: const [Icon(Icons.chevron_left_rounded)],
   );
 
+  static Widget _classesOffTile(BuildContext context, WidgetRef ref) =>
+      ClayListTile(
+        leading: Icon(Icons.class_outlined, color: context.palette.textMuted),
+        title: tr('الأقسام (غير مفعّلة)'),
+        subtitle: tr('اضغط لتظهر خانتها في التطبيق'),
+        onTap: () async {
+          final ok = await showClayConfirm(
+            context,
+            title: tr('تفعيل الأقسام'),
+            message: tr(
+              '«الأقسام» للمدرسة الخاصة: سنوات دراسية وأقسام ببرنامج أسبوعي. تفعيلها يُظهر خانتها على كل أجهزة المدرسة، ولا يغيّر الأفواج ولا أي بيانات. ويمكنك إيقافها متى شئت من الإعدادات.',
+            ),
+            confirmLabel: tr('تفعيل'),
+          );
+          if (ok && context.mounted) await showClasses(context, ref);
+        },
+        trailing: const [Icon(Icons.chevron_left_rounded)],
+      );
+
   static const double _headerExtent = 48;
   static const double _entryExtent = 84;
 
@@ -438,9 +464,15 @@ class MorePage extends ConsumerWidget {
                       session.policy.canAnyOf(entry.requires!))))
             entry,
       ];
-      if (visible.isEmpty) continue;
+      final classesOff =
+          section == MoreSection.teaching &&
+          !flags.privateClasses &&
+          session != null &&
+          canShowClasses(session);
+      if (visible.isEmpty && !classesOff) continue;
       rows
         ..add(_Header(section.title))
+        ..addAll([if (classesOff) const _ClassesOffRow()])
         ..addAll(visible.map(_Entry.new));
     }
     if (rows.whereType<_Entry>().isEmpty) {
@@ -475,6 +507,7 @@ class MorePage extends ConsumerWidget {
           return _accountTile(context, row, padded: false);
         }
         if (row is _HelpRow) return _helpTile(context);
+        if (row is _ClassesOffRow) return _classesOffTile(context, ref);
         if (row is _Header) {
           return Align(
             alignment: AlignmentDirectional.bottomStart,

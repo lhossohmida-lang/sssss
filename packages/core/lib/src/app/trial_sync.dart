@@ -9,6 +9,7 @@ import '../data/remote/sync_engine.dart';
 import '../data/remote/sync_profile.dart';
 import '../domain/device_preferences.dart';
 import 'directory_rpc.dart';
+import 'private_text.dart';
 import 'school_directory.dart';
 
 /// تغيير صف يُرفع إلى مرحّل التجارب.
@@ -289,8 +290,10 @@ class TrialSyncEngine extends SyncEngine {
         error = e.message;
         break;
       }
+      // صف عُدّل أثناء إرساله يبقى في مكانه بوقت أحدث (`created_at`): لا يُحذف مع ما أُرسل.
       await db.customUpdate(
-        'DELETE FROM outbox WHERE seq IN (${rows.map((r) => r.seq).join(', ')})',
+        'DELETE FROM outbox WHERE (seq, created_at) IN '
+        '(VALUES ${rows.map((r) => '(${r.seq}, ${r.createdAt})').join(', ')})',
         updates: {db.outbox},
         updateKind: UpdateKind.delete,
       );
@@ -308,13 +311,16 @@ class TrialSyncEngine extends SyncEngine {
     for (final row in rows) {
       final attempts = row.attempts + 1;
       final shift = attempts > 6 ? 6 : attempts;
-      await (db.update(db.outbox)..where((o) => o.seq.equals(row.seq))).write(
-        OutboxCompanion(
-          attempts: Value(attempts),
-          lastError: Value(message),
-          nextAttemptAt: Value(now + 5000 * (1 << (shift - 1))),
-        ),
-      );
+      await (db.update(db.outbox)..where(
+            (o) => o.seq.equals(row.seq) & o.createdAt.equals(row.createdAt),
+          ))
+          .write(
+            OutboxCompanion(
+              attempts: Value(attempts),
+              lastError: Value(message),
+              nextAttemptAt: Value(now + 5000 * (1 << (shift - 1))),
+            ),
+          );
     }
   }
 
@@ -352,7 +358,7 @@ class TrialSyncEngine extends SyncEngine {
     } on RemoteException catch (e) {
       return SyncReport(pulled: pulled, error: e.message);
     } on Object catch (e) {
-      return SyncReport(pulled: pulled, error: '$e');
+      return SyncReport(pulled: pulled, error: withoutPrivateData(e));
     } finally {
       await db.customStatement('PRAGMA foreign_keys = ON');
     }

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import 'card_scan.dart';
 import 'catalog_service.dart';
 import 'cycle_service.dart';
 import 'date_key.dart';
@@ -55,10 +56,14 @@ class RosterStudent {
     this.status,
     this.method,
     this.guest = false,
+    this.enteredAt,
   });
 
   final String studentId;
   final String name;
+
+  /// وقت دخول الحاضر (بالملي ثانية)، و`null` إن لم يُسجَّل وقت.
+  final int? enteredAt;
 
   /// ضيف الحصة: ليس منتسباً إلى فوجها، حضرها وحدها (تلميذ لمرة واحدة أو تلميذ فوج آخر).
   final bool guest;
@@ -91,6 +96,32 @@ class SessionRoster {
       students.where((s) => s.status == status).length;
 
   int get unmarked => students.where((s) => s.status == null).length;
+}
+
+/// ما فعله تسجيل عدة تلاميذ دفعة واحدة.
+class BatchMarkResult {
+  const BatchMarkResult({
+    this.recorded = 0,
+    this.unchanged = 0,
+    this.excused = 0,
+    this.missing = 0,
+    this.enteredAt,
+  });
+
+  /// من سُجّل له شيء الآن.
+  final int recorded;
+
+  /// من كانت حالته هي نفسها فلم يتغيّر.
+  final int unchanged;
+
+  /// من غيابه برخصة من الإدارة، فلم يُلمس.
+  final int excused;
+
+  /// من لم يعد من تلاميذ الحصة.
+  final int missing;
+
+  /// وقت الدخول الذي سُجّل به الحاضرون (بالملي ثانية)، و`null` إن سُجّلوا بلا وقت.
+  final int? enteredAt;
 }
 
 /// الحضور اليدوي لتلاميذ الحصص، والتغييب التلقائي عند نهايتها.
@@ -206,7 +237,8 @@ class AttendanceService {
   Stream<SessionRoster?> watchRoster(String sessionId) {
     return db
         .customSelect(
-          'SELECT 1',
+          // نص خاص بالورقة: drift يتشارك البث بين استعلامين بالنص نفسه، فلا يُعتدّ حينها إلا بجداول أولهما.
+          'SELECT 1 AS session_roster',
           readsFrom: {
             db.sessions,
             db.attendance,
@@ -240,6 +272,7 @@ class AttendanceService {
     final rows = await db
         .customSelect(
           'SELECT s.id, s.first_name, s.last_name, a.status, a.method, '
+          'a.scanned_at, '
           'EXISTS (SELECT 1 FROM session_guests sg WHERE sg.student_id = s.id '
           'AND sg.session_id = ? AND sg.deleted_at IS NULL) AS is_guest '
           'FROM students s '
@@ -287,6 +320,10 @@ class AttendanceService {
                 ? null
                 : AttendanceMethod.fromCode(row.read<String>('method')),
             guest: row.read<int>('is_guest') != 0,
+            enteredAt:
+                row.read<String?>('status') == AttendanceStatus.present.code
+                ? row.read<int?>('scanned_at')
+                : null,
           ),
       ],
     );
@@ -300,11 +337,15 @@ class AttendanceService {
   ///
   /// يسمح بالتصحيح بعد إغلاق الحصة (كتحويل غياب تلقائي إلى «برخصة»). رصيد
   /// الغياب برخصة يُنشأ أو يُحذف تبعاً للحالة.
+  ///
+  /// وقت دخول الحاضر: [enteredAt] إن أُعطي (ولو كان حاضراً من قبل: تصحيح الوقت)، وإلا فالآن إن
+  /// سُجّل أثناء الحصة (من هامش المسح قبل بدايتها إلى نهايتها)، وإلا بقي كما كان: لا يُخترع وقت.
   Future<void> mark({
     required String sessionId,
     required String studentId,
     required AttendanceStatus status,
     bool canExcuse = false,
+    DateTime? enteredAt,
   }) async {
     if (status == AttendanceStatus.excused && !canExcuse) {
       throw ValidationException.field(
@@ -320,7 +361,13 @@ class AttendanceService {
           'التلميذ ليس في هذه الحصة',
         );
       }
-      await _write(session, studentId, status);
+      await _write(
+        session,
+        studentId,
+        status,
+        enteredAt: enteredAt,
+        live: true,
+      );
       // تصحيح الإدارة يغيّر ما لم يُسلَّم للأستاذ (R26). الأستاذ لا يكتب الخلاصات.
       if (canExcuse) await _payouts.syncOpenPayouts(session.groupId);
       if (status != AttendanceStatus.absent) {
@@ -451,15 +498,132 @@ class AttendanceService {
     });
   }
 
-  /// يسجّل حاضراً كل من لم يُسجَّل له شيء بعد. يعيد عددهم.
-  Future<int> markAllPresent(String sessionId) {
-    return db.transaction(() async {
-      final session = await _openSession(sessionId);
-      final pending = await _unmarked(session);
-      for (final studentId in pending) {
-        await _write(session, studentId, AttendanceStatus.present);
-      }
-      return pending.length;
+  /// يسجّل حاضراً كل من لم يُسجَّل له شيء بعد، بوقت دخول هو الآن إن كان أثناء الحصة. يعيد عددهم.
+  /// [canExcuse]: من الإدارة، فتُحدَّث خلاصة الأستاذ المفتوحة كما في [markMany].
+  Future<int> markAllPresent(String sessionId, {bool canExcuse = false}) =>
+      writer.runUndoGroup('تسجيل الكل حاضراً', () {
+        return db.transaction(() async {
+          final session = await _openSession(sessionId);
+          final result = await _writeMany(
+            session,
+            await _unmarked(session),
+            AttendanceStatus.present,
+            stamp: writer.now(),
+          );
+          if (canExcuse && result.recorded > 0) {
+            await _payouts.syncOpenPayouts(session.groupId);
+          }
+          return result.recorded;
+        });
+      });
+
+  /// يسجّل الحالة نفسها لعدة تلاميذ دفعة واحدة: كلهم أو لا أحد، وتراجع واحد عنهم.
+  ///
+  /// وقت دخول الحاضرين: [enteredAt] إن اختير (ولو كانوا حاضرين من قبل)، وإلا فالآن إن سُجّلوا أثناء
+  /// الحصة، وإلا فبلا وقت. الحاضر من قبل يبقى وقت دخوله الأول، ومن كان بلا وقت يأخذ وقت الآن أثناء الحصة.
+  ///
+  /// دون [canExcuse] (الأستاذ): من غيابه برخصة لا يُلمس، ولا تسجيل قبل يوم الحصة. ومن خرج من الحصة
+  /// بعد تحديده يُتجاوز.
+  Future<BatchMarkResult> markMany({
+    required String sessionId,
+    required Iterable<String> studentIds,
+    required AttendanceStatus status,
+    bool canExcuse = false,
+    DateTime? enteredAt,
+  }) async {
+    if (status == AttendanceStatus.excused && !canExcuse) {
+      throw ValidationException.field(
+        'attendance',
+        'تسجيل «غائب برخصة» للمدير أو العامل المخوَّل فقط',
+      );
+    }
+    return writer.runUndoGroup('تسجيل حضور عدة تلاميذ', () {
+      return db.transaction(() async {
+        final session = await _openSession(sessionId);
+        final stamp = writer.now();
+        if (!canExcuse) _checkDay(session, stamp);
+        if (enteredAt != null && DateKey.of(enteredAt) != session.date) {
+          throw ValidationException.field(
+            'attendance',
+            'وقت الدخول في يوم الحصة نفسه',
+          );
+        }
+        final roster = await _rosterIds(session);
+        final wanted = studentIds.toSet();
+        final result = await _writeMany(
+          session,
+          wanted.where(roster.contains),
+          status,
+          stamp: stamp,
+          canExcuse: canExcuse,
+          enteredAt: enteredAt,
+        );
+        if (canExcuse && result.recorded > 0) {
+          await _payouts.syncOpenPayouts(session.groupId);
+        }
+        return BatchMarkResult(
+          recorded: result.recorded,
+          unchanged: result.unchanged,
+          excused: result.excused,
+          missing: wanted.difference(roster).length,
+          enteredAt: result.enteredAt,
+        );
+      });
+    });
+  }
+
+  /// مسح بطاقة تلميذ من ورقة الحصة: يُسجَّل حاضراً بوقت الآن (أثناء الحصة، وإلا فبلا وقت). لا يُكتب
+  /// شيء لمن ليس من الحصة، ولا لمن غيابه برخصة إلا مع [canExcuse].
+  Future<CardScanResult> scanCard({
+    required String sessionId,
+    required String code,
+    bool canExcuse = false,
+  }) async {
+    final owner = await CardOwner.find(db, code, sessionId: sessionId);
+    final studentId = owner.studentId;
+    if (studentId == null) return CardScanResult(owner.outcome!);
+    return writer.runUndoGroup('مسح بطاقة تلميذ', () {
+      return db.transaction(() async {
+        final session = await _openSession(sessionId);
+        final stamp = writer.now();
+        if (!canExcuse) _checkDay(session, stamp);
+        CardScanResult say(
+          CardScanOutcome outcome, {
+          int? enteredAt,
+          bool timeAdded = false,
+        }) => CardScanResult(
+          outcome,
+          studentId: studentId,
+          name: owner.name,
+          enteredAt: enteredAt,
+          timeAdded: timeAdded,
+        );
+        if (!await _inRoster(session, studentId)) {
+          return say(CardScanOutcome.notInSession);
+        }
+        final before = await _liveRow(session.id, studentId);
+        if (before?.status == AttendanceStatus.excused.code && !canExcuse) {
+          return say(CardScanOutcome.excused);
+        }
+        final result = await _writeMany(
+          session,
+          [studentId],
+          AttendanceStatus.present,
+          stamp: stamp,
+          canExcuse: canExcuse,
+          method: AttendanceMethod.qr,
+        );
+        if (canExcuse && result.recorded > 0) {
+          await _payouts.syncOpenPayouts(session.groupId);
+        }
+        final after = await _liveRow(session.id, studentId);
+        final already = before?.status == AttendanceStatus.present.code;
+        return say(
+          already ? CardScanOutcome.alreadyPresent : CardScanOutcome.present,
+          enteredAt: after?.scannedAt,
+          timeAdded: already && result.recorded > 0,
+        );
+      });
     });
   }
 
@@ -650,6 +814,49 @@ class AttendanceService {
     return row != null;
   }
 
+  /// كل من في ورقة الحصة: منتسبو فوجها، ومن سُجّل له فيها، وضيوفها.
+  Future<Set<String>> _rosterIds(SessionRow session) async {
+    final rows = await db
+        .customSelect(
+          'SELECT gs.student_id FROM group_students gs WHERE gs.group_id = ? '
+          'AND gs.deleted_at IS NULL AND gs.left_at IS NULL '
+          'AND gs.joined_at_cycle_number <= ? '
+          'UNION SELECT a.student_id FROM attendance a '
+          'WHERE a.session_id = ? AND a.deleted_at IS NULL '
+          'UNION SELECT sg.student_id FROM session_guests sg '
+          'WHERE sg.session_id = ? AND sg.deleted_at IS NULL',
+          variables: [
+            Variable<String>(session.groupId),
+            Variable<int>(session.cycleNumber),
+            Variable<String>(session.id),
+            Variable<String>(session.id),
+          ],
+          readsFrom: {db.groupStudents, db.attendance, db.sessionGuests},
+        )
+        .get();
+    return {for (final r in rows) r.read<String>('student_id')};
+  }
+
+  /// تسجيل التلميذ في الحصة إن لم يُحذف.
+  Future<AttendanceRow?> _liveRow(String sessionId, String studentId) =>
+      (db.select(db.attendance)
+            ..where(
+              (a) =>
+                  a.sessionId.equals(sessionId) &
+                  a.studentId.equals(studentId) &
+                  a.deletedAt.isNull(),
+            )
+            ..limit(1))
+          .getSingleOrNull();
+
+  /// الأستاذ لا يسجّل حضوراً قبل يوم الحصة (والخادم يرفضه).
+  void _checkDay(SessionRow session, int stamp) {
+    final today = DateKey.of(DateTime.fromMillisecondsSinceEpoch(stamp));
+    if (session.date.compareTo(today) > 0) {
+      throw ValidationException.field('attendance', 'لم يحن يوم هذه الحصة بعد');
+    }
+  }
+
   /// المنتسبون لهذه الحصة ولا تسجيل لهم.
   Future<List<String>> _unmarked(SessionRow session) async {
     final rows = await db
@@ -672,11 +879,169 @@ class AttendanceService {
     return [for (final r in rows) r.read<String>('student_id')];
   }
 
+  /// هل اللحظة [now] داخل الحصة (من هامش المسح قبل بدايتها إلى نهايتها)؟ القاعدة نفسها عند الماسح، وعليها
+  /// يُكتب وقت دخول من يُسجَّل الآن.
+  static bool isDuring(SessionRow session, DateTime now, int marginMinutes) {
+    if (session.date != DateKey.of(now)) return false;
+    final minutes = DateKey.minutesOf(now);
+    return minutes + marginMinutes >= session.startMinutes &&
+        minutes <= session.endMinutes;
+  }
+
+  Future<bool> _during(SessionRow session, int stamp) async => isDuring(
+    session,
+    DateTime.fromMillisecondsSinceEpoch(stamp),
+    (await SettingsService(db, writer).load()).scanMarginMinutes,
+  );
+
+  /// يكتب [status] لكل [studentIds] (وهم من الحصة) داخل معاملة المستدعي، والآن هو [stamp]. ما يُقرأ
+  /// يُقرأ مرة للكل لا لكل تلميذ، فيبقى فورياً في فوج كبير.
+  Future<BatchMarkResult> _writeMany(
+    SessionRow session,
+    Iterable<String> studentIds,
+    AttendanceStatus status, {
+    required int stamp,
+    bool canExcuse = false,
+    DateTime? enteredAt,
+    AttendanceMethod method = AttendanceMethod.manual,
+  }) async {
+    final present = status == AttendanceStatus.present;
+    final rows = {
+      for (final row in await (db.select(
+        db.attendance,
+      )..where((a) => a.sessionId.equals(session.id))).get())
+        row.studentId: row,
+    };
+    final chosen = present ? enteredAt?.millisecondsSinceEpoch : null;
+    final entered =
+        chosen ?? (present && await _during(session, stamp) ? stamp : null);
+    final written = <String>{};
+    var unchanged = 0;
+    var excused = 0;
+    for (final studentId in studentIds) {
+      final existing = rows[studentId];
+      final recorded = existing != null && existing.deletedAt == null;
+      if (recorded &&
+          existing.status == AttendanceStatus.excused.code &&
+          !canExcuse) {
+        excused++;
+        continue;
+      }
+      final same = recorded && existing.status == status.code;
+      if (same) {
+        // الحاضر يبقى وقت دخوله الأول إلا أن يُختار غيره.
+        final time = chosen ?? existing.scannedAt ?? entered;
+        if (!present || time == existing.scannedAt) {
+          unchanged++;
+          continue;
+        }
+      }
+      final row = _rowOf(
+        session,
+        studentId,
+        existing,
+        status: status,
+        scannedAt: present
+            ? entered ?? (recorded ? existing.scannedAt : null)
+            : null,
+        // من كان حاضراً وأُضيف وقته وحده تبقى طريقة تسجيله.
+        method: same && chosen == null ? null : method,
+        stamp: stamp,
+      );
+      await writer.save(db.attendance, row, key: {'id': row.id});
+      written.add(studentId);
+    }
+    if (written.isNotEmpty) await _afterMany(session, written, status);
+    return BatchMarkResult(
+      recorded: written.length,
+      unchanged: unchanged,
+      excused: excused,
+      enteredAt: entered,
+    );
+  }
+
+  /// ما يتبع تغيير حضور عدة تلاميذ: أرصدة الغياب برخصة، ورسائل الغياب التي لم تُرسل.
+  Future<void> _afterMany(
+    SessionRow session,
+    Set<String> students,
+    AttendanceStatus status,
+  ) async {
+    var credits = students;
+    if (status != AttendanceStatus.excused) {
+      final rows =
+          await (db.select(db.studentCredits)..where(
+                (c) =>
+                    c.sessionId.equals(session.id) &
+                    c.reason.equals(DuesService.reasonExcused) &
+                    c.deletedAt.isNull(),
+              ))
+              .get();
+      credits = {for (final row in rows) row.studentId}.intersection(students);
+    }
+    for (final studentId in credits) {
+      await dues.syncExcusedCredit(sessionId: session.id, studentId: studentId);
+    }
+    if (status == AttendanceStatus.absent) return;
+    final prefix = 'attendance_absent:${session.id}:';
+    final pending =
+        await (db.select(db.smsQueue)..where(
+              (m) =>
+                  m.eventKey.like('$prefix%') &
+                  m.status.equals(SmsStatus.pending.code),
+            ))
+            .get();
+    for (final message in pending) {
+      final key = message.eventKey ?? '';
+      if (!key.startsWith(prefix)) continue;
+      final studentId = key.substring(prefix.length);
+      if (!students.contains(studentId)) continue;
+      await sms.cancelPendingAbsence(
+        sessionId: session.id,
+        studentId: studentId,
+      );
+    }
+  }
+
+  /// سجل الحضور كما يُكتب: جديداً، أو تعديلاً على [existing]. دون [method] تبقى طريقة التسجيل كما كانت.
+  AttendanceRow _rowOf(
+    SessionRow session,
+    String studentId,
+    AttendanceRow? existing, {
+    required AttendanceStatus status,
+    required int? scannedAt,
+    required int stamp,
+    AttendanceMethod? method = AttendanceMethod.manual,
+  }) => existing == null
+      ? AttendanceRow(
+          id: StableId.attendance(session.id, studentId),
+          createdAt: stamp,
+          updatedAt: stamp,
+          sessionId: session.id,
+          studentId: studentId,
+          status: status.code,
+          scannedAt: scannedAt,
+          method: (method ?? AttendanceMethod.manual).code,
+        )
+      : existing.copyWith(
+          status: status.code,
+          scannedAt: Value(scannedAt),
+          method: method?.code,
+          // «حضر في فوج آخر» تخص الحضور وحده.
+          attendedGroupId: status == AttendanceStatus.present
+              ? Value(existing.attendedGroupId)
+              : const Value(null),
+          deletedAt: const Value(null),
+        );
+
+  /// [enteredAt] وقت دخول محدد للحاضر. [live] تسجيل فردي يُكتب معه وقت الآن إن كان أثناء الحصة؛
+  /// أما التغييب التلقائي والحصص السابقة فلا وقت معهما.
   Future<void> _write(
     SessionRow session,
     String studentId,
-    AttendanceStatus status,
-  ) async {
+    AttendanceStatus status, {
+    DateTime? enteredAt,
+    bool live = false,
+  }) async {
     // الصف الموجود بالحصة والتلميذ (فريد بهما) ولو كان معرّفه غير المعرّف الثابت (صف قديم أو مستورد).
     final existing =
         await (db.select(db.attendance)
@@ -687,33 +1052,34 @@ class AttendanceService {
               )
               ..limit(1))
             .getSingleOrNull();
-    final id = existing?.id ?? StableId.attendance(session.id, studentId);
-    if (existing != null &&
-        existing.deletedAt == null &&
-        existing.status == status.code) {
+    final present = status == AttendanceStatus.present;
+    final recorded = existing != null && existing.deletedAt == null;
+    final entered = present ? enteredAt?.millisecondsSinceEpoch : null;
+    if (recorded &&
+        existing.status == status.code &&
+        (entered == null || entered == existing.scannedAt)) {
       return;
     }
     final stamp = writer.now();
-    final row = existing == null
-        ? AttendanceRow(
-            id: id,
-            createdAt: stamp,
-            updatedAt: stamp,
-            sessionId: session.id,
-            studentId: studentId,
-            status: status.code,
-            method: AttendanceMethod.manual.code,
-          )
-        : existing.copyWith(
-            status: status.code,
-            method: AttendanceMethod.manual.code,
-            // «حضر في فوج آخر» تخص الحضور وحده.
-            attendedGroupId: status == AttendanceStatus.present
-                ? Value(existing.attendedGroupId)
-                : const Value(null),
-            deletedAt: const Value(null),
-          );
-    await writer.save(db.attendance, row, key: {'id': id});
+    final int? scannedAt;
+    if (!present) {
+      scannedAt = null;
+    } else if (entered != null) {
+      scannedAt = entered;
+    } else if (live && await _during(session, stamp)) {
+      scannedAt = stamp;
+    } else {
+      scannedAt = recorded ? existing.scannedAt : null;
+    }
+    final row = _rowOf(
+      session,
+      studentId,
+      existing,
+      status: status,
+      scannedAt: scannedAt,
+      stamp: stamp,
+    );
+    await writer.save(db.attendance, row, key: {'id': row.id});
     await dues.syncExcusedCredit(sessionId: session.id, studentId: studentId);
   }
 }

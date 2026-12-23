@@ -38,6 +38,27 @@ class _CountingFileStore implements FileStore {
   }) async => Uint8List(0);
 }
 
+/// خادم ينقصه جدول: يجيب عن غيره ويفشل فيه دائماً.
+class _BrokenTableRemote extends FakeRemote {
+  _BrokenTableRemote(this.table);
+
+  final String table;
+
+  @override
+  Future<List<Map<String, Object?>>> pull(
+    String table, {
+    required int afterSyncedAt,
+    required int limit,
+  }) {
+    if (table == this.table) {
+      return Future.error(
+        const RemoteException('الجدول غير موجود', permanent: true),
+      );
+    }
+    return super.pull(table, afterSyncedAt: afterSyncedAt, limit: limit);
+  }
+}
+
 void main() {
   late TestEnv env;
   late FakeRemote remote;
@@ -96,6 +117,32 @@ void main() {
     await until(() => coordinator.status.phase == SyncPhase.idle);
     expect(coordinator.status.pending, 0);
     expect(coordinator.status.lastSuccessAt, isNotNull);
+  });
+
+  test('ما رُفض في تشغيل سابق يُعاد مرة عند التشغيل', () async {
+    remote.reject = (table, _) => table == 'rooms' ? 'ممنوع' : null;
+    await saveRoom('r1', 'القاعة 1');
+    await coordinator.engine.pushOutbox();
+    expect(await coordinator.engine.rejectedCount(), 1);
+
+    remote.reject = null;
+    coordinator.start();
+    await until(() => remote.rows('rooms').isNotEmpty);
+    await until(() => coordinator.status.phase == SyncPhase.idle);
+    expect(await coordinator.engine.rejectedCount(), 0);
+  });
+
+  test('بعد انقطاع قصير تُعاد الجولة دون انتظار الدورية', () async {
+    remote.fail = (_, _) =>
+        const RemoteException('لا إنترنت', permanent: false, linkDown: true);
+    coordinator.start();
+    await saveRoom('r1', 'القاعة 1');
+    await until(() => coordinator.status.phase == SyncPhase.offline);
+    remote.fail = null;
+    for (var i = 0; i < 80 && remote.rows('rooms').isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(remote.rows('rooms'), hasLength(1));
   });
 
   test('كتابات متتالية تُجمَّع في جولة واحدة', () async {
@@ -257,6 +304,56 @@ void main() {
       env.db,
       SyncEngine(env.db, remote, tables: SyncProfile.forRole(UserRole.owner)),
     );
+  });
+
+  group('انتظار جولة كاملة', () {
+    int rounds() => remote.calls.where((c) => c == 'pull:settings').length;
+
+    test('جولة حديثة تكفي، وبعد دقيقة تُطلب جولة جديدة', () async {
+      coordinator.start();
+      expect(await coordinator.waitForFullRound(), isTrue);
+      final before = rounds();
+      expect(await coordinator.waitForFullRound(), isTrue);
+      expect(rounds(), before);
+      env.time += 61000;
+      expect(await coordinator.waitForFullRound(), isTrue);
+      expect(rounds(), greaterThan(before));
+    });
+
+    test('جولة بدأت قبل أن ينام الجهاز لا تكفي', () async {
+      coordinator.start();
+      final running = coordinator.syncNow();
+      env.time += 3600000;
+      expect(await coordinator.waitForFullRound(), isTrue);
+      await running;
+      expect(rounds(), greaterThanOrEqualTo(2));
+    });
+
+    test('خادم يجيب ويفشل السحب فيه دائماً: لا انتظار بلا نهاية', () async {
+      await coordinator.stop();
+      remote = _BrokenTableRemote('rooms');
+      coordinator = build();
+      coordinator.start();
+      expect(
+        await coordinator
+            .waitForFullRound(
+              timeout: const Duration(milliseconds: 400),
+              retryEvery: const Duration(milliseconds: 100),
+            )
+            .timeout(const Duration(seconds: 10)),
+        isFalse,
+      );
+    });
+
+    test('قبل البدء وبعد الإيقاف يعود فوراً', () async {
+      expect(await coordinator.waitForFullRound(), isFalse);
+      remote.offline = true;
+      coordinator.start();
+      final waiting = coordinator.waitForFullRound();
+      await coordinator.stop();
+      expect(await waiting.timeout(const Duration(seconds: 2)), isFalse);
+      coordinator = build();
+    });
   });
 
   test('منسّق Supabase يترك عناصر Google Drive لطابورها المستقل', () async {

@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'layout_pdf.dart';
 import 'money.dart';
+import 'pdf_long_table.dart';
 import 'pdf_text.dart';
 import 'print_layout.dart';
 
@@ -17,6 +18,7 @@ class GroupSheetRow {
     required this.present,
     required this.paid,
     required this.teacherAmount,
+    this.times = const [],
     this.note = '',
   });
 
@@ -24,6 +26,9 @@ class GroupSheetRow {
 
   /// علامة كل حصة بترتيبها: «ح» حاضر، «غ» غائب، «ر» برخصة، و«» بلا تسجيل.
   final List<String> marks;
+
+  /// وقت دخوله إلى كل حصة بترتيبها `HH:mm`، و«» لما لم يُسجَّل وقته. يُكتب صغيراً تحت العلامة.
+  final List<String> times;
 
   /// ترتيب الحصص المدفوعة (تُلوَّن بالأزرق).
   final Set<int> paidSessions;
@@ -55,6 +60,7 @@ class GroupSheetData {
     required this.teacherPending,
     required this.dateText,
     this.forTeacher = false,
+    this.hourly = false,
   });
 
   final String schoolName;
@@ -66,7 +72,7 @@ class GroupSheetData {
   final String subtitle;
   final int cycleNumber;
 
-  /// عنوان كل حصة: رقمها وتاريخها.
+  /// عنوان كل حصة: رقمها، ثم تاريخها، ثم وقت بدايتها، كلٌّ في سطر.
   final List<String> sessionLabels;
   final List<GroupSheetRow> rows;
   final int paidTotal;
@@ -80,6 +86,9 @@ class GroupSheetData {
   /// أخذه المدير.
   final bool forTeacher;
 
+  /// فوج «بالساعة»: حق الأستاذ من ساعات الحصص المنعقدة، لا عن كل تلميذ.
+  final bool hourly;
+
   GroupSheetData teacherCopy() => GroupSheetData(
     schoolName: schoolName,
     title: title,
@@ -92,6 +101,7 @@ class GroupSheetData {
     teacherPending: teacherPending,
     dateText: dateText,
     forTeacher: true,
+    hourly: hourly,
   );
 
   int get adminTotal => paidTotal - teacherTotal;
@@ -109,6 +119,7 @@ class GroupSheetData {
     teacherPending: teacherPending,
     dateText: dateText,
     forTeacher: forTeacher,
+    hourly: hourly,
   );
 }
 
@@ -129,9 +140,10 @@ abstract final class GroupSheetPdf {
   static final PdfColor _paid = PdfColor.fromHex('#D6E4FF');
   static final PdfColor _head = PdfColor.fromHex('#EEF0F7');
 
-  static const String _legend =
-      'ح حاضر · غ غائب · ر غائب برخصة · الخانة الزرقاء حصة مدفوعة. '
-      'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.';
+  /// شرح العلامات، وكيف يُحسب حق الأستاذ في هذا الفوج.
+  static String legendOf(GroupSheetData data) =>
+      'ح حاضر · غ غائب · ر غائب برخصة · تحت العلامة وقت الدخول · الخانة الزرقاء حصة مدفوعة. '
+      '${data.hourly ? 'يأخذ الأستاذ أجر ساعات الحصص المنعقدة.' : 'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.'}';
 
   /// صفحات الورقة بتصميم المدرسة [layout]: التلاميذ مقسومون على الصفحات بـ[PrintLayout.rowsPerPage]،
   /// والمجاميع وشرح الرموز في آخر صفحة.
@@ -159,7 +171,7 @@ abstract final class GroupSheetPdf {
             if (page == count - 1) 'totals': () => _totals(data),
             if (page == count - 1)
               'legend': () => PdfText.of(
-                _legend,
+                legendOf(data),
                 style: pw.TextStyle(color: _muted, fontSize: 8),
               ),
           },
@@ -190,6 +202,7 @@ abstract final class GroupSheetPdf {
     );
     doc.addPage(
       pw.MultiPage(
+        maxPages: PdfLongTable.maxPages,
         pageFormat: format,
         textDirection: pw.TextDirection.rtl,
         header: (context) => _header(data),
@@ -205,7 +218,10 @@ abstract final class GroupSheetPdf {
           pw.SizedBox(height: 10),
           _totals(data),
           pw.SizedBox(height: 6),
-          PdfText.of(_legend, style: pw.TextStyle(color: _muted, fontSize: 8)),
+          PdfText.of(
+            legendOf(data),
+            style: pw.TextStyle(color: _muted, fontSize: 8),
+          ),
         ],
       ),
     );
@@ -266,12 +282,14 @@ abstract final class GroupSheetPdf {
     bool bold = false,
     double size = 8,
     pw.Alignment align = pw.Alignment.center,
+    pw.TextAlign? textAlign,
   }) => pw.Container(
     color: fill,
     alignment: align,
     padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3),
     child: PdfText.of(
       text,
+      textAlign: textAlign,
       style: pw.TextStyle(
         color: _ink,
         fontSize: size,
@@ -279,6 +297,53 @@ abstract final class GroupSheetPdf {
       ),
     ),
   );
+
+  /// ارتفاع صف التلميذ: سطر بخط 8 وهامشاه.
+  static const double _rowHeight = 21;
+
+  /// خانة حصة: العلامة، وتحتها وقت الدخول صغيراً. يتداخل فراغ سطريهما فيبقى الصف بارتفاعه المعتاد،
+  /// ولا تطول الورقة ولا تصغر.
+  static pw.Widget _mark(String mark, String time, {PdfColor? fill}) =>
+      time.isEmpty
+      ? _cell(mark, fill: fill, bold: true)
+      : pw.Container(
+          color: fill,
+          alignment: pw.Alignment.center,
+          child: pw.SizedBox(
+            height: _rowHeight,
+            child: pw.Stack(
+              overflow: pw.Overflow.visible,
+              children: [
+                pw.Positioned(
+                  top: -3,
+                  left: 0,
+                  right: 0,
+                  child: pw.Center(
+                    child: PdfText.of(
+                      mark,
+                      style: pw.TextStyle(
+                        color: _ink,
+                        fontSize: 8,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                pw.Positioned(
+                  bottom: -1,
+                  left: 0,
+                  right: 0,
+                  child: pw.Center(
+                    child: PdfText.of(
+                      time,
+                      style: pw.TextStyle(color: _ink, fontSize: 6.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
 
   static pw.Widget _table(GroupSheetData data) {
     final n = data.sessionLabels.length;
@@ -294,7 +359,7 @@ abstract final class GroupSheetPdf {
       if (owner) const pw.FixedColumnWidth(54),
     ].reversed.toList();
     List<pw.Widget> rtl(List<pw.Widget> cells) => cells.reversed.toList();
-    return pw.Table(
+    return PdfLongTable(
       border: pw.TableBorder.all(color: _line, width: 0.5),
       columnWidths: {for (var i = 0; i < widths.length; i++) i: widths[i]},
       children: [
@@ -304,7 +369,7 @@ abstract final class GroupSheetPdf {
           children: rtl([
             _cell('التلميذ', bold: true, align: pw.Alignment.centerRight),
             for (final label in data.sessionLabels)
-              _cell(label, bold: true, size: 7),
+              _cell(label, bold: true, size: 7, textAlign: pw.TextAlign.center),
             _cell('حضر', bold: true),
             if (owner) _cell('دفع التلميذ', bold: true, size: 7),
             _cell('حق الأستاذ', bold: true, size: 7),
@@ -313,16 +378,18 @@ abstract final class GroupSheetPdf {
         ),
         for (final row in data.rows)
           pw.TableRow(
+            // خانة بلا وقت بجانب خانة بوقت: لونها يملأ ارتفاع الصف كله.
+            verticalAlignment: pw.TableCellVerticalAlignment.full,
             children: rtl([
               _cell(
                 row.note.isEmpty ? row.name : '${row.name} (${row.note})',
                 align: pw.Alignment.centerRight,
               ),
               for (var i = 0; i < n; i++)
-                _cell(
+                _mark(
                   i < row.marks.length ? row.marks[i] : '',
+                  i < row.times.length ? row.times[i] : '',
                   fill: row.paidSessions.contains(i) ? _paid : null,
-                  bold: true,
                 ),
               _cell('${row.present}'),
               if (owner) _cell(Money.format(row.paid)),

@@ -182,13 +182,16 @@ class _BottomItem extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 2),
-            Text(
-              destination.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            // خط الهاتف المكبَّر لا يقطع الاسم («أفواج الد…»): يصغر بقدر ما يلزم ليبقى كاملاً.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                destination.label,
+                maxLines: 1,
+                style: style.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
           ],

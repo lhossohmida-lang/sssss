@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
+import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
 import 'home_screens_test.dart' show openTeacher;
@@ -13,8 +14,9 @@ import 'home_screens_test.dart' show openTeacher;
 Future<AppRuntime> openWithClass(
   WidgetTester tester, {
   bool groups = true,
+  QrCodeSource Function()? qrCamera,
 }) async {
-  final runtime = await openTeacher(tester);
+  final runtime = await openTeacher(tester, qrCamera: qrCamera);
   final db = runtime.db;
   await runDb(tester, () async {
     final settings = SettingsService(db, runtime.writer);
@@ -147,6 +149,57 @@ void main() {
     expect(notes!.single.studentId, 's2');
     expect(notes.single.kind, 'behavior');
     expect(notes.single.classId, 'c1');
+  });
+
+  appTest('القسم: تسجيل عدة تلاميذ دفعة واحدة، ومسح بطاقاتهم', (tester) async {
+    final source = FakeQrSource();
+    final runtime = await openWithClass(tester, qrCamera: () => source);
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    Future<Map<String, (String, String)>> marks() async => {
+      for (final m in (await tester.runAsync(
+        () => runtime.db.select(runtime.db.classAttendance).get(),
+      ))!)
+        if (m.deletedAt == null) m.studentId: (m.status, m.method),
+    };
+
+    await tester.tap(find.text('القسم 1 متوسط - أ · رياضيات'));
+    await settle();
+    await tester.tap(find.byKey(const Key('batch-open')));
+    await settle();
+    // حضور الأقسام بلا وقت دخول.
+    expect(find.byKey(const Key('batch-time')), findsNothing);
+    await tester.tap(find.text('تحديد الكل (2)'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('batch-mark-absent')));
+    await settle();
+    expect(await marks(), {
+      's1': ('absent', 'manual'),
+      's2': ('absent', 'manual'),
+    });
+    expect(find.byKey(const Key('class-mark-s1-present')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('scan-open')));
+    await settle();
+    source.emit('S-s1');
+    await settle();
+    expect(find.text('سمير بن علي'), findsOneWidget);
+    expect(find.text('دخل بالمسح: 1 · الحاضرون 1 من 2'), findsOneWidget);
+    expect((await marks())['s1'], ('present', 'qr'));
+    await tester.tap(find.byKey(const Key('scan-close')));
+    await settle();
+    expect(source.disposed, isTrue);
+
+    // أسبوع مضى: لا مسح بالكاميرا.
+    await tester.tap(find.byTooltip('الأسبوع السابق'));
+    await settle();
+    expect(find.byKey(const Key('batch-open')), findsOneWidget);
+    expect(find.byKey(const Key('scan-open')), findsNothing);
   });
 
   appTest('ملاحظة من ورقة حضور الفوج', (tester) async {

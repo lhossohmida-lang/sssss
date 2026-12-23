@@ -839,56 +839,64 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
                   ],
                 ),
               ),
-              for (final student in _roster)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: p.outline.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: _nameWidth,
-                        height: _rowHeight,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: ClaySpacing.md,
-                          ),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              student.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodyMedium,
-                            ),
-                          ),
-                        ),
-                      ),
-                      for (final s in sessions)
-                        _PastCell(
-                          width: _cellWidth,
-                          height: _rowHeight,
-                          studentName: student.name,
-                          date: s.date,
-                          status: _marksOf(s.key)[student.studentId],
-                          onTap: _saving
-                              ? null
-                              : () => _cycle(
-                                  s.key,
-                                  student.studentId,
-                                  excuse: excuse,
-                                ),
-                        ),
-                    ],
-                  ),
-                ),
+              // كل أسطر الفوج مكانها محجوز ويُبنى الظاهر منها: نقرة على خانة في فوج كبير لا تعيد بناء الكل.
+              WindowedRows(
+                count: _roster.length,
+                extent: _rowHeight,
+                itemBuilder: (context, i) =>
+                    _pastRow(context, _roster[i], sessions, excuse),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _pastRow(
+    BuildContext context,
+    PastRosterStudent student,
+    List<PlannedSession> sessions,
+    bool excuse,
+  ) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: p.outline.withValues(alpha: 0.4)),
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: _nameWidth,
+            height: _rowHeight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  student.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyMedium,
+                ),
+              ),
+            ),
+          ),
+          for (final s in sessions)
+            _PastCell(
+              width: _cellWidth,
+              height: _rowHeight,
+              studentName: student.name,
+              date: s.date,
+              status: _marksOf(s.key)[student.studentId],
+              onTap: _saving
+                  ? null
+                  : () => _cycle(s.key, student.studentId, excuse: excuse),
+            ),
+        ],
       ),
     );
   }

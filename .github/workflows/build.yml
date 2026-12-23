@@ -20,8 +20,9 @@ on:
         required: false
         default: ""
 
+# القراءة لكل المهام؛ والكتابة (إنشاء الإصدار) لمهمة release وحدها.
 permissions:
-  contents: write
+  contents: read
 
 env:
   FLUTTER_VERSION: "3.47.9"
@@ -265,8 +266,12 @@ jobs:
     if: ${{ !cancelled() && !inputs.school && needs.smoke.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Read version
         id: version
         run: echo "tag=$(head -n 1 RELEASE_VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"

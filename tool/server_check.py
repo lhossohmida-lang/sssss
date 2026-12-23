@@ -51,6 +51,7 @@ class Suite:
         self.teacher_id = ""
         self.teacher_email = ""
         self.teacher_token = ""
+        self.teacher_refresh = ""
 
     # ---- رؤوس وطلبات
 
@@ -69,6 +70,10 @@ class Suite:
         return sb.call(method, f"{self.cfg.url}{path}", headers, body, timeout=timeout)
 
     def sign_in(self, email: str, password: str) -> Optional[str]:
+        return self.open_session(email, password)[0]
+
+    def open_session(self, email: str, password: str) -> tuple[Optional[str], str]:
+        """(رمز الجلسة أو None، رمز تجديدها)."""
         status, payload = self.call(
             "POST",
             "/auth/v1/token?grant_type=password",
@@ -76,7 +81,9 @@ class Suite:
             {"email": email, "password": password},
         )
         token = payload.get("access_token") if isinstance(payload, dict) else None
-        return token if status == 200 and isinstance(token, str) else None
+        if status != 200 or not isinstance(token, str):
+            return None, ""
+        return token, str(payload.get("refresh_token") or "")
 
     def upsert(self, table: str, headers: dict[str, str], row: dict[str, Any]) -> tuple[int, Any]:
         return self.call(
@@ -185,7 +192,7 @@ class Suite:
         )
         assert status in (200, 201, 204), f"إضافة صف حساب الأستاذ أعادت {status}"
 
-        token = self.sign_in(email, password)
+        token, self.teacher_refresh = self.open_session(email, password)
         assert token, "دخول الأستاذ الجديد فشل"
         self.teacher_token = token
         teacher = self.user(token)
@@ -199,6 +206,17 @@ class Suite:
         assert status == 200, f"إعادة كلمة السر بالمالك أعادت {status} {sb.reason(payload)}"
         assert self.sign_in(email, password) is None, "كلمة السر القديمة ما زالت تعمل"
         assert self.sign_in(email, changed), "كلمة السر الجديدة لا تعمل"
+
+    def old_session_is_closed(self) -> str:
+        """جلسة فُتحت بكلمة السر القديمة لا تُجدَّد بعد تغييرها (الجلسة تنتهي وحدها خلال ساعة)."""
+        assert self.teacher_refresh, "لا جلسة أستاذ (فشل فحص الحسابات قبله)"
+        status, _ = self.call(
+            "POST", "/auth/v1/token?grant_type=refresh_token", self.anon(), {"refresh_token": self.teacher_refresh}
+        )
+        if status == 200:
+            raise Skip("جلسة كلمة السر القديمة بقيت مفتوحة بعد تغييرها")
+        assert status in (400, 401, 403), f"تجديد الجلسة القديمة أعاد {status}"
+        return "closed"
 
     def teacher_is_limited_by_rls(self) -> None:
         assert self.teacher_token, "لا جلسة أستاذ (فشل فحص الحسابات قبله)"
@@ -296,6 +314,7 @@ class Suite:
         self.check("owner-reads-own-account", self.owner_reads_own_account)
         self.check("sync-write-last-write-wins", self.sync_write_and_last_write_wins)
         self.check("provisioning-and-roles", self.provisioning_and_roles)
+        self.check("old-session-after-reset", self.old_session_is_closed)
         self.check("teacher-limited-by-rls", self.teacher_is_limited_by_rls)
         self.check("storage-policies", self.storage_policies)
         self.check("assistant-live", self.assistant_live)

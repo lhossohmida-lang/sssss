@@ -223,6 +223,8 @@ class GroupFileService {
   }
 
   Future<void> _deleteLocal(String path) async {
+    // مسار ليس في مجلد هذا الجهاز (سُجّل قديماً من جهاز آخر) لا يخص هذه الخدمة: لا يُحذف.
+    if (!p.isWithin(directory.path, path)) return;
     try {
       final file = File(path);
       if (file.existsSync()) file.deleteSync();

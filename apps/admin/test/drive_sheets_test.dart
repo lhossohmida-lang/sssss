@@ -132,15 +132,27 @@ void main() {
               ..orderBy([(s) => OrderingTerm(expression: s.date)])
               ..limit(1))
             .getSingle();
-    await AttendanceService(
+    final attendance = AttendanceService(
       db,
       writer,
       CycleService(db, writer),
       DuesService(db, writer),
-    ).mark(
+    );
+    await attendance.mark(
       sessionId: session.id,
       studentId: 's1',
       status: AttendanceStatus.present,
+    );
+    expect(await sheets.run(), 1);
+
+    // تصحيح وقت دخوله وحده يغيّر الورقة أيضاً.
+    now = now.add(const Duration(hours: 1));
+    await attendance.mark(
+      sessionId: session.id,
+      studentId: 's1',
+      status: AttendanceStatus.present,
+      enteredAt: DateKey.parse(session.date)
+          .add(Duration(minutes: session.startMinutes + 5)),
     );
     expect(await sheets.run(), 1);
     expect((await rows()).map((r) => r.remotePath).toSet(), {

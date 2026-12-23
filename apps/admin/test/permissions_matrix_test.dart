@@ -19,8 +19,59 @@ PermissionAction neededOf(AppPage page) =>
         ? PermissionAction.view
         : page.requires!.actions.first);
 
-/// مسار نموذجي للصفحة بمعرّف وهمي.
-String sample(AppPage page) => page.path.replaceAll(':id', 'abc');
+/// مسار نموذجي للصفحة بمعرّفات وهمية.
+String sample(AppPage page) =>
+    page.path.split('/').map((s) => s.startsWith(':') ? 'abc' : s).join('/');
+
+/// عامل بكل الصلاحيات عدا [except].
+WorkerPermissions everything({
+  Map<PermissionModule, Set<PermissionAction>> except = const {},
+}) {
+  var result = WorkerPermissions.none;
+  for (final module in PermissionModule.values) {
+    for (final action in module.actions) {
+      if (except[module]?.contains(action) ?? false) continue;
+      result = result.withAction(module, action, allowed: true);
+    }
+  }
+  return result;
+}
+
+/// المسار المفتوح الآن.
+String locationOf(WidgetTester tester) =>
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .path;
+
+/// يكتب [path] مباشرة كما في شريط عنوان المتصفح.
+Future<void> type(WidgetTester tester, String path) async {
+  GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
+  await tester.pumpAndSettle();
+}
+
+/// يفعّل نوعي الدراسة معاً، فلا يُمنع مسار لأن نوعه معطّل بل لأن الصلاحية ناقصة.
+Future<void> enableAllFeatures(WidgetTester tester, AppRuntime runtime) =>
+    tester.runAsync(() async {
+      final db = runtime.db;
+      const settings = SchoolSettings(
+        schoolName: 'مدرسة النجاح',
+        featuresChosen: true,
+        privateClassesEnabled: true,
+      );
+      for (final entry in settings.toMap().entries) {
+        await db
+            .into(db.settings)
+            .insert(
+              SettingsCompanion.insert(
+                key: entry.key,
+                value: entry.value,
+                updatedAt: 1,
+              ),
+            );
+      }
+    });
 
 void main() {
   const owner = AccessPolicy(role: UserRole.owner);
@@ -105,6 +156,62 @@ void main() {
         }
       });
     }
+
+    test('نقص صلاحية واحدة مما تشترطه الصفحة يمنعها، ولو مُنح كل ما عداها', () {
+      for (final page in adminPages) {
+        final module = page.requires;
+        final needs = <PermissionModule, Set<PermissionAction>>{
+          ?module:
+              page.anyActions ??
+              {
+                if (page.action case final action?)
+                  action
+                else
+                  ...module.actions,
+              },
+        };
+        for (final entry in needs.entries) {
+          expect(
+            page.visibleTo(
+              worker(everything(except: {entry.key: entry.value})),
+            ),
+            isFalse,
+            reason: '${page.path} دون ${entry.key.code}',
+          );
+        }
+        for (final entry in page.requiredPermissions.entries) {
+          expect(
+            page.visibleTo(
+              worker(
+                everything(
+                  except: {
+                    entry.key: {entry.value},
+                  },
+                ),
+              ),
+            ),
+            isFalse,
+            reason: '${page.path} دون ${entry.key.code}',
+          );
+        }
+        final any = page.anyPermissions;
+        if (any != null) {
+          expect(
+            page.visibleTo(
+              worker(
+                everything(
+                  except: {
+                    for (final entry in any.entries) entry.key: {entry.value},
+                  },
+                ),
+              ),
+            ),
+            isFalse,
+            reason: '${page.path} دون كل بدائلها',
+          );
+        }
+      }
+    });
 
     test('صفحات الإضافة والتعديل لا يكفي لها العرض فقط', () {
       var checked = 0;
@@ -343,6 +450,93 @@ void main() {
           isNot(path),
           reason: '$path محجوبة عنه',
         );
+      }
+    });
+
+    appTest('عامل بلا صلاحيات يكتب مسار كل صفحة وكل تبويب: يُعاد من الجميع', (
+      tester,
+    ) async {
+      const empty = TestAccount(
+        id: 'u-none',
+        email: 'none@school.local',
+        password: 'none-pass-1',
+        role: UserRole.worker,
+        entityId: 'w3',
+        displayName: 'عامل',
+        permissions: '{}',
+      );
+      final runtime = await bootApp(
+        tester,
+        adminTabs,
+        app: AppIdentity.admin,
+        accounts: const [empty],
+        pages: adminPages,
+      );
+      await enableAllFeatures(tester, runtime);
+      await loginWith(tester, empty.email, empty.password);
+      final guarded = [
+        for (final page in adminPages) sample(page),
+        for (final tab in adminTabs)
+          if (tab.requires != null) tab.path,
+      ];
+      expect(guarded.length, greaterThan(adminPages.length));
+      for (final path in guarded) {
+        for (final typed in [path, '$path/', '$path?x=1']) {
+          await type(tester, typed);
+          expect(locationOf(tester), isNot(startsWith(path)), reason: typed);
+        }
+      }
+    });
+
+    appTest('عامل بكل الصلاحيات يكتب مسار صفحات صاحب المدرسة: يُعاد منها', (
+      tester,
+    ) async {
+      final full = TestAccount(
+        id: 'u-full',
+        email: 'full@school.local',
+        password: 'full-pass-1',
+        role: UserRole.worker,
+        entityId: 'w4',
+        displayName: 'عامل',
+        permissions: everything().encode(),
+      );
+      final runtime = await bootApp(
+        tester,
+        adminTabs,
+        app: AppIdentity.admin,
+        accounts: [full],
+        pages: adminPages,
+      );
+      await enableAllFeatures(tester, runtime);
+      await loginWith(tester, full.email, full.password);
+      final owners = adminPages.where((page) => page.ownerOnly).toList();
+      expect(
+        owners.map((page) => page.path),
+        containsAll(['/staff-debts', '/drive', '/workers/:id/permissions']),
+      );
+      for (final page in owners) {
+        await type(tester, sample(page));
+        expect(locationOf(tester), isNot(sample(page)), reason: page.path);
+      }
+      // ويبلغ غيرها: المنع من «لصاحبها وحده» لا من خلل في الاختبار.
+      await type(tester, '/expenses');
+      expect(locationOf(tester), '/expenses');
+    });
+
+    appTest('دون دخول: كل مسار يعيد إلى شاشة الدخول', (tester) async {
+      await bootApp(
+        tester,
+        adminTabs,
+        app: AppIdentity.admin,
+        accounts: const [reader],
+        pages: adminPages,
+      );
+      for (final path in [
+        for (final page in adminPages) sample(page),
+        for (final tab in adminTabs) tab.path,
+      ]) {
+        await type(tester, path);
+        expect(locationOf(tester), '/login', reason: path);
       }
     });
 

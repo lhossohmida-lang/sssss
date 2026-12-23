@@ -94,6 +94,12 @@ void main() {
       }
       expect(ReleaseVersion.tryParse(' preview-4 ')!.tag, 'preview-4');
     });
+
+    test('a number too large for the device is not a version', () {
+      final huge = '9' * 40;
+      expect(ReleaseVersion.tryParse('preview-$huge'), isNull);
+      expect(ReleaseVersion.tryParse('v1.$huge.0'), isNull);
+    });
   });
 
   group('GitHubUpdateSource', () {
@@ -317,6 +323,45 @@ void main() {
         throwsA(isA<UpdateException>()),
       );
       expect(dir.listSync(), isEmpty);
+    });
+
+    test(
+      'the download stops as soon as it passes the announced size',
+      () async {
+        var sent = 0;
+        final client = MockClient.streaming((request, _) async {
+          Stream<List<int>> endless() async* {
+            for (var i = 0; i < 1000; i++) {
+              sent++;
+              yield List<int>.filled(1000, 7);
+            }
+          }
+
+          return http.StreamedResponse(endless(), 200);
+        });
+        final downloader = UpdateDownloader(directory: dir, client: client);
+        await expectLater(
+          downloader.download(release0()),
+          throwsA(isA<UpdateException>()),
+        );
+        expect(sent, lessThan(20));
+        expect(dir.listSync(), isEmpty);
+      },
+    );
+
+    test('verify() accepts only the exact published file', () async {
+      final downloader = UpdateDownloader(
+        directory: dir,
+        client: serving(bytes),
+      );
+      final file = await downloader.download(release0());
+      expect(await downloader.verify(release0(), file), isTrue);
+      file.writeAsBytesSync(List<int>.of(bytes)..[7] ^= 0xFF);
+      expect(await downloader.verify(release0(), file), isFalse);
+      file.writeAsBytesSync([...bytes, 0]);
+      expect(await downloader.verify(release0(), file), isFalse);
+      file.deleteSync();
+      expect(await downloader.verify(release0(), file), isFalse);
     });
 
     test('an HTTP error leaves nothing behind', () async {
@@ -640,6 +685,25 @@ void main() {
       controller.dispose();
     });
 
+    test('a file that no longer matches is not installed and can be downloaded again', () async {
+      source.result = sample('preview-8');
+      final controller = build();
+      await controller.checkNow();
+      expect(controller.state.value, isA<UpdateReady>());
+      downloader.intact = false;
+      await controller.install();
+      expect(installer.installed, isEmpty);
+      final failed = controller.state.value as UpdateFailed;
+      expect(failed.message, contains('نزّله من جديد'));
+      expect(failed.release, source.result);
+      downloader.intact = true;
+      await controller.downloadNow();
+      expect(downloader.downloads, ['preview-8', 'preview-8']);
+      await controller.install();
+      expect(installer.installed, ['preview-8']);
+      controller.dispose();
+    });
+
     test('the downloaded files are cleaned once the installed version is the newest', () async {
       source.result = sample('preview-7');
       final controller = build();
@@ -737,6 +801,12 @@ class FakeDownloader extends UpdateDownloader {
   Set<String> cached = {};
   UpdateException? failure;
   int cleared = 0;
+
+  /// هل الملف ما زال كما نُزّل؟ (الملفات هنا وهمية فلا تُحسب لها بصمة.)
+  bool intact = true;
+
+  @override
+  Future<bool> verify(UpdateRelease release, File file) async => intact;
 
   @override
   Future<void> clear() async {

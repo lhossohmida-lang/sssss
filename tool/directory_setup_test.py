@@ -43,6 +43,9 @@ class State:
         # حالات المشروع الجديد المتتابعة عند كل قراءة له.
         self.new_statuses = ["COMING_UP", "COMING_UP", "ACTIVE_HEALTHY"]
         self.query_failures = 0
+        self.deadlocks = 0
+        self.auth_config = []
+        self.auth_status = 200
         self.create_status = 201
         self.keys = [
             {"type": "secret", "name": "default", "api_key": SECRET},
@@ -74,7 +77,7 @@ def make_handler(state):
             return self.headers.get("Authorization") == f"Bearer {TOKEN}"
 
         def route(self, method):
-            payload = self.body() if method == "POST" else None
+            payload = self.body() if method in ("POST", "PATCH") else None
             state.requests.append((method, self.path))
             path = self.path.split("?")[0]
             if path.startswith("/v1/"):
@@ -113,10 +116,16 @@ def make_handler(state):
                         if state.query_failures > 0:
                             state.query_failures -= 1
                             return self.reply(500, {"message": "connection to database not ready"})
+                        if state.deadlocks > 0:
+                            state.deadlocks -= 1
+                            return self.reply(400, {"message": "Failed to run sql query: deadlock detected"})
                         if "BAD SQL" in payload["query"]:
                             return self.reply(400, {"message": 'syntax error at or near "BAD"'})
                         state.queries.append((ref, payload["query"]))
                         return self.reply(201)
+                    if method == "PATCH" and rest == "/config/auth":
+                        state.auth_config.append((ref, payload))
+                        return self.reply(state.auth_status, {"message": "auth config"})
                     if method == "POST" and rest == "/restore":
                         state.restored.append(ref)
                         project["status"] = "ACTIVE_HEALTHY"
@@ -138,6 +147,9 @@ def make_handler(state):
 
         def do_POST(self):
             self.route("POST")
+
+        def do_PATCH(self):
+            self.route("PATCH")
 
     return Handler
 
@@ -261,6 +273,37 @@ class DirectorySetupTest(unittest.TestCase):
             )
         self.assertIn("syntax error", str(raised.exception))
         self.assertEqual(self.state.queries, [])
+
+    def test_all_the_migrations_go_in_one_query(self):
+        """كل ترحيل قديم يعيد تعريف دواله؛ طلب واحد (معاملة واحدة) فلا تُرى نسخة قديمة منها ولا يبقى نشر نصفه."""
+        ds.setup(
+            self.environ(),
+            sleep=self.slept.append,
+            poll=0.5,
+            timeout=30,
+            migrations=[("0001_directory.sql", SQL), ("0002_more.sql", "select 2")],
+            url_for=lambda ref: self.base,
+        )
+        self.assertEqual(len(self.state.queries), 1)
+        ref, query = self.state.queries[0]
+        self.assertEqual(ref, NEW_REF)
+        self.assertLess(query.index(SQL), query.index("select 2"))
+        self.assertRegex(query, r";\s*select 2", "فاصل بين ملف وملف")
+
+    def test_public_sign_up_is_closed_and_a_refusal_is_only_a_warning(self):
+        """لا حسابات في مشروع الدليل: يدخله كل تطبيق بالمفتاح العام."""
+        notes, _ = self.run_setup()
+        self.assertEqual(self.state.auth_config, [(NEW_REF, {"disable_signup": True})])
+        self.assertIn(("notice", "أُقفل التسجيل العام في مشروع الدليل"), notes)
+        self.state.auth_status = 403
+        notes, public = self.run_setup()
+        self.assertEqual(public["anon_key"], PUBLISHABLE)
+        self.assertTrue(any(level == "warning" and "disable_signup" in text for level, text in notes), notes)
+
+    def test_a_deadlock_with_live_requests_is_retried(self):
+        self.state.deadlocks = 2
+        self.run_setup()
+        self.assertEqual(self.state.queries, [(NEW_REF, SQL)])
 
     # ---- الأخطاء
 

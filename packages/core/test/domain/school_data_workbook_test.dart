@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:excel_plus/excel_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,34 @@ void main() {
     keep: keep,
   );
 
+  test('رسائل بيانات الدخول: السطر يبقى ونصها لا يُكتب', () async {
+    Future<void> message(String id, String kind, String text) => writer.save(
+      db.smsQueue,
+      SmsQueueCompanion.insert(
+        id: id,
+        createdAt: 0,
+        updatedAt: 0,
+        phone: '0550123456',
+        message: text,
+        kind: Value(kind),
+      ),
+      key: {'id': id},
+    );
+    await message('m1', SmsTemplateKeys.accountCreated, 'كلمة السر Abc-12345');
+    await message('m2', SmsTemplateKeys.passwordReset, 'كلمة السر Xyz-67890');
+    await message('m3', 'custom', 'الدراسة يوم السبت');
+    final book = Excel.decodeBytes(await service().build());
+    final sheet = book.tables[SchoolDataWorkbook.sheetNames['sms_queue']]!;
+    expect(sheet.maxRows, 4);
+    final text = [
+      for (final table in book.tables.values)
+        for (final row in table.rows) row.map((c) => '${c?.value}').join('|'),
+    ].join('\n');
+    expect(text, contains('الدراسة يوم السبت'));
+    expect(text, isNot(contains('Abc-12345')));
+    expect(text, isNot(contains('Xyz-67890')));
+  });
+
   test('نسخة اليوم: ورقة لكل جدول بصفوفه، ولا جداول داخلية', () async {
     await writer.save(
       db.rooms,
@@ -57,6 +86,63 @@ void main() {
     final rooms = book.tables[SchoolDataWorkbook.sheetNames['rooms']]!;
     expect(rooms.maxRows, 2);
     expect(rooms.rows[1].map((c) => c?.value.toString()), contains('القاعة 1'));
+  });
+
+  test('نص أطول من خلية Excel (تفصيل فوج كبير) يكمل في أعمدة بجانبه', () {
+    final long = List.generate(9000, (i) => 'تلميذ $i').join(';');
+    expect(long.length, greaterThan(SchoolDataWorkbook.maxCellLength * 2));
+    final book = Excel.decodeBytes(
+      SchoolDataWorkbook.buildSync([
+        {
+          'name': 'teacher_payments',
+          'sheet': 'دفع',
+          'columns': ['id', 'details', 'note'],
+          'rows': [
+            ['p1', long, 'أول'],
+            ['p2', 'قصير', 'ثانٍ'],
+          ],
+        },
+      ]),
+    );
+    final rows = [
+      for (final row in book.tables['دفع']!.rows)
+        [for (final cell in row) cell?.value?.toString() ?? ''],
+    ];
+    expect(rows.first, ['id', 'details', 'details (2)', 'details (3)', 'note']);
+    expect(rows[1].sublist(1, 4).join(), long);
+    expect(
+      rows[1].every((c) => c.length <= SchoolDataWorkbook.maxCellLength),
+      isTrue,
+    );
+    expect(rows[1].last, 'أول');
+    expect(rows[2], ['p2', 'قصير', '', '', 'ثانٍ']);
+  });
+
+  test('القطع بين خليتين لا يشطر رمزاً (إيموجي)', () {
+    for (var pad = 0; pad < 3; pad++) {
+      final long = '${'ا' * (SchoolDataWorkbook.maxCellLength - pad)}😀😀تتمة';
+      final book = Excel.decodeBytes(
+        SchoolDataWorkbook.buildSync([
+          {
+            'name': 't',
+            'sheet': 'ورقة',
+            'columns': ['x'],
+            'rows': [
+              [long],
+            ],
+          },
+        ]),
+      );
+      final cells = [
+        for (final cell in book.tables['ورقة']!.rows[1])
+          cell?.value?.toString() ?? '',
+      ];
+      expect(cells.join(), long, reason: 'pad $pad');
+      expect(
+        cells.every((c) => c.length <= SchoolDataWorkbook.maxCellLength),
+        isTrue,
+      );
+    }
   });
 
   test('مرة واحدة في اليوم، وتُحذف النسخ الأقدم من المدة', () async {

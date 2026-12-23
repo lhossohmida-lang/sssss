@@ -9,11 +9,21 @@ class FakeRemote implements RemoteStore {
   /// `true`: كل الطلبات تفشل فشلاً مؤقتاً (لا إنترنت).
   bool offline = false;
 
+  /// خطأ مؤقت مكتوب لطلب بعينه، أو `null` لقبوله (خطأ خادم أو مهلة على شبكة بطيئة).
+  RemoteException? Function(String table, List<Map<String, Object?>> rows)?
+  fail;
+
   /// يعيد سبب الرفض النهائي لصف، أو `null` لقبوله (يحاكي الصلاحيات).
   String? Function(String table, Map<String, Object?> row)? reject;
 
   /// عروض على الخادم: اسم العرض ← دالة تبني صفوفه من الجداول.
   final Map<String, List<Map<String, Object?>> Function()> views = {};
+
+  /// صفوف كُتبت على الخادم ولم تظهر بعد (كتابتها لم تكتمل): لا تعود في السحب.
+  final Set<String> uncommitted = {};
+
+  /// كم صفاً أعاده السحب.
+  int pulledRows = 0;
 
   /// سجل الطلبات للتحقق من الترتيب والتجميع.
   final List<String> calls = [];
@@ -42,6 +52,7 @@ class FakeRemote implements RemoteStore {
     if (offline) {
       throw const RemoteException('لا يوجد اتصال', permanent: false);
     }
+    if (fail?.call(table, rows) case final error?) throw error;
     for (final row in rows) {
       final reason = reject?.call(table, row);
       if (reason != null) throw RemoteException(reason, permanent: true);
@@ -56,7 +67,8 @@ class FakeRemote implements RemoteStore {
           continue;
         }
       }
-      store[key] = {...row, 'synced_at': ++_sequence};
+      // كالخادم الحقيقي: تتغير الأعمدة المُرسلة وحدها، وما لم يُرسل يبقى.
+      store[key] = {...?existing, ...row, 'synced_at': ++_sequence};
     }
   }
 
@@ -72,11 +84,19 @@ class FakeRemote implements RemoteStore {
     }
     final source = views[table]?.call() ?? rows(table);
     final changed =
-        source.where((r) => (r['synced_at']! as int) > afterSyncedAt).toList()
+        source
+            .where(
+              (r) =>
+                  (r['synced_at']! as int) > afterSyncedAt &&
+                  !uncommitted.contains(_key(r)),
+            )
+            .toList()
           ..sort(
             (a, b) =>
                 (a['synced_at']! as int).compareTo(b['synced_at']! as int),
           );
-    return changed.take(limit).toList();
+    final page = changed.take(limit).toList();
+    pulledRows += page.length;
+    return page;
   }
 }

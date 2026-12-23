@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:school_core/school_core.dart';
 
 import 'assistant_model_client.dart';
 import 'assistant_models.dart';
+import 'quick_answers.dart';
 
 /// سياق محلي ثابت للدور الحالي؛ لا يرسل قاعدة البيانات إلى النموذج.
 class AssistantContext {
@@ -12,9 +14,13 @@ class AssistantContext {
     required this.writer,
     required this.session,
     required this.now,
+    this.databaseFile,
   });
 
   final AppDatabase db;
+
+  /// ملف [db] على الجهاز: يُقرأ باتصال ثانٍ لا يوقف التطبيق. `null` في المتصفح وقاعدة الذاكرة.
+  final File? databaseFile;
   final SyncWriter writer;
   final AuthSession session;
   final DateTime now;
@@ -60,6 +66,8 @@ class AssistantService {
     required this.writer,
     required this.model,
     required Iterable<AssistantTool> tools,
+    this.databaseFile,
+    this.quickAnswers,
     DateTime Function()? clock,
   }) : _session = session,
        _tools = {
@@ -82,13 +90,29 @@ class AssistantService {
 
   final AuthSession _session;
   final AppDatabase db;
+  final File? databaseFile;
   final SyncWriter writer;
   final AssistantModelClient model;
+
+  /// ما يجيب عنه التطبيق وحده من قاعدته قبل أن يسأل النموذج؛ `null` يعطّله.
+  final QuickAnswers? quickAnswers;
   final Map<String, AssistantTool> _tools;
   final DateTime Function() _clock;
   final List<AssistantMessage> _history = [];
   final Map<String, _PendingAssistantAction> _pendingActions = {};
   var _actionSequence = 0;
+  var _overviewSequence = 0;
+  DateTime? _overviewAt;
+
+  /// أداة الأرقام العامة: تُرفق نتيجتها مع السؤال فيكفي أكثر الأسئلة طلب واحد للنموذج.
+  static const String overviewTool = 'school_overview';
+
+  /// بعدها تُقرأ الأرقام من جديد.
+  static const Duration overviewLifetime = Duration(minutes: 2);
+
+  /// أسئلة يعرف التطبيق جوابها في الحين، لتُعرض على صاحب الحساب.
+  List<String> get suggestions =>
+      quickAnswers == null ? const [] : QuickAnswers.suggestionsFor(_session);
 
   Set<String> get availableToolNames => Set.unmodifiable(_tools.keys);
 
@@ -107,7 +131,81 @@ class AssistantService {
         'السؤال أطول من الحد المسموح',
       );
     }
+    final quick = await _quickAnswer(text);
+    if (quick != null) {
+      _history
+        ..add(AssistantMessage(role: 'user', content: text))
+        ..add(AssistantMessage(role: 'assistant', content: quick));
+      _trimHistory();
+      return AssistantReply(text: quick);
+    }
+    // سؤال لم يُجَب لا يبقى في المحادثة: إعادته لا تكرّره على النموذج.
+    final before = List.of(_history);
+    final overviewBefore = _overviewAt;
+    try {
+      return await _askModel(text);
+    } on Object {
+      _history
+        ..clear()
+        ..addAll(before);
+      _overviewAt = overviewBefore;
+      rethrow;
+    }
+  }
+
+  AssistantContext _context() => AssistantContext(
+    db: db,
+    writer: writer,
+    session: _session,
+    now: _clock(),
+    databaseFile: databaseFile,
+  );
+
+  Future<String?> _quickAnswer(String text) async {
+    try {
+      return await quickAnswers?.answer(_context(), text);
+    } on Object {
+      return null; // تعذّر الجواب المحلي: يُسأل النموذج.
+    }
+  }
+
+  /// يرفق أرقام المدرسة بالسؤال كأن النموذج طلبها، إن كانت للحساب ولم تكن في المحادثة حديثة.
+  Future<void> _attachOverview() async {
+    final tool = _tools[overviewTool];
+    if (tool == null || !tool.availableTo(_session)) return;
+    final now = _clock();
+    final last = _overviewAt;
+    if (last != null && now.difference(last).abs() < overviewLifetime) return;
+    final AssistantToolResult result;
+    try {
+      result = await tool.execute(_context(), const {});
+    } on Object {
+      return; // للنموذج أن يطلبها بنفسه.
+    }
+    final id = 'overview-${++_overviewSequence}';
+    _history
+      ..add(
+        AssistantMessage(
+          role: 'assistant',
+          content: null,
+          toolCalls: [
+            AssistantToolCall(id: id, name: overviewTool, arguments: const {}),
+          ],
+        ),
+      )
+      ..add(
+        AssistantMessage(
+          role: 'tool',
+          toolCallId: id,
+          content: jsonEncode(result.data),
+        ),
+      );
+    _overviewAt = now;
+  }
+
+  Future<AssistantReply> _askModel(String text) async {
     _history.add(AssistantMessage(role: 'user', content: text));
+    await _attachOverview();
     _trimHistory();
 
     for (var round = 0; round < maxToolRounds; round++) {
@@ -160,15 +258,7 @@ class AssistantService {
         }
         final AssistantToolResult result;
         try {
-          result = await tool.execute(
-            AssistantContext(
-              db: db,
-              writer: writer,
-              session: _session,
-              now: _clock(),
-            ),
-            call.arguments,
-          );
+          result = await tool.execute(_context(), call.arguments);
         } on ArgumentError catch (e) {
           // رسالة التحقق عربية كتبناها نحن: تُعاد للنموذج ليصحّح مدخلاته بدل «تعذر» مبهمة.
           final detail = e.invalidValue == null
@@ -275,6 +365,7 @@ class AssistantService {
   void clearHistory() {
     _history.clear();
     _pendingActions.clear();
+    _overviewAt = null;
   }
 
   int _historySize() {

@@ -197,6 +197,113 @@ void main() {
       expect({for (final m in results) m.toolCallId}, callIds);
     },
   );
+
+  group('الجواب المحلي وأرقام المدرسة مع السؤال', () {
+    var now = DateTime(2026, 11, 14, 10);
+    AssistantService staff(AssistantModelClient model) => AssistantService(
+      session: AuthSession(
+        const AccountRecord(
+          id: 'owner-1',
+          email: 'owner@school.local',
+          role: UserRole.owner,
+        ),
+      ),
+      db: db,
+      writer: writer,
+      model: model,
+      tools: createLocalAssistantTools(),
+      quickAnswers: const QuickAnswers(),
+      clock: () => now,
+    );
+
+    test('سؤال معروف: جواب بلا طلب للنموذج، ويبقى في المحادثة', () async {
+      final model = _QueueModel([const AssistantModelResponse(content: 'نعم')]);
+      final assistant = staff(model);
+
+      expect(
+        (await assistant.ask('شحال من تلميذ عندنا')).text,
+        'عدد التلاميذ المسجَّلين: 0.',
+      );
+      expect(model.requests, 0);
+
+      await assistant.ask('هل هذا كثير؟');
+      expect(model.requests, 1);
+      expect(
+        model.lastMessages.map((m) => m.content),
+        containsAllInOrder([
+          'شحال من تلميذ عندنا',
+          'عدد التلاميذ المسجَّلين: 0.',
+        ]),
+      );
+    });
+
+    test(
+      'سؤال آخر: الأرقام مرفقة فيكفي طلب واحد، وتُجدَّد بعد مدتها',
+      () async {
+        now = DateTime(2026, 11, 14, 10);
+        final model = _QueueModel([
+          for (var i = 0; i < 3; i++)
+            const AssistantModelResponse(content: 'رد'),
+        ]);
+        final assistant = staff(model);
+        int overviews() => model.lastMessages
+            .where(
+              (m) =>
+                  m.role == 'tool' &&
+                  (m.content?.contains('received_today_dzd') ?? false),
+            )
+            .length;
+
+        await assistant.ask('كيف حال المدرسة هذا الأسبوع؟');
+        expect((model.requests, overviews()), (1, 1));
+        final messages = model.lastMessages;
+        expect(messages.map((m) => m.role), ['user', 'assistant', 'tool']);
+        expect(messages[1].toolCalls.single.name, 'school_overview');
+        expect(messages[2].toolCallId, messages[1].toolCalls.single.id);
+
+        now = now.add(const Duration(minutes: 1));
+        await assistant.ask('ولماذا؟');
+        expect((model.requests, overviews()), (2, 1));
+
+        now = now.add(const Duration(minutes: 5));
+        await assistant.ask('والآن؟');
+        expect((model.requests, overviews()), (3, 2));
+      },
+    );
+
+    test('سؤال فشل لا يبقى في المحادثة ولا يتكرر عند إعادته', () async {
+      now = DateTime(2026, 11, 14, 10);
+      final model = _FailingOnce();
+      final assistant = staff(model);
+      await expectLater(
+        assistant.ask('كيف حال المدرسة؟'),
+        throwsA(isA<AssistantUnavailableException>()),
+      );
+      await assistant.ask('كيف حال المدرسة؟');
+      expect(model.lastMessages.where((m) => m.role == 'user'), hasLength(1));
+      // الأرقام أُرفقت مع المحاولة الثانية أيضاً.
+      expect(model.lastMessages.where((m) => m.role == 'tool'), hasLength(1));
+    });
+  });
+}
+
+class _FailingOnce implements AssistantModelClient {
+  var _failed = false;
+  List<AssistantMessage> lastMessages = const [];
+
+  @override
+  Future<AssistantModelResponse> complete({
+    required UserRole role,
+    required List<AssistantMessage> messages,
+    required List<AssistantToolDefinition> tools,
+  }) async {
+    lastMessages = List.of(messages);
+    if (!_failed) {
+      _failed = true;
+      throw const AssistantUnavailableException('انقطع');
+    }
+    return const AssistantModelResponse(content: 'رد');
+  }
 }
 
 class _BigTool implements AssistantTool {

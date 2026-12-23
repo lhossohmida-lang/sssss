@@ -546,21 +546,35 @@ class SyncWriter {
   }
 
   /// يضع السجل في طابور الدفع. عملية معلّقة أقدم لنفس السجل تُستبدل،
-  /// فيُرسل إلى الخادم آخر حالة فقط.
+  /// فيُرسل إلى الخادم آخر حالة فقط، وفي مكانها من الطابور: حصة سُجّل حضورها ثم أُغلقت دون إنترنت تبقى قبل حضورها.
   Future<void> _enqueue(
     String table,
     String rowId,
     Map<String, Object?> payload,
     int stamp,
   ) async {
-    await _dequeue(table, rowId);
+    final body = jsonEncode(payload);
+    final replaced =
+        await (db.update(db.outbox)..where(
+              (o) => o.targetTable.equals(table) & o.rowId.equals(rowId),
+            ))
+            .write(
+              OutboxCompanion(
+                payload: Value(body),
+                createdAt: Value(stamp),
+                attempts: const Value(0),
+                lastError: const Value(null),
+                nextAttemptAt: const Value(0),
+              ),
+            );
+    if (replaced > 0) return;
     await db
         .into(db.outbox)
         .insert(
           OutboxCompanion.insert(
             targetTable: table,
             rowId: rowId,
-            payload: jsonEncode(payload),
+            payload: body,
             createdAt: stamp,
           ),
         );

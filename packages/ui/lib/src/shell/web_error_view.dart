@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderObserver, ProviderObserverContext;
-import 'package:school_core/school_core.dart' show tr;
+import 'package:school_core/school_core.dart' show tr, withoutPrivateData;
 
 /// نسخة الويب: ما يفشل في شاشة يُكتب عليها بدل المربع الرمادي (ErrorWidget في بناء الإصدار)، مع اسم الـprovider
 /// الذي فشل وأول أسطر مكانه، فتكفي لقطة شاشة من أي جهاز لمعرفة السبب.
@@ -15,7 +15,7 @@ class WebFailureLog {
   static List<String> get recent => List.unmodifiable(_recent);
 
   static void record(String entry) {
-    _recent.insert(0, entry);
+    _recent.insert(0, withoutPrivateData(entry));
     if (_recent.length > 4) _recent.removeLast();
   }
 
@@ -38,7 +38,7 @@ final class WebFailureObserver extends ProviderObserver {
     StackTrace stackTrace,
   ) {
     final entry =
-        'provider: ${context.provider}\n$error\n'
+        'provider: ${context.provider}\n${withoutPrivateData(error)}\n'
         '${WebFailureLog.stackHead(stackTrace)}';
     WebFailureLog.record(entry);
     debugPrint('school-provider-failed: $entry');
@@ -59,7 +59,7 @@ class WebErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final report = [
-      details.exceptionAsString(),
+      withoutPrivateData(details.exceptionAsString()),
       WebFailureLog.stackHead(details.stack, 8),
       for (final failure in WebFailureLog.recent) '— $failure',
     ].where((part) => part.isNotEmpty).join('\n\n');

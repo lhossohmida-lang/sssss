@@ -157,9 +157,11 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                     ),
                   ],
                   Text(
-                    tr(
-                      'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
-                    ),
+                    (item?.group.isCourse ?? false)
+                        ? tr('يُحسب له أجر ساعات الحصص المنعقدة.')
+                        : tr(
+                            'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
+                          ),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                   FutureBuilder<GroupSheetData>(
@@ -181,12 +183,15 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                               ]),
                               style: text.titleSmall,
                             ),
-                            for (final row in sheet.rows)
-                              Text(
-                                '${row.name}: '
-                                '${Money.format(row.teacherAmount)}',
+                            BoundedList(
+                              count: sheet.rows.length,
+                              maxHeight: 220,
+                              itemBuilder: (_, i) => Text(
+                                '${sheet.rows[i].name}: '
+                                '${Money.format(sheet.rows[i].teacherAmount)}',
                                 style: text.bodySmall,
                               ),
+                            ),
                             Text(
                               tr('يأخذ الأستاذ: {0}', [
                                 Money.format(sheet.teacherTotal),

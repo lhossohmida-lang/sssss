@@ -62,12 +62,9 @@ class ContactService {
     return select.watch();
   }
 
-  /// أرقام التلاميذ المسجَّلين (أولياؤهم) مطابقة للبحث، مرتبة بالاسم، وتتحدث لحظياً. تُستثنى أرقام
-  /// تلاميذ لمرة واحدة (لهم دليل الأرقام) وما لا رقم له.
-  Stream<List<StudentPhone>> watchStudentPhones({
-    String query = '',
-    int limit = 200,
-  }) {
+  /// أرقام كل التلاميذ المسجَّلين (أولياؤهم) مطابقة للبحث، مرتبة بالاسم، وتتحدث لحظياً: يُحدَّد منها الكل
+  /// لرسالة جماعية، فلا يُقتطع منها أحد. تُستثنى أرقام تلاميذ لمرة واحدة (لهم دليل الأرقام) وما لا رقم له.
+  Stream<List<StudentPhone>> watchStudentPhones({String query = ''}) {
     final text = query.trim();
     return db
         .customSelect(
@@ -76,13 +73,12 @@ class ContactService {
           'FROM students s LEFT JOIN levels l ON l.id = s.level_id '
           "WHERE s.deleted_at IS NULL AND s.single_use = 0 AND s.parent_phone <> '' "
           "${text.isEmpty ? '' : "AND (s.first_name || ' ' || s.last_name LIKE ? OR s.parent_phone LIKE ?) "}"
-          'ORDER BY s.last_name, s.first_name, s.id LIMIT ?',
+          'ORDER BY s.last_name, s.first_name, s.id',
           variables: [
             if (text.isNotEmpty) ...[
               Variable<String>('%$text%'),
               Variable<String>('%$text%'),
             ],
-            Variable<int>(limit),
           ],
           readsFrom: {db.students, db.levels},
         )

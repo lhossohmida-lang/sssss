@@ -303,6 +303,34 @@ void main() {
     expect(find.text('لا يوجد عمال بعد'), findsOneWidget);
   });
 
+  appTest('عامل بكل صلاحيات العمال: يقرأ الملف، وتغييره لصاحب المدرسة', (
+    tester,
+  ) async {
+    const full = TestAccount(
+      id: 'u-wk',
+      email: 'wk@school.local',
+      password: 'wk-pass-1',
+      role: UserRole.worker,
+      entityId: 'w1',
+      displayName: 'عامل',
+      permissions: '{"workers":["view","add","edit","delete"]}',
+    );
+    await openWorkers(tester, account: full);
+    expect(find.text('إضافة عامل'), findsNothing);
+    tester.view.physicalSize = const Size(420, 3200);
+    await tester.tap(find.text('عامل').first);
+    await tester.pumpAndSettle();
+    expect(find.text('ملف العامل'), findsOneWidget);
+    for (final label in [
+      'تعديل البيانات',
+      'ضبط الصلاحيات',
+      'إعادة توليد كلمة السر',
+      'حذف العامل',
+    ]) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+  });
+
   appTest('صلاحية العرض فقط: قراءة بلا إضافة ولا تعديل', (tester) async {
     final o = await openWorkers(tester, account: _viewer);
     expect(find.widgetWithText(ClayButton, 'إضافة عامل'), findsNothing);
