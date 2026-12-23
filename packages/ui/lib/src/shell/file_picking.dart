@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:school_core/school_core.dart' show tr;
 
 /// ملف اختاره المستخدم: اسمه وبياناته.
 class PickedFile {
@@ -25,10 +26,13 @@ abstract interface class FileSource {
   });
 }
 
-/// منتقي ملفات النظام. الحجم يُفحص في خدمة الملفات (لا هنا) فيظهر خطؤه
-/// على الحقل نفسه.
+/// منتقي ملفات النظام. الحجم المقبول يُفحص في خدمة الملفات (لا هنا) فيظهر خطؤه
+/// على الحقل نفسه؛ وهنا يُرفض قبل القراءة ما تجاوز [maxBytes] فلا يملأ ذاكرة الجهاز.
 class PlatformFileSource implements FileSource {
   const PlatformFileSource();
+
+  /// أكبر ملف يُقرأ كاملاً في الذاكرة (المقبول في التطبيق كله 10 ميغابايت).
+  static const int maxBytes = 64 * 1024 * 1024;
 
   @override
   Future<PickedFile?> pick(
@@ -41,6 +45,9 @@ class PlatformFileSource implements FileSource {
     );
     if (files.isEmpty) return null;
     final file = files.first;
+    if (await file.length() > maxBytes) {
+      throw FileSystemException(tr('الملف كبير جداً'), file.name);
+    }
     final bytes = await file.readAsBytes();
     return PickedFile(name: file.name, bytes: bytes);
   }

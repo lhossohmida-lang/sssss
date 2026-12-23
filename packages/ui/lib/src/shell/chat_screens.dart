@@ -19,6 +19,7 @@ import 'file_picking.dart';
 import 'list_page.dart';
 import 'pdf_viewer.dart';
 import 'providers.dart';
+import 'received_image.dart';
 
 /// قائمة المحادثات؛ تلخص آخر رسالة والرسائل غير المقروءة لكل غرفة.
 class ChatInboxScreen extends ConsumerStatefulWidget {
@@ -796,8 +797,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     } else {
       await showDialog<void>(
         context: context,
-        builder: (_) =>
-            Dialog(child: InteractiveViewer(child: Image.memory(bytes!))),
+        builder: (_) => Dialog(child: ReceivedImage(bytes!)),
       );
     }
   }

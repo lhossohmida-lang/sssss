@@ -9,6 +9,7 @@ import '../local/school_data_reset.dart';
 import '../local/sync_writer.dart';
 import 'remote_store.dart';
 import 'sync_profile.dart';
+import 'synced_tables.dart';
 
 /// حصيلة جولة مزامنة.
 class SyncReport {
@@ -401,6 +402,9 @@ class SyncEngine {
   ///
   /// يعيد `true` إن كُتب الصف محلياً. لا يكتب في طابور الدفع ولا في سجل
   /// العمليات.
+  ///
+  /// مسار الملف على القرص ([deviceFileColumns]) لا يُؤخذ من الخادم: يبقى مسار هذا الجهاز ما دام رابط
+  /// الملف لم يتغير، فإن بُدّل الملف أو أُزيل من جهاز آخر لم يعد المسار القديم يخصه.
   Future<bool> applyRemoteChange(String table, Map<String, Object?> row) async {
     final info = _tables[table];
     if (info == null) return false;
@@ -415,9 +419,20 @@ class SyncEngine {
 
     final where = keyColumns.map((c) => '"$c" = ?').join(' AND ');
     final keyValues = [for (final c in keyColumns) Variable<Object>(row[c]!)];
+    final columns = info.$columns;
+    final fileColumns = [
+      for (final column in columns)
+        if (deviceFileColumns[column.name] case final link?)
+          (path: column.name, link: link),
+    ];
+    final wanted = {
+      'updated_at',
+      for (final file in fileColumns) ...[file.path, file.link],
+    };
     final local = await db
         .customSelect(
-          'SELECT updated_at FROM "$table" WHERE $where',
+          'SELECT ${wanted.map((c) => '"$c"').join(', ')} FROM "$table" '
+          'WHERE $where',
           variables: keyValues,
         )
         .getSingleOrNull();
@@ -426,13 +441,19 @@ class SyncEngine {
       return false;
     }
 
-    final columns = info.$columns;
+    final values = {
+      ...row,
+      for (final file in fileColumns)
+        file.path: local != null && local.data[file.link] == row[file.link]
+            ? local.data[file.path]
+            : null,
+    };
     final names = columns.map((c) => '"${c.name}"').join(', ');
     final marks = List.filled(columns.length, '?').join(', ');
     await db.customInsert(
       'INSERT OR REPLACE INTO "$table" ($names) VALUES ($marks)',
       variables: [
-        for (final column in columns) _toLocal(column, row[column.name]),
+        for (final column in columns) _toLocal(column, values[column.name]),
       ],
       updates: {info},
     );
@@ -479,6 +500,7 @@ class SyncEngine {
     final info = _tables[table]!;
     final result = <String, Object?>{};
     for (final column in info.$columns) {
+      if (deviceFileColumns.containsKey(column.name)) continue;
       final value = payload[column.name];
       result[column.name] = column.type == DriftSqlType.bool && value is num
           ? value != 0

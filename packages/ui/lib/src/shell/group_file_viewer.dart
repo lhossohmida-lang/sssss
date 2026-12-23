@@ -7,6 +7,7 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_overlays.dart';
 import 'pdf_viewer.dart';
 import 'providers.dart';
+import 'received_image.dart';
 
 /// «2.5 ك.ب» أو «1.2 م.ب» من حجم بالبايت (أرقام لاتينية).
 String fileSizeText(int bytes) {
@@ -31,14 +32,14 @@ Future<void> openGroupFile(
   if (bytes == null) {
     final url = item.file.fileUrl;
     final store = ref.read(runtimeProvider).fileStore;
-    if (url != null && store != null) {
-      final slash = url.indexOf('/');
+    final slash = url?.indexOf('/') ?? -1;
+    if (url != null && store != null && slash > 0) {
       try {
         bytes = await store.download(
           bucket: url.substring(0, slash),
           remotePath: url.substring(slash + 1),
         );
-      } on RemoteException {
+      } on Object {
         bytes = null;
       }
     }
@@ -67,7 +68,7 @@ Future<void> openGroupFile(
     await showClayDialog<void>(
       context,
       title: item.title,
-      content: InteractiveViewer(child: Image.memory(bytes)),
+      content: ReceivedImage(bytes),
     );
   }
 }

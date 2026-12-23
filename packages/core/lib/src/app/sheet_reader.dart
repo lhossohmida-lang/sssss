@@ -32,6 +32,19 @@ enum SheetMark {
   };
 }
 
+/// عدد موجب قرأه النموذج، أو `0` لما ليس عدداً معقولاً (نص، سالب، لا نهائي، أكبر من [max]).
+int _positive(Object? value, int max) =>
+    value is num && value.isFinite && value > 0 && value <= max
+    ? value.round()
+    : 0;
+
+/// [value] نصاً لا يتجاوز [max] حرفاً، وفارغاً لما ليس نصاً أو عدداً.
+String _shortText(Object? value, [int max = 120]) {
+  if (value is! String && value is! num) return '';
+  final text = '$value'.trim();
+  return text.length <= max ? text : text.substring(0, max);
+}
+
 /// تلميذ قرأه النموذج من الورقة (أو صحّحه المستخدم في المراجعة).
 class SheetStudent {
   const SheetStudent({
@@ -50,28 +63,22 @@ class SheetStudent {
 
   /// من «الاسم واللقب» كما كُتب: الكلمة الأولى اسم والباقي لقب (تُصحَّح في المراجعة).
   factory SheetStudent.fromJson(Map<String, Object?> json, int dateCount) {
-    final words = '${json['name'] ?? ''}'
-        .trim()
+    final words = _shortText(json['name'])
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
         .toList();
     final raw = json['attendance'];
     final marks = raw is List ? raw : const <Object?>[];
-    final amount = json['transport_amount'];
-    final paid = json['paid_sessions'];
-    final freeCount = json['free_sessions'];
-    final paidSessions = paid is num && paid > 0 ? paid.round() : 0;
-    final freeSessions = freeCount is num && freeCount > 0
-        ? freeCount.round()
-        : 0;
-    final date = '${json['payment_date'] ?? ''}'.trim();
+    final paidSessions = _positive(json['paid_sessions'], 100);
+    final freeSessions = _positive(json['free_sessions'], 100);
+    final date = _shortText(json['payment_date']);
     return SheetStudent(
       firstName: words.isEmpty ? '' : words.first,
       lastName: words.length < 2 ? '' : words.skip(1).join(' '),
-      phone: '${json['phone'] ?? ''}'.replaceAll(RegExp(r'\D'), ''),
+      phone: _shortText(json['phone'], 30).replaceAll(RegExp(r'\D'), ''),
       registrationPaid: json['registration_paid'] == true,
       transport: json['transport'] == true,
-      transportPrice: amount is num && amount > 0 ? amount.round() : 0,
+      transportPrice: _positive(json['transport_amount'], 10000000),
       paidSessions: paidSessions,
       freeSessions: freeSessions,
       paymentDate: RegExp(r'^\d{2}/\d{2}$').hasMatch(date) ? date : '',
@@ -170,27 +177,31 @@ class SheetReading {
         ? json['dates']! as List
         : const <Object?>[];
     final dates = [
-      for (final d in rawDates)
+      for (final d in rawDates.take(maxDates))
         if (d is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(d)) d,
     ];
     final rawStudents = json['students'] is List
         ? json['students']! as List
         : const <Object?>[];
-    final price = header['price'];
+    final price = _positive(header['price'], 10000000);
     return SheetReading(
-      teacher: '${header['teacher'] ?? ''}',
-      subject: '${header['subject'] ?? ''}',
-      price: price is num && price > 0 ? price.round() : null,
-      time: '${header['time'] ?? ''}',
-      group: '${header['group'] ?? ''}',
+      teacher: _shortText(header['teacher']),
+      subject: _shortText(header['subject']),
+      price: price == 0 ? null : price,
+      time: _shortText(header['time']),
+      group: _shortText(header['group']),
       dates: dates,
       students: [
-        for (final s in rawStudents)
+        for (final s in rawStudents.take(maxStudents))
           if (s is Map)
             SheetStudent.fromJson(s.cast<String, Object?>(), dates.length),
       ],
     );
   }
+
+  /// أقصى ما يُقبل من ورقة واحدة: ورقة الفوج أقل من ذلك بكثير، وما زاد ردّ تالف.
+  static const int maxDates = 60;
+  static const int maxStudents = 300;
 
   final String teacher;
   final String subject;

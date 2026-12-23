@@ -56,6 +56,122 @@ void main() {
 
   tearDown(() => a.close());
 
+  group('مسار الملف على الجهاز', () {
+    const mine = '/this-device/photos/s1.jpg';
+    const other = '/other-device/anything';
+
+    Future<void> saveStudent({String? path, String? url}) => a.writer.save(
+      a.db.students,
+      StudentsCompanion.insert(
+        id: 's1',
+        createdAt: 0,
+        updatedAt: 0,
+        firstName: 'أحمد',
+        lastName: 'ب',
+        parentPhone: '0550123456',
+        qrCode: 'S-AAAAAAAAAA',
+        photoLocalPath: Value(path),
+        photoUrl: Value(url),
+      ),
+      key: const {'id': 's1'},
+    );
+
+    Future<StudentRow> student() => (a.db.select(
+      a.db.students,
+    )..where((s) => s.id.equals('s1'))).getSingle();
+
+    /// صف التلميذ نفسه وقد عدّله جهاز آخر بعد هذا الجهاز.
+    Future<void> arrives(Map<String, Object?> changes) async {
+      final row = await student();
+      final applied = await engineA.applyRemoteChange('students', {
+        ...row.toJson().map(
+          (key, value) => MapEntry(
+            key.replaceAllMapped(
+              RegExp('[A-Z]'),
+              (m) => '_${m[0]!.toLowerCase()}',
+            ),
+            value,
+          ),
+        ),
+        'updated_at': row.updatedAt + 1000,
+        ...changes,
+      });
+      expect(applied, isTrue);
+    }
+
+    test('لا يُرسل إلى الخادم، ويُرسل الرابط', () async {
+      await saveStudent(path: mine, url: 'photos/students/s1-1.jpg');
+      await engineA.pushOutbox();
+      final sent = remote.row('students', 's1')!;
+      expect(sent.keys, isNot(contains('photo_local_path')));
+      expect(sent['photo_url'], 'photos/students/s1-1.jpg');
+    });
+
+    test('صف جديد من الخادم يُحفظ بلا مسار مهما أرسل', () async {
+      await saveStudent();
+      final row = await student();
+      await a.db.delete(a.db.students).go();
+      await engineA.applyRemoteChange('students', {
+        'id': row.id,
+        'created_at': 1,
+        'updated_at': 2,
+        'first_name': 'أحمد',
+        'last_name': 'ب',
+        'parent_phone': '0550123456',
+        'qr_code': 'S-AAAAAAAAAA',
+        'uses_transport': false,
+        'transport_price': 0,
+        'single_use': false,
+        'photo_url': 'photos/students/s1-1.jpg',
+        'photo_local_path': other,
+      });
+      expect((await student()).photoLocalPath, isNull);
+      expect((await student()).photoUrl, 'photos/students/s1-1.jpg');
+    });
+
+    test(
+      'تعديل من جهاز آخر لا يغيّر مسار هذا الجهاز ما دام الملف نفسه',
+      () async {
+        await saveStudent(path: mine);
+        await arrives({'first_name': 'محمد', 'photo_local_path': other});
+        expect((await student()).firstName, 'محمد');
+        expect((await student()).photoLocalPath, mine);
+
+        await saveStudent(path: mine, url: 'photos/students/s1-1.jpg');
+        await arrives({'photo_local_path': null});
+        expect((await student()).photoLocalPath, mine);
+      },
+    );
+
+    test('صورة بُدّلت أو أُزيلت من جهاز آخر: يُترك المسار القديم', () async {
+      await saveStudent(path: mine, url: 'photos/students/s1-1.jpg');
+      await arrives({
+        'photo_url': 'photos/students/s1-2.jpg',
+        'photo_local_path': other,
+      });
+      expect((await student()).photoLocalPath, isNull);
+      expect((await student()).photoUrl, 'photos/students/s1-2.jpg');
+
+      await saveStudent(path: mine, url: 'photos/students/s1-3.jpg');
+      await arrives({'photo_url': null});
+      expect((await student()).photoLocalPath, isNull);
+    });
+
+    test('كل عمود مسار في الجداول المزامَنة معروف ومعه رابطه', () {
+      for (final table in a.db.allTables) {
+        if (localOnlyTables.contains(table.actualTableName)) continue;
+        final names = {for (final c in table.$columns) c.name};
+        for (final name in names.where((n) => n.endsWith('local_path'))) {
+          expect(
+            names,
+            contains(deviceFileColumns[name]),
+            reason: '${table.actualTableName}.$name',
+          );
+        }
+      }
+    });
+  });
+
   group('الدفع', () {
     test('يرسل الطابور بالترتيب ويفرغه', () async {
       await saveRoom(a, 'r1', 'القاعة 1');
