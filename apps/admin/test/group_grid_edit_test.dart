@@ -54,6 +54,151 @@ void main() {
     expect(find.text('سمير بن علي: حاضر'), findsOneWidget);
   });
 
+  appTest('وقت دخول الحاضر يُكتب من خانته ويظهر فوق علامته، ثم يُصحَّح', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    final runtime = await openDetails(tester);
+    await tester.pumpAndSettle();
+    final db = runtime.db;
+    final sessions = await runDb(
+      tester,
+      () => (db.select(
+        db.sessions,
+      )..orderBy([(s) => OrderingTerm(expression: s.date)])).get(),
+    );
+    final cell = find.byKey(ValueKey('grid-cell-${sessions[0].id}-s1'));
+    final tile = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('وقت الدخول'),
+    );
+    Future<AttendanceRow> row() => runDb(
+      tester,
+      () =>
+          (db.select(db.attendance)..where(
+                (a) =>
+                    a.sessionId.equals(sessions[0].id) &
+                    a.studentId.equals('s1'),
+              ))
+              .getSingle(),
+    );
+    Future<void> openPicker() async {
+      await tester.ensureVisible(cell);
+      await tester.tap(cell);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseMinute(String minute) async {
+      await tester.tap(
+        find.descendant(
+          of: find
+              .ancestor(of: find.text('الدقيقة'), matching: find.byType(Column))
+              .first,
+          matching: find.byWidgetPredicate((w) => w is DropdownButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(minute).last);
+      await tester.pumpAndSettle();
+    }
+
+    // الإلغاء لا يكتب شيئاً. ويبدأ الاختيار من وقت بداية الحصة.
+    await openPicker();
+    expect(find.text('10'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ClayButton, 'إلغاء'));
+    await tester.pumpAndSettle();
+    expect((await row()).scannedAt, isNull);
+
+    await openPicker();
+    await chooseMinute('07');
+    await tester.tap(find.widgetWithText(ClayButton, 'تأكيد'));
+    await tester.pumpAndSettle();
+    var saved = await row();
+    // في يوم الحصة نفسه، ولو كُتب بعده.
+    expect(
+      saved.scannedAt,
+      DateTime(2026, 11, 7, 10, 7).millisecondsSinceEpoch,
+    );
+    expect(saved.status, AttendanceStatus.present.code);
+    expect(saved.method, AttendanceMethod.manual.code);
+    expect(find.text('سمير بن علي: دخل 10:07'), findsOneWidget);
+    expect(
+      find.descendant(of: cell, matching: find.text('10:07')),
+      findsOneWidget,
+    );
+
+    // التصحيح يبدأ من الوقت المسجَّل بدقيقته.
+    await openPicker();
+    expect(find.text('07'), findsOneWidget);
+    await chooseMinute('09');
+    await tester.tap(find.widgetWithText(ClayButton, 'تأكيد'));
+    await tester.pumpAndSettle();
+    saved = await row();
+    expect(
+      saved.scannedAt,
+      DateTime(2026, 11, 7, 10, 9).millisecondsSinceEpoch,
+    );
+  });
+
+  appTest('«وقت الدخول» للحاضر وحده', (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    final runtime = await openDetails(tester);
+    await tester.pumpAndSettle();
+    final sessions = await runDb(
+      tester,
+      () => (runtime.db.select(
+        runtime.db.sessions,
+      )..orderBy([(s) => OrderingTerm(expression: s.date)])).get(),
+    );
+    // غائب، وبرخصة، وبلا تسجيل.
+    for (final i in [1, 2, 3]) {
+      final cell = find.byKey(ValueKey('grid-cell-${sessions[i].id}-s1'));
+      await tester.ensureVisible(cell);
+      await tester.tap(cell);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text('وقت الدخول'), findsNothing);
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  appTest('ورقة الخانة على هاتف صغير وخط كبير: لا تجاوز، وزر الدفع يُبلغ', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    final runtime = await openDetails(tester);
+    await tester.pumpAndSettle();
+    final first = await runDb(
+      tester,
+      () =>
+          (runtime.db.select(runtime.db.sessions)
+                ..orderBy([(s) => OrderingTerm(expression: s.date)])
+                ..limit(1))
+              .getSingle(),
+    );
+    final cell = find.byKey(ValueKey('grid-cell-${first.id}-s1'));
+    await tester.ensureVisible(cell);
+    await tester.tap(cell);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 460);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final pay = find.widgetWithText(ClayButton, 'دفع هذه الحصة');
+    await tester.ensureVisible(pay);
+    await tester.pumpAndSettle();
+    await tester.tap(pay);
+    await tester.pumpAndSettle();
+    expect(
+      await runDb(tester, () => runtime.db.select(runtime.db.payments).get()),
+      hasLength(1),
+    );
+  });
+
   appTest('عنوان حصة مضت يفتح ورقة حضورها', (tester) async {
     tester.view.physicalSize = const Size(900, 1400);
     final runtime = await openDetails(tester);

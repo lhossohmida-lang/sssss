@@ -50,6 +50,51 @@ void main() {
     expect(RegExp(r'/Type\s*/Page\b').allMatches(text).length, greaterThan(1));
   });
 
+  test('أوقات الدخول تحت العلامات لا تزيد صفحات الورقة: 12 حصة', () async {
+    GroupSheetData sheet(int students, {required bool times}) => GroupSheetData(
+      schoolName: 'مدرسة النجاح',
+      title: 'رياضيات · الفوج 1',
+      subtitle: 'كمال · السبت 10:00',
+      cycleNumber: 2,
+      sessionLabels: [for (var i = 1; i <= 12; i++) '$i\n10/11\n16:30'],
+      rows: [
+        for (var i = 0; i < students; i++)
+          GroupSheetRow(
+            name: 'تلميذ $i',
+            marks: [for (var s = 0; s < 12; s++) s.isEven ? 'ح' : 'غ'],
+            times: times
+                ? [for (var s = 0; s < 12; s++) s.isEven ? '16:0${s ~/ 2}' : '']
+                : const [],
+            paidSessions: const {0, 1, 2, 3},
+            present: 6,
+            paid: 1000,
+            teacherAmount: 380,
+          ),
+      ],
+      paidTotal: 1000 * students,
+      teacherTotal: 380 * students,
+      teacherPending: 0,
+      dateText: '2026-11-29 10:00',
+    );
+    int pages(List<int> bytes) =>
+        RegExp(r'/Type\s*/Page\b')
+            .allMatches(latin1.decode(bytes, allowInvalid: true))
+            .length;
+    for (final students in [12, 20, 40]) {
+      final plain = await GroupSheetPdf.build(
+        sheet(students, times: false),
+        fontData: cairo(),
+      );
+      final timed = await GroupSheetPdf.build(
+        sheet(students, times: true),
+        fontData: cairo(),
+      );
+      expect(pages(timed), pages(plain), reason: '$students');
+      // الأوقات مرسومة فعلاً.
+      expect(timed.length, greaterThan(plain.length));
+    }
+  });
+
   test('حق المدير ما دفعه التلاميذ ناقص حق الأستاذ', () {
     expect(data(3).adminTotal, 3000 - 1140);
   });

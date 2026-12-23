@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 
@@ -337,6 +338,168 @@ void main() {
       expect(await attendance.markAllPresent(sat.id), 1);
       expect(await statuses(sat.id), {'s1': 'absent', 's2': 'present'});
       expect(await attendance.markAllPresent(sat.id), 0);
+    });
+  });
+
+  group('وقت الدخول', () {
+    // حصة السبت من 10:00 إلى 11:30، وهامش المسح الافتراضي 30 دقيقة.
+    int at(int hour, int minute, {int day = 14}) =>
+        DateTime(2026, 11, day, hour, minute).millisecondsSinceEpoch;
+
+    Future<AttendanceRow> rowOf(String sessionId, String studentId) async =>
+        (await env.db.select(env.db.attendance).get()).firstWhere(
+          (r) => r.sessionId == sessionId && r.studentId == studentId,
+        );
+
+    Future<void> mark(
+      String sessionId,
+      AttendanceStatus status, {
+      DateTime? enteredAt,
+    }) => attendance.mark(
+      sessionId: sessionId,
+      studentId: 's1',
+      status: status,
+      canExcuse: true,
+      enteredAt: enteredAt,
+    );
+
+    /// مسح رمز التلميذ في الحصة عند [stamp].
+    Future<void> scan(String sessionId, int stamp) => env.db
+        .into(env.db.attendance)
+        .insert(
+          AttendanceCompanion.insert(
+            id: StableId.attendance(sessionId, 's1'),
+            createdAt: stamp,
+            updatedAt: stamp,
+            sessionId: sessionId,
+            studentId: 's1',
+            status: AttendanceStatus.present.code,
+            method: AttendanceMethod.qr.code,
+            scannedAt: Value(stamp),
+          ),
+        );
+
+    test('حاضر أثناء الحصة: الآن، والطريقة تبقى يدوية', () async {
+      final sat = await sessionOn(saturday);
+      env.time = at(10, 7);
+      await mark(sat.id, AttendanceStatus.present);
+      final row = await rowOf(sat.id, 's1');
+      expect(row.scannedAt, at(10, 7));
+      expect(row.method, AttendanceMethod.manual.code);
+    });
+
+    test('حدّا الوقت: من بداية الهامش إلى نهاية الحصة', () async {
+      final sat = await sessionOn(saturday);
+      Future<int?> markedAt(int hour, int minute) async {
+        await attendance.clear(
+          sessionId: sat.id,
+          studentId: 's1',
+          allowClosed: true,
+        );
+        env.time = at(hour, minute);
+        await mark(sat.id, AttendanceStatus.present);
+        return (await rowOf(sat.id, 's1')).scannedAt;
+      }
+
+      expect(await markedAt(9, 29), isNull);
+      expect(await markedAt(9, 30), isNotNull);
+      expect(await markedAt(11, 30), isNotNull);
+      expect(await markedAt(11, 31), isNull);
+    });
+
+    test('الهامش من إعدادات المدرسة', () async {
+      final settings = SettingsService(env.db, env.writer);
+      await settings.save(
+        (await settings.load()).copyWith(scanMarginMinutes: 10),
+      );
+      final sat = await sessionOn(saturday);
+      env.time = at(9, 40);
+      await mark(sat.id, AttendanceStatus.present);
+      expect((await rowOf(sat.id, 's1')).scannedAt, isNull);
+    });
+
+    test('حاضر في حصة يوم آخر: لا يُخترع وقت', () async {
+      final sat = await sessionOn(saturday);
+      env.time = at(10, 7, day: 17);
+      await mark(sat.id, AttendanceStatus.present);
+      expect((await rowOf(sat.id, 's1')).scannedAt, isNull);
+    });
+
+    test('وقت محدد يُكتب، ويُصحَّح لمن كان حاضراً من قبل', () async {
+      final sat = await sessionOn(saturday);
+      env.time = at(10, 7, day: 17);
+      await mark(
+        sat.id,
+        AttendanceStatus.present,
+        enteredAt: DateTime(2026, 11, 14, 10, 5),
+      );
+      expect((await rowOf(sat.id, 's1')).scannedAt, at(10, 5));
+      await mark(
+        sat.id,
+        AttendanceStatus.present,
+        enteredAt: DateTime(2026, 11, 14, 10, 20),
+      );
+      final row = await rowOf(sat.id, 's1');
+      expect(row.scannedAt, at(10, 20));
+      expect(row.status, AttendanceStatus.present.code);
+      expect(row.method, AttendanceMethod.manual.code);
+
+      // الوقت نفسه مرة أخرى لا يكتب شيئاً.
+      final before = await auditCount();
+      await mark(
+        sat.id,
+        AttendanceStatus.present,
+        enteredAt: DateTime(2026, 11, 14, 10, 20),
+      );
+      expect(await auditCount(), before);
+    });
+
+    test('من مسح رمزه ثم أُكّد حضوره يدوياً يبقى وقت مسحه وطريقته', () async {
+      final sat = await sessionOn(saturday);
+      await scan(sat.id, at(10, 2));
+      env.time = at(10, 40);
+      await mark(sat.id, AttendanceStatus.present);
+      final row = await rowOf(sat.id, 's1');
+      expect(row.scannedAt, at(10, 2));
+      expect(row.method, AttendanceMethod.qr.code);
+    });
+
+    test('غائب أو برخصة: لا وقت، ولو أُعطي أو كان له وقت', () async {
+      final sat = await sessionOn(saturday);
+      env.time = at(10, 7);
+      for (final status in [
+        AttendanceStatus.absent,
+        AttendanceStatus.excused,
+      ]) {
+        await mark(sat.id, AttendanceStatus.present);
+        expect((await rowOf(sat.id, 's1')).scannedAt, isNotNull);
+        await mark(sat.id, status, enteredAt: DateTime(2026, 11, 14, 10, 5));
+        expect((await rowOf(sat.id, 's1')).scannedAt, isNull);
+      }
+    });
+
+    test('غائب صار حاضراً بعد الحصة: يبقى ما كان من وقت', () async {
+      final sat = await sessionOn(saturday);
+      await scan(sat.id, at(10, 2));
+      // سجل قديم: غُيّر إلى غائب وبقي وقت مسحه.
+      await env.db.customStatement("UPDATE attendance SET status = 'absent'");
+      env.time = at(12, 0);
+      await mark(sat.id, AttendanceStatus.present);
+      expect((await rowOf(sat.id, 's1')).scannedAt, at(10, 2));
+    });
+
+    test('«الكل حاضر» والحصص السابقة لا يكتبان وقتاً', () async {
+      final sat = await sessionOn(saturday);
+      env.time = at(10, 7);
+      await attendance.markAllPresent(sat.id);
+      await attendance.writeHistorical(
+        await sessionOn(tuesday),
+        's1',
+        AttendanceStatus.present,
+      );
+      final rows = await env.db.select(env.db.attendance).get();
+      expect(rows, hasLength(3));
+      expect(rows.map((r) => r.scannedAt), everyElement(isNull));
     });
   });
 

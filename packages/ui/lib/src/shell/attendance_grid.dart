@@ -395,9 +395,15 @@ class AttendanceGridTable extends StatelessWidget {
 
   static const double nameWidth = 150;
   static const double cellWidth = 56;
-  static const double rowHeight = 52;
-  static const double headerHeight = 64;
   static const double totalsWidth = 64;
+
+  /// ارتفاع الصف: المربع ومسافته، وفوقه سطر وقت الدخول (يكبر مع حجم خط الجهاز).
+  static double rowHeight(BuildContext context) =>
+      52 + _TimeLine.heightOf(context);
+
+  /// ارتفاع الرأس: وقت بداية الحصة، ثم رقمها، ثم تاريخها.
+  static double headerHeight(BuildContext context) =>
+      64 + _TimeLine.heightOf(context);
 
   static String _shortDate(String key) {
     final parts = key.split('-');
@@ -427,6 +433,10 @@ class AttendanceGridTable extends StatelessWidget {
     final columns = _GridColumn.merge(sessions, grid.reviewSessions);
     final tableWidth = nameWidth + columns.length * cellWidth + totalsWidth;
     final today = DateKey.of(DateTime.now());
+    final headerHeight = AttendanceGridTable.headerHeight(context);
+    final rowHeight = AttendanceGridTable.rowHeight(context);
+    String starts(SessionRow s) =>
+        tr(' · تبدأ {0}', [DateKey.formatMinutes(s.startMinutes)]);
 
     Widget header(SessionRow s) {
       final cancelled = !SessionStatus.fromCode(s.status).countsInCycle;
@@ -482,10 +492,16 @@ class AttendanceGridTable extends StatelessWidget {
         child: Semantics(
           label: cancelled
               ? tr('حصة ملغاة {0}', [_shortDate(s.date)])
-              : tr('حصة {0} {1}', [s.sessionNumber ?? '', _shortDate(s.date)]),
+              : tr('حصة {0} {1}', [s.sessionNumber ?? '', _shortDate(s.date)]) +
+                    starts(s),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: [number, const SizedBox(height: 2), date],
+            children: [
+              _TimeLine(cancelled ? null : s.startMinutes),
+              number,
+              const SizedBox(height: 2),
+              date,
+            ],
           ),
         ),
       );
@@ -496,12 +512,14 @@ class AttendanceGridTable extends StatelessWidget {
       width: cellWidth,
       height: headerHeight,
       child: Semantics(
-        label: tr('حصة مراجعة {0}', [_shortDate(s.date)]),
+        label: tr('حصة مراجعة {0}', [_shortDate(s.date)]) + starts(s),
         excludeSemantics: true,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            _TimeLine(s.startMinutes),
             Text(tr('م'), style: text.labelLarge!.copyWith(color: p.accent)),
+            const SizedBox(height: 2),
             Directionality(
               textDirection: TextDirection.ltr,
               child: Text(_shortDate(s.date), style: text.labelSmall),
@@ -570,6 +588,42 @@ class AttendanceGridTable extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// سطر وقت صغير `HH:mm` في الشبكة: بداية الحصة فوق رقمها، ودخول التلميذ فوق علامته. بلا وقت يبقى
+/// مكانه فارغاً بالارتفاع نفسه، فتبقى الأرقام والعلامات على خط واحد. قارئ الشاشة يقرؤه من وصف
+/// العمود أو الخانة.
+class _TimeLine extends StatelessWidget {
+  const _TimeLine(this.minutes);
+
+  /// دقائق اليوم، أو `null`.
+  final int? minutes;
+
+  static const double _lineHeight = 1.25;
+
+  static double heightOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(ClayFontSize.caption) *
+      _lineHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = this.minutes;
+    return SizedBox(
+      height: heightOf(context),
+      child: minutes == null
+          ? null
+          : ExcludeSemantics(
+              child: Text(
+                DateKey.formatMinutes(minutes),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+                softWrap: false,
+                style: Theme.of(context).textTheme.labelSmall!
+                    .copyWith(height: _lineHeight, color: context.palette.text),
+              ),
+            ),
     );
   }
 }
@@ -657,6 +711,7 @@ class _GridRow extends StatelessWidget {
                   _Cell(
                     width: cellWidth,
                     status: student.cells[s.id],
+                    enteredAt: student.enteredAt[s.id],
                     cancelled: false,
                     review: true,
                   ),
@@ -672,6 +727,7 @@ class _GridRow extends StatelessWidget {
           _Cell(
             width: cellWidth,
             status: student.cells[s.id],
+            enteredAt: cancelled ? null : student.enteredAt[s.id],
             cancelled: cancelled,
             visited: student.otherGroups.containsKey(s.id),
             visitedGroup: student.otherGroups[s.id],
@@ -726,7 +782,7 @@ class _GridRow extends StatelessWidget {
         children: [
           SizedBox(
             width: AttendanceGridTable.nameWidth,
-            height: AttendanceGridTable.rowHeight,
+            height: AttendanceGridTable.rowHeight(context),
             child: Semantics(label: free?.label, child: name),
           ),
           ...cells,
@@ -758,6 +814,7 @@ class _Cell extends StatelessWidget {
     required this.width,
     required this.status,
     required this.cancelled,
+    this.enteredAt,
     this.paid,
     this.credit = false,
     this.review = false,
@@ -775,6 +832,9 @@ class _Cell extends StatelessWidget {
   final bool credit;
   final AttendanceStatus? status;
   final bool cancelled;
+
+  /// وقت دخوله إلى الحصة (مللي ثانية)، فوق مربعه.
+  final int? enteredAt;
 
   /// حصة مراجعة هي حصة من دورة التلميذ (تُذكر لقارئ الشاشة).
   final bool review;
@@ -830,6 +890,12 @@ class _Cell extends StatelessWidget {
         : visitedGroup == null
         ? tr(' · في فوج آخر')
         : tr(' · في الفوج {0}', [visitedGroup]);
+    final entered = enteredAt == null
+        ? null
+        : DateKey.minutesOf(DateTime.fromMillisecondsSinceEpoch(enteredAt!));
+    final entry = entered == null
+        ? ''
+        : tr(' · دخل {0}', [DateKey.formatMinutes(entered)]);
     Widget marked(Widget box) => !visited
         ? box
         : Stack(
@@ -866,32 +932,55 @@ class _Cell extends StatelessWidget {
       child: Center(
         child: Semantics(
           label:
-              '${look.$3}$payment$elsewhere${review ? tr(' · حصة مراجعة') : ''}',
+              '${look.$3}$payment$elsewhere'
+              '${review ? tr(' · حصة مراجعة') : ''}$entry',
           excludeSemantics: true,
-          child: marked(
-            fill != null
-                ? Container(
-                    width: _box,
-                    height: _box,
-                    decoration: BoxDecoration(
-                      color: fill,
-                      borderRadius: BorderRadius.circular(ClayRadius.sm),
-                      border: credit
-                          ? Border.all(color: Colors.white, width: 2)
-                          : null,
-                      boxShadow: credit
-                          ? [BoxShadow(color: fill, spreadRadius: 1.5)]
-                          : null,
-                    ),
-                    child: look.$1 == null
-                        ? null
-                        : Icon(look.$1, color: Colors.white, size: 22),
-                  )
-                : unpaidAbsent
-                ? const SizedBox(width: _box, height: _box)
-                : look.$1 == null
-                ? Text('·', style: TextStyle(color: look.$2, fontSize: 20))
-                : Icon(look.$1, color: look.$2, size: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _TimeLine(entered),
+              const SizedBox(height: 2),
+              // العلامة في مكان المربع دائماً، فتبقى علامات الصف على خط واحد.
+              SizedBox(
+                height: _box,
+                child: Center(
+                  child: marked(
+                    fill != null
+                        ? Container(
+                            width: _box,
+                            height: _box,
+                            decoration: BoxDecoration(
+                              color: fill,
+                              borderRadius: BorderRadius.circular(
+                                ClayRadius.sm,
+                              ),
+                              border: credit
+                                  ? Border.all(color: Colors.white, width: 2)
+                                  : null,
+                              boxShadow: credit
+                                  ? [BoxShadow(color: fill, spreadRadius: 1.5)]
+                                  : null,
+                            ),
+                            child: look.$1 == null
+                                ? null
+                                : Icon(look.$1, color: Colors.white, size: 22),
+                          )
+                        : unpaidAbsent
+                        ? const SizedBox(width: _box, height: _box)
+                        : look.$1 == null
+                        ? Text(
+                            '·',
+                            style: TextStyle(
+                              color: look.$2,
+                              fontSize: 20,
+                              height: 1,
+                            ),
+                          )
+                        : Icon(look.$1, color: look.$2, size: 24),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -917,7 +1006,7 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
+    final badges = Wrap(
       spacing: ClaySpacing.sm,
       runSpacing: ClaySpacing.xs,
       children: [
@@ -972,6 +1061,17 @@ class _Legend extends StatelessWidget {
                 ),
               ),
             ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('فوق رقم الحصة وقت بدايتها، وفوق علامة التلميذ وقت دخوله.'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: ClaySpacing.xs),
+        badges,
       ],
     );
   }

@@ -21,6 +21,7 @@ void main() {
 
   Future<void> session(
     String id, {
+    String groupId = 'g1',
     int cycle = 1,
     String date = '2026-11-07',
     int start = 600,
@@ -34,7 +35,7 @@ void main() {
           id: id,
           createdAt: 1,
           updatedAt: 1,
-          groupId: 'g1',
+          groupId: groupId,
           cycleNumber: cycle,
           date: date,
           startMinutes: start,
@@ -45,7 +46,13 @@ void main() {
         ),
       );
 
-  Future<void> mark(String sessionId, String studentId, String status) => env.db
+  Future<void> mark(
+    String sessionId,
+    String studentId,
+    String status, {
+    DateTime? at,
+    String? attendedGroup,
+  }) => env.db
       .into(env.db.attendance)
       .insert(
         AttendanceCompanion.insert(
@@ -56,6 +63,8 @@ void main() {
           studentId: studentId,
           status: status,
           method: 'manual',
+          scannedAt: Value(at?.millisecondsSinceEpoch),
+          attendedGroupId: Value(attendedGroup),
         ),
       );
 
@@ -104,6 +113,70 @@ void main() {
     final s2 = grid.students.firstWhere((s) => s.studentId == 's2');
     expect(s2.cells, {'a': AttendanceStatus.present});
     expect(s2.cells['b'], isNull);
+  });
+
+  test('وقت دخول الحاضر وحده، وفي يوم الحصة وحده', () async {
+    await env.enroll(id: 'e1', studentId: 's1');
+    for (final (id, date) in [
+      ('a', '2026-11-07'),
+      ('b', '2026-11-10'),
+      ('c', '2026-11-14'),
+      ('d', '2026-11-17'),
+      ('e', '2026-11-21'),
+      ('f', '2026-11-24'),
+    ]) {
+      await session(id, date: date);
+    }
+    final entered = DateTime(2026, 11, 7, 10, 7);
+    await mark('a', 's1', 'present', at: entered);
+    await mark('b', 's1', 'present');
+    await mark('c', 's1', 'absent', at: DateTime(2026, 11, 14, 10));
+    await mark('d', 's1', 'excused', at: DateTime(2026, 11, 17, 10));
+    // وقت من يوم آخر (تغيّر تاريخ الحصة بعد تسجيله) لا يُعرض.
+    await mark('e', 's1', 'present', at: DateTime(2026, 11, 20, 10));
+    // ومن حضرها في فوج آخر دخل في يوم حصة ذلك الفوج: يُعرض.
+    await env.group(id: 'g2', number: 2);
+    final elsewhere = DateTime(2026, 11, 23, 14, 5);
+    await mark('f', 's1', 'present', at: elsewhere, attendedGroup: 'g2');
+    final student = (await queries.load('g1'))!.students.single;
+    expect(student.enteredAt, {
+      'a': entered.millisecondsSinceEpoch,
+      'f': elsewhere.millisecondsSinceEpoch,
+    });
+    expect(student.cells, hasLength(6));
+  });
+
+  test('وقت دخول الضيف إلى حصة المراجعة', () async {
+    await env.enroll(id: 'e1', studentId: 's1');
+    await env.enroll(id: 'e2', studentId: 's2');
+    await session('a');
+    await env.group(id: 'rev', number: 2);
+    await env.db.customStatement(
+      "UPDATE groups SET is_review = 1 WHERE id = 'rev'",
+    );
+    await session('r', groupId: 'rev', date: '2026-11-10');
+    for (final student in ['s1', 's2']) {
+      await env.db
+          .into(env.db.sessionGuests)
+          .insert(
+            SessionGuestsCompanion.insert(
+              id: 'guest-$student',
+              createdAt: 1,
+              updatedAt: 1,
+              sessionId: 'r',
+              studentId: student,
+            ),
+          );
+    }
+    final entered = DateTime(2026, 11, 10, 9, 55);
+    await mark('r', 's1', 'present', at: entered);
+    await mark('r', 's2', 'absent', at: entered);
+    final grid = (await queries.load('g1'))!;
+    GridStudent of(String id) =>
+        grid.students.firstWhere((s) => s.studentId == id);
+    expect(grid.reviewSessions.single.id, 'r');
+    expect(of('s1').enteredAt, {'r': entered.millisecondsSinceEpoch});
+    expect(of('s2').enteredAt, isEmpty);
   });
 
   test('التلاميذ مرتبون باللقب والاسم', () async {
