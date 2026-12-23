@@ -131,6 +131,24 @@ Finder _navItem(String label) =>
 
 const _classesSwitch = Key('feature-private-classes');
 const _saveLabel = 'حفظ الإعدادات';
+const _showLabel = 'إظهار الأقسام';
+const _keepLabel = 'أبقها مخفية';
+const _offRow = 'الأقسام (غير مفعّلة)';
+
+/// مفاتيح الإعدادات التي كتبها هذا الجهاز وتنتظر الإرسال.
+Future<List<String>> _writtenSettings(
+  WidgetTester tester,
+  AppRuntime runtime,
+) async {
+  final rows = await runDb(
+    tester,
+    () => runtime.db.select(runtime.db.outbox).get(),
+  );
+  return [
+    for (final row in rows)
+      if (row.targetTable == 'settings') row.rowId,
+  ];
+}
 
 /// ينزل في القائمة المفتوحة حتى يظهر [finder] (القائمة تبني ما يقترب من الشاشة فقط).
 Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
@@ -228,6 +246,138 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('إعادة الأقسام المعطّلة', () {
+    appTest(
+      'المالك وفي مدرسته أقسام: بطاقة في الرئيسية تُظهرها بضغطة، ولا يُكتب غير مفتاحها',
+      (tester) async {
+        final runtime = await _open(
+          tester,
+          settings: _school(classes: false),
+          classCount: 3,
+        );
+        expect(find.text('في مدرستك 3 قسم مخفي'), findsOneWidget);
+        await tester.tap(find.widgetWithText(ClayButton, _showLabel));
+        await tester.pumpAndSettle();
+        expect(_navItem('الأقسام'), findsOneWidget);
+        expect(find.text('في مدرستك 3 قسم مخفي'), findsNothing);
+        expect(
+          find.text('ظهرت «الأقسام» في الشريط أسفل الشاشة.'),
+          findsOneWidget,
+        );
+        expect(await _writtenSettings(tester, runtime), [
+          SettingKeys.featurePrivateClasses,
+        ]);
+        await tester.tap(_navItem('الأقسام'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ClassesScreen), findsOneWidget);
+        expect(find.textContaining('القسم 1'), findsWidgets);
+      },
+    );
+
+    appTest(
+      '«أبقها مخفية»: تختفي البطاقة على هذا الجهاز وحده والإعداد كما هو',
+      (tester) async {
+        final runtime = await _open(
+          tester,
+          settings: _school(classes: false),
+          classCount: 1,
+        );
+        await tester.tap(find.widgetWithText(ClayButton, _keepLabel));
+        await tester.pumpAndSettle();
+        expect(find.text('في مدرستك 1 قسم مخفي'), findsNothing);
+        expect(_navItem('الأقسام'), findsNothing);
+        expect(await _writtenSettings(tester, runtime), isEmpty);
+        // ومن أرادها لاحقاً وجدها في «المزيد».
+        await tester.tap(_navItem('المزيد'));
+        await tester.pumpAndSettle();
+        expect(find.text(_offRow), findsOneWidget);
+      },
+    );
+
+    appTest('أُظهرت ثم أُطفئت مرة أخرى: تعود البطاقة ولو أُخفيت من قبل', (
+      tester,
+    ) async {
+      final runtime = await _open(
+        tester,
+        settings: _school(classes: false),
+        classCount: 1,
+      );
+      await tester.tap(find.widgetWithText(ClayButton, _keepLabel));
+      await tester.pumpAndSettle();
+      expect(find.text('في مدرستك 1 قسم مخفي'), findsNothing);
+      const key = SettingKeys.featurePrivateClasses;
+      await _arrives(tester, runtime, key, 'true');
+      await _arrives(tester, runtime, key, 'false');
+      expect(find.text('في مدرستك 1 قسم مخفي'), findsOneWidget);
+    });
+
+    appTest('مدرسة بلا أقسام: لا بطاقة، والسطر في «المزيد» يفعّلها بتأكيد', (
+      tester,
+    ) async {
+      final runtime = await _open(tester, settings: _school(classes: false));
+      expect(find.widgetWithText(ClayButton, _showLabel), findsNothing);
+      await tester.tap(_navItem('المزيد'));
+      await tester.pumpAndSettle();
+      expect(find.text(_offRow), findsOneWidget);
+
+      await tester.tap(find.text(_offRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'إلغاء'));
+      await tester.pumpAndSettle();
+      expect(_navItem('الأقسام'), findsNothing);
+      expect(await _writtenSettings(tester, runtime), isEmpty);
+
+      await tester.tap(find.text(_offRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'تفعيل'));
+      await tester.pumpAndSettle();
+      expect(_navItem('الأقسام'), findsOneWidget);
+      expect(find.text(_offRow), findsNothing);
+      expect(await _writtenSettings(tester, runtime), [
+        SettingKeys.featurePrivateClasses,
+      ]);
+    });
+
+    appTest('الأقسام مفعّلة: لا بطاقة ولا سطر', (tester) async {
+      await _open(tester, settings: _school(classes: true), classCount: 1);
+      expect(find.widgetWithText(ClayButton, _showLabel), findsNothing);
+      await tester.tap(_navItem('المزيد'));
+      await tester.pumpAndSettle();
+      expect(find.text(_offRow), findsNothing);
+    });
+
+    for (final (who, permissions, sees) in [
+      (
+        'يعدّل الإعدادات وله الأقسام',
+        '{"settings":["view","edit"],"classes":["view"],"students":["view"]}',
+        true,
+      ),
+      ('يعدّل الإعدادات بلا الأقسام', '{"settings":["view","edit"]}', false),
+      (
+        'له الأقسام ولا يعدّل الإعدادات',
+        '{"settings":["view"],"classes":["view"]}',
+        false,
+      ),
+    ]) {
+      appTest('عامل $who: ${sees ? 'يراهما' : 'لا بطاقة ولا سطر'}', (
+        tester,
+      ) async {
+        await _open(
+          tester,
+          settings: _school(classes: false),
+          account: _worker(permissions),
+          classCount: 2,
+        );
+        final matcher = sees ? findsOneWidget : findsNothing;
+        expect(find.text('في مدرستك 2 قسم مخفي'), matcher);
+        await tester.tap(_navItem('المزيد'));
+        await tester.pumpAndSettle();
+        expect(find.text('دليل الاستخدام'), findsOneWidget);
+        expect(find.text(_offRow), matcher);
+      });
+    }
   });
 
   group('تفعيلها من شاشة الإعدادات على الهاتف', () {
