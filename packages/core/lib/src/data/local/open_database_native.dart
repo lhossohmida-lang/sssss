@@ -22,3 +22,8 @@ AppDatabase openAppDatabase(File file) {
 /// على الويب وحده (انظر `open_database_web.dart`)؛ لا تُستدعى هنا.
 AppDatabase openWebAppDatabase(String name) =>
     throw UnsupportedError('قاعدة المتصفح على الويب وحده');
+
+/// على الويب وحده؛ على الهاتف والحاسوب تُحذف ملفات القاعدة نفسها.
+Future<({int deleted, List<String> failures})> deleteBrowserDatabases(
+  bool Function(String name) matches,
+) => throw UnsupportedError('قاعدة المتصفح على الويب وحده');

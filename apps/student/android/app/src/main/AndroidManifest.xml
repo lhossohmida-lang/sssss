@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- التحديث التلقائي: تثبيت ملف النسخة الجديدة (يوافق المستخدم في نافذة النظام). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -6,7 +7,12 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- بيانات المدرسة وجلسة الدخول لا تدخل نسخة Google الاحتياطية للهاتف ولا النقل إلى هاتف آخر: تعود من
+         خادم المدرسة بعد الدخول. dataExtractionRules لـAndroid 12 فما فوق، وallowBackup لما قبله. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:replace="android:allowBackup,android:dataExtractionRules"
         android:label="وليّ التلميذ"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

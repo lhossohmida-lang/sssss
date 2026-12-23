@@ -200,8 +200,9 @@ class SchoolBootstrap extends StatefulWidget {
   /// يمسح ملفات التطبيق على الجهاز (قواعد المدارس والصور والربط) وجلسات الدخول المحفوظة.
   /// يعيد ما تعذّر مسحه إلى [StateError] فيظهر للمستخدم بدل أن يبقى بيان قديم مخفياً.
   static Future<void> defaultWipe(AppIdentity app) async {
-    final report = await DeviceDataWiper(app).wipe();
+    // الجلسات أولاً: لا يبقى الحساب مفتوحاً إن تعذّر مسح ملف.
     await DeviceDataWiper.clearAuthSessions();
+    final report = await DeviceDataWiper(app).wipe();
     if (!report.complete) {
       throw StateError(tr('تعذّر مسح: {0}', [report.failures.join('، ')]));
     }
@@ -1010,6 +1011,13 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         await old.auth.signOut().timeout(const Duration(seconds: 5));
       } on Object {
         // لا يمنع المسح.
+      }
+      if (kIsWeb) {
+        try {
+          await eraseDeviceDatabase(old.db);
+        } on Object {
+          // قاعدة تالفة: يبقى حذفها كاملة أدناه.
+        }
       }
       await widget.stopRuntime(old);
     }
