@@ -918,27 +918,24 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                         style: text.titleSmall,
                       ),
                       children: [
-                        Column(
+                        BoundedList(
                           key: const ValueKey('group-money-per-student'),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final row in sheet.rows)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 2),
-                                child: Text(
-                                  tr(
-                                    '{0}: للأستاذ {1} · للمدرسة {2} (دفع {3})',
-                                    [
-                                      row.name,
-                                      Money.format(row.teacherAmount),
-                                      Money.format(row.adminAmount),
-                                      Money.format(row.paid),
-                                    ],
-                                  ),
-                                  style: text.bodySmall,
-                                ),
+                          count: sheet.rows.length,
+                          itemBuilder: (_, i) {
+                            final row = sheet.rows[i];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Text(
+                                tr('{0}: للأستاذ {1} · للمدرسة {2} (دفع {3})', [
+                                  row.name,
+                                  Money.format(row.teacherAmount),
+                                  Money.format(row.adminAmount),
+                                  Money.format(row.paid),
+                                ]),
+                                style: text.bodySmall,
                               ),
-                          ],
+                            );
+                          },
                         ),
                       ],
                     ),

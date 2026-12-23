@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'student_picker.dart';
+
 // ---------------------------------------------------------------------------
 // مزوّدات الشاشات
 // ---------------------------------------------------------------------------
@@ -1477,20 +1479,53 @@ class _StudentsTab extends ConsumerWidget {
 
   final ClassItem item;
 
+  /// إضافة تلاميذ مسجَّلين إلى القسم: أي عدد دفعة واحدة، ببحث وسنة و«تحديد الكل».
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final student = await showClayBottomSheet<StudentListItem>(
+    final members = {
+      for (final s in await ref.read(_studentsProvider(item.id).future))
+        s.studentId,
+    };
+    if (!context.mounted) return;
+    final picked = await pickExistingStudents(
       context,
       title: tr('إضافة تلميذ إلى {0}', [item.fullName]),
-      builder: (_) => const SizedBox(height: 480, child: _StudentPicker()),
+      exclude: members,
+      emptyMessage: 'كل التلاميذ المسجَّلين في هذا القسم أصلاً',
     );
-    if (student == null || !context.mounted) return;
-    final done = await _run(
-      context,
-      () => ref.read(classServiceProvider).addStudent(item.id, student.id),
-    );
-    if (done && context.mounted) {
-      _say(context, tr('أُضيف {0} إلى القسم', [student.fullName]));
+    if (picked == null || picked.isEmpty || !context.mounted) return;
+    try {
+      final result = await withAddingProgress(
+        context,
+        picked.length,
+        () => ref.read(classServiceProvider).addStudents(item.id, [
+          for (final s in picked) s.id,
+        ]),
+      );
+      if (context.mounted) _say(context, _addedMessage(result, picked));
+    } on ValidationException catch (e) {
+      if (context.mounted) _say(context, e.toString());
     }
+  }
+
+  static String _addedMessage(
+    ExistingStudentsResult result,
+    List<StudentListItem> picked,
+  ) {
+    final count = result.added.length;
+    final added = switch (count) {
+      0 => tr('لم يُضَف أحد'),
+      1 => tr('أُضيف {0} إلى القسم', [
+        picked.firstWhere((s) => s.id == result.added.single).fullName,
+      ]),
+      2 => tr('أُضيف تلميذان إلى القسم'),
+      <= 10 => tr('أُضيف {0} تلاميذ إلى القسم', [count]),
+      _ => tr('أُضيف {0} تلميذاً إلى القسم', [count]),
+    };
+    if (result.skipped.isEmpty) return added;
+    return tr('{0}. تعذّرت إضافة: {1}', [
+      added,
+      skippedStudents(result, picked),
+    ]);
   }
 
   @override
@@ -1711,6 +1746,29 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
     }
   }
 
+  Widget _studentRow(ClassStudentItem student) {
+    return Row(
+      children: [
+        ClayCheckbox(
+          value: _selected.contains(student.studentId),
+          semanticLabel: student.name,
+          onChanged: (on) => setState(() {
+            _plan = null;
+            on
+                ? _selected.add(student.studentId)
+                : _selected.remove(student.studentId);
+          }),
+        ),
+        const SizedBox(width: ClaySpacing.sm),
+        Expanded(child: Text(student.name)),
+        TextButton(
+          onPressed: () => _editDiscount(student),
+          child: Text(_discounts[student.studentId]?.label ?? tr('تخفيض')),
+        ),
+      ],
+    );
+  }
+
   Widget _previewView(BuildContext context, List<ClassFeePlanRow> plan) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
@@ -1830,35 +1888,46 @@ class _GenerateFeesDialogState extends ConsumerState<_GenerateFeesDialog> {
                   ),
                 ],
                 const SizedBox(height: ClaySpacing.md),
-                Text(tr('التلاميذ'), style: text.titleSmall),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('التلاميذ ({0} من {1})', [
+                          _selected.length,
+                          widget.students.length,
+                        ]),
+                        style: text.titleSmall,
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('class-generate-toggle-all'),
+                      onPressed: () => setState(() {
+                        _plan = null;
+                        if (_selected.isEmpty) {
+                          _selected.addAll([
+                            for (final s in widget.students) s.studentId,
+                          ]);
+                        } else {
+                          _selected.clear();
+                        }
+                      }),
+                      child: Text(
+                        _selected.isEmpty
+                            ? tr('تحديد الكل')
+                            : tr('إلغاء التحديد'),
+                      ),
+                    ),
+                  ],
+                ),
                 if (_errors['students'] != null)
                   Text(
                     _errors['students']!,
                     style: text.bodySmall!.copyWith(color: p.status.danger),
                   ),
-                for (final student in widget.students)
-                  Row(
-                    children: [
-                      ClayCheckbox(
-                        value: _selected.contains(student.studentId),
-                        semanticLabel: student.name,
-                        onChanged: (on) => setState(() {
-                          _plan = null;
-                          on
-                              ? _selected.add(student.studentId)
-                              : _selected.remove(student.studentId);
-                        }),
-                      ),
-                      const SizedBox(width: ClaySpacing.sm),
-                      Expanded(child: Text(student.name)),
-                      TextButton(
-                        onPressed: () => _editDiscount(student),
-                        child: Text(
-                          _discounts[student.studentId]?.label ?? tr('تخفيض'),
-                        ),
-                      ),
-                    ],
-                  ),
+                BoundedList(
+                  count: widget.students.length,
+                  itemBuilder: (_, i) => _studentRow(widget.students[i]),
+                ),
               ],
             ),
       actions: [
@@ -1942,67 +2011,6 @@ class _DiscountDialogState extends State<_DiscountDialog> {
           label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,
           onPressed: () => Navigator.of(context).pop(),
-        ),
-      ],
-    );
-  }
-}
-
-/// بحث عن تلميذ لاختياره.
-class _StudentPicker extends ConsumerStatefulWidget {
-  const _StudentPicker();
-
-  @override
-  ConsumerState<_StudentPicker> createState() => _StudentPickerState();
-}
-
-class _StudentPickerState extends ConsumerState<_StudentPicker> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final page = ref.watch(studentPageProvider((query: _query, limit: 30)));
-    return Column(
-      children: [
-        ClayTextField(
-          hint: tr('ابحث عن التلميذ بالاسم أو هاتف الوليّ'),
-          prefixIcon: ClayIcons.search,
-          autofocus: true,
-          onChanged: (value) => setState(() => _query = value.trim()),
-        ),
-        const SizedBox(height: ClaySpacing.sm),
-        Expanded(
-          child: page.when(
-            loading: () => const ClayLoadingView(),
-            error: (_, _) => ClayErrorView(
-              message: tr('تعذّرت قراءة التلاميذ'),
-              onRetry: () => ref.invalidate(studentPageProvider),
-            ),
-            data: (data) => data.items.isEmpty
-                ? ClayEmptyView(
-                    title: _query.isEmpty
-                        ? tr('لا يوجد تلاميذ بعد')
-                        : tr('لا نتائج مطابقة للبحث'),
-                    icon: ClayIcons.students,
-                  )
-                : ListView.builder(
-                    itemCount: data.items.length,
-                    itemExtent: 72,
-                    itemBuilder: (context, i) {
-                      final student = data.items[i];
-                      return ClayListTile(
-                        leading: ClayAvatar(name: student.fullName),
-                        title: student.fullName,
-                        subtitle: [
-                          student.levelName,
-                          if (student.student.parentPhone.isNotEmpty)
-                            student.student.parentPhone,
-                        ].whereType<String>().join(' · '),
-                        onTap: () => Navigator.of(context).pop(student),
-                      );
-                    },
-                  ),
-          ),
         ),
       ],
     );
@@ -2866,45 +2874,43 @@ class _Roster extends ConsumerWidget {
         return Column(
           children: [
             Expanded(
-              child: ListView(
+              child: ListView.builder(
                 padding: const EdgeInsets.symmetric(
                   horizontal: ClaySpacing.screenPadding,
                 ),
-                children: [
-                  for (final item in items)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
-                      child: ClayCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(item.name),
-                            const SizedBox(height: ClaySpacing.sm),
-                            Wrap(
-                              spacing: ClaySpacing.sm,
-                              children: [
-                                for (final status in AttendanceStatus.values)
-                                  ClayChip(
-                                    label: status.label,
-                                    selected: item.status == status,
-                                    onTap: () => item.status == status
-                                        ? service.clear(
-                                            sessionId,
-                                            item.studentId,
-                                          )
-                                        : service.mark(
-                                            sessionId,
-                                            item.studentId,
-                                            status,
-                                          ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
+                itemCount: items.length,
+                itemBuilder: (context, i) {
+                  final item = items[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+                    child: ClayCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(item.name),
+                          const SizedBox(height: ClaySpacing.sm),
+                          Wrap(
+                            spacing: ClaySpacing.sm,
+                            children: [
+                              for (final status in AttendanceStatus.values)
+                                ClayChip(
+                                  label: status.label,
+                                  selected: item.status == status,
+                                  onTap: () => item.status == status
+                                      ? service.clear(sessionId, item.studentId)
+                                      : service.mark(
+                                          sessionId,
+                                          item.studentId,
+                                          status,
+                                        ),
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                  );
+                },
               ),
             ),
             if (rest > 0)

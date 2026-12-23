@@ -183,12 +183,15 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                               ]),
                               style: text.titleSmall,
                             ),
-                            for (final row in sheet.rows)
-                              Text(
-                                '${row.name}: '
-                                '${Money.format(row.teacherAmount)}',
+                            BoundedList(
+                              count: sheet.rows.length,
+                              maxHeight: 220,
+                              itemBuilder: (_, i) => Text(
+                                '${sheet.rows[i].name}: '
+                                '${Money.format(sheet.rows[i].teacherAmount)}',
                                 style: text.bodySmall,
                               ),
+                            ),
                             Text(
                               tr('يأخذ الأستاذ: {0}', [
                                 Money.format(sheet.teacherTotal),

@@ -453,6 +453,7 @@ class _ParticipantsTabState extends ConsumerState<_ParticipantsTab> {
           if (eventStateAt(item, now).active) item.studentId,
       },
       title: 'إضافة تلاميذ إلى الفعالية',
+      emptyMessage: 'كل التلاميذ المسجَّلين مشاركون أصلاً',
     );
     if (picked == null || picked.isEmpty || !mounted) return;
     var added = 0;

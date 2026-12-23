@@ -38,6 +38,7 @@ class GuestsButton extends ConsumerWidget {
           builder: (_) => GuestsSheet(
             sessionId: sessionId,
             canAdd: !roster.closed && !roster.cancelled,
+            members: {for (final s in roster.students) s.studentId},
           ),
         ),
       ),
@@ -47,10 +48,18 @@ class GuestsButton extends ConsumerWidget {
 
 /// قائمة ضيوف حصة وإضافتهم.
 class GuestsSheet extends ConsumerWidget {
-  const GuestsSheet({required this.sessionId, required this.canAdd, super.key});
+  const GuestsSheet({
+    required this.sessionId,
+    required this.canAdd,
+    this.members = const {},
+    super.key,
+  });
 
   final String sessionId;
   final bool canAdd;
+
+  /// من في ورقة الحصة أصلاً (تلاميذ الفوج): لا يُعرضون للاختيار ضيوفاً.
+  final Set<String> members;
 
   Future<void> _addOneTime(BuildContext context, WidgetRef ref) async {
     final created = await showDialog<SessionGuestItem>(
@@ -78,26 +87,50 @@ class GuestsSheet extends ConsumerWidget {
     }
   }
 
-  Future<void> _addStudent(BuildContext context, WidgetRef ref) async {
+  /// تلاميذ مسجَّلون، واحداً أو أكثر، بثمن واحد يُكتب مرة لهم جميعاً.
+  Future<void> _addStudents(BuildContext context, WidgetRef ref) async {
+    final guests = ref.read(sessionGuestsProvider(sessionId)).value ?? const [];
     final picked = await pickExistingStudents(
       context,
       title: tr('تلميذ مسجَّل يحضر هذه الحصة'),
       confirmLabel: tr('اختيار'),
+      exclude: {...members, for (final g in guests) g.guest.studentId},
+      emptyMessage: 'كل التلاميذ المسجَّلين في هذه الحصة أصلاً',
     );
-    final student = picked?.firstOrNull;
-    if (student == null || !context.mounted) return;
-    final added = await showDialog<SessionGuestItem>(
+    if (picked == null || picked.isEmpty || !context.mounted) return;
+    final added = await showDialog<Object>(
       context: context,
-      builder: (_) => _GuestDialog(
-        sessionId: sessionId,
-        oneTime: false,
-        studentId: student.id,
-        studentName: student.fullName,
-      ),
+      builder: (_) =>
+          _GuestDialog(sessionId: sessionId, oneTime: false, students: picked),
     );
-    if (added != null && context.mounted) {
-      await _announcePaid(context, ref, added);
+    if (!context.mounted) return;
+    switch (added) {
+      case final SessionGuestItem guest:
+        await _announcePaid(context, ref, guest);
+      case final AddedGuests many:
+        _announceMany(context, many, picked);
     }
+  }
+
+  static void _announceMany(
+    BuildContext context,
+    AddedGuests result,
+    List<StudentListItem> picked,
+  ) {
+    var message = tr('أُضيف {0} تلميذاً إلى الحصة', [result.added.length]);
+    if (result.skipped.isNotEmpty) {
+      message = tr('{0}. تعذّرت إضافة: {1}', [
+        message,
+        skippedStudents(result, picked),
+      ]);
+    }
+    if (result.payments.isNotEmpty) {
+      announcePayments(context, result.payments, message: message);
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -131,7 +164,7 @@ class GuestsSheet extends ConsumerWidget {
                 label: tr('تلميذ مسجَّل'),
                 icon: ClayIcons.students,
                 kind: ClayButtonKind.secondary,
-                onPressed: () => _addStudent(context, ref),
+                onPressed: () => _addStudents(context, ref),
               ),
             ],
           )
@@ -146,51 +179,56 @@ class GuestsSheet extends ConsumerWidget {
           error: (_, _) => Text(tr('تعذّرت قراءة الضيوف')),
           data: (items) => items.isEmpty
               ? Text(tr('لا ضيوف بعد'), style: text.bodyMedium)
-              : Column(
-                  children: [
-                    for (final guest in items)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
-                        child: ClayListTile(
-                          title: guest.studentName,
-                          subtitle:
-                              '${guest.singleUse ? tr('لمرة واحدة') : tr('من فوج آخر')}'
-                              ' · ${Money.format(guest.price)}'
-                              ' · ${guest.isPaid ? tr('مدفوع') : tr('باقي {0}', [Money.format(guest.remaining)])}'
-                              '${guest.present ? tr(' · حضر') : ''}',
-                          trailing: [
-                            if (guest.ticketCode != null)
-                              IconButton(
-                                tooltip: tr('تذكرة الدخول'),
-                                icon: const Icon(Icons.qr_code_2_rounded),
-                                onPressed: () => showTicket(context, guest),
-                              ),
-                            if (canPay && !guest.isPaid)
-                              IconButton(
-                                tooltip: tr('تسجيل دفعة'),
-                                icon: const Icon(ClayIcons.payments),
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                  context.push(
-                                    '/payments/new?student=${guest.studentId}',
-                                  );
-                                },
-                              ),
-                            if (canAdd && !guest.present && guest.paid == 0)
-                              IconButton(
-                                tooltip: tr('حذف الضيف'),
-                                icon: const Icon(ClayIcons.delete),
-                                onPressed: () => ref
-                                    .read(guestServiceProvider)
-                                    .remove(guest.id),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
+              : BoundedList(
+                  count: items.length,
+                  maxHeight: 480,
+                  itemBuilder: (context, i) =>
+                      _guestTile(context, ref, items[i], canPay: canPay),
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _guestTile(
+    BuildContext context,
+    WidgetRef ref,
+    SessionGuestItem guest, {
+    required bool canPay,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+      child: ClayListTile(
+        title: guest.studentName,
+        subtitle:
+            '${guest.singleUse ? tr('لمرة واحدة') : tr('من فوج آخر')}'
+            ' · ${Money.format(guest.price)}'
+            ' · ${guest.isPaid ? tr('مدفوع') : tr('باقي {0}', [Money.format(guest.remaining)])}'
+            '${guest.present ? tr(' · حضر') : ''}',
+        trailing: [
+          if (guest.ticketCode != null)
+            IconButton(
+              tooltip: tr('تذكرة الدخول'),
+              icon: const Icon(Icons.qr_code_2_rounded),
+              onPressed: () => showTicket(context, guest),
+            ),
+          if (canPay && !guest.isPaid)
+            IconButton(
+              tooltip: tr('تسجيل دفعة'),
+              icon: const Icon(ClayIcons.payments),
+              onPressed: () {
+                Navigator.of(context).pop();
+                context.push('/payments/new?student=${guest.studentId}');
+              },
+            ),
+          if (canAdd && !guest.present && guest.paid == 0)
+            IconButton(
+              tooltip: tr('حذف الضيف'),
+              icon: const Icon(ClayIcons.delete),
+              onPressed: () => ref.read(guestServiceProvider).remove(guest.id),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -239,19 +277,20 @@ Future<void> showTicket(BuildContext context, SessionGuestItem guest) {
   );
 }
 
-/// إضافة ضيف: اسمه ورقمه (للتلميذ لمرة واحدة)، وثمن الحصة ومبلغ الأستاذ وما دفعه الآن.
+/// إضافة ضيف: اسمه ورقمه (للتلميذ لمرة واحدة)، وثمن الحصة ومبلغ الأستاذ وما دفعه الآن. تعيد
+/// [SessionGuestItem] لواحد، و[AddedGuests] لعدة تلاميذ مسجَّلين.
 class _GuestDialog extends ConsumerStatefulWidget {
   const _GuestDialog({
     required this.sessionId,
     required this.oneTime,
-    this.studentId,
-    this.studentName,
+    this.students = const [],
   });
 
   final String sessionId;
   final bool oneTime;
-  final String? studentId;
-  final String? studentName;
+
+  /// التلاميذ المسجَّلون المختارون (واحد أو أكثر) حين لا يكون [oneTime]: الثمن وما يليه لكل واحد منهم.
+  final List<StudentListItem> students;
 
   @override
   ConsumerState<_GuestDialog> createState() => _GuestDialogState();
@@ -302,7 +341,8 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
     });
     final service = ref.read(guestServiceProvider);
     try {
-      final guest = widget.oneTime
+      final students = widget.students;
+      final Object guest = widget.oneTime
           ? await service.addOneTime(
               sessionId: widget.sessionId,
               name: _name.text,
@@ -311,9 +351,17 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
               teacherAmount: _number(_teacher),
               paidNow: _number(_paid),
             )
-          : await service.addStudent(
+          : students.length == 1
+          ? await service.addStudent(
               sessionId: widget.sessionId,
-              studentId: widget.studentId!,
+              studentId: students.single.id,
+              price: _number(_price),
+              teacherAmount: _number(_teacher),
+              paidNow: _number(_paid),
+            )
+          : await service.addStudents(
+              sessionId: widget.sessionId,
+              studentIds: [for (final s in students) s.id],
               price: _number(_price),
               teacherAmount: _number(_teacher),
               paidNow: _number(_paid),
@@ -364,7 +412,11 @@ class _GuestDialogState extends ConsumerState<_GuestDialog> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  widget.studentName ?? '',
+                  widget.students.length == 1
+                      ? widget.students.single.fullName
+                      : tr('{0} تلميذاً، والمبالغ لكل واحد منهم', [
+                          widget.students.length,
+                        ]),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),

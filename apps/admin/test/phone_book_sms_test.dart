@@ -92,6 +92,28 @@ void main() {
   }
 
   group('أرقام تلاميذنا: التصنيف والتحديد', () {
+    // كانت القائمة تقف عند مئتي رقم، فلا تصل الرسالة الجماعية إلى من بعدهم ولا يُقال ذلك.
+    appTest('مدرسة بأكثر من مئتي تلميذ: كلهم في القائمة و«تحديد الكل»', (
+      tester,
+    ) async {
+      final runtime = await openBook(tester);
+      await runDb(tester, () async {
+        for (var i = 0; i < 260; i++) {
+          await _insertStudent(
+            runtime.db,
+            'm$i',
+            'سمير $i',
+            phone: '0550${'$i'.padLeft(6, '0')}',
+          );
+        }
+      });
+      await openStudentsTab(tester);
+      expect(find.text('المعروض 260 · المحدَّد 0'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ClayButton, 'تحديد الكل'));
+      await tester.pumpAndSettle();
+      expect(find.text('المعروض 260 · المحدَّد 260'), findsOneWidget);
+    });
+
     appTest('مرشّح السنة بأعدادها، وعدّادا المعروض والمحدَّد', (tester) async {
       final runtime = await openBook(tester);
       await seedStudents(tester, runtime);
