@@ -300,11 +300,15 @@ class AttendanceService {
   ///
   /// يسمح بالتصحيح بعد إغلاق الحصة (كتحويل غياب تلقائي إلى «برخصة»). رصيد
   /// الغياب برخصة يُنشأ أو يُحذف تبعاً للحالة.
+  ///
+  /// وقت دخول الحاضر: [enteredAt] إن أُعطي (ولو كان حاضراً من قبل: تصحيح الوقت)، وإلا فالآن إن
+  /// سُجّل أثناء الحصة (من هامش المسح قبل بدايتها إلى نهايتها)، وإلا بقي كما كان: لا يُخترع وقت.
   Future<void> mark({
     required String sessionId,
     required String studentId,
     required AttendanceStatus status,
     bool canExcuse = false,
+    DateTime? enteredAt,
   }) async {
     if (status == AttendanceStatus.excused && !canExcuse) {
       throw ValidationException.field(
@@ -320,7 +324,13 @@ class AttendanceService {
           'التلميذ ليس في هذه الحصة',
         );
       }
-      await _write(session, studentId, status);
+      await _write(
+        session,
+        studentId,
+        status,
+        enteredAt: enteredAt,
+        live: true,
+      );
       // تصحيح الإدارة يغيّر ما لم يُسلَّم للأستاذ (R26). الأستاذ لا يكتب الخلاصات.
       if (canExcuse) await _payouts.syncOpenPayouts(session.groupId);
       if (status != AttendanceStatus.absent) {
@@ -672,11 +682,25 @@ class AttendanceService {
     return [for (final r in rows) r.read<String>('student_id')];
   }
 
+  /// هل اللحظة [stamp] داخل الحصة (من هامش المسح قبل بدايتها إلى نهايتها)؟ القاعدة نفسها عند الماسح.
+  Future<bool> _during(SessionRow session, int stamp) async {
+    final now = DateTime.fromMillisecondsSinceEpoch(stamp);
+    if (session.date != DateKey.of(now)) return false;
+    final margin = (await SettingsService(db, writer).load()).scanMarginMinutes;
+    final minutes = DateKey.minutesOf(now);
+    return minutes + margin >= session.startMinutes &&
+        minutes <= session.endMinutes;
+  }
+
+  /// [enteredAt] وقت دخول محدد للحاضر. [live] تسجيل فردي يُكتب معه وقت الآن إن كان أثناء الحصة؛
+  /// أما «الكل حاضر» والحصص السابقة فلا وقت معهما.
   Future<void> _write(
     SessionRow session,
     String studentId,
-    AttendanceStatus status,
-  ) async {
+    AttendanceStatus status, {
+    DateTime? enteredAt,
+    bool live = false,
+  }) async {
     // الصف الموجود بالحصة والتلميذ (فريد بهما) ولو كان معرّفه غير المعرّف الثابت (صف قديم أو مستورد).
     final existing =
         await (db.select(db.attendance)
@@ -688,12 +712,25 @@ class AttendanceService {
               ..limit(1))
             .getSingleOrNull();
     final id = existing?.id ?? StableId.attendance(session.id, studentId);
-    if (existing != null &&
-        existing.deletedAt == null &&
-        existing.status == status.code) {
+    final present = status == AttendanceStatus.present;
+    final recorded = existing != null && existing.deletedAt == null;
+    final entered = present ? enteredAt?.millisecondsSinceEpoch : null;
+    if (recorded &&
+        existing.status == status.code &&
+        (entered == null || entered == existing.scannedAt)) {
       return;
     }
     final stamp = writer.now();
+    final int? scannedAt;
+    if (!present) {
+      scannedAt = null;
+    } else if (entered != null) {
+      scannedAt = entered;
+    } else if (live && await _during(session, stamp)) {
+      scannedAt = stamp;
+    } else {
+      scannedAt = recorded ? existing.scannedAt : null;
+    }
     final row = existing == null
         ? AttendanceRow(
             id: id,
@@ -702,13 +739,15 @@ class AttendanceService {
             sessionId: session.id,
             studentId: studentId,
             status: status.code,
+            scannedAt: scannedAt,
             method: AttendanceMethod.manual.code,
           )
         : existing.copyWith(
             status: status.code,
+            scannedAt: Value(scannedAt),
             method: AttendanceMethod.manual.code,
             // «حضر في فوج آخر» تخص الحضور وحده.
-            attendedGroupId: status == AttendanceStatus.present
+            attendedGroupId: present
                 ? Value(existing.attendedGroupId)
                 : const Value(null),
             deletedAt: const Value(null),
