@@ -320,6 +320,20 @@ function isFreeChain(models: string[]): boolean {
   return models.includes(DEFAULT_MODEL) && models.every((m) => m.endsWith(":free") || m === DEFAULT_MODEL);
 }
 
+/** نماذج ردّت «مزدحم» قبل قليل: سؤالها أولاً يضيع طلباً من الحد اليومي ووقت المستخدم. */
+const busyUntil = new Map<string, number>();
+const BUSY_MEMORY_MS = 120_000;
+
+function leastBusyFirst(models: string[]): string[] {
+  const busy = (model: string) => (busyUntil.get(model) ?? 0) > Date.now();
+  return [...models.filter((m) => !busy(m)), ...models.filter(busy)];
+}
+
+/** للاختبارات: ينسى ازدحام النماذج. */
+export function forgetBusyModels(): void {
+  busyUntil.clear();
+}
+
 /**
  * يسأل النماذج بالترتيب ويعيد ردّ أول ناجح مع اسمه؛ وإن فشلت كلها يُرمى آخر فشل.
  * السلسلة المجانية: لا ينتظر النموذج البطيء وحده (التالي بعد [FREE_HEDGE_MS])، ومتى كانت كلها
@@ -339,7 +353,7 @@ export async function askModels(
   const remaining = () => budgetMs - (Date.now() - started);
   const free = isFreeChain(config.models);
   const stop = new AbortController();
-  const queue = [...config.models];
+  const queue = free ? leastBusyFirst(config.models) : [...config.models];
   const running = new Map<number, Promise<{ id: number; reply?: ChainReply; error?: unknown }>>();
   let last: ProviderError | undefined;
   let asked = 0;
@@ -361,6 +375,7 @@ export async function askModels(
         // اسم النموذج إعداد لا سرّ؛ يُسجَّل لتشخيص بدائله دون أي نص محادثة.
         if (error instanceof ProviderError && !stop.signal.aborted) {
           console.error("Assistant model attempt failed", model, error.code);
+          if (error.code === "model_rate_limited") busyUntil.set(model, Date.now() + BUSY_MEMORY_MS);
         }
         return { id, error };
       }),
@@ -394,7 +409,8 @@ export async function askModels(
       running.delete(done.id);
       if (done.reply !== undefined) return done.reply;
       if (!(done.error instanceof ProviderError)) throw done.error;
-      last = done.error;
+      // الحد اليومي هو السبب الذي ينفع المستخدم: لا يخفيه فشل نموذج سُئل معه.
+      if (last?.code !== "model_daily_limit") last = done.error;
       if (!canTryNext(last)) {
         if (running.size === 0) throw last;
         // نموذج سُئل معه ما زال يعمل: يُنتظر جوابه، ولا يُسأل غيره.
@@ -408,11 +424,21 @@ export async function askModels(
   }
 }
 
-/** هل رفض المزوّد لأن الحد اليومي المجاني انتهى؟ (لا يُسجَّل نصه ولا يُعاد.) */
+/**
+ * هل الحد اليومي المجاني **للحساب كله** هو ما انتهى؟ (لا يُسجَّل نصه ولا يُعاد.)
+ * كلام المزوّد الأصلي في metadata وحدّ نموذج بعينه لا يُحسبان: للموجّه المجاني فيهما جواب.
+ */
 async function isDailyLimit(response: Response): Promise<boolean> {
-  const text = (await response.text().catch(() => "")).slice(0, 4000);
-  return /per[-_ ]day/i.test(text);
+  try {
+    const payload: unknown = JSON.parse(await response.text());
+    const error = isRecord(payload) ? payload.error : undefined;
+    return isRecord(error) && typeof error.message === "string" && /free-models-per-day/i.test(error.message);
+  } catch {
+    return false;
+  }
 }
+
+const isTimeout = (error: unknown) => error instanceof DOMException && error.name === "TimeoutError";
 
 export async function askModel(
   config: ModelConfig,
@@ -443,9 +469,7 @@ export async function askModel(
         : AbortSignal.any([AbortSignal.timeout(timeoutMs), stop]),
     });
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new ProviderError(504, "model_timeout");
-    }
+    if (isTimeout(error)) throw new ProviderError(504, "model_timeout");
     throw new ProviderError(502, "model_unreachable");
   }
   if (!response.ok) {
@@ -458,7 +482,9 @@ export async function askModel(
   let payload: unknown;
   try {
     payload = await response.json();
-  } catch {
+  } catch (error) {
+    // الترويسة تصل قبل الجواب: المهلة هنا مهلة نموذج بطيء لا ردّ فاسد.
+    if (isTimeout(error)) throw new ProviderError(504, "model_timeout");
     throw new ProviderError(502, "model_bad_response");
   }
   try {

@@ -2,6 +2,7 @@ import {
   allowedTools,
   askModels,
   canTryNext,
+  forgetBusyModels,
   handle,
   modelChain,
   ProviderError,
@@ -518,6 +519,7 @@ function withProvider<T>(provider: (model: string) => Response | Promise<Respons
   const originalFetch = globalThis.fetch;
   const originalError = console.error;
   console.error = () => {};
+  forgetBusyModels();
   globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => {
     const model = JSON.parse(String(init?.body)).model as string;
     return Promise.resolve(provider(model));
@@ -683,6 +685,71 @@ Deno.test("the free daily limit is named and not retried", async () => {
   });
   assert(asked.length === 1, `asked ${asked.join()}`);
   assert(error instanceof ProviderError && error.code === "model_daily_limit" && error.status === 429, "wrong error");
+});
+
+Deno.test("one model's own daily limit does not stop the free router", async () => {
+  const bodies = [
+    { message: "Rate limit exceeded: limit_rpd/a. High demand for a:free - limited to 50 requests per day.", code: 429 },
+    { message: "Provider returned error", code: 429, metadata: { raw: "Rate limit reached for requests per day (RPD)" } },
+  ];
+  for (const error of bodies) {
+    const answer = await withProvider(
+      (model) => model === "a:free" ? Response.json({ error }, { status: 429 }) : okReply("تم"),
+      () => askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools),
+    );
+    assert(answer.model === "openrouter/free", `model ${answer.model}`);
+  }
+});
+
+Deno.test("the daily limit keeps its name when the slow first model fails after it", async () => {
+  let error: unknown;
+  await withProvider(async (model) => {
+    if (model === "openrouter/free") {
+      return Response.json({ error: { code: 429, message: "Rate limit exceeded: free-models-per-day" } }, { status: 429 });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    return new Response("busy", { status: 429 });
+  }, async () => {
+    try {
+      await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools, 100_000, 10, 10);
+    } catch (e) {
+      error = e;
+    }
+  });
+  assert(error instanceof ProviderError && error.code === "model_daily_limit", `got ${error}`);
+});
+
+Deno.test("a model that was busy a moment ago is asked last, so no request is wasted on it", async () => {
+  const asked: string[] = [];
+  await withProvider((model) => {
+    asked.push(model);
+    return model === "a:free" ? new Response("busy", { status: 429 }) : okReply("تم");
+  }, async () => {
+    for (let i = 0; i < 3; i++) {
+      await askModels(chain("a:free", "openrouter/free"), "s", hello, [], noTools);
+    }
+  });
+  assert(asked.join() === "a:free,openrouter/free,openrouter/free,openrouter/free", `asked ${asked.join()}`);
+});
+
+Deno.test("a slow answer whose headers came first is still reported as slow", async () => {
+  let error: unknown;
+  await withProvider(
+    () =>
+      new Response(
+        new ReadableStream({
+          pull: () => Promise.reject(new DOMException("Signal timed out.", "TimeoutError")),
+        }),
+      ),
+    async () => {
+      try {
+        await askModels(chain("paid/a"), "s", hello, [], noTools);
+      } catch (e) {
+        error = e;
+      }
+    },
+  );
+  assert(error instanceof ProviderError && error.code === "model_timeout" && error.status === 504, `got ${error}`);
 });
 
 Deno.test("the whole function uses the free router when a free model is overloaded", async () => {
