@@ -1405,6 +1405,102 @@ select test.allowed(test.push('audit_log', jsonb_build_object('id', 'z-log-t', '
 select test.denied(test.lesson('z-l12', 'z-pb', 4), 'ما كانت عليه الخانة من سجل الإدارة وحده');
 select test.logout();
 
+-- ---- محادثة جديدة كما يرسلها تطبيقا الأستاذ والوليّ: الغرفة ثم عضواها ثم الرسالة
+do $$
+declare
+  me text;
+  other text;
+begin
+  foreach me in array array['z-acc-t1', 'z-acc-p1'] loop
+    other := case me when 'z-acc-t1' then 'z-acc-p1' else 'z-acc-t1' end;
+    perform test.login(me);
+    perform test.allowed(test.push('chat_rooms', jsonb_build_object('id', me || '-r', 'type', 'private', 'created_by', me)), me || ': غرفة');
+    perform test.allowed(test.push('chat_members', jsonb_build_object('id', me || '-m1', 'room_id', me || '-r', 'user_id', me,
+      'user_role', app.role())), me || ': منشئ الغرفة عضو فيها');
+    perform test.allowed(test.push('chat_members', jsonb_build_object('id', me || '-m2', 'room_id', me || '-r', 'user_id', other,
+      'user_role', case app.role() when 'teacher' then 'parent' else 'teacher' end)), me || ': من يراسله');
+    perform test.allowed(test.push('chat_messages', jsonb_build_object('id', me || '-msg', 'room_id', me || '-r', 'sender_id', me,
+      'sender_role', app.role(), 'content', 'السلام عليكم')), me || ': رسالة');
+    perform test.logout();
+    perform test.login(other);
+    perform test.sees(format('select 1 from chat_messages where id = %L', me || '-msg'), 1, me || ': الرسالة وصلت');
+    perform test.logout();
+    perform test.login('z-acc-t2');
+    perform test.sees(format('select 1 from chat_members where room_id = %L', me || '-r'), 0, 'أعضاء الغرفة لأهلها');
+    perform test.denied(test.push('chat_members', jsonb_build_object('id', me || '-m3', 'room_id', me || '-r', 'user_id', 'z-acc-t2',
+      'user_role', 'teacher')), 'لا يدخل غرفة لم ينشئها');
+    perform test.logout();
+  end loop;
+end
+$$;
+
+-- ---- الملاحظة بين الأستاذ والوليّ
+insert into student_notes (id, created_at, updated_at, student_id, teacher_id, kind, body)
+values ('z-nt', test.now_ms() - 10 * 86400000, 1, 'z-s1', 'z-t1', 'praise', 'أحسن');
+select test.login('z-acc-p1');
+select test.allowed(test.resend('student_notes', 'z-nt', '{"read_at":7}'), 'الوليّ يعلّم الملاحظة مقروءة');
+select test.sees($$select 1 from student_notes where id = 'z-nt' and read_at = 7$$, 1, 'القراءة محفوظة');
+select test.denied(test.resend('student_notes', 'z-nt', '{"body":"غيره"}'), 'الوليّ لا يغيّر الملاحظة');
+select test.denied(test.push('student_notes', jsonb_build_object('id', 'z-nt2', 'student_id', 'z-s1', 'teacher_id', 'z-t1',
+  'kind', 'praise', 'created_at', test.now_ms())), 'الوليّ لا يكتب ملاحظة');
+select test.logout();
+update student_notes set hidden_at = 8 where id = 'z-nt';
+select test.login('z-acc-t1');
+select test.allowed(test.resend('student_notes', 'z-nt', '{"read_at":null,"hidden_at":null}'),
+  'نسخة الأستاذ من ملاحظته لا تُرفض');
+select test.sees($$select 1 from student_notes where id = 'z-nt' and read_at = 7 and hidden_at = 8$$, 1,
+  'القراءة والإخفاء باقيان');
+select test.logout();
+
+-- ---- وقت جهاز الأستاذ والوليّ لا يسبق وقت الخادم: تعديل الإدارة بعده ينفذ
+select test.login('z-acc-t1');
+select test.allowed($$update attendance set status = 'absent', updated_at = test.now_ms() + 300000 where id = 'z-at5'$$,
+  'حضور من جهاز ساعته متقدمة');
+select test.logout();
+select test.login('z-acc-owner');
+select test.allowed($$update attendance set status = 'present', updated_at = test.now_ms() where id = 'z-at5'$$,
+  'تصحيح الإدارة بعده يُطبَّق');
+select test.logout();
+select test.login('z-acc-p1');
+select test.allowed(test.resend('chat_members', 'z-m1', jsonb_build_object('last_read_at', 9, 'updated_at', test.now_ms() + 80000000)),
+  'قراءة من هاتف ساعته متقدمة');
+select test.expect((select updated_at <= test.now_ms() from chat_members where id = 'z-m1'), 'وقتها وقت الخادم');
+select test.logout();
+
+-- ---- بقية ما يكتبه تطبيقا الأستاذ والوليّ على صف محفوظ، بالصيغة التي يرسلانها
+insert into notifications (id, created_at, updated_at, user_id, sender_id, title, body, kind)
+values ('z-n2', 1, 1, 'z-acc-t1', 'z-acc-owner', 'عنوان', 'نص', 'info'), ('z-n3', 1, 1, 'z-acc-p1', 'z-acc-owner', 'عنوان', 'نص', 'info');
+insert into group_files (id, created_at, updated_at, group_id, title, file_name, size_bytes, uploaded_by)
+values ('z-gf', 1, 1, 'z-g1', 'درس', 'a.pdf', 1, 'z-t1');
+do $$
+declare
+  w record;
+begin
+  for w in select * from (values
+      ('z-acc-t1', 'attendance', 'z-at5', '{"status":"absent"}'),
+      ('z-acc-t1', 'class_sessions', 'z-l10', '{"teacher_status":"present"}'),
+      ('z-acc-t1', 'class_attendance', 'z-la10', '{"status":"absent"}'),
+      ('z-acc-t1', 'class_attendance', 'z-la10', '{"deleted_at":5}'),
+      ('z-acc-t1', 'grades', 'z-own', '{"score":12}'),
+      ('z-acc-t1', 'group_files', 'z-gf', '{"file_url":"groups/z-g1/a.pdf"}'),
+      ('z-acc-t1', 'notifications', 'z-n2', '{"read_at":5}'),
+      ('z-acc-t1', 'user_accounts', 'z-acc-t1', '{"must_change_password":false}'),
+      ('z-acc-t1', 'chat_rooms', 'z-acc-t1-r', '{"last_message_at":5}'),
+      ('z-acc-t1', 'chat_members', 'z-m2', '{"last_read_at":5}'),
+      ('z-acc-t1', 'chat_messages', 'z-acc-t1-msg', '{"attachment_url":"chat/z/a.pdf"}'),
+      ('z-acc-p1', 'notifications', 'z-n3', '{"read_at":5}'),
+      ('z-acc-p1', 'user_accounts', 'z-acc-p1', '{"must_change_password":false}'),
+      ('z-acc-p1', 'chat_rooms', 'z-acc-p1-r', '{"last_message_at":5}'),
+      ('z-acc-p1', 'chat_messages', 'z-acc-p1-msg', '{"attachment_url":"chat/z/a.pdf"}'),
+      ('z-acc-p1', 'chat_messages', 'z-acc-p1-msg', '{"deleted_at":5}')) x(acc, tbl, id, change) loop
+    perform test.login(w.acc);
+    perform test.allowed(test.resend(w.tbl, w.id, w.change::jsonb), w.acc || ' ' || w.tbl || ' ' || w.change);
+    perform test.logout();
+    perform test.expect(test.copy(w.tbl, w.id) @> w.change::jsonb, w.acc || ' ' || w.tbl || ' محفوظ ' || w.change);
+  end loop;
+end
+$$;
+
 -- ---- طلبات التسجيل: عدد معقول للحساب
 insert into join_requests (id, created_at, updated_at, source, subject_id, student_id, parent_id, contact_name, phone,
                            note, status)

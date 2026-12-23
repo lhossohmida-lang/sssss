@@ -79,7 +79,7 @@ create policy p_active_update on public.push_installations as restrictive
 -- ---------------------------------------------------------------------------
 
 -- «آخر تعديل يفوز» كما كان. وقت تعديل يسبق ساعة الخادم بأكثر من يوم (ساعة جهاز خاطئة) يُحفظ بوقت الخادم، وصف
--- محفوظ بوقت كهذا يقبل أي تعديل بعده.
+-- محفوظ بوقت كهذا يقبل أي تعديل بعده. وما يرسله الأستاذ والوليّ لا يسبق وقت الخادم أبداً، فتعديل الإدارة بعده ينفذ.
 create or replace function public.sync_stamp()
 returns trigger language plpgsql as $$
 declare
@@ -91,7 +91,8 @@ begin
        and old.updated_at <= v_now + 86400000 then
       return null;
     end if;
-    if new.updated_at > v_now + 86400000 then
+    if new.updated_at > v_now
+       and (new.updated_at > v_now + 86400000 or app.role() in ('teacher', 'parent')) then
       new.updated_at := v_now;
     end if;
   elsif tg_op = 'UPDATE' and new.updated_at < old.updated_at then
@@ -248,6 +249,11 @@ select app.set_rules('sms_queue',
 -- 5. المحادثات والملاحظات
 -- ---------------------------------------------------------------------------
 
+-- منشئ الغرفة يرى أعضاءها، فيضيف نفسه ومن يراسله: «إضافة أو تحديث» تشترط أن يرى الحساب الصف الذي يضيفه.
+alter policy p_select on public.chat_members
+  using (app.can('chat', 'view') or app.can('chat', 'edit')
+    or app.is_room_member(room_id) or app.created_room(room_id));
+
 -- الرسالة لمرسلها وغرفتها: لا ينتقل أيّهما، ونصّها ومرفقها لمرسلها وحده، والمحذوفة لا يعيدها إلا المشرف.
 create or replace function app.keep_chat_message() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -277,7 +283,59 @@ drop trigger if exists trg_keep_chat_message on public.chat_messages;
 create trigger trg_keep_chat_message before update on public.chat_messages
   for each row execute function app.keep_chat_message();
 
--- الملاحظة تبقى كما كُتبت: ما يتغير بعد إرسالها هو القراءة والإخفاء والحذف (حارس 0021 يحدد لمن).
+-- حارس الملاحظات كما في 0021، وقواعد الإضافة فيه لملاحظة جديدة فعلاً: الجهاز يرسل «إضافة أو تحديث»، فالملاحظة
+-- المحفوظة (يعلّمها الوليّ مقروءة) يفحصها فرع التعديل وحده.
+create or replace function app.guard_student_note() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_now bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+  v_day bigint;
+  today_count int;
+begin
+  if tg_op = 'INSERT' and exists (select 1 from student_notes n where n.id = new.id) then
+    return new;
+  end if;
+  if app.role() = 'teacher' then
+    if tg_op = 'INSERT' then
+      -- تاريخ الملاحظة لا يُرجَع أكثر من أسبوع (كتابة دون اتصال) ولا يُقدَّم، فلا يُتحايل على الحد.
+      if new.created_at < v_now - 7 * 86400000 or new.created_at > v_now + 86400000 then
+        raise exception 'تاريخ الملاحظة غير صالح' using errcode = '42501';
+      end if;
+      v_day := (extract(epoch from date_trunc('day',
+        to_timestamp(new.created_at / 1000.0))) * 1000)::bigint;
+      select count(*) into today_count from student_notes
+       where teacher_id = new.teacher_id
+         and created_at >= v_day and created_at < v_day + 86400000;
+      if today_count >= 25 then
+        raise exception 'بلغت حد الملاحظات اليومي (25)' using errcode = '42501';
+      end if;
+      if length(new.body) > 500 then
+        raise exception 'الملاحظة أطول من 500 حرف' using errcode = '42501';
+      end if;
+    elsif new.student_id is distinct from old.student_id
+       or new.teacher_id is distinct from old.teacher_id
+       or new.hidden_at is distinct from old.hidden_at
+       or new.read_at is distinct from old.read_at then
+      raise exception 'لا يتغير هذا في الملاحظة' using errcode = '42501';
+    end if;
+  elsif app.role() = 'parent' then
+    if tg_op = 'INSERT'
+       or new.student_id is distinct from old.student_id
+       or new.teacher_id is distinct from old.teacher_id
+       or new.group_id is distinct from old.group_id
+       or new.class_id is distinct from old.class_id
+       or new.kind is distinct from old.kind
+       or new.body is distinct from old.body
+       or new.hidden_at is distinct from old.hidden_at
+       or new.deleted_at is distinct from old.deleted_at then
+      raise exception 'الوليّ يعلّم الملاحظة مقروءة فقط' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end
+$$;
+
+-- الملاحظة تبقى كما كُتبت: ما يتغير بعد إرسالها هو القراءة والإخفاء والحذف (الحارس أعلاه يحدد لمن).
 create or replace function app.keep_student_note() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -286,8 +344,9 @@ begin
   end if;
   if tg_op = 'INSERT' then
     if app.role() = 'teacher' then
-      new.read_at := null;
-      new.hidden_at := null;
+      -- من الأستاذ: فارغان في ملاحظة جديدة، وكما حُفظا في ملاحظة يرسلها من جديد.
+      select n.read_at, n.hidden_at into new.read_at, new.hidden_at
+        from student_notes n where n.id = new.id;
     end if;
     return new;
   end if;
