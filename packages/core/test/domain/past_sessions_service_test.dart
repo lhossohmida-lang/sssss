@@ -342,6 +342,21 @@ void main() {
       expect(await cycles.countedSessions('g1', 1), 4);
     });
 
+    test('لا تُحذف حصة سُجّل وقتها الفعلي بل تُبرمج الدورة حولها', () async {
+      final first = (await cycleSessions()).first;
+      await SessionTimeService(
+        env.db,
+        env.writer,
+        payouts,
+        clock: () => DateTime(2026, 11, 30),
+      ).setActual(first.id, start: 610, end: 700);
+      await past.record('g1', [input(saturday)], now: now);
+      final sessions = await cycleSessions();
+      expect(sessions, hasLength(4));
+      final kept = sessions.firstWhere((s) => s.id == first.id);
+      expect(kept.actualStartMinutes, 610);
+    });
+
     test('لا تُحذف حصة قادمة فيها حضور بل تُبرمج الدورة حولها', () async {
       final marked = (await cycleSessions()).last;
       await attendance.mark(
