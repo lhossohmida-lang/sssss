@@ -263,6 +263,7 @@ class DashboardScreen extends ConsumerWidget {
               header,
               if (use(PermissionModule.settings, PermissionAction.edit))
                 const _SchoolKindPrompt(),
+              if (canShowClasses(session)) const _HiddenClassesCard(),
               if (quick.isNotEmpty) ...[
                 Wrap(
                   spacing: ClaySpacing.sm,
@@ -348,6 +349,7 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
         supportGroupsEnabled: current.supportGroupsEnabled || hasGroups,
         privateClassesEnabled: current.privateClassesEnabled || hasClasses,
       ),
+      base: current,
     );
   }
 
@@ -363,6 +365,7 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
           privateClassesEnabled: classes,
           featuresChosen: true,
         ),
+        base: current,
       );
     } on SettingsValidationException catch (e) {
       if (mounted) {
@@ -443,6 +446,114 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
                   onPressed: _saving
                       ? null
                       : () => _choose(support: true, classes: true),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// هل يستطيع صاحب الجلسة إظهار «الأقسام» إن كانت معطّلة؟ من يعدّل الإعدادات وله صلاحية الأقسام
+/// (وإلا فعّلها ولم يرها).
+bool canShowClasses(AuthSession session) =>
+    session.can(PermissionModule.settings, PermissionAction.edit) &&
+    session.policy.canAnyOf(PermissionModule.classes);
+
+/// يفعّل أقسام المدرسة الخاصة على كل أجهزة المدرسة، ويقول أين ظهرت خانتها. يكتب مفتاحها وحده.
+Future<void> showClasses(BuildContext context, WidgetRef ref) async {
+  final wide = MediaQuery.sizeOf(context).width >= ClayBreakpoints.desktop;
+  final messenger = ScaffoldMessenger.of(context);
+  final service = ref.read(settingsServiceProvider);
+  final current = await service.load();
+  await service.save(
+    current.copyWith(privateClassesEnabled: true),
+    base: current,
+  );
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          wide
+              ? tr('ظهرت «الأقسام» في القائمة الجانبية.')
+              : tr('ظهرت «الأقسام» في الشريط أسفل الشاشة.'),
+        ),
+      ),
+    );
+}
+
+/// هل اختار صاحب هذا الجهاز «أبقها مخفية»؟ تفضيل محلي لا يُزامَن.
+final _keepClassesHiddenProvider = StreamProvider.autoDispose<bool>(
+  (ref) =>
+      DevicePreferences(ref.watch(runtimeProvider).db)
+          .watch(_HiddenClassesCard._keepHiddenKey)
+          .map((value) => value != null),
+);
+
+/// في المدرسة أقسام وخانتها معطّلة: بطاقة تقول ذلك وتعيدها بضغطة. لا تُعاد بصمت، فقد يكون المدير
+/// أطفأها عمداً؛ ومن أرادها مخفية أخفى البطاقة على جهازه، وتبقى له طريقها في «المزيد».
+class _HiddenClassesCard extends ConsumerWidget {
+  const _HiddenClassesCard();
+
+  static const String _keepHiddenKey = 'keep_classes_hidden';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(schoolSettingsProvider).value;
+    final keepHidden = ref.watch(_keepClassesHiddenProvider).value;
+    // قبل اختيار نوع المدرسة يتولى الأمر [_SchoolKindPrompt].
+    if (settings == null || keepHidden == null || !settings.featuresChosen) {
+      return const SizedBox.shrink();
+    }
+    Future<void> remember(String? value) =>
+        DevicePreferences(ref.read(runtimeProvider).db)
+            .write(_keepHiddenKey, value);
+    if (settings.privateClassesEnabled) {
+      // ظهرت من جديد: يُنسى الإخفاء القديم، فإن أُطفئت لاحقاً دون علم صاحب الجهاز عادت البطاقة.
+      if (keepHidden) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) unawaited(remember(null));
+        });
+      }
+      return const SizedBox.shrink();
+    }
+    final count = ref.watch(classesProvider).value?.length ?? 0;
+    if (keepHidden || count == 0) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ClaySpacing.lg),
+      child: ClayCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr('في مدرستك {0} قسم مخفي', [count]),
+              style: text.titleMedium,
+            ),
+            const SizedBox(height: ClaySpacing.xs),
+            Text(
+              tr(
+                'خانة «الأقسام» معطّلة في إعدادات المدرسة، فلا تظهر على أي جهاز. بيانات الأقسام كلها محفوظة.',
+              ),
+              style: text.bodySmall!.copyWith(color: p.textMuted),
+            ),
+            const SizedBox(height: ClaySpacing.md),
+            Wrap(
+              spacing: ClaySpacing.sm,
+              runSpacing: ClaySpacing.sm,
+              children: [
+                ClayButton(
+                  label: tr('إظهار الأقسام'),
+                  onPressed: () => showClasses(context, ref),
+                ),
+                ClayButton(
+                  label: tr('أبقها مخفية'),
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () => remember('1'),
                 ),
               ],
             ),

@@ -42,14 +42,31 @@ class SettingsService {
 
   /// يحفظ ما تغيّر فقط. يرمي [SettingsValidationException] إن كانت القيم غير
   /// صالحة، فلا يُكتب شيء.
-  Future<void> save(SchoolSettings settings) async {
-    final errors = settings.validate();
-    if (errors.isNotEmpty) throw SettingsValidationException(errors);
+  ///
+  /// [base] ما قُرئ حين بدأ التعديل (ما عرضته الشاشة عند فتحها): معها لا يُكتب إلا ما يختلف عنها، فلا
+  /// تعود خانة لم يلمسها أحد هنا إلى قيمتها القديمة إن غيّرها جهاز آخر والشاشة مفتوحة. والتحقق عندئذ
+  /// مما ستصير إليه المدرسة بعد الحفظ، ولا يمنعه خطأ قديم في خانة لم تُلمس.
+  Future<void> save(SchoolSettings settings, {SchoolSettings? base}) async {
     final current = await (db.select(
       db.settings,
     )..where((row) => row.deletedAt.isNull())).get();
     final stored = {for (final r in current) r.key: r.value};
-    final wanted = settings.toMap();
+    final shown = base?.toMap();
+    final wanted = {
+      for (final entry in settings.toMap().entries)
+        if (shown == null || shown[entry.key] != entry.value)
+          entry.key: entry.value,
+    };
+    final errors = shown == null
+        ? settings.validate()
+        : SchoolSettings.fromMap({...stored, ...wanted}).validate();
+    if (shown != null && errors.isNotEmpty) {
+      final old = SchoolSettings.fromMap(stored).validate();
+      errors.removeWhere(
+        (key, message) => !wanted.containsKey(key) && old[key] == message,
+      );
+    }
+    if (errors.isNotEmpty) throw SettingsValidationException(errors);
     final defaults = const SchoolSettings().toMap();
     final changed = [
       for (final entry in wanted.entries)
