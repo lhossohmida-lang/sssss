@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:excel_plus/excel_plus.dart';
@@ -215,20 +216,55 @@ class SchoolDataWorkbook {
         sheetName = _sheetName('${table['sheet']} $n');
       }
       used.add(sheetName);
+      final columns = (table['columns']! as List).cast<String>();
       final rows = (table['rows']! as List).cast<List<Object?>>();
       index.appendRow([TextCellValue(sheetName), IntCellValue(rows.length)]);
       final sheet = workbook[sheetName]..isRTL = true;
+      // تفصيل فوج كبير (راتب أستاذ بمئات التلاميذ) أطول مما تقبله خلية: تتمته في أعمدة بجانبه.
+      final parts = [
+        for (var c = 0; c < columns.length; c++)
+          rows.fold<int>(1, (most, row) => math.max(most, _parts(row[c]))),
+      ];
       sheet.appendRow([
-        for (final column in (table['columns']! as List).cast<String>())
-          TextCellValue(column),
+        for (var c = 0; c < columns.length; c++)
+          for (var part = 1; part <= parts[c]; part++)
+            TextCellValue(part == 1 ? columns[c] : '${columns[c]} ($part)'),
       ]);
       for (final row in rows) {
-        sheet.appendRow([for (final value in row) _cell(value)]);
+        sheet.appendRow([
+          for (var c = 0; c < columns.length; c++)
+            if (parts[c] == 1)
+              _cell(row[c])
+            else
+              for (var part = 0; part < parts[c]; part++)
+                _cell(_part(row[c], part)),
+        ]);
       }
     }
     final bytes = workbook.encode();
     if (bytes == null) throw StateError('تعذّر إنشاء ملف Excel');
     return Uint8List.fromList(bytes);
+  }
+
+  /// أقصى ما تقبله خلية Excel الواحدة من الحروف: ما زاد يُفسد الملف عند فتحه في Excel.
+  static const int maxCellLength = 32767;
+
+  /// عدد الخلايا التي يحتاجها [value].
+  static int _parts(Object? value) => value is String && value.isNotEmpty
+      ? (value.length / maxCellLength).ceil()
+      : 1;
+
+  /// الجزء [part] (من صفر) من [value] كما هو إن كان قصيراً.
+  static Object? _part(Object? value, int part) {
+    if (value is! String || value.length <= maxCellLength) {
+      return part == 0 ? value : null;
+    }
+    final start = part * maxCellLength;
+    if (start >= value.length) return null;
+    return value.substring(
+      start,
+      math.min(start + maxCellLength, value.length),
+    );
   }
 
   static CellValue? _cell(Object? value) => switch (value) {

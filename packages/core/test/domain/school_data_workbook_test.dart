@@ -88,6 +88,36 @@ void main() {
     expect(rooms.rows[1].map((c) => c?.value.toString()), contains('القاعة 1'));
   });
 
+  test('نص أطول من خلية Excel (تفصيل فوج كبير) يكمل في أعمدة بجانبه', () {
+    final long = List.generate(9000, (i) => 'تلميذ $i').join(';');
+    expect(long.length, greaterThan(SchoolDataWorkbook.maxCellLength * 2));
+    final book = Excel.decodeBytes(
+      SchoolDataWorkbook.buildSync([
+        {
+          'name': 'teacher_payments',
+          'sheet': 'دفع',
+          'columns': ['id', 'details', 'note'],
+          'rows': [
+            ['p1', long, 'أول'],
+            ['p2', 'قصير', 'ثانٍ'],
+          ],
+        },
+      ]),
+    );
+    final rows = [
+      for (final row in book.tables['دفع']!.rows)
+        [for (final cell in row) cell?.value?.toString() ?? ''],
+    ];
+    expect(rows.first, ['id', 'details', 'details (2)', 'details (3)', 'note']);
+    expect(rows[1].sublist(1, 4).join(), long);
+    expect(
+      rows[1].every((c) => c.length <= SchoolDataWorkbook.maxCellLength),
+      isTrue,
+    );
+    expect(rows[1].last, 'أول');
+    expect(rows[2], ['p2', 'قصير', '', '', 'ثانٍ']);
+  });
+
   test('مرة واحدة في اليوم، وتُحذف النسخ الأقدم من المدة', () async {
     final s = service(keep: 2);
     expect(await s.runDaily(temp.path), isNotNull);
