@@ -284,6 +284,22 @@ void main() {
       expect(await File(path).exists(), isFalse);
     });
 
+    test('مسار خارج مجلد الصور لا يُحذف عند الإزالة ولا عند التبديل', () async {
+      final outside = await Directory.systemTemp.createTemp('elsewhere_');
+      addTearDown(() => outside.delete(recursive: true));
+      final foreign = File('${outside.path}/keep.txt')..writeAsStringSync('x');
+      Future<void> point() => env.db.customStatement(
+        'UPDATE students SET photo_local_path = ? WHERE id = ?',
+        [foreign.path, 's1'],
+      );
+      await point();
+      await service.remove(PhotoOwner.student, 's1');
+      expect(foreign.existsSync(), isTrue);
+      await point();
+      await service.attach(PhotoOwner.student, 's1', testImage(300, 300));
+      expect(foreign.existsSync(), isTrue);
+    });
+
     test('UploadQueueWriter: نفس المفتاح لا يدخل مرتين', () async {
       final writer = UploadQueueWriter(env.db, env.writer);
       Future<bool> add() => writer.enqueue(

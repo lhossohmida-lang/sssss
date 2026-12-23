@@ -157,9 +157,11 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                     ),
                   ],
                   Text(
-                    tr(
-                      'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
-                    ),
+                    (item?.group.isCourse ?? false)
+                        ? tr('يُحسب له أجر ساعات الحصص المنعقدة.')
+                        : tr(
+                            'يُحسب له عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.',
+                          ),
                     style: text.bodySmall!.copyWith(color: p.textMuted),
                   ),
                   FutureBuilder<GroupSheetData>(

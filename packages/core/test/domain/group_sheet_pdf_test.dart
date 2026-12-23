@@ -44,6 +44,32 @@ void main() {
     );
   });
 
+  test('شرح الورقة يقول كيف يُحسب حق الأستاذ: بالحصة المدفوعة أو بالساعات', () {
+    final monthly = data(1);
+    final course = GroupSheetData(
+      schoolName: monthly.schoolName,
+      title: monthly.title,
+      subtitle: monthly.subtitle,
+      cycleNumber: 1,
+      sessionLabels: monthly.sessionLabels,
+      rows: monthly.rows,
+      paidTotal: 0,
+      teacherTotal: 0,
+      teacherPending: 0,
+      dateText: monthly.dateText,
+      hourly: true,
+    );
+    expect(GroupSheetPdf.legendOf(monthly), contains('عن كل حصة دُفعت'));
+    for (final sheet in [
+      course,
+      course.teacherCopy(),
+      course.withRows(const []),
+    ]) {
+      expect(GroupSheetPdf.legendOf(sheet), contains('ساعات الحصص المنعقدة'));
+      expect(GroupSheetPdf.legendOf(sheet), isNot(contains('دُفعت وحضرها')));
+    }
+  });
+
   test('فوج كبير يمتد على أكثر من صفحة', () async {
     final bytes = await GroupSheetPdf.build(data(80), fontData: cairo());
     final text = latin1.decode(bytes, allowInvalid: true);

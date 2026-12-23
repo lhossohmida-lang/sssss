@@ -108,6 +108,7 @@ class GroupSheetCollector {
       paidTotal: money.paid,
       teacherTotal: money.teacher,
       teacherPending: money.teacherPending,
+      hourly: payout.payModel == GroupPayModel.perHour,
       dateText:
           '${DateKey.of(now)} '
           '${now.hour.toString().padLeft(2, '0')}:'

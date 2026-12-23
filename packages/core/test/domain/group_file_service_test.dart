@@ -182,6 +182,20 @@ void main() {
     expect(queue.single.status, 'failed');
   });
 
+  test('مسار خارج مجلد الملفات لا يُحذف مع الصف', () async {
+    final outside = Directory.systemTemp.createTempSync('elsewhere_');
+    addTearDown(() => outside.deleteSync(recursive: true));
+    final foreign = File('${outside.path}/keep.txt')..writeAsStringSync('x');
+    final row = await add();
+    await env.db.customStatement(
+      'UPDATE group_files SET local_path = ? WHERE id = ?',
+      [foreign.path, row.id],
+    );
+    await service.remove(row.id, teacherId: 't1');
+    expect(await service.files('g1'), isEmpty);
+    expect(foreign.existsSync(), isTrue);
+  });
+
   test('قراءة النسخة المحلية: بياناتها أو null إن غابت', () async {
     final row = await add();
     expect(await service.readLocal(row), pdf);

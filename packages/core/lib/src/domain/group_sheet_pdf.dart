@@ -59,6 +59,7 @@ class GroupSheetData {
     required this.teacherPending,
     required this.dateText,
     this.forTeacher = false,
+    this.hourly = false,
   });
 
   final String schoolName;
@@ -84,6 +85,9 @@ class GroupSheetData {
   /// أخذه المدير.
   final bool forTeacher;
 
+  /// فوج «بالساعة»: حق الأستاذ من ساعات الحصص المنعقدة، لا عن كل تلميذ.
+  final bool hourly;
+
   GroupSheetData teacherCopy() => GroupSheetData(
     schoolName: schoolName,
     title: title,
@@ -96,6 +100,7 @@ class GroupSheetData {
     teacherPending: teacherPending,
     dateText: dateText,
     forTeacher: true,
+    hourly: hourly,
   );
 
   int get adminTotal => paidTotal - teacherTotal;
@@ -113,6 +118,7 @@ class GroupSheetData {
     teacherPending: teacherPending,
     dateText: dateText,
     forTeacher: forTeacher,
+    hourly: hourly,
   );
 }
 
@@ -133,9 +139,10 @@ abstract final class GroupSheetPdf {
   static final PdfColor _paid = PdfColor.fromHex('#D6E4FF');
   static final PdfColor _head = PdfColor.fromHex('#EEF0F7');
 
-  static const String _legend =
+  /// شرح العلامات، وكيف يُحسب حق الأستاذ في هذا الفوج.
+  static String legendOf(GroupSheetData data) =>
       'ح حاضر · غ غائب · ر غائب برخصة · تحت العلامة وقت الدخول · الخانة الزرقاء حصة مدفوعة. '
-      'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.';
+      '${data.hourly ? 'يأخذ الأستاذ أجر ساعات الحصص المنعقدة.' : 'يأخذ الأستاذ عن كل حصة دُفعت وحضرها التلميذ أو غاب عنها دون رخصة.'}';
 
   /// صفحات الورقة بتصميم المدرسة [layout]: التلاميذ مقسومون على الصفحات بـ[PrintLayout.rowsPerPage]،
   /// والمجاميع وشرح الرموز في آخر صفحة.
@@ -163,7 +170,7 @@ abstract final class GroupSheetPdf {
             if (page == count - 1) 'totals': () => _totals(data),
             if (page == count - 1)
               'legend': () => PdfText.of(
-                _legend,
+                legendOf(data),
                 style: pw.TextStyle(color: _muted, fontSize: 8),
               ),
           },
@@ -209,7 +216,10 @@ abstract final class GroupSheetPdf {
           pw.SizedBox(height: 10),
           _totals(data),
           pw.SizedBox(height: 6),
-          PdfText.of(_legend, style: pw.TextStyle(color: _muted, fontSize: 8)),
+          PdfText.of(
+            legendOf(data),
+            style: pw.TextStyle(color: _muted, fontSize: 8),
+          ),
         ],
       ),
     );

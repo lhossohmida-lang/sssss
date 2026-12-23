@@ -3337,4 +3337,38 @@ const Map<String, String> frenchStrings = {
   'لم تُحفظ الإعدادات. صحّح الخانة المكتوب تحتها بالأحمر.':
       'Paramètres non enregistrés. Corrigez le champ signalé en rouge.',
   'اضغط «حفظ الإعدادات» أسفل الصفحة ليُطبَّق هذا التغيير.': 'Touchez « Enregistrer les paramètres » en bas de la page pour appliquer ce changement.',
+  'تعذّر عرض هذه الصورة: الملف تالف أو أكبر مما يحتمله الجهاز': 'Impossible d\'afficher cette image : fichier endommagé ou trop volumineux pour l\'appareil',
+  'الملف كبير جداً': 'Le fichier est trop volumineux',
+  '{0} · مبرمجة {1}': '{0} · prévue {1}',
+  'اضغط حصة لتسجيل وقت بدايتها ونهايتها.':
+      "Touchez une séance pour noter l'heure de début et de fin.",
+  'الحصة غير موجودة': 'Séance introuvable',
+  'المدة {0} · حق الأستاذ {1}': "Durée {0} · part de l'enseignant {1}",
+  'بدأت': 'Début',
+  'تُحسب حين تنتهي الحصة': 'comptée à la fin de la séance',
+  'حصة {0}: عاد وقتها كما بُرمج': 'Séance {0} : horaire prévu rétabli',
+  'حفظ الوقت': "Enregistrer l'heure",
+  'ساعات الأستاذ': "Heures de l'enseignant",
+  'سجّل وقت البداية ووقت النهاية معاً':
+      "Notez l'heure de début et l'heure de fin ensemble",
+  'سعر الساعة': "Prix de l'heure",
+  'سُجّل وقت حصة {0}': 'Heure de la séance {0} enregistrée',
+  'عرض آخر الحصص فقط': 'Afficher seulement les dernières séances',
+  'عرض كل الحصص ({0})': 'Afficher toutes les séances ({0})',
+  'كما بُرمجت': 'comme prévu',
+  'كما هو مبرمج': 'Comme prévu',
+  'لا حصة بدأت بعد. تظهر كل حصة هنا حين يحين موعدها.': "Aucune séance n'a encore commencé. Chaque séance apparaît ici à son heure.",
+  'لم تبدأ هذه الحصة بعد': "Cette séance n'a pas encore commencé",
+  'مبلغ كل حصة مقرَّب إلى أقرب 10 دج، والمجموع مجموعها.': 'Le montant de chaque séance est arrondi à 10 DA ; le total est leur somme.',
+  'مجموع الساعات': 'Total des heures',
+  'وقت الحصة': 'Heure de la séance',
+  'وقت النهاية يجب أن يكون بعد وقت البداية':
+      "L'heure de fin doit être après l'heure de début",
+  'وقت بداية الحصة': 'Heure de début de la séance',
+  'وقت غير صالح': 'Heure non valide',
+  'وقت مسجَّل': 'heure notée',
+  'وقت نهاية الحصة': 'Heure de fin de la séance',
+  'يُحسب له أجر ساعات الحصص المنعقدة.':
+      'Il est payé pour les heures des séances tenues.',
+  'بعد الدمج ترى أجهزة الحسابين البيانات نفسها: تأكد أولاً أنها لشخص واحد.': 'Après la fusion, les appareils des deux comptes voient les mêmes données : vérifiez d\'abord qu\'ils appartiennent à la même personne.',
 };

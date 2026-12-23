@@ -183,6 +183,9 @@ abstract final class AssistantSchema {
             'normal عادية / cancelled ملغاة / makeup تعويضية / added مضافة',
         'session_number': 'ترتيبها في الدورة (NULL للملغاة)',
         'closed_at': 'وقت الإغلاق (غُيّب من لم يحضر)',
+        'actual_start_minutes': 'البداية الفعلية بدقائق اليوم في فوج الدورة؛ NULL كما بُرمجت (start_minutes). منها أجر الساعات',
+        'actual_end_minutes':
+            'النهاية الفعلية بدقائق اليوم؛ NULL كما بُرمجت (end_minutes)',
       },
     ),
     AssistantTable(

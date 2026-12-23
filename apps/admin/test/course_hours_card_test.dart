@@ -202,6 +202,17 @@ void main() {
     },
   );
 
+  appTest('«دفع الأستاذ» في فوج الدورة يقول إن حقه من الساعات', (tester) async {
+    await _openCourse(tester);
+    final button = find.widgetWithText(ClayButton, 'دفع الأستاذ');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('يُحسب له أجر ساعات الحصص المنعقدة.'), findsOneWidget);
+    expect(find.textContaining('دُفعت وحضرها التلميذ'), findsNothing);
+  });
+
   appTest('نهاية قبل البداية: لا حفظ', (tester) async {
     final (_, sessions) = await _openCourse(tester);
     await _tapLine(tester, sessions.first.id);

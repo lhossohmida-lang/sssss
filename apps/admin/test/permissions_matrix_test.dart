@@ -512,7 +512,7 @@ void main() {
       final owners = adminPages.where((page) => page.ownerOnly).toList();
       expect(
         owners.map((page) => page.path),
-        containsAll(['/staff-debts', '/drive']),
+        containsAll(['/staff-debts', '/drive', '/workers/:id/permissions']),
       );
       for (final page in owners) {
         await type(tester, sample(page));

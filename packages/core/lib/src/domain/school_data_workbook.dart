@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:excel_plus/excel_plus.dart';
@@ -11,6 +10,7 @@ import '../data/local/app_database.dart';
 import 'attendance_archive_service.dart';
 import 'attendance_workbook.dart';
 import 'device_preferences.dart';
+import 'sms_templates.dart';
 
 /// نسخة احتياطية يومية لكل بيانات المدرسة في ملف Excel واحد: ورقة لكل جدول (التلاميذ، الأساتذة،
 /// الأفواج، المدفوعات، المصاريف...). مع أوراق الحضور PDF هي النسخ الاحتياطية الوحيدة للتطبيق
@@ -115,6 +115,19 @@ class SchoolDataWorkbook {
   /// أعمدة لا تُصدَّر (معرّفات حسابات الدخول ورموز الدخول).
   static const Set<String> _skippedColumns = {'auth_user_id', 'password_hash'};
 
+  /// رسائل بيانات الدخول: يبقى سطر الرسالة وحالتها، ولا يُكتب نصها (فيه كلمة السر) في ملف على القرص.
+  static const Set<String> _credentialKinds = {
+    SmsTemplateKeys.accountCreated,
+    SmsTemplateKeys.passwordReset,
+  };
+
+  static Object? _exported(String table, String column, QueryRow row) =>
+      table == 'sms_queue' &&
+          column == 'message' &&
+          _credentialKinds.contains(row.data['kind'])
+      ? '(بيانات دخول)'
+      : row.data[column];
+
   /// اسم ملف يوم [date].
   static String fileNameFor(DateTime date) =>
       'بيانات-${date.year.toString().padLeft(4, '0')}-'
@@ -181,7 +194,8 @@ class SchoolDataWorkbook {
         'sheet': sheetNames[name] ?? name,
         'columns': columns,
         'rows': [
-          for (final row in rows) [for (final c in columns) row.data[c]],
+          for (final row in rows)
+            [for (final c in columns) _exported(name, c, row)],
         ],
       });
     }
