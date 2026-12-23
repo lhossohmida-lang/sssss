@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -189,6 +191,9 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
   String? _sessionId;
   String? _error;
 
+  /// «تسجيل عدة تلاميذ» مفتوحة مكان الورقة.
+  bool _batch = false;
+
   static String _lastDateOf(int weekday) {
     var day = DateTime.now();
     while (day.weekday != weekday) {
@@ -254,6 +259,12 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
     final session = _sessionId == null
         ? null
         : ref.watch(_sessionProvider(_sessionId!)).value;
+    if (_batch && session != null && session.status != 'cancelled') {
+      return _ClassBatch(
+        sessionId: session.id,
+        onClose: () => setState(() => _batch = false),
+      );
+    }
     return Scaffold(
       appBar: ClayAppBar(
         title: period == null
@@ -306,7 +317,12 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
                           message: tr('لا يُسجَّل فيها حضور'),
                           icon: ClayIcons.close,
                         )
-                      : _Roster(sessionId: session.id, classId: widget.classId),
+                      : _Roster(
+                          sessionId: session.id,
+                          classId: widget.classId,
+                          today: _date == today,
+                          onBatch: () => setState(() => _batch = true),
+                        ),
                 ),
               ],
             ),
@@ -314,11 +330,89 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
   }
 }
 
+/// «تسجيل عدة تلاميذ» من القسم: حاضر أو غائب (حضور الأقسام بلا وقت دخول).
+class _ClassBatch extends ConsumerStatefulWidget {
+  const _ClassBatch({required this.sessionId, required this.onClose});
+
+  final String sessionId;
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<_ClassBatch> createState() => _ClassBatchState();
+}
+
+class _ClassBatchState extends ConsumerState<_ClassBatch> {
+  List<ClassAttendanceItem>? _items;
+  List<BatchStudent> _students = const [];
+
+  @override
+  Widget build(BuildContext context) {
+    final items = ref.watch(_rosterProvider(widget.sessionId)).value;
+    if (items != null && !identical(items, _items)) {
+      _items = items;
+      _students = [
+        for (final item in items)
+          BatchStudent(
+            id: item.studentId,
+            name: item.name,
+            status: item.status,
+          ),
+      ];
+    }
+    if (_items == null) return const Scaffold(body: ClayLoadingView());
+    return AttendanceBatchView(
+      students: _students,
+      statuses: const [AttendanceStatus.present, AttendanceStatus.absent],
+      onRecord: (students, status, _) => ref
+          .read(classAttendanceServiceProvider)
+          .markMany(widget.sessionId, students, status),
+      onClose: widget.onClose,
+    );
+  }
+}
+
 class _Roster extends ConsumerWidget {
-  const _Roster({required this.sessionId, required this.classId});
+  const _Roster({
+    required this.sessionId,
+    required this.classId,
+    required this.today,
+    required this.onBatch,
+  });
 
   final String sessionId;
   final String classId;
+
+  /// حصة اليوم: يُعرض مسح البطاقات.
+  final bool today;
+  final VoidCallback onBatch;
+
+  void _scan(
+    BuildContext context,
+    ClassAttendanceService service,
+    QrCodeSource Function() camera,
+  ) {
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => AttendanceScanScreen(
+            source: camera(),
+            onScan: (code) => service.scanCard(sessionId, code),
+            counts: (ref) {
+              final items = ref.watch(_rosterProvider(sessionId)).value;
+              return items == null
+                  ? null
+                  : (
+                      present: items
+                          .where((i) => i.status == AttendanceStatus.present)
+                          .length,
+                      total: items.length,
+                    );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   static const _tones = {
     AttendanceStatus.present: ClayTone.success,
@@ -330,6 +424,7 @@ class _Roster extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final service = ref.read(classAttendanceServiceProvider);
     final text = Theme.of(context).textTheme;
+    final camera = today ? ref.watch(qrCameraFactoryProvider) : null;
     Future<void> run(Future<void> Function() action) async {
       try {
         await action();
@@ -357,73 +452,95 @@ class _Roster extends ConsumerWidget {
             return Column(
               children: [
                 Expanded(
-                  child: ListView(
+                  child: ListView.builder(
                     padding: const EdgeInsets.symmetric(
                       horizontal: ClaySpacing.screenPadding,
                     ),
-                    children: [
-                      for (final item in items)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: ClaySpacing.sm,
-                          ),
-                          child: ClayCard(
-                            flat: true,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.name,
-                                        style: text.titleSmall,
-                                      ),
-                                    ),
-                                    if (item.status != null)
-                                      ClayBadge(
-                                        label: item.status!.label,
-                                        tone: _tones[item.status!]!,
-                                      ),
-                                    NoteButton(
-                                      studentId: item.studentId,
-                                      studentName: item.name,
-                                      classId: classId,
-                                    ),
-                                  ],
-                                ),
-                                Wrap(
-                                  spacing: ClaySpacing.sm,
-                                  children: [
-                                    for (final status
-                                        in AttendanceStatus.values)
-                                      ClayChip(
-                                        key: Key(
-                                          'class-mark-${item.studentId}-'
-                                          '${status.code}',
-                                        ),
-                                        label: status.label,
-                                        selected: item.status == status,
-                                        onTap: () => run(
-                                          () => item.status == status
-                                              ? service.clear(
-                                                  sessionId,
-                                                  item.studentId,
-                                                )
-                                              : service.mark(
-                                                  sessionId,
-                                                  item.studentId,
-                                                  status,
-                                                ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
+                    itemCount: items.length + 1,
+                    itemBuilder: (context, i) {
+                      if (i == 0) {
+                        return Column(
+                          children: [
+                            ClayButton(
+                              key: const Key('batch-open'),
+                              label: tr('تسجيل عدة تلاميذ'),
+                              icon: Icons.checklist_rounded,
+                              expand: true,
+                              onPressed: onBatch,
                             ),
+                            if (camera != null)
+                              ClayButton(
+                                key: const Key('scan-open'),
+                                label: tr('مسح البطاقات'),
+                                icon: ClayIcons.scan,
+                                kind: ClayButtonKind.secondary,
+                                expand: true,
+                                onPressed: () =>
+                                    _scan(context, service, camera),
+                              ),
+                            const SizedBox(height: ClaySpacing.sm),
+                          ],
+                        );
+                      }
+                      final item = items[i - 1];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+                        child: ClayCard(
+                          flat: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item.name,
+                                      style: text.titleSmall,
+                                    ),
+                                  ),
+                                  if (item.status != null)
+                                    ClayBadge(
+                                      label: item.status!.label,
+                                      tone: _tones[item.status!]!,
+                                    ),
+                                  NoteButton(
+                                    studentId: item.studentId,
+                                    studentName: item.name,
+                                    classId: classId,
+                                  ),
+                                ],
+                              ),
+                              Wrap(
+                                spacing: ClaySpacing.sm,
+                                children: [
+                                  for (final status in AttendanceStatus.values)
+                                    ClayChip(
+                                      key: Key(
+                                        'class-mark-${item.studentId}-'
+                                        '${status.code}',
+                                      ),
+                                      label: status.label,
+                                      selected: item.status == status,
+                                      onTap: () => run(
+                                        () => item.status == status
+                                            ? service.clear(
+                                                sessionId,
+                                                item.studentId,
+                                              )
+                                            : service.mark(
+                                                sessionId,
+                                                item.studentId,
+                                                status,
+                                              ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                    ],
+                      );
+                    },
                   ),
                 ),
                 if (rest > 0)
