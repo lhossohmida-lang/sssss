@@ -72,7 +72,8 @@ String _short(String date) => '${date.substring(8)}/${date.substring(5, 7)}';
 
 enum _Stage { pick, reading, review, saving, done }
 
-/// إدخال تلاميذ فوج فارغ وحضورهم من صورة ورقة الحضور الورقية: صورة ← قراءة ← مراجعة وتصحيح ← إدخال.
+/// إدخال تلاميذ فوج فارغ وحضورهم من صورة ورقة الحضور الورقية: صورة ← قراءة ← مراجعة وتصحيح ← إدخال. فوج
+/// في أكثر من ورقة: تُضاف صورها واحدة بعد واحدة قبل الإدخال، مهما كثرت.
 class SheetImportScreen extends ConsumerStatefulWidget {
   const SheetImportScreen({required this.groupId, super.key});
 
@@ -87,6 +88,17 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
   String? _error;
   SheetReading? _reading;
   int _sessionCount = 0;
+
+  /// الصورة التالية تُضاف إلى ما قُرئ (ورقة أخرى للفوج) بدل أن تحل محله.
+  bool _appending = false;
+
+  /// صورة بلغت أقصى ما يُقرأ من صورة واحدة: قد تكون فيها أسطر لم تُقرأ.
+  bool _maybeCut = false;
+
+  /// بطاقات المراجعة صفحات: مئات البطاقات بحقولها في صفحة واحدة تُثقل كل نقرة.
+  static const int _pageSize = 40;
+  int _page = 0;
+  final _scroll = ScrollController();
   final List<_Row> _rows = [];
   Map<int, String> _rowErrors = const {};
 
@@ -99,6 +111,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
     for (final row in _rows) {
       row.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -139,15 +152,22 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
         today: DateKey.of(DateTime.now()),
       );
       if (!mounted) return;
+      final appending = _appending && _reading != null;
+      final before = appending ? _rows.length : 0;
+      // ما صُحِّح في المراجعة يبقى، وتُضاف إليه أسطر الورقة الجديدة تحت تواريخها.
+      final all = appending ? _edited().merge(reading) : reading;
       for (final row in _rows) {
         row.dispose();
       }
       _rows
         ..clear()
-        ..addAll(reading.students.map(_Row.new));
+        ..addAll(all.students.map(_Row.new));
       setState(() {
-        _reading = reading;
-        _sessionCount = _sheetSessions(reading);
+        _reading = all;
+        _appending = false;
+        _maybeCut = reading.mayBeCut;
+        _page = before < _rows.length ? before ~/ _pageSize : 0;
+        _sessionCount = _sheetSessions(all);
         _rowErrors = const {};
         _saveError = null;
         _stage = _Stage.review;
@@ -190,6 +210,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       final name = reading.students[first].name.trim();
       setState(() {
         _rowErrors = errors;
+        _page = first ~/ _pageSize;
         // ظاهرة قرب الزر: الأخطاء على البطاقات وحدها قد تكون خارج الشاشة فيبدو أن الزر لا يعمل.
         _saveError = tr(
           'لم يُدخل أحد بعد: صحّح {0} من التلاميذ المعلَّمين بالأحمر أو احذفهم. أولهم {1}: {2}',
@@ -311,9 +332,57 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
           expand: true,
           onPressed: () => _take(camera: false),
         ),
+        if (_appending) ...[
+          const SizedBox(height: ClaySpacing.md),
+          ClayButton(
+            label: tr('رجوع'),
+            kind: ClayButtonKind.secondary,
+            expand: true,
+            onPressed: () => setState(() {
+              _appending = false;
+              _error = null;
+              _stage = _Stage.review;
+            }),
+          ),
+        ],
       ],
     );
   }
+
+  /// يفتح اختيار صورة: ورقة أخرى تُضاف إلى ما قُرئ ([append])، أو صورة تحل محله.
+  void _again({required bool append}) => setState(() {
+    _appending = append;
+    _stage = _Stage.pick;
+    _error = null;
+  });
+
+  void _goTo(int page) {
+    setState(() => _page = page);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  Widget _pager(int from, int to) => Row(
+    children: [
+      IconButton(
+        key: const ValueKey('sheet-page-previous'),
+        tooltip: tr('السابق'),
+        icon: const Icon(Icons.chevron_left_rounded),
+        onPressed: from == 0 ? null : () => _goTo(_page - 1),
+      ),
+      Expanded(
+        child: Text(
+          tr('التلاميذ {0} إلى {1} من {2}', [from + 1, to, _rows.length]),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      IconButton(
+        key: const ValueKey('sheet-page-next'),
+        tooltip: tr('التالي'),
+        icon: const Icon(Icons.chevron_right_rounded),
+        onPressed: to >= _rows.length ? null : () => _goTo(_page + 1),
+      ),
+    ],
+  );
 
   Widget _review(BuildContext context) {
     final reading = _reading!;
@@ -324,11 +393,20 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       if (reading.group.isNotEmpty) tr('الفوج {0}', [reading.group]),
       if (reading.time.isNotEmpty) reading.time,
     ].join(' · ');
+    final lastPage = _rows.isEmpty ? 0 : (_rows.length - 1) ~/ _pageSize;
+    final from = math.min(_page, lastPage) * _pageSize;
+    final to = math.min(from + _pageSize, _rows.length);
+    // آخر عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد: العدد أكبر الخانات الزرقاء في سطر.
+    final maxPaid = _rows.fold<int>(
+      _sessionCount,
+      (most, r) => math.max(most, r.paidSessions),
+    );
     return Column(
       children: [
         Expanded(
-          // عمود في تمرير واحد (لا ListView كسول) كي تُبنى كل البطاقات فيمكن الانتقال إلى أول خطأ.
+          // عمود في تمرير واحد (لا ListView كسول) كي تُبنى بطاقات الصفحة فيمكن الانتقال إلى أول خطأ.
           child: SingleChildScrollView(
+            controller: _scroll,
             padding: const EdgeInsets.all(ClaySpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -346,20 +424,27 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
                   const SizedBox(height: ClaySpacing.md),
                   FormErrorText(_error!),
                 ],
-                for (var i = 0; i < _rows.length; i++) ...[
+                if (_maybeCut) ...[
+                  const SizedBox(height: ClaySpacing.md),
+                  Text(
+                    tr(
+                      'قُرئ من هذه الصورة {0} تلميذاً، وهو أقصى ما يُقرأ من صورة واحدة. إن بقي في الورقة غيرهم فصوّر بقيتها بزر «إضافة ورقة أخرى».',
+                      [SheetReading.photoLimit],
+                    ),
+                    key: const ValueKey('sheet-may-be-cut'),
+                    style: text.bodyMedium!.copyWith(
+                      color: context.palette.status.warning,
+                    ),
+                  ),
+                ],
+                if (lastPage > 0) _pager(from, to),
+                for (var i = from; i < to; i++) ...[
                   const SizedBox(height: ClaySpacing.md),
                   _StudentCard(
                     key: _rows[i].key,
                     row: _rows[i],
                     dates: reading.dates,
-                    // آخر عمود قد يكون مظللاً دون تاريخ لأنه لم يحن بعد: العدد أكبر الخانات الزرقاء في سطر.
-                    maxPaid: math.max(
-                      _sessionCount,
-                      _rows.fold<int>(
-                        0,
-                        (most, r) => math.max(most, r.value.paidSessions),
-                      ),
-                    ),
+                    maxPaid: maxPaid,
                     error: _rowErrors[i],
                     onChanged: () => setState(() {}),
                     onRemove: () => setState(() {
@@ -369,6 +454,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
                     }),
                   ),
                 ],
+                if (lastPage > 0) _pager(from, to),
               ],
             ),
           ),
@@ -387,6 +473,22 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
             ),
           ),
         Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ClaySpacing.lg,
+            ClaySpacing.md,
+            ClaySpacing.lg,
+            0,
+          ),
+          child: ClayButton(
+            key: const ValueKey('sheet-add-page'),
+            label: tr('إضافة ورقة أخرى'),
+            icon: ClayIcons.camera,
+            kind: ClayButtonKind.secondary,
+            expand: true,
+            onPressed: () => _again(append: true),
+          ),
+        ),
+        Padding(
           padding: const EdgeInsets.all(ClaySpacing.lg),
           child: Row(
             children: [
@@ -395,10 +497,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
                   label: tr('صورة أخرى'),
                   kind: ClayButtonKind.secondary,
                   expand: true,
-                  onPressed: () => setState(() {
-                    _stage = _Stage.pick;
-                    _error = null;
-                  }),
+                  onPressed: () => _again(append: false),
                 ),
               ),
               const SizedBox(width: ClaySpacing.md),
