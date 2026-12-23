@@ -175,7 +175,7 @@ void main() {
     await scan(tester, 'S-E');
     expect(find.text('ليلى سعيد'), findsOneWidget);
     expect(
-      find.text('غائب برخصة من الإدارة: لا يغيّرها إلا الإدارة'),
+      find.text('غائب برخصة من الإدارة، وهي وحدها تغيّرها'),
       findsOneWidget,
     );
     expect(panel(tester), light.status.warning);
@@ -246,6 +246,13 @@ void main() {
     );
     await scan(tester, 'S-A');
     expect(find.textContaining('الحصة ملغاة'), findsOneWidget);
+  });
+
+  appTest('الهاتف بالعرض: بلا فيض', (tester) async {
+    await open(tester, during: false, size: const Size(640, 360));
+    await scan(tester, 'S-A');
+    expect(tester.takeException(), isNull);
+    expect(find.text('أحمد بن علي').hitTestable(), findsOneWidget);
   });
 
   for (final scale in [1.0, 1.3]) {

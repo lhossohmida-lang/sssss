@@ -95,6 +95,9 @@ class AttendanceBatchView extends ConsumerStatefulWidget {
 }
 
 class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
+  /// من هذا العرض تجتمع أدوات كل سطرين في سطر.
+  static const double _wide = 560;
+
   final _search = TextEditingController();
   final Set<String> _selected = {};
 
@@ -327,6 +330,45 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
     final matching = _matching;
     final all = _all;
     final picked = _picked;
+    // هاتف بالعرض ولوحة مفاتيحه مفتوحة: يبقى البحث ونتائجه وحدها حتى تُغلق.
+    final cramped =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        320;
+    final wide = MediaQuery.sizeOf(context).width >= _wide;
+    final search = ClayTextField(
+      key: const Key('batch-search'),
+      controller: _search,
+      hint: tr('ابحث بالاسم'),
+      prefixIcon: ClayIcons.search,
+      textInputAction: TextInputAction.search,
+      suffix: _search.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: tr('مسح البحث'),
+              icon: const Icon(ClayIcons.close, size: 20),
+              onPressed: () {
+                _search.clear();
+                _onSearch();
+              },
+            ),
+      onChanged: (_) => _onSearch(),
+    );
+    final select = [
+      TextButton.icon(
+        key: const Key('batch-select-all'),
+        icon: const Icon(Icons.done_all_rounded, size: 20),
+        label: Text(tr('تحديد الكل ({0})', [all.length])),
+        onPressed: all.isEmpty || picked.containsAll(all)
+            ? null
+            : () => setState(() => _selected.addAll(all)),
+      ),
+      TextButton(
+        key: const Key('batch-clear'),
+        onPressed: picked.isEmpty ? null : () => setState(_selected.clear),
+        child: Text(tr('إلغاء التحديد')),
+      ),
+    ];
     return PopScope(
       // زر الرجوع يعود إلى الورقة، لا إلى ما قبلها.
       canPop: false,
@@ -345,55 +387,34 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
         ),
         body: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: ClaySpacing.screenPadding,
-              ),
-              child: ClayTextField(
-                key: const Key('batch-search'),
-                controller: _search,
-                hint: tr('ابحث بالاسم'),
-                prefixIcon: ClayIcons.search,
-                textInputAction: TextInputAction.search,
-                suffix: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: tr('مسح البحث'),
-                        icon: const Icon(ClayIcons.close, size: 20),
-                        onPressed: () {
-                          _search.clear();
-                          _onSearch();
-                        },
-                      ),
-                onChanged: (_) => _onSearch(),
-              ),
-            ),
+            // العريض (الهاتف بالعرض والحاسوب): البحث والتحديد في سطر واحد، فيبقى للقائمة ارتفاعها.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.sm),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: TextButton.icon(
-                      key: const Key('batch-select-all'),
-                      icon: const Icon(Icons.done_all_rounded, size: 20),
-                      label: Text(tr('تحديد الكل ({0})', [all.length])),
-                      onPressed: all.isEmpty || picked.containsAll(all)
-                          ? null
-                          : () => setState(() => _selected.addAll(all)),
+              child: wide
+                  ? Row(
+                      children: [
+                        Expanded(child: search),
+                        if (!cramped) ...select,
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: ClaySpacing.sm,
+                          ),
+                          child: search,
+                        ),
+                        if (!cramped)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              for (final button in select)
+                                Flexible(child: button),
+                            ],
+                          ),
+                      ],
                     ),
-                  ),
-                  Flexible(
-                    child: TextButton(
-                      key: const Key('batch-clear'),
-                      onPressed: picked.isEmpty
-                          ? null
-                          : () => setState(_selected.clear),
-                      child: Text(tr('إلغاء التحديد')),
-                    ),
-                  ),
-                ],
-              ),
             ),
             Expanded(
               child: matching.isEmpty
@@ -427,7 +448,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
             ),
           ],
         ),
-        bottomNavigationBar: _bar(context, picked.length),
+        bottomNavigationBar: cramped ? null : _bar(context, picked.length),
       ),
     );
   }
@@ -449,7 +470,11 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
       expand: true,
       onPressed: count == 0 || _writing ? null : () => _record(status),
     );
-    final pair = widget.statuses.where((s) => s != AttendanceStatus.excused);
+    // «غائب برخصة» أطول من أن يجاور غيره على هاتف.
+    final wide = MediaQuery.sizeOf(context).width >= _wide;
+    final row = widget.statuses.where(
+      (s) => wide || s != AttendanceStatus.excused,
+    );
     return Material(
       color: p.surface,
       shape: Border(top: BorderSide(color: p.outline)),
@@ -510,14 +535,15 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
                 ),
               Row(
                 children: [
-                  for (final (i, status) in pair.indexed) ...[
+                  for (final (i, status) in row.indexed) ...[
                     if (i > 0) const SizedBox(width: ClaySpacing.xs),
                     Expanded(child: button(status)),
                   ],
                 ],
               ),
-              if (widget.statuses.contains(AttendanceStatus.excused) &&
-                  keyboard == 0)
+              if (!wide &&
+                  keyboard == 0 &&
+                  widget.statuses.contains(AttendanceStatus.excused))
                 button(AttendanceStatus.excused),
             ],
           ),

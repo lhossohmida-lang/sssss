@@ -145,7 +145,7 @@ class _AttendanceScanScreenState extends ConsumerState<AttendanceScanScreen> {
       ),
       CardScanOutcome.excused => ScanPresentation(
         headline: name,
-        detail: tr('غائب برخصة من الإدارة: لا يغيّرها إلا الإدارة'),
+        detail: tr('غائب برخصة من الإدارة، وهي وحدها تغيّرها'),
         tone: ClayTone.warning,
         icon: ClayIcons.close,
       ),

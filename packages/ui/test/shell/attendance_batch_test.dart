@@ -424,6 +424,38 @@ void main() {
     });
   }
 
+  appTest('الهاتف بالعرض، ولوحة المفاتيح مفتوحة ثم مغلقة: بلا فيض', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      students: _class(40),
+      statuses: AttendanceStatus.values,
+      size: const Size(640, 360),
+    );
+    _fits(tester, [
+      'تحديد الكل (40)',
+      'إلغاء التحديد',
+      'الدخول: الآن',
+      'حاضر (0)',
+      'غائب (0)',
+      'غائب برخصة (0)',
+    ]);
+    expect(find.byType(ClayCheckbox).hitTestable(), findsAtLeastNWidgets(2));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 190);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.enterText(find.byType(TextField), 'رقم 7');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_mark(AttendanceStatus.present), findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('batch-s7')));
+    await tester.pump();
+    expect(_label(tester, AttendanceStatus.present), 'حاضر (1)');
+    expect(tester.takeException(), isNull);
+  });
+
   appTest('1000 تلميذ: يُبنى ما يظهر وحده', (tester) async {
     final sheet = await _show(tester, students: _class(1000));
     expect(find.byType(ClayCheckbox).evaluate().length, lessThan(30));
