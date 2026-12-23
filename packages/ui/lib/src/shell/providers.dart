@@ -47,6 +47,7 @@ final Provider<AssistantService?> assistantServiceProvider =
         writer: runtime.writer,
         model: SupabaseAssistantModelClient.fromInitializedInstance(),
         tools: createLocalAssistantTools(),
+        quickAnswers: const QuickAnswers(),
       );
     });
 

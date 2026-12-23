@@ -119,6 +119,76 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  appTest('a failed question can be asked again without typing it', (
+    tester,
+  ) async {
+    final model = _FlakyModel();
+    await tester.pumpWidget(
+      _host(
+        service: _serviceFor(db, writer, model, const []),
+        child: const AssistantScreen(),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'متى الحصة؟');
+    await tester.pump();
+    await tester.tap(find.byTooltip('إرسال'));
+    await tester.pumpAndSettle();
+    expect(find.text('انقطع الاتصال'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ClayButton, 'أعد السؤال'));
+    await tester.pumpAndSettle();
+    expect(model.calls, 2);
+    expect(find.text('غداً.'), findsOneWidget);
+    expect(find.text('انقطع الاتصال'), findsNothing);
+    expect(find.text('متى الحصة؟'), findsOneWidget);
+    expect(find.widgetWithText(ClayButton, 'أعد السؤال'), findsNothing);
+  });
+
+  appTest('the owner taps a ready question and gets the answer at once', (
+    tester,
+  ) async {
+    final model = _QueuedModel([]);
+    final service = AssistantService(
+      session: AuthSession(
+        const AccountRecord(
+          id: 'owner',
+          email: 'owner@school.local',
+          role: UserRole.owner,
+        ),
+      ),
+      db: db,
+      writer: writer,
+      model: model,
+      tools: const [],
+      quickAnswers: const QuickAnswers(),
+    );
+    await tester.pumpWidget(
+      _host(service: service, child: const AssistantScreen()),
+    );
+    expect(find.byType(ClayChip), findsNWidgets(3));
+    await tester.tap(find.widgetWithText(ClayChip, 'كم تلميذاً عندنا؟'));
+    await tester.pumpAndSettle();
+    expect(find.text('عدد التلاميذ الآن: 0.'), findsOneWidget);
+    expect(find.byType(ClayChip), findsNothing);
+    expect(model.calls, 0);
+  });
+}
+
+class _FlakyModel implements AssistantModelClient {
+  int calls = 0;
+
+  @override
+  Future<AssistantModelResponse> complete({
+    required UserRole role,
+    required List<AssistantMessage> messages,
+    required List<AssistantToolDefinition> tools,
+  }) async {
+    if (++calls == 1) {
+      throw const AssistantUnavailableException('انقطع الاتصال');
+    }
+    return const AssistantModelResponse(content: 'غداً.');
+  }
 }
 
 AssistantService _serviceFor(

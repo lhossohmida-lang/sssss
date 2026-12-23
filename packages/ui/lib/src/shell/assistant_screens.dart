@@ -11,6 +11,7 @@ import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
+import '../clay/clay_selection.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'assistant_voice.dart';
@@ -86,6 +87,9 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   }
 
   Widget _buildPage(BuildContext context, AssistantVoiceEngine? voice) {
+    // أسئلة يجيب عنها التطبيق في الحين، قبل أول سؤال.
+    final suggestions =
+        ref.watch(assistantServiceProvider)?.suggestions ?? const <String>[];
     return Scaffold(
       appBar: ClayAppBar(title: tr('مساعد المدرسة'), showBack: true),
       body: Center(
@@ -127,10 +131,30 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                         resolvedActions: _resolvedActions,
                         onResolveAction: _resolveAction,
                         onSpeak: voice == null ? null : _speak,
+                        onRetry: _busy || _resolvingAction
+                            ? null
+                            : () => unawaited(_retry(_messages[index])),
                       );
                     },
                   ),
                 ),
+                if (_messages.length == 1 && suggestions.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
+                    child: Wrap(
+                      spacing: ClaySpacing.sm,
+                      runSpacing: ClaySpacing.xs,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (final question in suggestions)
+                          ClayChip(
+                            label: tr(question),
+                            selected: false,
+                            onTap: () => unawaited(_ask(tr(question))),
+                          ),
+                      ],
+                    ),
+                  ),
                 if (voice?.isListening ?? false)
                   Padding(
                     padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
@@ -245,9 +269,22 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     }
   }
 
-  Future<void> _send() async {
+  Future<void> _send() => _ask(_composer.text.trim(), fromComposer: true);
+
+  /// يعيد سؤالاً لم يصل جوابه: تزول رسالة الفشل ويبقى السؤال مكانه.
+  Future<void> _retry(_AssistantChatEntry failed) async {
+    final prompt = failed.failedPrompt;
+    if (_busy || _resolvingAction || prompt == null) return;
+    setState(() => _messages.remove(failed));
+    await _ask(prompt, repeated: true);
+  }
+
+  Future<void> _ask(
+    String prompt, {
+    bool fromComposer = false,
+    bool repeated = false,
+  }) async {
     if (_busy || _resolvingAction) return;
-    final prompt = _composer.text.trim();
     if (prompt.isEmpty) return;
     if (prompt.length > AssistantService.maxInputLength) {
       _showNotice(tr('السؤال أطول من الحد المسموح.'));
@@ -256,13 +293,14 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final voice = _voiceSupported ? ref.read(assistantVoiceProvider) : null;
     if (voice?.isListening ?? false) await voice!.stopListening();
     setState(() {
-      _composer.clear();
-      _messages.add(_AssistantChatEntry.user(prompt));
+      if (fromComposer) _composer.clear();
+      if (!repeated) _messages.add(_AssistantChatEntry.user(prompt));
       _busy = true;
     });
     _scrollToEnd();
 
     AssistantReply reply;
+    var failed = false;
     final service = ref.read(assistantServiceProvider);
     if (service == null) {
       reply = AssistantReply(
@@ -272,8 +310,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       try {
         reply = await service.ask(prompt);
       } on AssistantUnavailableException catch (error) {
+        failed = true;
         reply = AssistantReply(text: error.message);
       } on Object {
+        failed = true;
         reply = AssistantReply(
           text: tr('تعذّر الاتصال بالمساعد. تحقق من الإنترنت ثم أعد المحاولة.'),
         );
@@ -281,7 +321,9 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _messages.add(_AssistantChatEntry.answer(reply));
+      _messages.add(
+        _AssistantChatEntry.answer(reply, failedPrompt: failed ? prompt : null),
+      );
       for (final action in reply.actions) {
         _resolvedActions.remove(action.id);
       }
@@ -352,13 +394,21 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
 }
 
 class _AssistantChatEntry {
-  const _AssistantChatEntry.user(this.text) : reply = null, isUser = true;
+  const _AssistantChatEntry.user(this.text)
+    : reply = null,
+      failedPrompt = null,
+      isUser = true;
 
-  const _AssistantChatEntry.answer(this.reply) : text = '', isUser = false;
+  const _AssistantChatEntry.answer(this.reply, {this.failedPrompt})
+    : text = '',
+      isUser = false;
 
   final bool isUser;
   final String text;
   final AssistantReply? reply;
+
+  /// السؤال الذي لم يصل جوابه: يُعرض معه زر الإعادة.
+  final String? failedPrompt;
 }
 
 class _AssistantMessageTile extends StatelessWidget {
@@ -369,9 +419,13 @@ class _AssistantMessageTile extends StatelessWidget {
     required this.resolvedActions,
     required this.onResolveAction,
     required this.onSpeak,
+    required this.onRetry,
   });
 
   final _AssistantChatEntry entry;
+
+  /// `null` والمساعد مشغول.
+  final VoidCallback? onRetry;
   final AssistantVoiceEngine? voice;
   final bool resolving;
   final Map<String, bool> resolvedActions;
@@ -421,6 +475,16 @@ class _AssistantMessageTile extends StatelessWidget {
                     content,
                     style: text.bodyMedium,
                     textAlign: TextAlign.start,
+                  ),
+                if (entry.failedPrompt != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: ClaySpacing.sm),
+                    child: ClayButton(
+                      label: tr('أعد السؤال'),
+                      icon: Icons.refresh_rounded,
+                      kind: ClayButtonKind.secondary,
+                      onPressed: onRetry,
+                    ),
                   ),
                 if (reply != null)
                   for (final action in reply.actions)
