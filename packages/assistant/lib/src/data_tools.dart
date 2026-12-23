@@ -472,7 +472,8 @@ class _ProposeSchoolNameChangeTool implements AssistantTool {
             'تغيير اسم المدرسة من $old إلى «$name». يظهر الاسم الجديد في التطبيقات '
             'والوصولات والمطبوعات.',
         confirm: () async {
-          await service.save(current.copyWith(schoolName: name));
+          // ما غيّره جهاز آخر أثناء انتظار التأكيد لا يُكتب فوقه.
+          await service.save(current.copyWith(schoolName: name), base: current);
           return {'school_name': name};
         },
       ),

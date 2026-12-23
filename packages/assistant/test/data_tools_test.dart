@@ -648,6 +648,38 @@ void main() {
       );
     });
 
+    test('ما غيّره جهاز آخر أثناء انتظار التأكيد يبقى', () async {
+      final service = SettingsService(db, writer);
+      await service.save(
+        const SchoolSettings(
+          schoolName: 'مدرسة النجاح',
+          schoolAddress: 'العنوان القديم',
+        ),
+      );
+      final proposed = await tool('propose_school_name_change').execute(
+        AssistantContext(
+          db: db,
+          writer: writer,
+          session: owner(),
+          now: DateTime(2026, 11, 14),
+        ),
+        {'new_name': 'مدرسة الأمل'},
+      );
+      await service.save(
+        (await service.load()).copyWith(
+          schoolAddress: 'العنوان الجديد',
+          privateClassesEnabled: true,
+        ),
+      );
+
+      await proposed.action!.confirm();
+
+      final now = await service.load();
+      expect(now.schoolName, 'مدرسة الأمل');
+      expect(now.schoolAddress, 'العنوان الجديد');
+      expect(now.privateClassesEnabled, isTrue);
+    });
+
     test('الاسم نفسه: لا تغيير، وطول غير صالح مرفوض', () async {
       await SettingsService(
         db,
