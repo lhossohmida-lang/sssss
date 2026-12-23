@@ -1156,4 +1156,123 @@ select test.denied(
     values ('z-j31', 1, 1, 'parent', 'z-sub', 'z-s1', 'z-p1', '', '', '', 'pending')$$, 'لا أكثر من 30 طلباً منتظراً');
 select test.logout();
 
+-- ===========================================================================
+-- A3. دوال الزائر
+-- ===========================================================================
+
+-- المحتوى العام: بلا هاتف ولا بريد ولا اسم شخص ولا معرّف فوج.
+select set_config('role', 'anon', false);
+do $$
+declare
+  c jsonb := public.public_catalog();
+begin
+  perform test.expect((select array_agg(k order by k) from jsonb_object_keys(c) k)
+    = array['activities', 'groups', 'school', 'subjects'], 'حقول المحتوى العام');
+  perform test.expect(not exists (
+    select 1 from jsonb_array_elements(c -> 'groups') g, jsonb_object_keys(g) k
+     where k not in ('subject_id', 'number', 'slots')), 'حقول الأفواج العامة');
+  perform test.expect(not exists (
+    select 1 from jsonb_array_elements(c -> 'subjects') g, jsonb_object_keys(g) k
+     where k not in ('id', 'name', 'level', 'price_min', 'price_max')), 'حقول المواد العامة');
+  perform test.expect(not exists (
+    select 1 from jsonb_array_elements(c -> 'activities') g, jsonb_object_keys(g) k
+     where k not in ('id', 'title', 'body', 'date', 'image')), 'حقول النشاطات العامة');
+  perform test.expect(c::text !~ '(0770900|0550900|0660900|school[.]local|أستاذ أول|وليّ أول)',
+    'لا بيانات أشخاص في المحتوى العام');
+end
+$$;
+-- طلبات الزوار: حدّ لكل رقم وحدّ للمدرسة، مهما تغيّرت البيانات.
+do $$
+declare
+  answers text[] := '{}';
+  i int;
+begin
+  for i in 1..40 loop
+    answers := answers || public.submit_visit_request('z-sub', 'اسم ' || i, '05509' || lpad(i::text, 5, '0'), 'نص ' || i);
+  end loop;
+  perform test.expect((select count(*) from unnest(answers) a where a = 'ok') <= 30, 'حدّ طلبات الزوار في الساعة');
+  perform test.expect(answers[40] = 'busy', 'بعد الحدّ: أعد المحاولة لاحقاً');
+end
+$$;
+-- الفعاليات لا يبلغها الزائر.
+select test.denied($$select public.register_event_hold('z-own', 'z-s1', gen_random_uuid()::text)$$, 'الزائر لا يسجّل في فعالية');
+select test.denied($$select public.cancel_event_hold('z-own', 'z-s1')$$, 'الزائر لا يلغي تسجيلاً');
+select test.denied($$select public.event_seats_left(array['z-own'])$$, 'الزائر لا يسأل عن الأماكن');
+select test.logout();
+-- وللوليّ في أبنائه وحدهم.
+select test.login('z-acc-p1');
+do $$
+begin
+  perform test.expect(public.register_event_hold('z-own', 'z-s2', gen_random_uuid()::text) = 'denied', 'ليس ابنه');
+  perform test.expect(public.cancel_event_hold('z-own', 'z-s2') = 'not_found', 'تسجيل ابن غيره لا يُلغى ولا يُكشف');
+end
+$$;
+select test.logout();
+
+-- استعادة كلمة السر: عدد المحاولات محدود لكل عنوان، وللمدرسة كلها وإن تغيّر العنوان والاسم والرقم.
+delete from app.recovery_attempts;
+select set_config('role', 'anon', false);
+do $$
+declare
+  answer text;
+  i int;
+  url text := 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co';
+begin
+  perform set_config('request.headers', '{"cf-connecting-ip":"10.0.0.1"}', true);
+  for i in 1..20 loop
+    answer := public.request_password_recovery('اسم ' || i, '0550900001', url);
+    perform test.expect(answer = 'no_match', 'محاولة ' || i || ': ' || answer);
+  end loop;
+  perform test.expect(public.request_password_recovery('أستاذ أول', '0770900001', url) = 'busy', 'بعد 20 محاولة من عنوان واحد');
+  perform set_config('request.headers', '{"x-forwarded-for":"10.0.0.2, 10.9.9.9"}', true);
+  perform test.expect(public.request_password_recovery('أستاذ أول', '0770900001', url) <> 'busy', 'عنوان آخر لا يتأثر');
+  for i in 1..80 loop
+    perform set_config('request.headers', format('{"cf-connecting-ip":"10.1.0.%s"}', i), true);
+    perform public.request_password_recovery('اسم', '05509' || lpad(i::text, 5, '0'), url);
+  end loop;
+  perform set_config('request.headers', '{"cf-connecting-ip":"10.2.0.1"}', true);
+  perform test.expect(public.request_password_recovery('اسم', '0550900001', url) = 'busy', 'حدّ المدرسة كلها');
+  perform set_config('request.headers', '', true);
+end
+$$;
+select test.logout();
+select test.expect(not exists (select 1 from app.recovery_attempts where who like '%10.%'), 'العناوين محفوظة مجزّأة');
+-- نافذة جديدة: يعود الطلب ممكناً.
+update app.recovery_attempts set bucket = bucket - 1;
+select set_config('role', 'anon', false);
+select test.expect(
+  public.request_password_recovery('أستاذ أول', '0770900001', 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co') in ('sent', 'unavailable'),
+  'الطلب الصحيح بعد انتهاء النافذة');
+select test.logout();
+
+-- الرمز: يعمل مرة واحدة، وفي مدته، ونجاح طلب يُبطل بقية طلبات الحساب ويغلق جلساته.
+create table auth.sessions (id text primary key, user_id text);
+insert into auth.sessions values ('z-ses1', 'z-acc-t1'), ('z-ses2', 'z-acc-t1'), ('z-ses3', 'z-acc-t2');
+do $$
+declare
+  t1 text := repeat('a', 64);
+  t2 text := repeat('b', 64);
+  t3 text := repeat('c', 64);
+  r1 uuid; r2 uuid; r3 uuid;
+  bad jsonb; old jsonb; done jsonb; second jsonb;
+begin
+  insert into app.password_recovery (account_id, token_hash) values ('z-acc-t1', encode(sha256(convert_to(t1, 'UTF8')), 'hex')) returning id into r1;
+  insert into app.password_recovery (account_id, token_hash) values ('z-acc-t1', encode(sha256(convert_to(t2, 'UTF8')), 'hex')) returning id into r2;
+  insert into app.password_recovery (account_id, token_hash, created_at)
+  values ('z-acc-t2', encode(sha256(convert_to(t3, 'UTF8')), 'hex'), now() - interval '8 days') returning id into r3;
+  set local role anon;
+  bad := public.complete_password_recovery(r1, t2, 'Temp2345');
+  old := public.complete_password_recovery(r3, t3, 'Temp2345');
+  done := public.complete_password_recovery(r1, t1, 'Temp2345');
+  second := public.complete_password_recovery(r2, t2, 'Temp2345');
+  reset role;
+  perform test.expect(bad = '{"error":"invalid"}', 'رمز طلب آخر لا يصلح');
+  perform test.expect(old = '{"error":"invalid"}', 'رمز انتهت مدته');
+  perform test.expect((done ->> 'ok')::boolean, 'الرمز الصحيح');
+  perform test.expect(second = '{"error":"invalid"}', 'طلب آخر للحساب نفسه بطل');
+  perform test.expect((select array_agg(id) from auth.sessions) = array['z-ses3'], 'جلسات صاحب الحساب وحده أُغلقت');
+end
+$$;
+drop table auth.sessions;
+
 rollback;
