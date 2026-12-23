@@ -4,12 +4,15 @@
 // `user_accounts` يكتبه التطبيق بعدها عبر المزامنة العادية بالمعرّف المُعاد.
 import {
   adminHeaders,
+  bodyRejection,
   canManage,
   corsHeaders,
   getCaller,
   isRecord,
   json,
+  MAX_ACCOUNT_BODY_BYTES,
   publishableKey,
+  readJson,
   rejection,
   roles,
   secretKey,
@@ -22,6 +25,17 @@ import {
   phoneOfLoginEmail,
   registerStaffPhone,
 } from "../_shared/directory.ts";
+
+/** دور الحساب المحفوظ بهذا المعرّف (ولو محذوفاً)، أو null إن لم يوجد. */
+async function savedRole(supabaseUrl: string, secret: string, id: string): Promise<string | null> {
+  const url = new URL(`${supabaseUrl}/rest/v1/user_accounts`);
+  url.search = new URLSearchParams({ select: "id,role", id: `eq.${id}` }).toString();
+  const response = await fetch(url, { headers: adminHeaders(secret), signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error("account_unavailable");
+  const rows: unknown = await response.json();
+  const row = Array.isArray(rows) && isRecord(rows[0]) ? rows[0] : null;
+  return row !== null && row.id === id ? String(row.role) : null;
+}
 
 export async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -37,9 +51,9 @@ export async function handle(req: Request): Promise<Response> {
   try {
     let body: unknown;
     try {
-      body = await req.json();
-    } catch {
-      return json(400, { error: "invalid_json" });
+      body = await readJson(req, MAX_ACCOUNT_BODY_BYTES);
+    } catch (error) {
+      return bodyRejection(error);
     }
     if (
       !isRecord(body) || !validEmail(body.email) || !validPassword(body.password) ||
@@ -57,6 +71,14 @@ export async function handle(req: Request): Promise<Response> {
     const caller = await getCaller(authorization, supabaseUrl, publishable);
     if (!canManage(caller, body.role, "add")) return json(403, { error: "forbidden" });
 
+    // معرّف له حساب محفوظ: يبقى على دوره، ويلزم من ينشئ له دخولاً صلاحية تعديله.
+    if (requestedId !== undefined) {
+      const saved = await savedRole(supabaseUrl, secret, requestedId);
+      if (saved !== null && (saved !== body.role || !canManage(caller, saved, "edit"))) {
+        return json(403, { error: "forbidden" });
+      }
+    }
+
     const created = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
       method: "POST",
       headers: { ...adminHeaders(secret), "Content-Type": "application/json" },
@@ -67,6 +89,7 @@ export async function handle(req: Request): Promise<Response> {
         email_confirm: true,
       }),
     });
+    let userId: string | null = null;
     if (created.status === 409 || created.status === 422) {
       // A retry of the same offline request (the first reply was lost): the user already exists.
       if (requestedId) {
@@ -75,20 +98,21 @@ export async function handle(req: Request): Promise<Response> {
         });
         if (same.ok) {
           const existing: unknown = await same.json();
-          if (isRecord(existing) && existing.email === body.email) {
-            return json(200, { id: requestedId });
-          }
+          if (isRecord(existing) && existing.email === body.email) userId = requestedId;
         }
       }
-      return json(409, { error: "email_exists" });
-    }
-    if (!created.ok) {
+      if (userId === null) return json(409, { error: "email_exists" });
+    } else if (!created.ok) {
       console.error("provision-account: auth rejected the request", created.status);
       return json(502, { error: "auth_unavailable" });
     }
-    const user: unknown = await created.json();
-    if (!isRecord(user) || typeof user.id !== "string") {
-      return json(502, { error: "auth_unavailable" });
+    const isNew = userId === null;
+    if (userId === null) {
+      const user: unknown = await created.json();
+      if (!isRecord(user) || typeof user.id !== "string") {
+        return json(502, { error: "auth_unavailable" });
+      }
+      userId = user.id;
     }
 
     // مالك أو عامل يدخل من تطبيق الإدارة: يُسجَّل هاتفه في دليل المدارس (إن وُجد دليل) ليعرف التطبيق
@@ -97,14 +121,16 @@ export async function handle(req: Request): Promise<Response> {
     const phone = phoneOfLoginEmail(body.email);
     if (directory !== null && phone !== null && needsDirectoryEntry(body.role)) {
       if (!(await registerStaffPhone(directory, phone))) {
-        await fetch(`${supabaseUrl}/auth/v1/admin/users/${user.id}`, {
-          method: "DELETE",
-          headers: adminHeaders(secret),
-        }).catch(() => undefined);
+        if (isNew) {
+          await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}`, {
+            method: "DELETE",
+            headers: adminHeaders(secret),
+          }).catch(() => undefined);
+        }
         return json(502, { error: "directory_unavailable" });
       }
     }
-    return json(200, { id: user.id });
+    return json(200, { id: userId });
   } catch (error) {
     if (error instanceof Response) return rejection(error);
     // لا تُسجَّل كلمات السر ولا الرموز ولا ردود الخادم.

@@ -5,11 +5,15 @@
 // صف `user_accounts` يكتبه التطبيق بعدها عبر المزامنة العادية.
 import {
   adminHeaders,
+  bodyRejection,
+  closeSession,
   corsHeaders,
   getCaller,
   isRecord,
   json,
+  MAX_ACCOUNT_BODY_BYTES,
   publishableKey,
+  readJson,
   rejection,
   secretKey,
 } from "../_shared/accounts.ts";
@@ -35,9 +39,9 @@ export async function handle(req: Request): Promise<Response> {
   try {
     let body: unknown;
     try {
-      body = await req.json();
-    } catch {
-      return json(400, { error: "invalid_json" });
+      body = await readJson(req, MAX_ACCOUNT_BODY_BYTES);
+    } catch (error) {
+      return bodyRejection(error);
     }
     if (
       !isRecord(body) || typeof body.new_email !== "string" ||
@@ -62,6 +66,7 @@ export async function handle(req: Request): Promise<Response> {
     });
     if (check.status === 400 || check.status === 401) return json(403, { error: "wrong_password" });
     if (!check.ok) return json(502, { error: "auth_unavailable" });
+    await closeSession(supabaseUrl, publishable, check);
 
     const change = (email: string) =>
       fetch(`${supabaseUrl}/auth/v1/admin/users/${caller.id}`, {
@@ -81,8 +86,13 @@ export async function handle(req: Request): Promise<Response> {
     const directory = directoryConfig();
     if (directory !== null) {
       if (!(await registerStaffPhone(directory, newPhone))) {
-        await change(caller.email).catch(() => undefined);
-        return json(502, { error: "directory_unavailable" });
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const restored = await change(caller.email).then((r) => r.ok).catch(() => false);
+          if (restored) return json(502, { error: "directory_unavailable" });
+        }
+        // تعذّرت الإعادة: الرقم الجديد هو رقم الدخول الآن، فيُقال ذلك. يصل الدليلَ بمزامنة أرقام الطاقم (كل ساعة).
+        console.error("change-login: the new login stays, the directory follows later");
+        return json(200, { ok: true, directory_pending: true });
       }
       const oldPhone = phoneOfLoginEmail(caller.email);
       if (oldPhone !== null && oldPhone !== newPhone) {
