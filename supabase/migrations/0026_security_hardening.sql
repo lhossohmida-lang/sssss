@@ -691,6 +691,27 @@ select app.staff_rules('class_attendance', 'classes',
   $$app.teaches_class(app.class_of_session(session_id))
     and app.own_class_session(session_id)$$);
 
+-- مادة خانة القسم إن كانت للأستاذ يوم [day]: خانته الآن، أو كانت له ثم تغيّرت قبل أن يصل ما سجّله دون اتصال. سطر
+-- الإدارة في السجل يحفظ ما كانت عليه؛ فإن وصل التغيير ولم يصل سطره بعد (انقطع الإرسال بينهما) كفى أن الحصة سبقته.
+create or replace function app.own_slot_subject(pid text, day date) returns text
+language sql stable security definer set search_path = public, pg_temp as $$
+  with lines as materialized (
+    select l.created_at, l."before"::jsonb as was
+      from audit_log l join user_accounts a on a.id = l.user_id
+     where l.entity = 'class_periods' and l.entity_id = pid and a.role in ('owner', 'worker'))
+  select coalesce(
+    (select p.subject_id from class_periods p
+      where p.id = pid and p.deleted_at is null and p.teacher_id = app.entity_id()),
+    (select x.was ->> 'subject_id' from lines x
+      where x.was ->> 'teacher_id' = app.entity_id()
+        and (to_timestamp(x.created_at / 1000.0) at time zone 'Africa/Algiers')::date >= day
+      order by x.created_at limit 1),
+    (select p.subject_id from class_periods p
+      where p.id = pid and p.deleted_at is null
+        and (to_timestamp(p.updated_at / 1000.0) at time zone 'Africa/Algiers')::date >= day
+        and not exists (select 1 from lines x where x.created_at >= p.updated_at)))
+$$;
+
 -- الأستاذ ينشئ حصة خانته هو، ويسجّل انعقادها وحضوره ما دامت الإدارة لم تسجّلهما، ولا يعيّن بديلاً. وحصة لم يحن يومها
 -- لا تنعقد. الجهاز يرسل «إضافة أو تحديث»، فتمرّ حصة محفوظة بفرع INSERT أيضاً: لا يُرفض إرسالها بعد أن تغيّر البرنامج.
 create or replace function app.keep_teacher_class_session() returns trigger
@@ -721,21 +742,7 @@ begin
     if new.date::date < app.school_day() - 14 then
       return null;
     end if;
-    select p.subject_id into v_subject from class_periods p
-     where p.id = new.period_id and p.deleted_at is null
-       and p.teacher_id = app.entity_id();
-    if not found then
-      -- كانت خانته يوم الحصة وتغيّرت قبل أن يصل ما سجّله دون اتصال: سطر الإدارة في السجل يحفظ ما كانت عليه.
-      select x.was ->> 'subject_id' into v_subject
-        from (select l.created_at, l."before"::jsonb as was
-                from audit_log l join user_accounts a on a.id = l.user_id
-               where l.entity = 'class_periods' and l.entity_id = new.period_id
-                 and a.role in ('owner', 'worker')
-              offset 0) x
-       where x.was ->> 'teacher_id' = app.entity_id()
-         and (to_timestamp(x.created_at / 1000.0) at time zone 'Africa/Algiers')::date >= new.date::date
-       order by x.created_at limit 1;
-    end if;
+    v_subject := app.own_slot_subject(new.period_id, new.date::date);
     if v_subject is null then
       raise exception 'الأستاذ لا ينشئ حصة قسم خارج برنامجه' using errcode = '42501';
     end if;

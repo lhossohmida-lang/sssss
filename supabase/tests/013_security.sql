@@ -1373,7 +1373,7 @@ select test.sees($$select 1 from attendance where id = 'z-at6' and status = 'exc
 select test.logout();
 
 -- تغيّر البرنامج بعد الحصة: ما سجّله الأستاذ فيها يصل، والمحفوظ من موعدها ومادتها يبقى.
-update class_periods set subject_id = 'z-sub2', updated_at = test.now_ms() where id like 'z-pa%';
+update class_periods set subject_id = 'z-sub2', updated_at = test.now_ms() - 11 * 86400000 where id like 'z-pa%';
 select test.login('z-acc-t1');
 select test.allowed(test.resend('class_sessions', 'z-l2', '{"held_at":6}'), 'حصة تُرسل بعد أن تغيّرت مادة خانتها');
 select test.sees($$select 1 from class_sessions where id = 'z-l2' and held_at = 6 and subject_id = 'z-sub'$$, 1,
@@ -1381,14 +1381,14 @@ select test.sees($$select 1 from class_sessions where id = 'z-l2' and held_at = 
 select test.allowed(test.lesson('z-l2', 'z-pa', 14, '{"held_at":6,"subject_id":"z-sub2"}'), 'نسخة الجهاز بالمادة الجديدة');
 select test.sees($$select 1 from class_sessions where id = 'z-l2' and subject_id = 'z-sub'$$, 1, 'المادة المحفوظة تبقى');
 select test.logout();
--- الخانات الآن للأستاذ الثاني: قبل 10 أيام خانات أول أمس، واليوم بقيتها. سطر السجل كما يكتبه جهاز الإدارة مع كل تغيير.
+-- الخانات الآن للأستاذ الثاني: قبل 10 أيام خانات أول أمس، واليوم بقيتها. ومع كل تغيير سطر في السجل بوقته نفسه.
 insert into audit_log (id, user_id, user_name, action, entity, entity_id, "before", "after", created_at, updated_at)
 select 'z-log' || p.id, 'z-acc-owner', 'المدير', 'update', 'class_periods', p.id,
        (to_jsonb(p) || '{"subject_id":"z-sub"}')::text, (to_jsonb(p) || '{"teacher_id":"z-t2"}')::text, x.at, x.at
   from class_periods p, lateral (select test.now_ms()
     - case when p.weekday = extract(isodow from test.today() - 2) then 10 * 86400000 else 0 end as at) x
  where p.id like 'z-pa%';
-update class_periods set teacher_id = 'z-t2', updated_at = test.now_ms() where id like 'z-pa%';
+update class_periods p set teacher_id = 'z-t2', updated_at = l.created_at from audit_log l where l.id = 'z-log' || p.id;
 select test.login('z-acc-t1');
 select test.allowed(test.resend('class_sessions', 'z-l2', '{"closed_at":7}'), 'حصته تُرسل بعد أن صارت الخانة لغيره');
 select test.sees($$select 1 from class_sessions where id = 'z-l2' and closed_at = 7 and teacher_id = 'z-t1'$$, 1,
@@ -1403,6 +1403,17 @@ select test.allowed(test.push('audit_log', jsonb_build_object('id', 'z-log-t', '
     'entity_id', 'z-pb' || extract(isodow from test.today() - 4), 'before', '{"teacher_id":"z-t1","subject_id":"z-sub"}',
     'created_at', test.now_ms())), 'سطر من الأستاذ في السجل');
 select test.denied(test.lesson('z-l12', 'z-pb', 4), 'ما كانت عليه الخانة من سجل الإدارة وحده');
+select test.logout();
+-- وصل التغيير وانقطع الإرسال قبل سطره في السجل؛ ثم وصل السطر، ولم تكن الخانة له.
+update class_periods set updated_at = test.now_ms() where id = 'z-pb' || extract(isodow from test.today() - 5);
+select test.login('z-acc-t1');
+select test.allowed(test.lesson('z-l13', 'z-pb', 12), 'حصة سبقت تغييراً لم يصل سطره بعد');
+select test.logout();
+insert into audit_log (id, user_id, user_name, action, entity, entity_id, "before", created_at, updated_at)
+select 'z-log-b', 'z-acc-owner', 'المدير', 'update', 'class_periods', p.id, to_jsonb(p)::text, p.updated_at, p.updated_at
+  from class_periods p where p.id = 'z-pb' || extract(isodow from test.today() - 5);
+select test.login('z-acc-t1');
+select test.denied(test.lesson('z-l14', 'z-pb', 5), 'والسطر يقول إنها لغيره');
 select test.logout();
 
 -- ---- محادثة جديدة كما يرسلها تطبيقا الأستاذ والوليّ: الغرفة ثم عضواها ثم الرسالة
