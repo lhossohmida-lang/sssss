@@ -8,6 +8,10 @@
 - العمل من worktree Claude `C:\anis broger\SHOOL\.claude\worktrees\school-management-continuation-2f02fd` لا من `C:\anis broger\SHOOL` مباشرة (قفل يمنع التعديل هناك من الجلسة).
 - لا تبدّل الفرع ولا تنفّذ `pull` أو `reset` أو `checkout` قبل فحص `git status`. قبل أي commit نفّذ `git checkout -- apps/admin/windows` إن غيّرته `pub get` بمسافات فقط. لا تحذف تغييرات أو APKات يدوياً.
 - هوية الـcommit: `git -c user.name=Claude -c user.email=noreply@anthropic.com commit` وتنتهي الرسالة بسطر `Co-Authored-By` الذي تحدده تعليمات الجلسة (آخرها `Claude Opus 5.5 <noreply@anthropic.com>`).
+- **خطة الأمان والأوقات والأقسام وساعات الدورة (2026-12-23) منفَّذة في الكود على الفرع `claude/loop-security-groups-mjle7o`** (`docs/loop/plan.md`
+  و`docs/engineering/security-audit-2026-12.md`). **لم يُطبَّق أي ترحيل على خادم حقيقي، ولم يُدفع الفرع ولم يُدمج ولم يُرفع `RELEASE_VERSION`.** الفرع في حزمة git
+  خاصة عند صاحب المشروع (`loop.bundle`: ‏`git fetch loop.bundle claude/loop-security-groups-mjle7o`). الترتيب في OPERATIONS.md §21، وكل خطوة بإذنه.
+  يبقى للتحقق اليدوي: وقت الدخول على هاتف حقيقي بماسحه، تسجيل وقت حصة من جهازين، إظهار الأقسام على demo، طباعة وصل من نسخة الويب بعد رؤوس الأمان الجديدة، وفتح لوحة المطوّر بعد `0012`.
 - **خطة preview-40 (2026-12-14) منفَّذة في الكود على الفرع `ccr-cc2e6f3f-wnhe44`** (طلب دمج إلى `main`): الفعاليات (Drift v15،
   ترحيل المدرسة `0023_school_events.sql`؛ رقمه 0023 لأن demo عليه إصدار 0022 آخر)، والتجربة مرة للأبد ببصمات العتاد، وربط أجهزة التجربة برمز، وآخر الظهور، ومعالج تحويل التجربة (ترحيل
   الدليل `0009`)، وتلميذ بلا وليّ ولا حساب ببطاقة. انحرافات التنفيذ في `NEXT_PLAN.md` §9. **لم يُطبَّق أي ترحيل على خادم حقيقي ولم
