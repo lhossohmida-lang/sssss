@@ -56,7 +56,8 @@ class FakeRemote implements RemoteStore {
           continue;
         }
       }
-      store[key] = {...row, 'synced_at': ++_sequence};
+      // كالخادم الحقيقي: تتغير الأعمدة المُرسلة وحدها، وما لم يُرسل يبقى.
+      store[key] = {...?existing, ...row, 'synced_at': ++_sequence};
     }
   }
 
