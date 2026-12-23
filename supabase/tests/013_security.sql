@@ -1273,6 +1273,138 @@ select test.sees(
   'ما سجّلته الإدارة من حضور الأستاذ يبقى');
 select test.logout();
 
+-- حصة قسم في كل يوم للأستاذ الأول، وأخرى للثاني.
+insert into class_periods (id, created_at, updated_at, class_id, weekday, start_minutes, end_minutes, subject_id, teacher_id)
+select 'z-pa' || d, 1, 1, 'z-c1', d, 700, 760, 'z-sub', 'z-t1' from generate_series(1, 7) d
+union all
+select 'z-pb' || d, 1, 1, 'z-c1', d, 800, 860, 'z-sub2', 'z-t2' from generate_series(1, 7) d;
+-- صف حصة كما ينشئه تطبيق الأستاذ لخانة من [p_slot] قبل [p_ago] أيام.
+create function test.lesson(p_id text, p_slot text, p_ago int, p_more jsonb default '{}') returns text
+language sql stable as $$
+  select test.push('class_sessions', jsonb_build_object(
+    'id', p_id, 'period_id', p_slot || extract(isodow from test.today() - p_ago), 'class_id', 'z-c1',
+    'date', (test.today() - p_ago)::text, 'start_minutes', case p_slot when 'z-pa' then 700 else 800 end,
+    'end_minutes', case p_slot when 'z-pa' then 760 else 860 end, 'subject_id', 'z-sub', 'teacher_id', 'z-t1',
+    'status', 'normal', 'teacher_status', 'scheduled', 'teacher_late_minutes', 0,
+    'created_at', test.now_ms(), 'updated_at', test.now_ms()) || p_more)
+$$;
+grant execute on all functions in schema test to authenticated, anon;
+
+select test.login('z-acc-t1');
+select test.allowed(test.lesson('z-l1', 'z-pa', 2, '{"held_at":5,"teacher_status":"present"}'), 'الأستاذ يسجّل حصة أول أمس');
+select test.sees($$select 1 from class_sessions where id = 'z-l1' and held_at = 5 and teacher_status = 'present'$$, 1,
+  'انعقادها محفوظ');
+select test.allowed(test.lesson('z-l2', 'z-pa', 14), 'حصة قبل أسبوعين');
+-- شاشة الأستاذ تفتح ورقة أي أسبوع مضى: القديمة لا تُحفظ ولا تُرفض، ولا يُسجَّل فيها حضور.
+select test.ignored(test.lesson('z-l3', 'z-pa', 15, '{"held_at":5}'), 'حصة أقدم من أسبوعين لا تُحفظ');
+select test.sees($$select 1 from class_sessions where id = 'z-l3'$$, 0, 'الحصة القديمة ليست على الخادم');
+select test.denied(test.push('class_attendance', '{"id":"z-la3","session_id":"z-l3","student_id":"z-s1","status":"present"}'),
+  'لا حضور في حصة قديمة لم تُسجَّل يومها');
+select test.denied(test.lesson('z-l4', 'z-pa', 3, jsonb_build_object('date', to_char(test.today() - 3, 'YYYYMMDD'))),
+  'تاريخ حصة القسم بصيغة التطبيق');
+select test.denied(test.lesson('z-l4', 'z-pb', 3), 'خانة لم تكن له');
+select test.logout();
+
+-- حصة لم يحن يومها: لا تنعقد ولا يُسجَّل فيها حضور، بإضافة ولا بتعديل، من أستاذها أو بديله.
+select test.login('z-acc-t1');
+select test.allowed(test.lesson('z-l5', 'z-pa', -1, '{"held_at":5,"teacher_status":"late","teacher_late_minutes":9}'),
+  'حصة الغد لا تُرفض');
+select test.sees($$select 1 from class_sessions where id = 'z-l5' and held_at is null and teacher_status = 'scheduled'
+    and teacher_late_minutes = 0$$, 1, 'حصة الغد لم تنعقد');
+select test.allowed(
+  $$update class_sessions set held_at = 5, closed_at = 5, teacher_status = 'present', teacher_late_minutes = 3,
+      updated_at = test.now_ms() where id = 'z-l5'$$, 'تعديل حصة الغد لا يُرفض');
+select test.allowed(test.resend('class_sessions', 'z-l5', '{"held_at":5,"teacher_status":"present"}'),
+  'إعادة إرسالها لا تُرفض');
+select test.sees($$select 1 from class_sessions where id = 'z-l5' and held_at is null and closed_at is null
+    and teacher_status = 'scheduled' and teacher_late_minutes = 0$$, 1, 'حصة الغد ما زالت لم تنعقد');
+select test.denied(test.push('class_attendance', '{"id":"z-la5","session_id":"z-l5","student_id":"z-s1","status":"present"}'),
+  'لا حضور في حصة الغد');
+select test.logout();
+insert into class_sessions (id, created_at, updated_at, period_id, class_id, date, start_minutes, end_minutes, subject_id,
+                            teacher_id, status, teacher_status, teacher_late_minutes, substitute_teacher_id)
+values ('z-l6', 1, 1, null, 'z-c1', (test.today() + 2)::text, 900, 960, 'z-sub2', 'z-t2', 'makeup', 'scheduled', 0, 'z-t1');
+select test.login('z-acc-t1');
+select test.allowed($$update class_sessions set held_at = 5, teacher_status = 'present', updated_at = 5 where id = 'z-l6'$$,
+  'البديل يحدّث حصة قادمة');
+select test.sees($$select 1 from class_sessions where id = 'z-l6' and held_at is null and teacher_status = 'scheduled'$$, 1,
+  'والحصة القادمة لم تنعقد');
+select test.logout();
+-- يوم المدرسة لا يوم الخادم.
+do $$
+declare
+  zone text;
+begin
+  foreach zone in array array['Pacific/Kiritimati', 'Etc/GMT+12', 'UTC'] loop
+    perform set_config('timezone', zone, true);
+    delete from class_sessions where id in ('z-l7', 'z-l8', 'z-l9');
+    perform test.login('z-acc-t1');
+    perform test.allowed(test.lesson('z-l7', 'z-pa', 0, '{"held_at":5}'), 'حصة اليوم، ' || zone);
+    perform test.sees($q$select 1 from class_sessions where id = 'z-l7' and held_at = 5$q$, 1, 'انعقدت اليوم، ' || zone);
+    update class_sessions set held_at = 5, updated_at = test.now_ms() where id = 'z-l5';
+    perform test.sees($q$select 1 from class_sessions where id = 'z-l5' and held_at is null$q$, 1, 'الغد لم يحن، ' || zone);
+    perform test.allowed(test.push('class_attendance',
+      '{"id":"z-la7","session_id":"z-l7","student_id":"z-s1","status":"present"}'), 'حضور اليوم، ' || zone);
+    perform test.denied(test.push('class_attendance',
+      '{"id":"z-la8","session_id":"z-l5","student_id":"z-s1","status":"present"}'), 'حضور الغد، ' || zone);
+    perform test.logout();
+    delete from class_attendance where id = 'z-la7';
+  end loop;
+  perform set_config('timezone', 'UTC', true);
+end
+$$;
+-- وحضور الأفواج كذلك.
+insert into sessions (id, created_at, updated_at, group_id, cycle_number, session_number, date, start_minutes,
+                      end_minutes, status)
+values ('z-se5', 1, 1, 'z-g1', 1, 3, test.today()::text, 600, 690, 'normal'),
+       ('z-se6', 1, 1, 'z-g1', 1, 4, (test.today() + 1)::text, 600, 690, 'normal');
+select test.login('z-acc-t1');
+select test.allowed(test.push('attendance', '{"id":"z-at5","session_id":"z-se5","student_id":"z-s1","status":"present"}'),
+  'حضور حصة اليوم');
+select test.denied(test.push('attendance', '{"id":"z-at6","session_id":"z-se6","student_id":"z-s1","status":"present"}'),
+  'لا حضور في حصة لم يحن يومها');
+select test.logout();
+-- ومن غيّرته الإدارة مسبقاً (غياب معلوم) لا يُرفض ما يرسله الأستاذ عنه.
+insert into attendance (id, created_at, updated_at, session_id, student_id, status, method)
+values ('z-at6', 1, 1, 'z-se6', 'z-s1', 'excused', 'manual');
+select test.login('z-acc-t1');
+select test.allowed(test.resend('attendance', 'z-at6', '{"status":"absent"}'), 'صف محفوظ لا يُرفض');
+select test.sees($$select 1 from attendance where id = 'z-at6' and status = 'excused'$$, 1, 'والرخصة باقية');
+select test.logout();
+
+-- تغيّر البرنامج بعد الحصة: ما سجّله الأستاذ فيها يصل، والمحفوظ من موعدها ومادتها يبقى.
+update class_periods set subject_id = 'z-sub2', updated_at = test.now_ms() where id like 'z-pa%';
+select test.login('z-acc-t1');
+select test.allowed(test.resend('class_sessions', 'z-l2', '{"held_at":6}'), 'حصة تُرسل بعد أن تغيّرت مادة خانتها');
+select test.sees($$select 1 from class_sessions where id = 'z-l2' and held_at = 6 and subject_id = 'z-sub'$$, 1,
+  'الحصة بمادتها يومها');
+select test.allowed(test.lesson('z-l2', 'z-pa', 14, '{"held_at":6,"subject_id":"z-sub2"}'), 'نسخة الجهاز بالمادة الجديدة');
+select test.sees($$select 1 from class_sessions where id = 'z-l2' and subject_id = 'z-sub'$$, 1, 'المادة المحفوظة تبقى');
+select test.logout();
+-- الخانات الآن للأستاذ الثاني: قبل 10 أيام خانات أول أمس، واليوم بقيتها. سطر السجل كما يكتبه جهاز الإدارة مع كل تغيير.
+insert into audit_log (id, user_id, user_name, action, entity, entity_id, "before", "after", created_at, updated_at)
+select 'z-log' || p.id, 'z-acc-owner', 'المدير', 'update', 'class_periods', p.id,
+       (to_jsonb(p) || '{"subject_id":"z-sub"}')::text, (to_jsonb(p) || '{"teacher_id":"z-t2"}')::text, x.at, x.at
+  from class_periods p, lateral (select test.now_ms()
+    - case when p.weekday = extract(isodow from test.today() - 2) then 10 * 86400000 else 0 end as at) x
+ where p.id like 'z-pa%';
+update class_periods set teacher_id = 'z-t2', updated_at = test.now_ms() where id like 'z-pa%';
+select test.login('z-acc-t1');
+select test.allowed(test.resend('class_sessions', 'z-l2', '{"closed_at":7}'), 'حصته تُرسل بعد أن صارت الخانة لغيره');
+select test.sees($$select 1 from class_sessions where id = 'z-l2' and closed_at = 7 and teacher_id = 'z-t1'$$, 1,
+  'وهي باقية باسمه');
+select test.allowed(test.lesson('z-l10', 'z-pa', 6, '{"held_at":8,"subject_id":"z-sub2"}'), 'حصة درّسها دون اتصال قبل التغيير');
+select test.sees($$select 1 from class_sessions where id = 'z-l10' and held_at = 8 and subject_id = 'z-sub'$$, 1,
+  'بمادة الخانة يومها');
+select test.allowed(test.push('class_attendance', '{"id":"z-la10","session_id":"z-l10","student_id":"z-s1","status":"present"}'),
+  'ومعها حضورها');
+select test.denied(test.lesson('z-l11', 'z-pa', 9), 'حصة بعد أن انتقلت الخانة');
+select test.allowed(test.push('audit_log', jsonb_build_object('id', 'z-log-t', 'user_id', 'z-acc-t1', 'entity', 'class_periods',
+    'entity_id', 'z-pb' || extract(isodow from test.today() - 4), 'before', '{"teacher_id":"z-t1","subject_id":"z-sub"}',
+    'created_at', test.now_ms())), 'سطر من الأستاذ في السجل');
+select test.denied(test.lesson('z-l12', 'z-pb', 4), 'ما كانت عليه الخانة من سجل الإدارة وحده');
+select test.logout();
+
 -- ---- طلبات التسجيل: عدد معقول للحساب
 insert into join_requests (id, created_at, updated_at, source, subject_id, student_id, parent_id, contact_name, phone,
                            note, status)

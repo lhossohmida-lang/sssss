@@ -438,6 +438,18 @@ $$;
 -- 7. حضور الأفواج والنتائج والطلبات
 -- ---------------------------------------------------------------------------
 
+-- يوم المدرسة: تاريخ اليوم في الجزائر كما تكتبه التطبيقات (الخادم على توقيت UTC، فيومه يتأخر ساعة).
+create or replace function app.school_day() returns date
+language sql stable set search_path = '' as $$
+  select (now() at time zone 'Africa/Algiers')::date
+$$;
+
+-- حان يوم الحصة: الأستاذ لا يسجّل حضوراً قبله.
+create or replace function app.session_day_came(sid text) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from sessions s where s.id = sid and s.date::date <= app.school_day())
+$$;
+
 -- التلميذ من فوج الحصة (ولو غادره) أو ضيفها.
 create or replace function app.student_in_session(sid text, stu text) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -469,6 +481,7 @@ select app.set_rules('attendance',
   $$app.can('attendance', 'add') or app.can('scanner', 'use')
     or (app.teaches_group(app.session_group(session_id))
         and status <> 'excused'
+        and app.session_day_came(session_id)
         and app.student_in_session(session_id, student_id))
     or app.may_restore('attendance', id, to_jsonb(attendance))$$,
   $$app.can('attendance', 'edit') or app.can('scanner', 'use')
@@ -537,7 +550,7 @@ select app.set_rules('session_requests',
       or coalesce(app.session_group(session_id), group_id) = group_id)$$,
   $$app.can('requests', 'edit')$$);
 
--- الأستاذ لا يغيّر رقم الحصة في دورتها ولا يعيد فتح حصة أُغلقت (بجانب حارس المواعيد في 0002).
+-- الأستاذ لا يغيّر رقم الحصة في دورتها ولا يعيد فتح حصة أُغلقت (بجانب حارس المواعيد في 0025).
 create or replace function app.keep_teacher_session() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
@@ -594,6 +607,11 @@ language sql stable security definer set search_path = public, pg_temp as $$
               and p.teacher_id = app.entity_id())))
 $$;
 
+create or replace function app.class_session_day_came(sid text) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from class_sessions s where s.id = sid and s.date::date <= app.school_day())
+$$;
+
 create or replace function app.student_in_class(cid text, stu text) returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
@@ -609,29 +627,67 @@ select app.staff_rules('class_attendance', 'classes',
   'app.teaches_class(app.class_of_session(session_id)) or app.parent_of(student_id)',
   $$app.teaches_class(app.class_of_session(session_id))
     and app.own_class_session(session_id)
+    and app.class_session_day_came(session_id)
     and app.student_in_class(app.class_of_session(session_id), student_id)$$,
   $$app.teaches_class(app.class_of_session(session_id))
     and app.own_class_session(session_id)$$);
 
--- الأستاذ ينشئ حصة خانته هو، ويسجّل انعقادها وحضوره ما دامت الإدارة لم تسجّلهما، ولا يعيّن بديلاً.
+-- الأستاذ ينشئ حصة خانته هو، ويسجّل انعقادها وحضوره ما دامت الإدارة لم تسجّلهما، ولا يعيّن بديلاً. وحصة لم يحن يومها
+-- لا تنعقد. الجهاز يرسل «إضافة أو تحديث»، فتمرّ حصة محفوظة بفرع INSERT أيضاً: لا يُرفض إرسالها بعد أن تغيّر البرنامج.
 create or replace function app.keep_teacher_class_session() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
+  v_kept class_sessions%rowtype;
   v_subject text;
 begin
   if app.role() is distinct from 'teacher' then
     return new;
   end if;
   if tg_op = 'INSERT' then
+    select * into v_kept from class_sessions s where s.id = new.id;
+    if found then
+      -- موعدها ومادتها وأستاذها كما حُفظت؛ وما يسجّله الأستاذ يفحصه فرع UPDATE.
+      v_kept.updated_at := new.updated_at;
+      v_kept.held_at := new.held_at;
+      v_kept.closed_at := new.closed_at;
+      v_kept.teacher_status := new.teacher_status;
+      v_kept.teacher_late_minutes := new.teacher_late_minutes;
+      return v_kept;
+    end if;
+    -- التاريخ بصيغة التطبيق وحدها: عليها يقوم «حصة واحدة للخانة في اليوم».
+    if new.date <> to_char(new.date::date, 'YYYY-MM-DD') then
+      raise exception 'تاريخ حصة القسم غير صالح' using errcode = '42501';
+    end if;
+    -- ورقة أسبوع قديم تُفتح في التطبيق للاطلاع: حصة عمرها أكثر من أسبوعين لا ينشئها الأستاذ، ولا تُرفض العملية.
+    if new.date::date < app.school_day() - 14 then
+      return null;
+    end if;
     select p.subject_id into v_subject from class_periods p
      where p.id = new.period_id and p.deleted_at is null
        and p.teacher_id = app.entity_id();
     if not found then
+      -- كانت خانته يوم الحصة وتغيّرت قبل أن يصل ما سجّله دون اتصال: سطر الإدارة في السجل يحفظ ما كانت عليه.
+      select x.was ->> 'subject_id' into v_subject
+        from (select l.created_at, l."before"::jsonb as was
+                from audit_log l join user_accounts a on a.id = l.user_id
+               where l.entity = 'class_periods' and l.entity_id = new.period_id
+                 and a.role in ('owner', 'worker')
+              offset 0) x
+       where x.was ->> 'teacher_id' = app.entity_id()
+         and (to_timestamp(x.created_at / 1000.0) at time zone 'Africa/Algiers')::date >= new.date::date
+       order by x.created_at limit 1;
+    end if;
+    if v_subject is null then
       raise exception 'الأستاذ لا ينشئ حصة قسم خارج برنامجه' using errcode = '42501';
     end if;
     new.subject_id := v_subject;
     new.substitute_teacher_id := null;
     new.closed_at := null;
+    if new.date::date > app.school_day() then
+      new.held_at := null;
+      new.teacher_status := 'scheduled';
+      new.teacher_late_minutes := 0;
+    end if;
     return new;
   end if;
   new.created_at := old.created_at;
@@ -639,6 +695,12 @@ begin
   new.held_at := coalesce(old.held_at, new.held_at);
   new.closed_at := coalesce(old.closed_at, new.closed_at);
   if old.teacher_status <> 'scheduled' then
+    new.teacher_status := old.teacher_status;
+    new.teacher_late_minutes := old.teacher_late_minutes;
+  end if;
+  if old.date::date > app.school_day() then
+    new.held_at := old.held_at;
+    new.closed_at := old.closed_at;
     new.teacher_status := old.teacher_status;
     new.teacher_late_minutes := old.teacher_late_minutes;
   end if;
