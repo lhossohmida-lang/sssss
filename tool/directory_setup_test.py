@@ -43,6 +43,7 @@ class State:
         # حالات المشروع الجديد المتتابعة عند كل قراءة له.
         self.new_statuses = ["COMING_UP", "COMING_UP", "ACTIVE_HEALTHY"]
         self.query_failures = 0
+        self.deadlocks = 0
         self.create_status = 201
         self.keys = [
             {"type": "secret", "name": "default", "api_key": SECRET},
@@ -113,6 +114,9 @@ def make_handler(state):
                         if state.query_failures > 0:
                             state.query_failures -= 1
                             return self.reply(500, {"message": "connection to database not ready"})
+                        if state.deadlocks > 0:
+                            state.deadlocks -= 1
+                            return self.reply(400, {"message": "Failed to run sql query: deadlock detected"})
                         if "BAD SQL" in payload["query"]:
                             return self.reply(400, {"message": 'syntax error at or near "BAD"'})
                         state.queries.append((ref, payload["query"]))
@@ -261,6 +265,27 @@ class DirectorySetupTest(unittest.TestCase):
             )
         self.assertIn("syntax error", str(raised.exception))
         self.assertEqual(self.state.queries, [])
+
+    def test_all_the_migrations_go_in_one_query(self):
+        """كل ترحيل قديم يعيد تعريف دواله؛ طلب واحد (معاملة واحدة) فلا تُرى نسخة قديمة منها ولا يبقى نشر نصفه."""
+        ds.setup(
+            self.environ(),
+            sleep=self.slept.append,
+            poll=0.5,
+            timeout=30,
+            migrations=[("0001_directory.sql", SQL), ("0002_more.sql", "select 2")],
+            url_for=lambda ref: self.base,
+        )
+        self.assertEqual(len(self.state.queries), 1)
+        ref, query = self.state.queries[0]
+        self.assertEqual(ref, NEW_REF)
+        self.assertLess(query.index(SQL), query.index("select 2"))
+        self.assertRegex(query, r";\s*select 2", "فاصل بين ملف وملف")
+
+    def test_a_deadlock_with_live_requests_is_retried(self):
+        self.state.deadlocks = 2
+        self.run_setup()
+        self.assertEqual(self.state.queries, [(NEW_REF, SQL)])
 
     # ---- الأخطاء
 

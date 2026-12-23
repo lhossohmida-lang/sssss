@@ -1,4 +1,4 @@
--- حسابات التجربة (0009): ترحيل الأجهزة القديمة، والبصمات بأوزانها (فورمات Windows وضبط مصنع Android)، والدمج بالرقم، ورموز
+-- حسابات التجربة (0009): ترحيل الأجهزة القديمة، والبصمات بأوزانها (فورمات Windows وضبط مصنع Android)، والرقم نفسه، ورموز
 -- الربط، وآخر الظهور، ومعالج التحويل، والدفع دون تمديد. كلمة سر المطوّر ضُبطت في 004، والمدارس في 001.
 create or replace function test.h(p text) returns text
 language sql immutable as $$
@@ -123,25 +123,35 @@ begin
     = 'مدرسة الأمل', 'اسم المدرسة التجريبية');
 end $$;
 
--- 3) الرقم نفسه ⇒ دمج، والأقدم يبقى بوقته.
+-- 3) الرقم نفسه ⇒ وقت أول بدء واحد وحسابان منفصلان (0012)؛ ورمز الربط يجمعهما فيبقى الأقدم.
 do $$
 declare
   older uuid := test.account_of(test.h('phone-1'));
   newer uuid := test.account_of(test.h('pc-2'));
   older_start timestamptz := now() - interval '2 days';
   saved boolean;
+  apart jsonb;
+  made jsonb;
   after jsonb;
 begin
   update public.trial_accounts a set started_at = older_start where a.id = older;
   set local role anon;
   saved := public.trial_contact(test.h('phone-1'), 'سليم', '0662223344');
   saved := saved and public.trial_contact(test.h('pc-2'), 'سليم ب', '0662223344');
-  after := public.claim_trial_v2(test.h('pc-2'), '[]'::jsonb, null, null, null, null, null, false);
+  apart := public.claim_trial_v2(test.h('pc-2'), '[]'::jsonb, null, null, null, null, null, false);
   reset role;
   perform test.expect(saved, 'حُفظ الاسم والرقم');
+  perform test.expect(test.account_of(test.h('pc-2')) = newer, 'الرقم نفسه لا يجمع حسابين');
+  perform test.expect((apart ->> 'started_at')::timestamptz = older_start, 'يعود الوقت الأول: ' || apart::text);
+  perform test.expect((apart ->> 'contact_known')::boolean and (apart ->> 'devices')::int = 1, 'الرقم معروف وجهاز واحد');
+
+  set local role anon;
+  made := public.trial_link_create(test.h('phone-1'));
+  after := public.trial_link_redeem(test.h('pc-2'), made ->> 'code', '[]'::jsonb, null, null, null);
+  reset role;
   perform test.expect((select a.merged_into from public.trial_accounts a where a.id = newer) = older, 'الأحدث دُمج في الأقدم');
   perform test.expect(test.account_of(test.h('pc-2')) = older, 'جهاز الأحدث صار في الأقدم');
-  perform test.expect((after ->> 'started_at')::timestamptz = older_start, 'يعود الوقت الأول: ' || after::text);
+  perform test.expect((after ->> 'started_at')::timestamptz = older_start, 'الوقت الأول: ' || after::text);
   perform test.expect((after ->> 'contact_known')::boolean and (after ->> 'devices')::int = 3, 'الرقم معروف وثلاثة أجهزة');
 end $$;
 

@@ -163,7 +163,9 @@ class Management:
             if status in (200, 201):
                 return
             last = f"({status}) {sb.reason(payload)}"
-            if 400 <= status < 500 and status not in (408, 409, 425, 429):
+            # تعانق قفلين مع طلبات التطبيقات الجارية: أُلغيت المعاملة كلها فتُعاد.
+            deadlock = "deadlock detected" in last
+            if 400 <= status < 500 and status not in (408, 409, 425, 429) and not deadlock:
                 raise sb.ApiError(f"رفض Supabase ترحيل الدليل {last}", status)
             sleep(poll)
         raise sb.ApiError(f"تعذّر تطبيق ترحيل الدليل بعد {attempts} محاولة {last}")
@@ -234,8 +236,10 @@ def setup(
     notes += api.wait_ready(ref, sleep, poll, timeout)
 
     files = migrations if migrations is not None else migration_files()
-    for name, sql in files:
-        api.run_sql(ref, sql, sleep, poll)
+    # طلب واحد فمعاملة واحدة: ملف أقدم يعيد تعريف دوال صُحّحت في ملف بعده، فلا تُرى نسخته القديمة أثناء النشر ولا تبقى إن
+    # فشل ملف في الوسط.
+    api.run_sql(ref, "\n;\n".join(sql for _, sql in files), sleep, poll)
+    for name, _ in files:
         notes.append(("notice", f"طُبّق ترحيل الدليل {name}"))
 
     url = (url_for or project_url)(ref)

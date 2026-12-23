@@ -60,5 +60,14 @@ for file in "$WORK"/directory/supabase/tests/*.sql; do
   echo "== directory/$(basename "$file")"
   run_psql -d "$DIR_DB" -f "$file"
 done
+# إعادة نشر الدليل على قاعدة فيها بيانات، كما تفعل tool/directory_setup.py: كل الترحيلات في معاملة واحدة.
+for file in "$WORK"/directory/supabase/migrations/*.sql; do
+  cat "$file"
+  printf '\n;\n'
+done > "$WORK/directory_all.sql"
+chmod a+r "$WORK/directory_all.sql"
+run_psql -d "$DIR_DB" --single-transaction -f "$WORK/directory_all.sql"
+echo "== directory/011_security.sql (بعد إعادة النشر)"
+run_psql -d "$DIR_DB" -f "$WORK/directory/supabase/tests/011_security.sql"
 rm -rf "$WORK"
 echo "PG TESTS PASSED"
