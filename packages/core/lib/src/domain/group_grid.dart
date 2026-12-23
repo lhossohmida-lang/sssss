@@ -189,7 +189,8 @@ class GroupGridQueries {
   Stream<GroupGrid?> watch(String groupId, {int? cycleNumber}) {
     return db
         .customSelect(
-          'SELECT 1',
+          // نص خاص بالشبكة: drift يتشارك البث بين استعلامين بالنص نفسه، فلا يُعتدّ حينها إلا بجداول أولهما.
+          'SELECT 1 AS group_grid',
           readsFrom: {
             db.groups,
             db.sessions,

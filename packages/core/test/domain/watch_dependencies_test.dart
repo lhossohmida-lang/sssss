@@ -173,6 +173,23 @@ void main() {
       );
     });
   }
+
+  // drift يتشارك البث بين مراقبتين بالنص نفسه، فلا يُعتدّ حينها إلا بجداول أولهما. هذه لها نص خاص بها.
+  for (final name in [
+    'شبكة حضور الفوج',
+    'قائمة الخلاص',
+    'ملخص خلاص الأساتذة',
+  ]) {
+    test('$name: مراقبة أخرى فُتحت قبلها لا تحجب تحديثها', () async {
+      final other = db
+          .customSelect('SELECT 1', readsFrom: {db.smsQueue})
+          .watch()
+          .listen((_) {});
+      addTearDown(other.cancel);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await _missingTables(db, recorder, cases[name]!), isEmpty);
+    });
+  }
 }
 
 /// جداول لا يغيّر تحديثها ما تعرضه الشاشات (أو يكتب إليها كل حفظ فتوقظ كل شيء).

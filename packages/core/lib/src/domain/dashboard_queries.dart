@@ -110,8 +110,7 @@ class DashboardQueries {
   Stream<DashboardStats> watch() {
     return db
         .customSelect(
-          // نص خاص باللوحة: drift يتشارك البث بين استعلامين بالنص نفسه.
-          'SELECT 1 AS dashboard',
+          'SELECT 1',
           readsFrom: {
             db.students,
             db.groups,
