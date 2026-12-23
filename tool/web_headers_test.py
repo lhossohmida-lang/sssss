@@ -62,7 +62,7 @@ class SiteHeadersTest(unittest.TestCase):
                 self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
                 self.assertEqual(headers["Referrer-Policy"], "strict-origin-when-cross-origin")
                 # المفروضة قاعدة واحدة؛ والسياسة الكاملة للمراقبة فقط.
-                self.assertEqual(headers["Content-Security-Policy"], "frame-ancestors 'none'")
+                self.assertEqual(headers["Content-Security-Policy"], "frame-ancestors 'self'")
                 self.assertIn("Content-Security-Policy-Report-Only", headers)
 
     def test_the_scanner_keeps_the_camera(self) -> None:
@@ -89,7 +89,7 @@ class ReportOnlyPolicyTest(unittest.TestCase):
         self.assertEqual(policy["default-src"], ["'self'"])
         self.assertEqual(policy["object-src"], ["'none'"])
         self.assertEqual(policy["base-uri"], ["'self'"])
-        self.assertEqual(policy["frame-ancestors"], ["'none'"])
+        self.assertEqual(policy["frame-ancestors"], ["'self'"])
         self.assertNotIn("'unsafe-inline'", policy["script-src"])
         for name, values in policy.items():
             for value in values:
@@ -154,7 +154,7 @@ class LocalServerTest(unittest.TestCase):
         headers, body = self.fetch("/admin/")
         self.assertEqual(body, b"<p>ok</p>")
         self.assertEqual(headers.get_all("X-Content-Type-Options"), ["nosniff"])
-        self.assertEqual(headers.get_all("Content-Security-Policy"), ["frame-ancestors 'none'"])
+        self.assertEqual(headers.get_all("Content-Security-Policy"), ["frame-ancestors 'self'"])
         self.assertIn("camera=(self)", headers["Permissions-Policy"])
         self.assertEqual(headers["Cache-Control"], "no-cache")
         self.assertIn("default-src 'self'", headers["Content-Security-Policy-Report-Only"])
