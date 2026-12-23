@@ -3387,4 +3387,109 @@ const Map<String, String> frenchStrings = {
   'تعذّر التسليم': 'Échec de la remise',
   'دُفع للأستاذ جزء من هذا الخلاص، وتسليم الباقي يحتاج صلاحية «إضافة» في خلاص الأساتذة': 'Une partie de cette paie a déjà été versée ; remettre le reste exige la permission « Ajouter » dans la paie des enseignants',
   'اضغط خانة تلميذ لتغيير حضوره أو دفع حصته، ورقم الحصة لفتح ورقة حضورها، واسم التلميذ لبطاقته ودفعاته.': 'Touchez la case d\'un élève pour changer sa présence ou payer sa séance, le numéro de la séance pour ouvrir sa feuille de présence, et le nom de l\'élève pour sa carte et ses paiements.',
+  'تسجيل عدة تلاميذ': 'Pointer plusieurs élèves',
+  'مسح البطاقات': 'Scanner les cartes',
+  'تحديد الكل ({0})': 'Tout sélectionner ({0})',
+  'العودة إلى ورقة الحضور': 'Retour à la feuille de présence',
+  'لم يُسجَّل بعد': 'Pas encore pointé',
+  'حاضر · دخل {0}': 'Présent · entré à {0}',
+  'دخل {0}': 'Entré à {0}',
+  'غائب برخصة من الإدارة': "Absence autorisée par l'administration",
+  'الدخول: الآن': 'Entrée : maintenant',
+  'بلا وقت دخول': "Sans heure d'entrée",
+  'وقت دخول المحدَّدين': "Heure d'entrée des élèves sélectionnés",
+  'إلغاء الوقت المختار': "Annuler l'heure choisie",
+  'سُجّل {0} حاضراً، وقت الدخول {1}':
+      "{0} présent(s) enregistré(s), heure d'entrée {1}",
+  'سُجّل {0} حاضراً، بلا وقت دخول':
+      "{0} présent(s) enregistré(s), sans heure d'entrée",
+  'سُجّل {0}: {1}': '{0} enregistré(s) : {1}',
+  'لم يتغيّر شيء: هذه حالتهم من قبل':
+      'Aucun changement : ils avaient déjà ce statut',
+  '{0} برخصة من الإدارة لم يتغيّروا':
+      "{0} absence(s) autorisée(s) par l'administration, inchangée(s)",
+  '{0} لم يعودوا من تلاميذ الحصة':
+      "{0} élève(s) ne font plus partie de la séance",
+  'تعذّر التسجيل، ولم يتغيّر حضور أحد. أعد المحاولة':
+      "Échec de l'enregistrement, aucune présence n'a changé. Réessayez",
+  'عاد الحضور كما كان': 'Les présences sont revenues comme avant',
+  'تغيّر الحضور بعدها': 'Les présences ont changé depuis',
+  'إغلاق الكاميرا': 'Fermer la caméra',
+  'وجّه الكاميرا نحو بطاقة التلميذ':
+      "Dirigez la caméra vers la carte de l'élève",
+  'دخل بالمسح: {0}': 'Entrés par scan : {0}',
+  'دخل بالمسح: {0} · الحاضرون {1} من {2}':
+      'Entrés par scan : {0} · présents {1} sur {2}',
+  'خارج وقت الحصة: يُسجَّل الحضور بلا وقت دخول': "Hors de l'horaire de la séance : présence enregistrée sans heure d'entrée",
+  'حاضر بلا وقت دخول: خارج وقت الحصة':
+      "Présent sans heure d'entrée : hors de l'horaire de la séance",
+  'مسجَّل من قبل: دخل {0}': 'Déjà enregistré : entré à {0}',
+  'مسجَّل حاضراً من قبل': 'Déjà enregistré présent',
+  'كان مسجَّلاً حاضراً، وكُتب وقت دخوله الآن {0}':
+      "Déjà présent ; heure d'entrée ajoutée : {0}",
+  'غائب برخصة من الإدارة، وهي وحدها تغيّرها':
+      "Absence autorisée par l'administration, qui seule peut la modifier",
+  'ليس من هذه الحصة': 'Pas de cette séance',
+  'ليس من تلاميذ هذه الحصة، ولم يُسجَّل':
+      "Pas un élève de cette séance, non enregistré",
+  'ليست بطاقة تلميذ': "Ce n'est pas une carte d'élève",
+  'لم يُسجَّل شيء': "Rien n'a été enregistré",
+  'بطاقة غير معروفة': 'Carte inconnue',
+  'ليست لتلميذ من هذه الحصة، ولم يُسجَّل شيء':
+      "Pas celle d'un élève de cette séance, rien n'a été enregistré",
+  'أعد البطاقة أمام الكاميرا': 'Présentez de nouveau la carte devant la caméra',
+  'عدة تلاميذ دفعة واحدة': 'Plusieurs élèves en une fois',
+  '«تسجيل عدة تلاميذ»: حدّد من تريد أو «تحديد الكل»، ثم «حاضر» أو «غائب» بضغطة واحدة تكتب وقت دخولهم. و«مسح البطاقات» يسجّل كل بطاقة تمرّ أمام كاميرا هاتفك.': "« Pointer plusieurs élèves » : sélectionnez-les ou « Tout sélectionner », puis « Présent » ou « Absent » en un seul appui, avec leur heure d'entrée. « Scanner les cartes » enregistre chaque carte présentée à la caméra de votre téléphone.",
+  'أُضيف تلميذان إلى القسم': 'Deux élèves ajoutés à la classe',
+  'أُضيف {0} تلاميذ إلى القسم': '{0} élèves ajoutés à la classe',
+  'أُضيف {0} تلميذاً إلى القسم': '{0} élèves ajoutés à la classe',
+  'أُضيف {0} تلميذاً إلى الحصة': '{0} élèves ajoutés à la séance',
+  'التلاميذ ({0} من {1})': 'Élèves ({0} sur {1})',
+  '{0} تلميذاً، والمبالغ لكل واحد منهم': '{0} élèves, montants pour chacun',
+  'التلاميذ {0} إلى {1} من {2}': 'Élèves {0} à {1} sur {2}',
+  'إضافة ورقة أخرى': 'Ajouter une autre feuille',
+  'قُرئ من هذه الصورة {0} تلميذاً، وهو أقصى ما يُقرأ من صورة واحدة. إن بقي في الورقة غيرهم فصوّر بقيتها بزر «إضافة ورقة أخرى».': "{0} élèves lus sur cette photo, le maximum pour une seule photo. S'il en reste sur la feuille, photographiez la suite avec « Ajouter une autre feuille ».",
+  'جارٍ إضافة {0} تلميذاً…': 'Ajout de {0} élèves en cours…',
+  'و{0} غيرهم': 'et {0} autres',
+  'كل التلاميذ المسجَّلين في هذا القسم أصلاً':
+      'Tous les élèves sont déjà dans cette classe',
+  'كل التلاميذ المسجَّلين في هذه الحصة أصلاً':
+      'Tous les élèves sont déjà dans cette séance',
+  'كل التلاميذ المسجَّلين مشاركون أصلاً': "Tous les élèves participent déjà",
+  'عدد التلاميذ الآن: {0}.': "Nombre d'élèves actuellement : {0}.",
+  'عدد الأساتذة الآن: {0}.': "Nombre d'enseignants actuellement : {0}.",
+  'عدد العمال الآن: {0}.': "Nombre d'employés actuellement : {0}.",
+  'عدد الأفواج النشطة الآن: {0}.':
+      'Nombre de groupes actifs actuellement : {0}.',
+  'حصص اليوم: {0} (دون الملغاة).': "Séances aujourd'hui : {0} (hors annulées).",
+  'لا غياب مسجَّل اليوم حتى الآن.':
+      "Aucune absence enregistrée aujourd'hui pour l'instant.",
+  'لا حضور مسجَّل اليوم حتى الآن.':
+      "Aucune présence enregistrée aujourd'hui pour l'instant.",
+  'الغائبون اليوم: {0} تلميذ، في {1} تسجيل غياب.':
+      "Absents aujourd'hui : {0} élève(s), {1} absence(s) enregistrée(s).",
+  'الحاضرون اليوم: {0} تلميذ، في {1} تسجيل حضور.':
+      "Présents aujourd'hui : {0} élève(s), {1} présence(s) enregistrée(s).",
+  'و{0} آخرون في شاشة الحضور.': "et {0} autres dans l'écran des présences.",
+  'مقبوضات الأفواج {0}: {1}.': 'Encaissements des groupes ({0}) : {1}.',
+  'المقبوضات {0}: {1}.': 'Encaissements ({0}) : {1}.',
+  'هذا الشهر': 'ce mois-ci',
+  'لا مستحقات على التلاميذ الآن.': "Aucun impayé des élèves actuellement.",
+  'المستحقات على التلاميذ الآن: {0}، على {1} تلميذ.':
+      'Impayés des élèves actuellement : {0}, pour {1} élève(s).',
+  'كم تلميذاً عندنا؟': "Combien d'élèves ?",
+  'كم قبضنا اليوم؟': "Combien encaissé aujourd'hui ?",
+  'من غاب اليوم؟': "Qui est absent aujourd'hui ?",
+  'أعد السؤال': 'Reposer la question',
+  'تأخّر النموذج في الرد. حاول مرة أخرى.':
+      'Le modèle a tardé à répondre. Réessayez.',
+  'انقطع الاتصال قبل وصول الجواب. تحقق من الإنترنت ثم أعد السؤال.': "La connexion a été coupée avant l'arrivée de la réponse. Vérifiez Internet puis reposez la question.",
+  'انتهت الأسئلة المجانية لهذا اليوم، ويعود المساعد غداً. عدد التلاميذ والمقبوضات والغيابات يجيب عنها التطبيق دائماً.': "Les questions gratuites d'aujourd'hui sont épuisées, l'assistant revient demain. L'application répond toujours au nombre d'élèves, aux encaissements et aux absences.",
+  'تجاوز المساعد حدّ الطلبات المسموح به مؤقتاً. حاول بعد دقيقة.': "L'assistant a dépassé temporairement la limite de requêtes. Réessayez dans une minute.",
+  'المساعد غير مهيّأ في هذه المدرسة بعد.':
+      "L'assistant n'est pas encore configuré dans cette école.",
+  'المساعد غير متاح الآن. حاول لاحقاً.':
+      "L'assistant n'est pas disponible maintenant. Réessayez plus tard.",
+  'عدد كبير من التلاميذ': "Un grand nombre d'élèves",
+  'لا حدّ لعدد تلاميذ الفوج ولا القسم. عند إضافة تلاميذ مسجَّلين من قبل: ابحث أو اختر السنة، ثم «تحديد الكل» أو من تريد، ويُضافون دفعة واحدة.': "Aucune limite au nombre d'élèves d'un groupe ou d'une classe. Pour ajouter des élèves déjà inscrits : cherchez ou choisissez l'année, puis « Tout sélectionner » ou ceux que vous voulez, et ils sont ajoutés en une fois.",
 };
