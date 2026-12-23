@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Key;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
@@ -174,6 +175,41 @@ void main() {
     expect(find.widgetWithText(ClayButton, 'تسجيل الكل حاضراً'), findsNothing);
   });
 
+  appTest('الإدارة تسجّل عدة تلاميذ برخصة دفعة واحدة، ثم تصحّح بعضهم', (
+    tester,
+  ) async {
+    final runtime = await openAttendance(tester);
+    await openRoster(tester);
+    await tester.tap(find.byKey(const Key('batch-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تحديد الكل (2)'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ClayButton, 'غائب برخصة (2)'));
+    await tester.pumpAndSettle();
+    expect((await rows(tester, runtime)).map((r) => r.status), [
+      'excused',
+      'excused',
+    ]);
+    Future<int> credits() async => (await runDb(
+      tester,
+      () => runtime.db.select(runtime.db.studentCredits).get(),
+    )).where((c) => c.deletedAt == null).length;
+    expect(await credits(), 2);
+    // سُجّل الجميع فعادت الورقة؛ والإدارة تغيّر الرخصة من الدفعة أيضاً.
+    expect(find.text('ورقة الحضور'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('batch-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('سمير بن علي'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ClayButton, 'حاضر (1)'));
+    await tester.pumpAndSettle();
+    expect(
+      {for (final r in await rows(tester, runtime)) r.studentId: r.status},
+      {'s1': 'present', 's2': 'excused'},
+    );
+    expect(await credits(), 1);
+  });
+
   appTest('الحصة المغلقة: التصحيح مسموح، والمسح بعد التأكيد (R26)', (
     tester,
   ) async {
@@ -241,6 +277,7 @@ void main() {
     });
     await openRoster(tester);
     expect(find.widgetWithText(ClayButton, 'تسجيل الكل حاضراً'), findsNothing);
+    expect(find.byKey(const Key('batch-open')), findsNothing);
     expect(find.byType(ClayChip), findsNothing);
     expect(chip('سمير بن علي', 'حاضر'), findsOneWidget);
   });
