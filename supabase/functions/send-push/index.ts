@@ -2,7 +2,7 @@
 // محادثة، بسرّ مشترك في الترويسة x-push-secret (لا جلسة مستخدم، فلا JWT: انظر config.toml).
 // تقرأ الصف بمفتاح الخادم السرّي، وتحدد المستلمين، وترسل إلى معرّفات تثبيت Firebase المسجّلة لهم.
 // لا يُسجَّل هنا نص إشعار ولا رسالة ولا رمز ولا مفتاح.
-import { adminHeaders, isRecord, json, secretKey } from "../_shared/accounts.ts";
+import { adminHeaders, bodyRejection, isRecord, json, readJson, secretKey } from "../_shared/accounts.ts";
 import {
   accessToken,
   type PushMessage,
@@ -13,6 +13,8 @@ import {
 
 const MAX_INSTALLATIONS = 200;
 const BATCH = 10;
+/** الطلب جدول ومعرّف صف لا غير. */
+const MAX_BODY_BYTES = 4 * 1024;
 
 /** مقارنة سرّين دون كشف طول المطابقة بزمن المقارنة. */
 export function sameSecret(a: string, b: string): boolean {
@@ -121,9 +123,9 @@ export async function handle(req: Request): Promise<Response> {
 
   let body: unknown;
   try {
-    body = await req.json();
-  } catch {
-    return json(400, { error: "invalid_json" });
+    body = await readJson(req, MAX_BODY_BYTES);
+  } catch (error) {
+    return bodyRejection(error);
   }
   if (
     !isRecord(body) || typeof body.id !== "string" || body.id.length === 0 ||
@@ -135,7 +137,7 @@ export async function handle(req: Request): Promise<Response> {
   try {
     const job = await buildJob(supabaseUrl, key, body.table, body.id);
     if (!job) return json(200, { sent: 0, removed: 0 });
-    const users = job.recipients.map((u) => `"${u.replaceAll('"', "")}"`).join(",");
+    const users = job.recipients.map((u) => `"${u.replace(/["\\]/g, "")}"`).join(",");
     const installs = (await rows(
       supabaseUrl,
       key,

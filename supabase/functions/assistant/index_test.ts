@@ -638,3 +638,37 @@ Deno.test("the whole function never gives a paid model's conversation to a free 
   }
   assert(asked.join() === "anthropic/claude-sonnet-5-5", `asked ${asked.join()}`);
 });
+
+/** جسم كبير يُولَّد قطعة قطعة: كم سُحب منه؟ */
+function heavyBody(pulled: { bytes: number }, total: number): ReadableStream<Uint8Array> {
+  const chunk = new TextEncoder().encode(" ".repeat(16_384));
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled.bytes >= total) return controller.close();
+      pulled.bytes += chunk.length;
+      controller.enqueue(chunk);
+    },
+  }, { highWaterMark: 0 });
+}
+
+Deno.test("the session comes before the body, and the body is read up to its limit", async () => {
+  let called = false;
+  const send = (authorization: string, pulled: { bytes: number }) =>
+    withServer("parent", {}, (url, init) => {
+      called = true;
+      return answer(url, init);
+    }, () =>
+      handle(
+        new Request("https://functions.test/assistant", {
+          method: "POST",
+          headers: { authorization },
+          body: heavyBody(pulled, 10_000_000),
+        }),
+      ));
+  const refused = { bytes: 0 };
+  assert((await send("Bearer old", refused)).status === 401 && refused.bytes === 0, `${refused.bytes} bytes were read`);
+  const large = { bytes: 0 };
+  const response = await send("Bearer user-jwt", large);
+  assert(response.status === 413 && large.bytes < 200_000, `status ${response.status}, ${large.bytes} bytes`);
+  assert(!called, "the model was called");
+});

@@ -8,11 +8,13 @@
 // المجاني openrouter/free تلقائياً، أما النموذج المدفوع فلا يسقط أبداً إلى نموذج مجاني لأن
 // المجانية قد تسجّل المحادثات وتتدرّب عليها.
 import {
+  bodyRejection,
   corsHeaders,
   getCaller,
   isRecord,
   json,
   publishableKey,
+  readJson,
   rejection,
 } from "../_shared/accounts.ts";
 
@@ -22,6 +24,8 @@ const MODEL_TIMEOUT_MS = 45_000;
 const TOTAL_BUDGET_MS = 100_000;
 const MIN_ATTEMPT_MS = 5_000;
 const MAX_LISTED_MODELS = 3;
+/** أكبر طلب: المحادثة وتعريف الأدوات. */
+const MAX_BODY_BYTES = 96_000;
 
 const toolPermission: Record<string, string[]> = {
   my_children: [],
@@ -406,20 +410,11 @@ export async function handle(req: Request): Promise<Response> {
 
   try {
     const caller = await getCaller(authorization, supabaseUrl, publishable);
-    let rawBody: string;
-    try {
-      rawBody = await req.text();
-    } catch {
-      return json(400, { error: "invalid_json" });
-    }
-    if (new TextEncoder().encode(rawBody).length > 96_000) {
-      return json(413, { error: "request_too_large" });
-    }
     let body: unknown;
     try {
-      body = JSON.parse(rawBody);
-    } catch {
-      return json(400, { error: "invalid_json" });
+      body = await readJson(req, MAX_BODY_BYTES);
+    } catch (error) {
+      return bodyRejection(error);
     }
     if (!isRecord(body) || body.role !== caller.role) {
       return json(403, { error: "role_mismatch" });
