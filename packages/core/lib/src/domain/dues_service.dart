@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'enums.dart';
+import 'existing_students.dart';
 import 'group_kind.dart';
 import 'pricing.dart';
 import 'stable_id.dart';
@@ -420,11 +421,7 @@ SELECT l.student_id, l.group_id, l.cycle, l.price, l.discount_type,
       // فوج الدورة: يدفع الملتحق متأخراً سعر الدورة كما كُتب عند ربطه (للمدير أن يخفّضه)، ولا دورة
       // تالية يُخصم منها رصيد.
       if (group.isCourse) return 0;
-      final amount = Pricing.sessionsValue(
-        netPrice: _net(enrolment),
-        sessions: enrolment.joinedAtSessionNumber - 1,
-        sessionsPerCycle: group.sessionsPerCycle,
-      );
+      final amount = _midJoinAmount(enrolment, group);
       if (amount == 0) return 0;
       await _insertCredit(
         studentId: studentId,
@@ -436,6 +433,62 @@ SELECT l.student_id, l.group_id, l.cycle, l.price, l.discount_type,
       return amount;
     });
   }
+
+  /// رصيد الالتحاق في منتصف الدورة ([createMidJoinCredit]) لعدة ملتحقين بالفوج معاً: الفوج
+  /// وانتساباته وأرصدته تُقرأ مرة واحدة لا لكل تلميذ.
+  Future<void> createMidJoinCredits({
+    required String groupId,
+    required Iterable<String> studentIds,
+  }) {
+    return db.transaction(() async {
+      final group = await _group(groupId);
+      if (group.isCourse) return;
+      final enrolments = {
+        for (final row
+            in await (db.select(db.groupStudents)..where(
+                  (gs) => gs.groupId.equals(groupId) & gs.deletedAt.isNull(),
+                ))
+                .get())
+          row.studentId: row,
+      };
+      final existing = {
+        for (final row
+            in await (db.select(db.studentCredits)..where(
+                  (c) =>
+                      c.groupId.equals(groupId) &
+                      c.reason.equals(reasonMidJoin) &
+                      c.deletedAt.isNull(),
+                ))
+                .get())
+          (row.studentId, row.sourceCycleNumber),
+      };
+      for (final studentId in studentIds) {
+        final enrolment = enrolments[studentId];
+        if (enrolment == null) {
+          throw StateError('التلميذ غير منتسب إلى هذا الفوج');
+        }
+        final cycle = enrolment.joinedAtCycleNumber;
+        if (existing.contains((studentId, cycle))) continue;
+        final amount = _midJoinAmount(enrolment, group);
+        if (amount == 0) continue;
+        await _insertCredit(
+          studentId: studentId,
+          groupId: groupId,
+          amount: amount,
+          reason: reasonMidJoin,
+          sourceCycle: cycle,
+        );
+      }
+    });
+  }
+
+  /// قيمة ما فات الملتحق من حصص دورة التحاقه.
+  static int _midJoinAmount(GroupStudentRow enrolment, GroupRow group) =>
+      Pricing.sessionsValue(
+        netPrice: _net(enrolment),
+        sessions: enrolment.joinedAtSessionNumber - 1,
+        sessionsPerCycle: group.sessionsPerCycle,
+      );
 
   // ---------------------------------------------------------------------------
   // حقوق التسجيل
@@ -450,20 +503,51 @@ SELECT l.student_id, l.group_id, l.cycle, l.price, l.discount_type,
   }) {
     return db.transaction(() async {
       final existing = await _fee(studentId, periodKey);
-      if (existing != null) return existing;
-      final stamp = writer.now();
-      final fee = RegistrationFeeRow(
-        id: StableId.registrationFee(studentId, periodKey),
-        createdAt: stamp,
-        updatedAt: stamp,
-        studentId: studentId,
-        periodKey: periodKey,
-        amount: amount,
-        paid: amount == 0,
-      );
-      await writer.save(db.registrationFees, fee, key: {'id': fee.id});
-      return fee;
+      return existing ?? await _insertFee(studentId, periodKey, amount);
     });
+  }
+
+  /// [ensureRegistrationFee] لعدة تلاميذ معاً: ما سُجِّل من حقوق الفترة يُقرأ مرة واحدة.
+  Future<void> ensureRegistrationFees({
+    required Iterable<String> studentIds,
+    required String periodKey,
+    required int amount,
+  }) {
+    return db.transaction(() async {
+      final rows = await db
+          .customSelect(
+            'SELECT student_id FROM registration_fees WHERE period_key = ? '
+            'AND deleted_at IS NULL '
+            'AND student_id IN (SELECT value FROM json_each(?))',
+            variables: [Variable<String>(periodKey), idList(studentIds)],
+            readsFrom: {db.registrationFees},
+          )
+          .get();
+      final existing = {for (final row in rows) row.read<String>('student_id')};
+      for (final studentId in studentIds) {
+        if (existing.contains(studentId)) continue;
+        await _insertFee(studentId, periodKey, amount);
+      }
+    });
+  }
+
+  Future<RegistrationFeeRow> _insertFee(
+    String studentId,
+    String periodKey,
+    int amount,
+  ) async {
+    final stamp = writer.now();
+    final fee = RegistrationFeeRow(
+      id: StableId.registrationFee(studentId, periodKey),
+      createdAt: stamp,
+      updatedAt: stamp,
+      studentId: studentId,
+      periodKey: periodKey,
+      amount: amount,
+      paid: amount == 0,
+    );
+    await writer.save(db.registrationFees, fee, key: {'id': fee.id});
+    return fee;
   }
 
   /// الباقي من حقوق التسجيل للتلميذ في الفترة.

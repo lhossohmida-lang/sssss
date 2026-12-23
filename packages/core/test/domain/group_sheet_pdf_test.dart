@@ -76,6 +76,52 @@ void main() {
     expect(RegExp(r'/Type\s*/Page\b').allMatches(text).length, greaterThan(1));
   });
 
+  // كانت الورقة ترمي «أكثر من 20 صفحة» في الاختبارات، ويطول رسمها بمربّع عدد الأسطر.
+  test('فوج من مئات التلاميذ: كل الأسطر على صفحات متتالية', () async {
+    Future<int> pages(int students) async =>
+        RegExp(r'/Type\s*/Page\b')
+            .allMatches(
+              latin1.decode(
+                await GroupSheetPdf.build(data(students), fontData: cairo()),
+                allowInvalid: true,
+              ),
+            )
+            .length;
+    final hundred = await pages(100);
+    final many = await pages(700);
+    expect(many, greaterThan(20));
+    expect(many, greaterThanOrEqualTo((hundred - 1) * 7));
+    expect(many, lessThanOrEqualTo(hundred * 7 + 1));
+  });
+
+  test('ورقة حضور حصة من مئات التلاميذ: لا تتوقف عند عشرين صفحة', () async {
+    final bytes = await AttendancePdf.build(
+      AttendanceSheetData(
+        schoolName: 'مدرسة النجاح',
+        subjectName: 'رياضيات',
+        groupNumber: 1,
+        teacherName: 'كمال',
+        date: '2026-11-14',
+        startMinutes: 600,
+        endMinutes: 690,
+        generatedAt: DateTime(2026, 11, 14, 12),
+        rows: [
+          for (var i = 0; i < 1000; i++)
+            AttendanceSheetRow(
+              name: 'تلميذ $i',
+              status: AttendanceStatus.present,
+              method: AttendanceMethod.manual,
+            ),
+        ],
+      ),
+      fontData: cairo(),
+    );
+    final pages = RegExp(r'/Type\s*/Page\b')
+        .allMatches(latin1.decode(bytes, allowInvalid: true))
+        .length;
+    expect(pages, greaterThan(20));
+  });
+
   test('أوقات الدخول تحت العلامات لا تزيد صفحات الورقة: 12 حصة', () async {
     GroupSheetData sheet(int students, {required bool times}) => GroupSheetData(
       schoolName: 'مدرسة النجاح',

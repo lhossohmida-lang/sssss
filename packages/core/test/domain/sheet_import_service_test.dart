@@ -89,6 +89,67 @@ void main() {
     transportPrice: 1500,
   );
 
+  group('أوراق فوج واحد في أكثر من صورة', () {
+    test('تُجمع بتواريخها وخاناتها، والسطر المكرر مرة واحدة', () {
+      const second = SheetReading(
+        dates: ['2026-11-07', '2026-11-14', '2026-11-24'],
+        students: [
+          sara,
+          SheetStudent(
+            firstName: 'منى',
+            lastName: 'حداد',
+            phone: '',
+            marks: [a, p, n],
+          ),
+        ],
+        teacher: 'كمال',
+      );
+      final merged = sheet([ahmed, sara]).merge(second);
+      expect(merged.teacher, 'كمال');
+      expect(merged.dates, [
+        '2026-11-07',
+        '2026-11-10',
+        '2026-11-14',
+        '2026-11-17',
+        '2026-11-21',
+        '2026-11-24',
+      ]);
+      expect(merged.students.map((s) => s.firstName), ['أحمد', 'سارة', 'منى']);
+      expect(merged.students.first.marks, [n, p, p, a, n, n]);
+      expect(merged.students.last.marks, [a, n, p, n, n, n]);
+      expect(merged.students.first.paidSessions, 2);
+    });
+
+    test('صفحات أكثر من حدّ الصورة الواحدة تُدخل كلها', () async {
+      SheetReading page(int from) => SheetReading(
+        dates: const ['2026-11-14'],
+        students: [
+          for (var i = from; i < from + SheetReading.photoLimit; i++)
+            SheetStudent(
+              firstName: 'تلميذ',
+              lastName: 'رقم $i',
+              phone: '',
+              marks: [i.isEven ? p : a],
+            ),
+        ],
+      );
+      expect(page(0).mayBeCut, isTrue);
+      expect(sheet([ahmed]).mayBeCut, isFalse);
+      final all = page(0).merge(page(80)).merge(page(160)).merge(page(240));
+      expect(all.students, hasLength(320));
+      final result = await service.apply(
+        'g1',
+        all,
+        settings: settings,
+        now: now,
+      );
+      expect(result.failed, isEmpty);
+      expect(result.added, hasLength(320));
+      expect(result.sessions, 1);
+      expect(await setup.students('g1'), hasLength(320));
+    });
+  });
+
   test(
     'فوج فارغ: التلاميذ ودفعاتهم وحقوق التسجيل والنقل والحصص الماضية بحضورها',
     () async {

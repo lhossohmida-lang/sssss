@@ -10,6 +10,7 @@ import 'package:school_ui/school_ui.dart';
 import 'pay_start_field.dart';
 import 'payment_receipt.dart';
 import 'permanent_delete.dart';
+import 'student_picker.dart';
 
 /// تبويب المدفوعات: ما استُلم اليوم، وقائمة الدفعات مع بحث بالتلميذ أو رقم
 /// الوصل وتصفية بالنوع، وزر تسجيل دفعة.
@@ -508,7 +509,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
 }
 
 /// بحث عن التلميذ لاختياره عند تسجيل الدفعة.
-class _StudentPicker extends ConsumerWidget {
+class _StudentPicker extends StatelessWidget {
   const _StudentPicker({
     required this.query,
     required this.onSearch,
@@ -520,59 +521,39 @@ class _StudentPicker extends ConsumerWidget {
   final ValueChanged<StudentListItem> onPick;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final page = ref.watch(studentPageProvider((query: query, limit: 30)));
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-          child: ClayTextField(
-            hint: tr('ابحث عن التلميذ بالاسم أو هاتف الوليّ'),
-            prefixIcon: ClayIcons.search,
-            autofocus: true,
-            onChanged: onSearch,
-          ),
+  Widget build(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+        child: ClayTextField(
+          hint: tr('ابحث عن التلميذ بالاسم أو هاتف الوليّ'),
+          prefixIcon: ClayIcons.search,
+          autofocus: true,
+          onChanged: onSearch,
         ),
-        Expanded(
-          child: page.when(
-            loading: () => const ClayLoadingView(),
-            error: (_, _) => ClayErrorView(
-              message: tr('تعذّرت قراءة التلاميذ'),
-              onRetry: () => ref.invalidate(studentPageProvider),
+      ),
+      Expanded(
+        // كل التلاميذ بالتمرير، لا أول ثلاثين منهم.
+        child: PagedStudentList(
+          query: query,
+          padding: const EdgeInsets.symmetric(
+            horizontal: ClaySpacing.screenPadding,
+          ),
+          itemBuilder: (context, item) => SizedBox(
+            height: 72,
+            child: ClayListTile(
+              leading: ClayAvatar(name: item.fullName),
+              title: item.fullName,
+              subtitle: item.student.parentPhone.isEmpty
+                  ? tr('بلا وليّ')
+                  : item.student.parentPhone,
+              onTap: () => onPick(item),
             ),
-            data: (data) {
-              if (data.items.isEmpty) {
-                return ClayEmptyView(
-                  title: query.isEmpty
-                      ? tr('لا يوجد تلاميذ بعد')
-                      : tr('لا نتائج مطابقة للبحث'),
-                  icon: ClayIcons.students,
-                );
-              }
-              return ListView.builder(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: ClaySpacing.screenPadding,
-                ),
-                itemCount: data.items.length,
-                itemExtent: 72,
-                itemBuilder: (context, i) {
-                  final item = data.items[i];
-                  return ClayListTile(
-                    leading: ClayAvatar(name: item.fullName),
-                    title: item.fullName,
-                    subtitle: item.student.parentPhone.isEmpty
-                        ? tr('بلا وليّ')
-                        : item.student.parentPhone,
-                    onTap: () => onPick(item),
-                  );
-                },
-              );
-            },
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
 class _PayableTile extends StatelessWidget {

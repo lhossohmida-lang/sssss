@@ -163,14 +163,9 @@ class SyncEngine {
               .get();
       if (batch.isEmpty) break;
 
-      // مجموعات متتالية من نفس الجدول تُرسل في طلب واحد مع حفظ الترتيب.
-      var index = 0;
-      while (index < batch.length && error == null) {
-        final table = batch[index].targetTable;
-        final group = <OutboxRow>[];
-        while (index < batch.length && batch[index].targetTable == table) {
-          group.add(batch[index++]);
-        }
+      for (final group in _requests(batch)) {
+        if (error != null) break;
+        final table = group.first.targetTable;
         if (skipTables.contains(table) || !_tables.containsKey(table)) {
           await _remove(group);
           continue;
@@ -210,6 +205,31 @@ class SyncEngine {
       pending: await pendingCount(),
       error: error,
     );
+  }
+
+  /// يقسم الدفعة إلى طلبات: صفوف متتالية من الجدول نفسه في طلب واحد، مع حفظ الترتيب بين الجداول.
+  ///
+  /// سجل العمليات (جداول الإضافة فقط) لا يعتمد عليه جدول آخر، وسطره يلي كل كتابة: لو بقي في مكانه لخرج كل
+  /// صف في طلب وحده (إضافة ألف تلميذ إلى فوج: ألفا طلب). فتُؤجَّل أسطره إلى آخر الدفعة في طلب واحد. ولا
+  /// يجتمع سجل بعينه مرتين في طلب: الخادم يرفض تعديل صف مرتين في كتابة واحدة.
+  static List<List<OutboxRow>> _requests(List<OutboxRow> batch) {
+    final requests = <List<OutboxRow>>[];
+    final logs = <String, List<OutboxRow>>{};
+    var inLast = <String>{};
+    for (final row in batch) {
+      final table = row.targetTable;
+      if (SyncProfile.insertOnly.contains(table)) {
+        logs.putIfAbsent(table, () => []).add(row);
+      } else if (requests.isNotEmpty &&
+          requests.last.first.targetTable == table &&
+          inLast.add(row.rowId)) {
+        requests.last.add(row);
+      } else {
+        requests.add([row]);
+        inLast = {row.rowId};
+      }
+    }
+    return [...requests, ...logs.values];
   }
 
   /// عدد العمليات المنتظرة (دون المركونة).

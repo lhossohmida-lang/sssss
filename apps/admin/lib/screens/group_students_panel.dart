@@ -139,10 +139,12 @@ abstract final class GroupStudentActions {
           );
     if (start == null || !context.mounted) return;
     try {
-      final result = await ref.read(groupSetupServiceProvider).addExisting(
-        groupId,
-        [for (final student in picked) student.id],
-        firstSession: start == 0 ? null : start,
+      final result = await withAddingProgress(
+        context,
+        picked.length,
+        () => ref.read(groupSetupServiceProvider).addExisting(groupId, [
+          for (final student in picked) student.id,
+        ], firstSession: start == 0 ? null : start),
       );
       ref.invalidate(groupSetupRowsProvider(groupId));
       if (context.mounted) note(context, _existingMessage(result, picked));
@@ -165,11 +167,10 @@ abstract final class GroupStudentActions {
       _ => tr('أُضيف {0} تلميذاً إلى الفوج', [count]),
     };
     if (result.skipped.isEmpty) return added;
-    final skipped = [
-      for (final e in result.skipped.entries)
-        '${names[e.key] ?? ''} (${e.value})',
-    ].join(tr('، '));
-    return tr('{0}. تعذّرت إضافة: {1}', [added, skipped]);
+    return tr('{0}. تعذّرت إضافة: {1}', [
+      added,
+      skippedStudents(result, picked),
+    ]);
   }
 }
 

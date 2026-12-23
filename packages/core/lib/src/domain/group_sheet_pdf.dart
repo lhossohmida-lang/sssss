@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'layout_pdf.dart';
 import 'money.dart';
+import 'pdf_long_table.dart';
 import 'pdf_text.dart';
 import 'print_layout.dart';
 
@@ -201,6 +202,7 @@ abstract final class GroupSheetPdf {
     );
     doc.addPage(
       pw.MultiPage(
+        maxPages: PdfLongTable.maxPages,
         pageFormat: format,
         textDirection: pw.TextDirection.rtl,
         header: (context) => _header(data),
@@ -357,7 +359,7 @@ abstract final class GroupSheetPdf {
       if (owner) const pw.FixedColumnWidth(54),
     ].reversed.toList();
     List<pw.Widget> rtl(List<pw.Widget> cells) => cells.reversed.toList();
-    return pw.Table(
+    return PdfLongTable(
       border: pw.TableBorder.all(color: _line, width: 0.5),
       columnWidths: {for (var i = 0; i < widths.length; i++) i: widths[i]},
       children: [

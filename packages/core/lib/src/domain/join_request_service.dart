@@ -137,8 +137,13 @@ class JoinRequestService {
     });
   }
 
-  /// الطلبات، المعلّقة أولاً ثم الأحدث. [parentId] لطلبات وليّ بعينه.
+  /// آخر ما يُعرض من الطلبات التي بُتّ فيها. المعلّقة تُعرض كلها مهما كثرت.
+  static const int maxHandled = 300;
+
+  /// الطلبات: كل المعلّقة أولاً، ثم آخر [maxHandled] مما بُتّ فيه، الأحدث أولاً. [parentId] لطلبات وليّ
+  /// بعينه.
   Stream<List<JoinRequestItem>> watch({String? parentId}) {
+    const pending = "status = '${JoinStatus.pending}'";
     final where = parentId == null ? '' : 'AND r.parent_id = ? ';
     return db
         .customSelect(
@@ -152,9 +157,17 @@ class JoinRequestService {
           'LEFT JOIN parents p ON p.id = r.parent_id '
           'LEFT JOIN groups g ON g.id = r.group_id '
           'WHERE r.deleted_at IS NULL $where'
-          "ORDER BY r.status = '${JoinStatus.pending}' DESC, "
-          'r.created_at DESC, r.id LIMIT 300',
-          variables: [if (parentId != null) Variable<String>(parentId)],
+          'AND (r.$pending OR r.id IN (SELECT id FROM join_requests '
+          'WHERE deleted_at IS NULL AND NOT $pending '
+          '${parentId == null ? '' : 'AND parent_id = ? '}'
+          'ORDER BY created_at DESC, id LIMIT $maxHandled)) '
+          'ORDER BY r.$pending DESC, r.created_at DESC, r.id',
+          variables: [
+            if (parentId != null) ...[
+              Variable<String>(parentId),
+              Variable<String>(parentId),
+            ],
+          ],
           readsFrom: {
             db.joinRequests,
             db.subjects,

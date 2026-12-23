@@ -5,6 +5,7 @@ import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
 import 'date_key.dart';
 import 'enums.dart';
+import 'existing_students.dart';
 import 'payment_service.dart';
 import 'pricing.dart';
 import 'sms_event_service.dart';
@@ -216,6 +217,9 @@ class LateClassFee {
   final String since;
 }
 
+/// مدة فترة رسوم: من يوم إلى يوم (`YYYY-MM-DD`).
+typedef _FeeRange = ({String from, String to});
+
 /// رسوم أقسام المدرسة الخاصة: فترات تُسجَّل لكل تلميذ (شهر أو فصل أو سنة)
 /// ودفعات بوصولات، ومتابعة المتأخرين بعد مهلة.
 class ClassFeeService {
@@ -254,7 +258,8 @@ class ClassFeeService {
       );
     }
     discount.check();
-    final overlap = await _overlap(classId, studentId, fromDate, toDate);
+    final recorded = await _periodsOf(classId, [studentId]);
+    final overlap = _overlapWith(recorded[studentId], fromDate, toDate);
     if (overlap != null) {
       throw ValidationException.field('fromDate', overlap);
     }
@@ -345,15 +350,11 @@ class ClassFeeService {
     for (final discount in discounts.values) {
       discount.check();
     }
-    final names = <String, String>{};
-    if (studentIds.isNotEmpty) {
-      final rows = await (db.select(
-        db.students,
-      )..where((s) => s.id.isIn(studentIds))).get();
-      for (final row in rows) {
-        names[row.id] = '${row.firstName} ${row.lastName}';
-      }
-    }
+    final names = {
+      for (final row in (await liveStudents(db, studentIds)).values)
+        row.id: '${row.firstName} ${row.lastName}',
+    };
+    final recorded = await _periodsOf(classId, studentIds);
     final plan = <ClassFeePlanRow>[];
     for (final studentId in studentIds) {
       for (final slot in slots) {
@@ -363,9 +364,8 @@ class ClassFeeService {
             studentName: names[studentId] ?? '',
             slot: slot,
             discount: discounts[studentId] ?? ClassFeeDiscount.none,
-            skipReason: await _overlap(
-              classId,
-              studentId,
+            skipReason: _overlapWith(
+              recorded[studentId],
               slot.fromDate,
               slot.toDate,
             ),
@@ -376,57 +376,76 @@ class ClassFeeService {
     return plan;
   }
 
-  /// يحفظ أسطر المعاينة غير المتخطاة دفعة واحدة (تراجع واحد) ويعيد عددها.
+  /// يحفظ أسطر المعاينة غير المتخطاة دفعة واحدة (معاملة وتراجع واحد) ويعيد عددها.
   /// يُعاد فحص التداخل عند الحفظ فلا تتكرر فترة سُجلت بعد المعاينة.
-  Future<int> generate(String classId, List<ClassFeePlanRow> plan) async {
-    var created = 0;
-    await writer.runUndoGroup('توليد رسوم القسم', () async {
-      for (final row in plan) {
-        if (row.skipped) continue;
-        final overlap = await _overlap(
-          classId,
-          row.studentId,
-          row.slot.fromDate,
-          row.slot.toDate,
-        );
-        if (overlap != null) continue;
-        await _saveFee(
-          id: writer.newId(),
-          classId: classId,
-          studentId: row.studentId,
-          slot: row.slot,
-          discount: row.discount,
-          note: '',
-        );
-        created++;
-      }
+  Future<int> generate(String classId, List<ClassFeePlanRow> plan) =>
+      writer.runUndoGroup(
+        'توليد رسوم القسم',
+        () => db.transaction(() => _generate(classId, plan)),
+      );
+
+  Future<int> _generate(String classId, List<ClassFeePlanRow> plan) async {
+    final recorded = await _periodsOf(classId, {
+      for (final row in plan) row.studentId,
     });
+    var created = 0;
+    for (final row in plan) {
+      if (row.skipped) continue;
+      final mine = recorded.putIfAbsent(row.studentId, () => []);
+      if (_overlapWith(mine, row.slot.fromDate, row.slot.toDate) != null) {
+        continue;
+      }
+      mine.add((from: row.slot.fromDate, to: row.slot.toDate));
+      await _saveFee(
+        id: writer.newId(),
+        classId: classId,
+        studentId: row.studentId,
+        slot: row.slot,
+        discount: row.discount,
+        note: '',
+      );
+      created++;
+    }
     return created;
   }
 
-  Future<String?> _overlap(
+  /// فترات الرسوم المسجلة لتلاميذ [studentIds] في القسم، بقراءة واحدة لهم جميعاً.
+  Future<Map<String, List<_FeeRange>>> _periodsOf(
     String classId,
-    String studentId,
-    String fromDate,
-    String toDate,
+    Iterable<String> studentIds,
   ) async {
-    final overlap = await db
+    final rows = await db
         .customSelect(
-          'SELECT from_date, to_date FROM class_fee_periods '
-          'WHERE class_id = ? AND student_id = ? AND deleted_at IS NULL '
-          'AND from_date <= ? AND to_date >= ? LIMIT 1',
-          variables: [
-            Variable<String>(classId),
-            Variable<String>(studentId),
-            Variable<String>(toDate),
-            Variable<String>(fromDate),
-          ],
+          'SELECT student_id, from_date, to_date FROM class_fee_periods '
+          'WHERE class_id = ? AND deleted_at IS NULL '
+          'AND student_id IN (SELECT value FROM json_each(?)) '
+          'ORDER BY from_date',
+          variables: [Variable<String>(classId), idList(studentIds)],
           readsFrom: {db.classFeePeriods},
         )
-        .getSingleOrNull();
-    if (overlap == null) return null;
-    return 'للتلميذ رسوم مسجلة من ${overlap.read<String>('from_date')} '
-        'إلى ${overlap.read<String>('to_date')} تتداخل مع هذه الفترة';
+        .get();
+    final byStudent = <String, List<_FeeRange>>{};
+    for (final row in rows) {
+      byStudent.putIfAbsent(row.read<String>('student_id'), () => []).add((
+        from: row.read<String>('from_date'),
+        to: row.read<String>('to_date'),
+      ));
+    }
+    return byStudent;
+  }
+
+  /// سبب التخطي إن تداخلت الفترة مع إحدى [recorded]، أو `null`.
+  static String? _overlapWith(
+    List<_FeeRange>? recorded,
+    String fromDate,
+    String toDate,
+  ) {
+    for (final fee in recorded ?? const <_FeeRange>[]) {
+      if (fee.from.compareTo(toDate) <= 0 && fee.to.compareTo(fromDate) >= 0) {
+        return 'للتلميذ رسوم مسجلة من ${fee.from} إلى ${fee.to} تتداخل مع هذه الفترة';
+      }
+    }
+    return null;
   }
 
   Future<void> _saveFee({

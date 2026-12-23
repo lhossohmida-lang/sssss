@@ -5,6 +5,7 @@ import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
 import 'contact_service.dart';
 import 'enums.dart';
+import 'existing_students.dart';
 import 'money.dart';
 import 'payment_service.dart';
 import 'person_names.dart';
@@ -42,6 +43,18 @@ class SessionGuestItem {
   /// الباقي من ثمن الحصة.
   int get remaining => price - paid < 0 ? 0 : price - paid;
   bool get isPaid => remaining == 0;
+}
+
+/// نتيجة إضافة عدة تلاميذ مسجَّلين إلى حصة: من أُضيف، ومن لم يُضَف وسببه، ودفعات من دفع منهم.
+class AddedGuests extends ExistingStudentsResult {
+  const AddedGuests({
+    required super.added,
+    required super.skipped,
+    required this.payments,
+  });
+
+  /// وصل لكل من أُضيف، إن دفع شيئاً الآن.
+  final List<PaymentRow> payments;
 }
 
 /// سعر مقترح لضيف في حصة ومبلغ أستاذها عنه.
@@ -264,7 +277,7 @@ class GuestService {
           )
           .getSingleOrNull();
       if (enrolled != null) {
-        errors[fieldStudent] = 'التلميذ منتسب إلى فوج هذه الحصة';
+        errors[fieldStudent] = _memberReason;
       }
       final already =
           await (db.select(db.sessionGuests)..where(
@@ -274,7 +287,7 @@ class GuestService {
                     g.deletedAt.isNull(),
               ))
               .getSingleOrNull();
-      if (already != null) errors[fieldStudent] = 'مضاف إلى هذه الحصة من قبل';
+      if (already != null) errors[fieldStudent] = _alreadyReason;
     }
     if (errors.isNotEmpty) throw ValidationException(errors);
 
@@ -290,6 +303,79 @@ class GuestService {
       return (await guests(sessionId)).firstWhere((g) => g.id == guest.id);
     });
   }
+
+  /// يضيف [studentIds] (تلاميذ مسجَّلين) ضيوفاً على [sessionId] بالثمن ومبلغ الأستاذ نفسيهما، مهما
+  /// كثروا، في معاملة وعملية تراجع واحدة؛ ومع [paidNow] يدفع كل منهم هذا المبلغ بوصله. من تعذّرت إضافته
+  /// لا يوقف الباقين. انظر [addStudent].
+  Future<AddedGuests> addStudents({
+    required String sessionId,
+    required Iterable<String> studentIds,
+    required int price,
+    required int teacherAmount,
+    int paidNow = 0,
+  }) async {
+    final errors = _amountErrors(price, teacherAmount, paidNow);
+    if (errors.isNotEmpty) throw ValidationException(errors);
+    final session = await _openSession(sessionId);
+    final wanted = studentIds.toSet();
+    return writer.runUndoGroup(
+      'إضافة تلاميذ إلى الحصة',
+      () => db.transaction(() async {
+        final known = await liveStudents(db, wanted);
+        final members = {
+          for (final row
+              in await (db.select(db.groupStudents)..where(
+                    (e) =>
+                        e.groupId.equals(session.groupId) &
+                        e.deletedAt.isNull() &
+                        e.leftAt.isNull(),
+                  ))
+                  .get())
+            row.studentId,
+        };
+        final already = {
+          for (final row
+              in await (db.select(db.sessionGuests)..where(
+                    (g) => g.sessionId.equals(sessionId) & g.deletedAt.isNull(),
+                  ))
+                  .get())
+            row.studentId,
+        };
+        final added = <String>[];
+        final skipped = <String, String>{};
+        for (final id in wanted) {
+          final student = known[id];
+          if (student == null) {
+            skipped[id] = missingStudentReason;
+          } else if (members.contains(id)) {
+            skipped[id] = _memberReason;
+          } else if (already.contains(id)) {
+            skipped[id] = _alreadyReason;
+          } else {
+            await _insertGuest(
+              session: session,
+              studentId: id,
+              price: price,
+              teacherAmount: teacherAmount,
+              ticket: student.singleUse ? await _uniqueTicket() : null,
+            );
+            added.add(id);
+          }
+        }
+        return AddedGuests(
+          added: added,
+          skipped: skipped,
+          payments: [
+            if (paidNow > 0)
+              for (final id in added) await _pay(session, id, paidNow),
+          ],
+        );
+      }),
+    );
+  }
+
+  static const String _memberReason = 'التلميذ منتسب إلى فوج هذه الحصة';
+  static const String _alreadyReason = 'مضاف إلى هذه الحصة من قبل';
 
   /// يحذف ضيفاً لم يحضر ولم يدفع (إضافة بالخطأ). ضيف حضر أو دفع لا يُحذف: يعيد `false`.
   Future<bool> remove(String guestId) {
@@ -413,16 +499,15 @@ class GuestService {
     )..where((g) => g.id.equals(id))).getSingle();
   }
 
-  Future<void> _pay(SessionRow session, String studentId, int amount) async {
-    await payments.record(
-      studentId: studentId,
-      type: PaymentType.session,
-      amount: amount,
-      groupId: session.groupId,
-      cycleNumber: session.cycleNumber,
-      periodKey: session.id,
-    );
-  }
+  Future<PaymentRow> _pay(SessionRow session, String studentId, int amount) =>
+      payments.record(
+        studentId: studentId,
+        type: PaymentType.session,
+        amount: amount,
+        groupId: session.groupId,
+        cycleNumber: session.cycleNumber,
+        periodKey: session.id,
+      );
 
   Future<String> _uniqueStudentQr() async {
     for (var i = 0; i < 10; i++) {

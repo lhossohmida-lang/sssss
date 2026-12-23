@@ -199,9 +199,16 @@ class SheetReading {
     );
   }
 
-  /// أقصى ما يُقبل من ورقة واحدة: ورقة الفوج أقل من ذلك بكثير، وما زاد ردّ تالف.
+  /// أقصى ما يُقبل من صورة واحدة: الورقة أقل من ذلك بكثير، وما زاد ردّ تالف. ليس حداً للفوج: تُقرأ
+  /// أوراقه صورة بعد صورة وتُجمع ([merge]).
   static const int maxDates = 60;
   static const int maxStudents = 300;
+
+  /// أقصى ما تعيده خدمة القراءة من صورة واحدة: من بلغه قد تكون في ورقته أسطر لم تُقرأ.
+  static const int photoLimit = 80;
+
+  /// بلغت الصورة أقصى ما يُقرأ منها ([photoLimit]).
+  bool get mayBeCut => students.length >= photoLimit;
 
   final String teacher;
   final String subject;
@@ -210,6 +217,45 @@ class SheetReading {
   final String group;
   final List<String> dates;
   final List<SheetStudent> students;
+
+  /// ورقة [next] من الفوج نفسه مضافةً إلى هذه: التواريخ مجتمعة مرتبة، وخانات كل تلميذ تحت تواريخها،
+  /// والرأس من الأولى. سطر ظهر في الصورتين (الاسم والهاتف نفسهما) لا يتكرر.
+  SheetReading merge(SheetReading next) {
+    final all = {...dates, ...next.dates}.toList()..sort();
+    List<SheetStudent> align(SheetReading reading) {
+      final at = [for (final date in all) reading.dates.indexOf(date)];
+      return [
+        for (final s in reading.students)
+          s.copyWith(
+            marks: [
+              for (final i in at)
+                if (i < 0 || i >= s.marks.length)
+                  SheetMark.none
+                else
+                  s.marks[i],
+            ],
+          ),
+      ];
+    }
+
+    final known = {
+      for (final s in students)
+        if (s.phone.isNotEmpty) (s.name, s.phone),
+    };
+    return SheetReading(
+      teacher: teacher.isEmpty ? next.teacher : teacher,
+      subject: subject.isEmpty ? next.subject : subject,
+      price: price ?? next.price,
+      time: time.isEmpty ? next.time : time,
+      group: group.isEmpty ? next.group : group,
+      dates: all,
+      students: [
+        ...align(this),
+        for (final s in align(next))
+          if (!known.contains((s.name, s.phone))) s,
+      ],
+    );
+  }
 
   SheetReading copyWith({List<SheetStudent>? students}) => SheetReading(
     teacher: teacher,

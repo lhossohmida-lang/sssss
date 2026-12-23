@@ -387,6 +387,94 @@ void main() {
       expect(remote.calls, ['upsert:rooms:5']);
     });
 
+    test(
+      'إضافة تلاميذ كثيرين دفعة واحدة: طلبات بالدفعات لا طلب لكل صف',
+      () async {
+        await a.writer.runUndoGroup('قاعات', () async {
+          for (var i = 0; i < 250; i++) {
+            await saveRoom(a, 'r$i', 'ق$i');
+          }
+        });
+        final report = await engineA.pushOutbox();
+        expect(report.pushed, 500, reason: '250 قاعة و250 سجل عمليات');
+        expect(remote.rows('rooms'), hasLength(250));
+        expect(remote.rows('audit_log'), hasLength(250));
+        // 5 دفعات من مئة صف، في كل منها طلب للقاعات وطلب للسجل.
+        expect(remote.calls, [
+          for (var i = 0; i < 5; i++) ...[
+            'upsert:rooms:50',
+            'upsert:audit_log:50',
+          ],
+        ]);
+      },
+    );
+
+    test('ترتيب الجداول محفوظ: الأب قبل ابنه، والسجل في آخر الدفعة', () async {
+      Future<void> student(String id) => a.writer.save(
+        a.db.students,
+        StudentsCompanion.insert(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          firstName: 'أحمد',
+          lastName: id,
+          parentPhone: '0550123456',
+          qrCode: 'S-$id',
+        ),
+        key: {'id': id},
+      );
+      await saveRoom(a, 'r1', 'ق1');
+      await student('s1');
+      await student('s2');
+      await saveRoom(a, 'r2', 'ق2');
+      await engineA.pushOutbox();
+      expect(remote.calls, [
+        'upsert:rooms:1',
+        'upsert:students:2',
+        'upsert:rooms:1',
+        'upsert:audit_log:4',
+      ]);
+    });
+
+    test('سجل واحد لا يجتمع مرتين في طلب', () async {
+      await a.db.batch((b) {
+        for (final (seq, id) in ['r1', 'r2', 'r1', 'r3'].indexed) {
+          b.insert(
+            a.db.outbox,
+            OutboxCompanion.insert(
+              targetTable: 'rooms',
+              rowId: id,
+              payload: jsonEncode({
+                'id': id,
+                'created_at': 1,
+                'updated_at': 1 + seq,
+                'deleted_at': null,
+                'name': 'ق$seq',
+                'capacity': 5,
+              }),
+              createdAt: 1,
+            ),
+          );
+        }
+      });
+      await engineA.pushOutbox();
+      expect(remote.calls, ['upsert:rooms:2', 'upsert:rooms:2']);
+      expect(remote.row('rooms', 'r1')!['name'], 'ق2');
+    });
+
+    test('سجل رفضه الخادم لا يُركن معه غيره من دفعته', () async {
+      remote.reject = (table, row) =>
+          table == 'rooms' && row['id'] == 'r3' ? 'مرفوض' : null;
+      for (var i = 0; i < 6; i++) {
+        await saveRoom(a, 'r$i', 'ق$i');
+      }
+      final report = await engineA.pushOutbox();
+      expect(report.rejected, 1);
+      expect(report.pushed, 11);
+      expect(remote.rows('rooms'), hasLength(5));
+      expect(remote.rows('audit_log'), hasLength(6));
+    });
+
     test('انقطاع الإنترنت: الطابور يبقى ويُعاد لاحقاً بتأخير متزايد', () async {
       await saveRoom(a, 'r1', 'القاعة 1');
       remote.offline = true;

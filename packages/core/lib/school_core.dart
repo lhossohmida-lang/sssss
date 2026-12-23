@@ -84,6 +84,7 @@ export 'src/domain/event_hold_service.dart';
 export 'src/domain/event_models.dart';
 export 'src/domain/event_participant_service.dart';
 export 'src/domain/event_service.dart';
+export 'src/domain/existing_students.dart';
 export 'src/domain/expenses_service.dart';
 export 'src/domain/feature_flags.dart';
 export 'src/domain/grade_service.dart';

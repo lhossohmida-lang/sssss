@@ -8,6 +8,7 @@ import 'date_key.dart';
 import 'dues_service.dart';
 import 'enrolment_service.dart';
 import 'enums.dart';
+import 'existing_students.dart';
 import 'group_price.dart';
 import 'payment_service.dart';
 import 'phone.dart';
@@ -109,17 +110,6 @@ class GroupSetupResult {
 
   /// حساب الوليّ؛ `null` لتلميذ أُضيف بلا وليّ ولا هاتف.
   ProvisionedAccount? get parentAccount => registration.parentAccount;
-}
-
-/// نتيجة إضافة تلاميذ موجودين إلى الفوج: من أُضيف، ومن لم يُضَف وسبب ذلك.
-class ExistingStudentsResult {
-  const ExistingStudentsResult({required this.added, required this.skipped});
-
-  /// معرّفات من أُضيفوا إلى الفوج.
-  final List<String> added;
-
-  /// معرّف من لم يُضَف ← السبب (منتسب أصلاً، غير موجود...).
-  final Map<String, String> skipped;
 }
 
 /// تلميذ في الفوج ومعه وضع تسديد دورته الحالية (لصفحة الإعداد).
@@ -236,9 +226,9 @@ class GroupSetupService {
     return _pay(group, result, input);
   }
 
-  /// ينسب تلاميذ موجودين من قبل إلى الفوج بسعر مادته، دون دفعة ولا رسالة (حساب وليّ كل
-  /// منهم قائم). من التحق في منتصف الدورة يُنشأ له رصيد الحصص الفائتة كأي ملتحق. لا يتعطل
-  /// الباقون بتلميذ تعذّرت إضافته: من لم يُضَف يأتي في [ExistingStudentsResult.skipped]
+  /// ينسب تلاميذ موجودين من قبل إلى الفوج بسعره، مهما كثروا، دون دفعة ولا رسالة (حساب وليّ كل
+  /// منهم قائم)، في معاملة وعملية تراجع واحدة. من التحق في منتصف الدورة يُنشأ له رصيد الحصص الفائتة كأي
+  /// ملتحق. لا يتعطل الباقون بتلميذ تعذّرت إضافته: من لم يُضَف يأتي في [ExistingStudentsResult.skipped]
   /// بسببه (منتسب أصلاً، محذوف...). يرمي [ValidationException] إن لم يكن الفوج متاحاً.
   Future<ExistingStudentsResult> addExisting(
     String groupId,
@@ -249,29 +239,11 @@ class GroupSetupService {
     if (enrol == null) {
       throw StateError('خدمة الانتساب غير مهيّأة');
     }
-    final group = await _group(groupId);
-    final added = <String>[];
-    final skipped = <String, String>{};
-    for (final id in studentIds.toSet()) {
-      final student = await (db.select(
-        db.students,
-      )..where((s) => s.id.equals(id))).getSingleOrNull();
-      if (student == null || student.deletedAt != null) {
-        skipped[id] = 'التلميذ غير موجود';
-        continue;
-      }
-      try {
-        await enrol.enrol(
-          studentId: id,
-          groupId: group.id,
-          firstSession: firstSession,
-        );
-        added.add(id);
-      } on ValidationException catch (e) {
-        skipped[id] = e.toString();
-      }
-    }
-    return ExistingStudentsResult(added: added, skipped: skipped);
+    return enrol.enrolAll(
+      groupId: groupId,
+      studentIds: studentIds,
+      firstSession: firstSession,
+    );
   }
 
   Future<GroupSetupResult> _pay(

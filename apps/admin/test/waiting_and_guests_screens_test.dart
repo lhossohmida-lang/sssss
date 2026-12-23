@@ -767,6 +767,39 @@ void main() {
       expect(student.singleUse, isFalse);
     });
 
+    appTest('عدة تلاميذ مسجَّلين معاً: ثمن يُكتب مرة، وكلهم ضيوف بوصولهم', (
+      tester,
+    ) async {
+      final runtime = await createReview(tester);
+      await runDb(tester, () async {
+        for (var i = 0; i < 40; i++) {
+          await _insertStudent(runtime.db, 's$i', 'سمير $i');
+        }
+      });
+      await openGuests(tester);
+      await tester.tap(find.widgetWithText(ClayButton, 'تلميذ مسجَّل'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('picker-select-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ClayButton, 'اختيار (40)'));
+      await tester.pumpAndSettle();
+      expect(find.text('40 تلميذاً، والمبالغ لكل واحد منهم'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ClayButton, 'إضافة'));
+      await tester.pumpAndSettle();
+      final guests = await runDb(
+        tester,
+        () => runtime.db.select(runtime.db.sessionGuests).get(),
+      );
+      expect({for (final g in guests) g.studentId}, hasLength(40));
+      final paid = await runDb(
+        tester,
+        () => runtime.db.select(runtime.db.payments).get(),
+      );
+      expect(paid, hasLength(40));
+      expect(paid.every((p) => p.amount == 500), isTrue);
+      expect(find.textContaining('أُضيف 40 تلميذاً إلى الحصة'), findsOneWidget);
+    });
+
     appTest('حصة أُغلقت: لا إضافة ضيوف', (tester) async {
       final runtime = await createReview(tester);
       await runDb(
