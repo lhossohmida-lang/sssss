@@ -179,14 +179,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _message = null;
       _errors = const {};
     });
+    // الخطأ يُكتب تحت خانته، وقد تكون أعلى الصفحة بعيداً عن زر الحفظ: يُقال هنا أيضاً إن شيئاً لم يُحفظ.
+    final notSaved = tr(
+      'لم تُحفظ الإعدادات. صحّح الخانة المكتوب تحتها بالأحمر.',
+    );
     final settings = _collect();
-    if (settings == null) return;
+    if (settings == null) {
+      setState(() => _message = notSaved);
+      return;
+    }
     setState(() => _saving = true);
     try {
       await ref.read(settingsServiceProvider).save(settings);
-      if (mounted) setState(() => _message = tr('تم حفظ الإعدادات'));
+      if (mounted) {
+        setState(() {
+          _loaded = settings;
+          _message = tr('تم حفظ الإعدادات');
+        });
+      }
     } on SettingsValidationException catch (e) {
-      if (mounted) setState(() => _errors = e.errors);
+      if (mounted) {
+        setState(() {
+          _errors = e.errors;
+          _message = notSaved;
+        });
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -610,6 +627,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ? (value) => _setFeature(classes: value)
                             : null,
                       ),
+                      // المفتاح هنا لا يُطبَّق إلا بالحفظ: من شغّله وخرج لم يتغيّر عنده شيء.
+                      if (_supportGroups != _loaded!.supportGroupsEnabled ||
+                          _privateClasses != _loaded!.privateClassesEnabled)
+                        Text(
+                          tr(
+                            'اضغط «حفظ الإعدادات» أسفل الصفحة ليُطبَّق هذا التغيير.',
+                          ),
+                          style: text.bodySmall!.copyWith(
+                            color: p.status.warning,
+                          ),
+                        ),
                       if (_errors[SettingKeys.featureSupportGroups] != null)
                         Text(
                           _errors[SettingKeys.featureSupportGroups]!,
