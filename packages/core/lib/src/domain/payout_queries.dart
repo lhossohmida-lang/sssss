@@ -45,7 +45,12 @@ class PayoutItem {
   String get groupLabel =>
       '$subjectName · الفوج $groupNumber · الدورة ${payout.cycleNumber}';
 
-  String get kindLabel => isRelease ? 'إفراج عن نصيب معلّق' : 'اكتمال الدورة';
+  /// فوج «بالساعة» لا نصيب معلّق فيه: خلاصه الثاني فرق وقت سُجّل بعد تسليم الأول.
+  String get kindLabel => !isRelease
+      ? 'اكتمال الدورة'
+      : PayoutService.linesOf(payout).any((l) => l.isSession)
+      ? 'فرق في ساعات الحصص'
+      : 'إفراج عن نصيب معلّق';
 }
 
 /// سطر في تفصيل الخلاص: تلميذ ونصيب الأستاذ منه.

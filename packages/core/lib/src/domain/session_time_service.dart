@@ -85,7 +85,8 @@ class SessionTimeService {
   /// يسجّل أن الحصة [sessionId] بدأت في [start] وانتهت في [end] (دقائق اليوم)، أو يعيدها إلى ما بُرمج إن
   /// كانا `null`. يرمي [ValidationException] برسالة عربية.
   ///
-  /// يُعاد بعدها حساب خلاصات الفوج التي لم تُسلَّم؛ ما سُلِّم للأستاذ لا يتغيّر ويظهر الفرق في رصيده (R26).
+  /// يُعاد بعدها حساب خلاصات الفوج التي لم تُسلَّم؛ ما سُلِّم للأستاذ لا يتغيّر، وما زاد له عنه يظهر خلاصاً
+  /// جديداً بالفرق (وما نقص يظهر في رصيده، R26).
   Future<void> setActual(
     String sessionId, {
     required int? start,
@@ -134,6 +135,7 @@ class SessionTimeService {
           values: {'actual_start_minutes': start, 'actual_end_minutes': end},
         );
         await payouts.syncOpenPayouts(session.groupId);
+        await payouts.releasePending(session.groupId);
       }),
     );
   }

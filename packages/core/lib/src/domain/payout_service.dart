@@ -483,11 +483,7 @@ class PayoutService {
                 (settled[line.studentId] ?? 0) + line.earned;
           }
         }
-        final lines = <PayoutLine>[
-          for (final line in computed[entry.key]!.lines)
-            if (line.earned - (settled[line.studentId] ?? 0) > 0)
-              line.withEarned(line.earned - (settled[line.studentId] ?? 0)),
-        ];
+        final lines = _unsettled(computed[entry.key]!, settled);
         final target = entry.value.firstWhere(
           (p) => p.kind == kindCycle,
           orElse: () => entry.value.first,
@@ -886,11 +882,7 @@ class PayoutService {
         final cycle = cyclePayout.cycleNumber;
         final alreadyPaid = await _paidOutPerStudent(groupId, cycle);
         final current = computed[cycle]!;
-        final released = <PayoutLine>[];
-        for (final line in current.lines) {
-          final delta = line.earned - (alreadyPaid[line.studentId] ?? 0);
-          if (delta > 0) released.add(line.withEarned(delta));
-        }
+        final released = _unsettled(current, alreadyPaid);
         if (released.isNotEmpty) {
           created.add(await _insert(current, kindRelease, released));
         }
@@ -943,6 +935,25 @@ class PayoutService {
       }
     }
     return settled;
+  }
+
+  /// أسطر ما بقي للأستاذ من [payout] بعد ما في خلاصاته السابقة ([settled]: مفتاح السطر ← مبلغه).
+  ///
+  /// في فوج «بالساعة» يُحسب الصافي: حصة قصُر وقتها بعد تسليمها تُنقص ما زادته غيرها (سطر سالب)، ولا خلاص إن لم
+  /// يبقَ له شيء. وفي غيره ما نقص من نصيب تلميذ يبقى في رصيد الأستاذ (R26).
+  static List<PayoutLine> _unsettled(
+    CyclePayout payout,
+    Map<String, int> settled,
+  ) {
+    final hourly = payout.payModel == GroupPayModel.perHour;
+    final lines = <PayoutLine>[];
+    for (final line in payout.lines) {
+      final delta = line.earned - (settled[line.studentId] ?? 0);
+      if (delta > 0 || (hourly && delta < 0)) lines.add(line.withEarned(delta));
+    }
+    return lines.fold(0, (sum, line) => sum + line.earned) > 0
+        ? lines
+        : const [];
   }
 
   /// يسجّل تسليم المال للأستاذ. يعيد `false` إن كان مسلَّماً من قبل.

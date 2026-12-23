@@ -210,21 +210,102 @@ void main() {
       expect(line.end, 720);
     });
 
-    test('ما سُلِّم للأستاذ لا يتغيّر، والفرق في رصيده', () async {
+    test('ما سُلِّم للأستاذ لا يتغيّر، والفرق خلاص جديد يُسلَّم', () async {
       await hourly(1000);
       await session(1);
       final saved = await payouts.createCyclePayout('g1', 1);
       await payouts.markPaid(saved.id, paidBy: 'u1');
-      Future<int> handed() async =>
-          (await env.db.select(env.db.teacherPayouts).getSingle()).amount;
+      Future<TeacherPayoutRow> handed() => (env.db.select(
+        env.db.teacherPayouts,
+      )..where((p) => p.id.equals(saved.id))).getSingle();
+      final before = await handed();
+      final queries = PayoutQueries(env.db, payouts);
+      Future<List<PayoutItem>> open() =>
+          queries.list(status: PayoutStatus.unpaid);
 
       await times.setActual('se1', start: 600, end: 720); // 2000
-      expect(await handed(), 1500);
+      expect(await handed(), before);
       expect((await payouts.teacherAccount('g1')).balance, 500);
+      final difference = (await open()).single;
+      expect(difference.due, 500);
+      expect(difference.isRelease, isTrue);
+      expect(difference.kindLabel, 'فرق في ساعات الحصص');
+      expect((await queries.summary()).unpaid, 500);
 
+      // تصحيح ثانٍ يغيّر الفرق نفسه ولا يضيف خلاصاً آخر.
+      await times.setActual('se1', start: 600, end: 750); // 2500
+      expect((await open()).single.id, difference.id);
+      expect((await open()).single.due, 1000);
+
+      // وقت أقصر مما سُلِّم: لا خلاص، والزيادة عليه في رصيده.
       await times.setActual('se1', start: 600, end: 660); // 1000
-      expect(await handed(), 1500);
+      expect(await handed(), before);
+      expect(await open(), isEmpty);
       expect((await payouts.teacherAccount('g1')).balance, -500);
+
+      // الرجوع إلى الأطول يعيد الفرق، ويُسلَّم فيتوازن الحساب.
+      await times.setActual('se1', start: 600, end: 720);
+      final again = (await open()).single;
+      expect(again.due, 500);
+      await payouts.markPaid(again.id, paidBy: 'u1', confirmed: 500);
+      expect((await payouts.teacherAccount('g1')).balance, 0);
+      expect(await open(), isEmpty);
+      expect(await handed(), before);
+    });
+
+    test('حصة طالت وأخرى قصرت بعد التسليم: الفرق هو الصافي', () async {
+      await hourly(1000);
+      await session(1);
+      await session(2);
+      final saved = await payouts.createCyclePayout('g1', 1);
+      await payouts.markPaid(saved.id, paidBy: 'u1'); // 3000
+      final queries = PayoutQueries(env.db, payouts);
+      Future<PayoutItem> open() async =>
+          (await queries.list(status: PayoutStatus.unpaid)).single;
+
+      await times.setActual('se1', start: 600, end: 720); // +500
+      expect((await open()).due, 500);
+      await times.setActual('se2', start: 600, end: 672); // 1200: -300
+      expect((await open()).due, 200);
+      expect((await payouts.teacherAccount('g1')).balance, 200);
+
+      await payouts.markPaid((await open()).id, paidBy: 'u1', confirmed: 200);
+      expect((await payouts.teacherAccount('g1')).balance, 0);
+      await times.setActual('se2', start: null, end: null); // عادت 1500
+      expect((await open()).due, 300);
+      expect((await payouts.teacherAccount('g1')).balance, 300);
+    });
+
+    test('التراجع عن وقت غيّر خلاصاً مسلَّماً يزيل فرقه', () async {
+      await hourly(1000);
+      await session(1);
+      final saved = await payouts.createCyclePayout('g1', 1);
+      await payouts.markPaid(saved.id, paidBy: 'u1');
+      await times.setActual('se1', start: 600, end: 720);
+      final entry =
+          await (env.db.select(env.db.undoEntries)
+                ..orderBy([(u) => OrderingTerm.desc(u.seq)])
+                ..limit(1))
+              .getSingle();
+      await env.writer.undoOperation(entry.operationId);
+      expect((await payouts.teacherAccount('g1')).balance, 0);
+      expect((await PayoutQueries(env.db, payouts).summary()).unpaid, 0);
+    });
+
+    test('فرق دُفع من صفحة الفوج قبل أن يُسجَّل لا يُطلب مرة ثانية', () async {
+      await hourly(1000);
+      await session(1);
+      await session(2);
+      await times.setActual('se1', start: 600, end: 720); // 2000 + 1500
+      await payouts.payTeacher(groupId: 'g1', amount: 3500, receiptPrefix: 'A');
+      final saved = await payouts.createCyclePayout('g1', 1);
+      expect(saved.paidAt, isNotNull);
+      await times.setActual('se2', start: 600, end: 720); // +500
+      final queries = PayoutQueries(env.db, payouts);
+      expect((await queries.summary()).unpaid, 500);
+      await payouts.payTeacher(groupId: 'g1', amount: 500, receiptPrefix: 'A');
+      expect((await queries.summary()).unpaid, 0);
+      expect((await payouts.teacherAccount('g1')).balance, 0);
     });
 
     test('دفعة «دفع الأستاذ» ووصلها يبقيان كما كانا', () async {
