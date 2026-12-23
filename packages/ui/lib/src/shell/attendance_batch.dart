@@ -452,7 +452,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
     final pair = widget.statuses.where((s) => s != AttendanceStatus.excused);
     return Material(
       color: p.surface,
-      elevation: 8,
+      shape: Border(top: BorderSide(color: p.outline)),
       child: SafeArea(
         top: false,
         // فوق لوحة المفاتيح: يُبحث عن اسم ويُحدَّد ويُسجَّل دون إغلاقها.

@@ -523,7 +523,6 @@ class _StudentRow extends StatelessWidget {
                   ClayBadge(label: current.label, tone: _tones[current]!),
                 if (student.guest)
                   ClayBadge(label: tr('ضيف'), tone: ClayTone.info),
-                ?action,
                 if (time != null)
                   Semantics(
                     label: tr('دخل {0}', [time]),
@@ -536,6 +535,7 @@ class _StudentRow extends StatelessWidget {
                   )
                 else if (scanned && editable)
                   ClayBadge(label: tr('مسح الرمز'), tone: ClayTone.info),
+                ?action,
               ],
             ),
             // من منحته الإدارة رخصة لا يغيّرها من لا يملكها.
