@@ -276,6 +276,7 @@ void main() {
     expect(group.hourlyRate, isNull);
     expect(group.ratePerStudent, 1000);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 16);
+    expect(version.data.values.single, db.schemaVersion);
+    expect(db.schemaVersion, greaterThanOrEqualTo(16));
   });
 }

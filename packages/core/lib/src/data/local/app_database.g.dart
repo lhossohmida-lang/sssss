@@ -11767,6 +11767,27 @@ class $SessionsTable extends Sessions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _actualStartMinutesMeta =
+      const VerificationMeta('actualStartMinutes');
+  @override
+  late final GeneratedColumn<int> actualStartMinutes = GeneratedColumn<int>(
+    'actual_start_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _actualEndMinutesMeta = const VerificationMeta(
+    'actualEndMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> actualEndMinutes = GeneratedColumn<int>(
+    'actual_end_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11782,6 +11803,8 @@ class $SessionsTable extends Sessions
     roomId,
     status,
     closedAt,
+    actualStartMinutes,
+    actualEndMinutes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11895,6 +11918,24 @@ class $SessionsTable extends Sessions
         closedAt.isAcceptableOrUnknown(data['closed_at']!, _closedAtMeta),
       );
     }
+    if (data.containsKey('actual_start_minutes')) {
+      context.handle(
+        _actualStartMinutesMeta,
+        actualStartMinutes.isAcceptableOrUnknown(
+          data['actual_start_minutes']!,
+          _actualStartMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('actual_end_minutes')) {
+      context.handle(
+        _actualEndMinutesMeta,
+        actualEndMinutes.isAcceptableOrUnknown(
+          data['actual_end_minutes']!,
+          _actualEndMinutesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11956,6 +11997,14 @@ class $SessionsTable extends Sessions
         DriftSqlType.int,
         data['${effectivePrefix}closed_at'],
       ),
+      actualStartMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}actual_start_minutes'],
+      ),
+      actualEndMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}actual_end_minutes'],
+      ),
     );
   }
 
@@ -11990,6 +12039,11 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
 
   /// وقت إغلاق الحصة: تغييب من لم يمسح وتجهيز سجل الحضور.
   final int? closedAt;
+
+  /// وقت بداية الحصة ونهايتها كما درّسها الأستاذ فعلاً (دقائق اليوم)، تسجّلهما الإدارة في فوج الدورة ومنهما
+  /// أجر الساعات. الاثنان معاً أو كلاهما `null`: كما بُرمجت ([startMinutes] و[endMinutes]).
+  final int? actualStartMinutes;
+  final int? actualEndMinutes;
   const SessionRow({
     required this.id,
     required this.createdAt,
@@ -12004,6 +12058,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     this.roomId,
     required this.status,
     this.closedAt,
+    this.actualStartMinutes,
+    this.actualEndMinutes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -12028,6 +12084,12 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || closedAt != null) {
       map['closed_at'] = Variable<int>(closedAt);
+    }
+    if (!nullToAbsent || actualStartMinutes != null) {
+      map['actual_start_minutes'] = Variable<int>(actualStartMinutes);
+    }
+    if (!nullToAbsent || actualEndMinutes != null) {
+      map['actual_end_minutes'] = Variable<int>(actualEndMinutes);
     }
     return map;
   }
@@ -12055,6 +12117,12 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       closedAt: closedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(closedAt),
+      actualStartMinutes: actualStartMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(actualStartMinutes),
+      actualEndMinutes: actualEndMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(actualEndMinutes),
     );
   }
 
@@ -12077,6 +12145,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       roomId: serializer.fromJson<String?>(json['roomId']),
       status: serializer.fromJson<String>(json['status']),
       closedAt: serializer.fromJson<int?>(json['closedAt']),
+      actualStartMinutes: serializer.fromJson<int?>(json['actualStartMinutes']),
+      actualEndMinutes: serializer.fromJson<int?>(json['actualEndMinutes']),
     );
   }
   @override
@@ -12096,6 +12166,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       'roomId': serializer.toJson<String?>(roomId),
       'status': serializer.toJson<String>(status),
       'closedAt': serializer.toJson<int?>(closedAt),
+      'actualStartMinutes': serializer.toJson<int?>(actualStartMinutes),
+      'actualEndMinutes': serializer.toJson<int?>(actualEndMinutes),
     };
   }
 
@@ -12113,6 +12185,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     Value<String?> roomId = const Value.absent(),
     String? status,
     Value<int?> closedAt = const Value.absent(),
+    Value<int?> actualStartMinutes = const Value.absent(),
+    Value<int?> actualEndMinutes = const Value.absent(),
   }) => SessionRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -12129,6 +12203,12 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     roomId: roomId.present ? roomId.value : this.roomId,
     status: status ?? this.status,
     closedAt: closedAt.present ? closedAt.value : this.closedAt,
+    actualStartMinutes: actualStartMinutes.present
+        ? actualStartMinutes.value
+        : this.actualStartMinutes,
+    actualEndMinutes: actualEndMinutes.present
+        ? actualEndMinutes.value
+        : this.actualEndMinutes,
   );
   SessionRow copyWithCompanion(SessionsCompanion data) {
     return SessionRow(
@@ -12153,6 +12233,12 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
       roomId: data.roomId.present ? data.roomId.value : this.roomId,
       status: data.status.present ? data.status.value : this.status,
       closedAt: data.closedAt.present ? data.closedAt.value : this.closedAt,
+      actualStartMinutes: data.actualStartMinutes.present
+          ? data.actualStartMinutes.value
+          : this.actualStartMinutes,
+      actualEndMinutes: data.actualEndMinutes.present
+          ? data.actualEndMinutes.value
+          : this.actualEndMinutes,
     );
   }
 
@@ -12171,7 +12257,9 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
           ..write('endMinutes: $endMinutes, ')
           ..write('roomId: $roomId, ')
           ..write('status: $status, ')
-          ..write('closedAt: $closedAt')
+          ..write('closedAt: $closedAt, ')
+          ..write('actualStartMinutes: $actualStartMinutes, ')
+          ..write('actualEndMinutes: $actualEndMinutes')
           ..write(')'))
         .toString();
   }
@@ -12191,6 +12279,8 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
     roomId,
     status,
     closedAt,
+    actualStartMinutes,
+    actualEndMinutes,
   );
   @override
   bool operator ==(Object other) =>
@@ -12208,7 +12298,9 @@ class SessionRow extends DataClass implements Insertable<SessionRow> {
           other.endMinutes == this.endMinutes &&
           other.roomId == this.roomId &&
           other.status == this.status &&
-          other.closedAt == this.closedAt);
+          other.closedAt == this.closedAt &&
+          other.actualStartMinutes == this.actualStartMinutes &&
+          other.actualEndMinutes == this.actualEndMinutes);
 }
 
 class SessionsCompanion extends UpdateCompanion<SessionRow> {
@@ -12225,6 +12317,8 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
   final Value<String?> roomId;
   final Value<String> status;
   final Value<int?> closedAt;
+  final Value<int?> actualStartMinutes;
+  final Value<int?> actualEndMinutes;
   final Value<int> rowid;
   const SessionsCompanion({
     this.id = const Value.absent(),
@@ -12240,6 +12334,8 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
     this.roomId = const Value.absent(),
     this.status = const Value.absent(),
     this.closedAt = const Value.absent(),
+    this.actualStartMinutes = const Value.absent(),
+    this.actualEndMinutes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionsCompanion.insert({
@@ -12256,6 +12352,8 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
     this.roomId = const Value.absent(),
     this.status = const Value.absent(),
     this.closedAt = const Value.absent(),
+    this.actualStartMinutes = const Value.absent(),
+    this.actualEndMinutes = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -12279,6 +12377,8 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
     Expression<String>? roomId,
     Expression<String>? status,
     Expression<int>? closedAt,
+    Expression<int>? actualStartMinutes,
+    Expression<int>? actualEndMinutes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -12295,6 +12395,9 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
       if (roomId != null) 'room_id': roomId,
       if (status != null) 'status': status,
       if (closedAt != null) 'closed_at': closedAt,
+      if (actualStartMinutes != null)
+        'actual_start_minutes': actualStartMinutes,
+      if (actualEndMinutes != null) 'actual_end_minutes': actualEndMinutes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -12313,6 +12416,8 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
     Value<String?>? roomId,
     Value<String>? status,
     Value<int?>? closedAt,
+    Value<int?>? actualStartMinutes,
+    Value<int?>? actualEndMinutes,
     Value<int>? rowid,
   }) {
     return SessionsCompanion(
@@ -12329,6 +12434,8 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
       roomId: roomId ?? this.roomId,
       status: status ?? this.status,
       closedAt: closedAt ?? this.closedAt,
+      actualStartMinutes: actualStartMinutes ?? this.actualStartMinutes,
+      actualEndMinutes: actualEndMinutes ?? this.actualEndMinutes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -12375,6 +12482,12 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
     if (closedAt.present) {
       map['closed_at'] = Variable<int>(closedAt.value);
     }
+    if (actualStartMinutes.present) {
+      map['actual_start_minutes'] = Variable<int>(actualStartMinutes.value);
+    }
+    if (actualEndMinutes.present) {
+      map['actual_end_minutes'] = Variable<int>(actualEndMinutes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -12397,6 +12510,8 @@ class SessionsCompanion extends UpdateCompanion<SessionRow> {
           ..write('roomId: $roomId, ')
           ..write('status: $status, ')
           ..write('closedAt: $closedAt, ')
+          ..write('actualStartMinutes: $actualStartMinutes, ')
+          ..write('actualEndMinutes: $actualEndMinutes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -57481,6 +57596,8 @@ typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
   Value<String?> roomId,
   Value<String> status,
   Value<int?> closedAt,
+  Value<int?> actualStartMinutes,
+  Value<int?> actualEndMinutes,
   Value<int> rowid,
 });
 typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
@@ -57497,6 +57614,8 @@ typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
   Value<String?> roomId,
   Value<String> status,
   Value<int?> closedAt,
+  Value<int?> actualStartMinutes,
+  Value<int?> actualEndMinutes,
   Value<int> rowid,
 });
 
@@ -57698,6 +57817,16 @@ class $$SessionsTableFilterComposer
 
   ColumnFilters<int> get closedAt => $composableBuilder(
     column: $table.closedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get actualStartMinutes => $composableBuilder(
+    column: $table.actualStartMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get actualEndMinutes => $composableBuilder(
+    column: $table.actualEndMinutes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -57937,6 +58066,16 @@ class $$SessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get actualStartMinutes => $composableBuilder(
+    column: $table.actualStartMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get actualEndMinutes => $composableBuilder(
+    column: $table.actualEndMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$GroupsTableOrderingComposer get groupId {
     final $$GroupsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -58033,6 +58172,16 @@ class $$SessionsTableAnnotationComposer
 
   GeneratedColumn<int> get closedAt =>
       $composableBuilder(column: $table.closedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get actualStartMinutes => $composableBuilder(
+    column: $table.actualStartMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get actualEndMinutes => $composableBuilder(
+    column: $table.actualEndMinutes,
+    builder: (column) => column,
+  );
 
   $$GroupsTableAnnotationComposer get groupId {
     final $$GroupsTableAnnotationComposer composer = $composerBuilder(
@@ -58256,6 +58405,8 @@ class $$SessionsTableTableManager
                 Value<String?> roomId = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<int?> closedAt = const Value.absent(),
+                Value<int?> actualStartMinutes = const Value.absent(),
+                Value<int?> actualEndMinutes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionsCompanion(
                 id: id,
@@ -58271,6 +58422,8 @@ class $$SessionsTableTableManager
                 roomId: roomId,
                 status: status,
                 closedAt: closedAt,
+                actualStartMinutes: actualStartMinutes,
+                actualEndMinutes: actualEndMinutes,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -58288,6 +58441,8 @@ class $$SessionsTableTableManager
                 Value<String?> roomId = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<int?> closedAt = const Value.absent(),
+                Value<int?> actualStartMinutes = const Value.absent(),
+                Value<int?> actualEndMinutes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionsCompanion.insert(
                 id: id,
@@ -58303,6 +58458,8 @@ class $$SessionsTableTableManager
                 roomId: roomId,
                 status: status,
                 closedAt: closedAt,
+                actualStartMinutes: actualStartMinutes,
+                actualEndMinutes: actualEndMinutes,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
