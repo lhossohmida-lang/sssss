@@ -55,26 +55,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.initState();
     _loadLogo();
     ref.read(settingsServiceProvider).load().then((settings) {
-      if (!mounted) return;
-      setState(() {
-        _loaded = settings;
-        _name.text = settings.schoolName;
-        _address.text = settings.schoolAddress;
-        _phone.text = settings.schoolPhone;
-        _fee.text = '${settings.registrationFee}';
-        _margin.text = '${settings.scanMarginMinutes}';
-        _grace.text = '${settings.graceMinutes}';
-        _threshold.text = '${settings.duesSessionThreshold}';
-        _workerHalf.text = '${settings.workerHalfDayMinutes}';
-        _workerFull.text = '${settings.workerFullDayMinutes}';
-        _classGrace.text = '${settings.classFeeGraceDays}';
-        _supportGroups = settings.supportGroupsEnabled;
-        _privateClasses = settings.privateClassesEnabled;
-        _classFeeAutoReminder = settings.classFeeAutoReminder;
-        _period = settings.registrationFeePeriod;
-        _semesters = settings.semesters;
-      });
+      if (mounted) setState(() => _show(settings));
     });
+  }
+
+  /// يملأ الخانات بما هو محفوظ: عند الفتح، وبعد كل حفظ (قد يكون جهاز آخر غيّر ما لم يُلمس هنا).
+  void _show(SchoolSettings settings) {
+    void put(TextEditingController field, String value) {
+      if (field.text != value) field.text = value;
+    }
+
+    _loaded = settings;
+    put(_name, settings.schoolName);
+    put(_address, settings.schoolAddress);
+    put(_phone, settings.schoolPhone);
+    put(_fee, '${settings.registrationFee}');
+    put(_margin, '${settings.scanMarginMinutes}');
+    put(_grace, '${settings.graceMinutes}');
+    put(_threshold, '${settings.duesSessionThreshold}');
+    put(_workerHalf, '${settings.workerHalfDayMinutes}');
+    put(_workerFull, '${settings.workerFullDayMinutes}');
+    put(_classGrace, '${settings.classFeeGraceDays}');
+    _supportGroups = settings.supportGroupsEnabled;
+    _privateClasses = settings.privateClassesEnabled;
+    _classFeeAutoReminder = settings.classFeeAutoReminder;
+    _period = settings.registrationFeePeriod;
+    _semesters = settings.semesters;
   }
 
   Future<void> _loadLogo() async {
@@ -190,10 +196,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
     setState(() => _saving = true);
     try {
-      await ref.read(settingsServiceProvider).save(settings);
+      final service = ref.read(settingsServiceProvider);
+      await service.save(settings, base: _loaded);
+      final saved = await service.load();
       if (mounted) {
         setState(() {
-          _loaded = settings;
+          _show(saved);
           _message = tr('تم حفظ الإعدادات');
         });
       }

@@ -129,6 +129,12 @@ Future<void> _arrives(
 Finder _navItem(String label) =>
     find.descendant(of: find.byType(ClayBottomNav), matching: find.text(label));
 
+/// خانة كتابة في شاشة الإعدادات بعنوانها.
+Finder _field(String label) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first,
+  matching: find.byType(TextField),
+);
+
 const _classesSwitch = Key('feature-private-classes');
 const _saveLabel = 'حفظ الإعدادات';
 const _showLabel = 'إظهار الأقسام';
@@ -414,20 +420,56 @@ void main() {
       expect(_navItem('الأقسام'), findsOneWidget);
     });
 
+    appTest(
+      'فُعّلت من جهاز آخر والشاشة مفتوحة: حفظ اسم المدرسة هنا لا يطفئها',
+      (tester) async {
+        final runtime = await _open(tester, settings: _school(classes: false));
+        await openMoreEntry(tester, 'الإعدادات');
+        await _arrives(
+          tester,
+          runtime,
+          SettingKeys.featurePrivateClasses,
+          'true',
+        );
+        await _scrollTo(tester, _field('اسم المدرسة'));
+        await tester.enterText(_field('اسم المدرسة'), 'مدرسة الأمل');
+        await _scrollTo(tester, find.widgetWithText(ClayButton, _saveLabel));
+        await tester.tap(find.widgetWithText(ClayButton, _saveLabel));
+        await tester.pumpAndSettle();
+        expect(find.text('تم حفظ الإعدادات'), findsOneWidget);
+        expect(await _writtenSettings(tester, runtime), [
+          SettingKeys.schoolName,
+        ]);
+        // وتعرض الشاشة ما هو محفوظ فعلاً، لا ما كان عند فتحها.
+        await tester.dragUntilVisible(
+          find.byKey(_classesSwitch),
+          find.byType(ListView).last,
+          const Offset(0, 200),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<ClayToggle>(
+                find.descendant(
+                  of: find.byKey(_classesSwitch),
+                  matching: find.byType(ClayToggle),
+                ),
+              )
+              .value,
+          isTrue,
+        );
+        await tester.tap(find.byTooltip('رجوع'));
+        await tester.pumpAndSettle();
+        expect(_navItem('الأقسام'), findsOneWidget);
+      },
+    );
+
     appTest('حفظ مرفوض لخطأ في خانة بعيدة: يُقال ذلك قرب زر الحفظ', (
       tester,
     ) async {
       await _open(tester, settings: _school(classes: false));
       await openMoreEntry(tester, 'الإعدادات');
-      final phone = find.descendant(
-        of: find
-            .ancestor(
-              of: find.text('هاتف المدرسة'),
-              matching: find.byType(Column),
-            )
-            .first,
-        matching: find.byType(TextField),
-      );
+      final phone = _field('هاتف المدرسة');
       await _scrollTo(tester, phone);
       await tester.enterText(phone, '033861234');
       await _scrollTo(tester, find.byKey(_classesSwitch));

@@ -317,6 +317,97 @@ void main() {
       expect(await env.db.select(env.db.settings).get(), isEmpty);
     });
 
+    group('الحفظ مع ما كان معروضاً (base)', () {
+      /// قيمة كتبها جهاز آخر ووصلت بالمزامنة: صف في الجدول بلا طابور.
+      Future<void> arrives(String key, String value) => env.db
+          .into(env.db.settings)
+          .insertOnConflictUpdate(
+            SettingsCompanion.insert(
+              key: key,
+              value: value,
+              updatedAt: env.time,
+            ),
+          );
+
+      Future<List<String>> written() async => [
+        for (final row in await env.db.select(env.db.outbox).get())
+          if (row.targetTable == 'settings') row.rowId,
+      ];
+
+      test('فُعّلت الأقسام من جهاز آخر والإعدادات مفتوحة هنا: حفظ اسم المدرسة لا يطفئها', () async {
+        await arrives(SettingKeys.schoolName, 'الاسم القديم');
+        await arrives(SettingKeys.featurePrivateClasses, 'false');
+        final shown = await service.load();
+        await arrives(SettingKeys.featurePrivateClasses, 'true');
+
+        await service.save(
+          shown.copyWith(schoolName: 'الاسم الجديد'),
+          base: shown,
+        );
+        final now = await service.load();
+        expect(now.schoolName, 'الاسم الجديد');
+        expect(now.privateClassesEnabled, isTrue);
+        expect(await written(), [SettingKeys.schoolName]);
+      });
+
+      test('ما غيّره صاحب الجهاز يُكتب، ولو عاد إلى الافتراضي', () async {
+        await arrives(SettingKeys.featurePrivateClasses, 'true');
+        final shown = await service.load();
+        await service.save(
+          shown.copyWith(privateClassesEnabled: false),
+          base: shown,
+        );
+        expect((await service.load()).privateClassesEnabled, isFalse);
+        expect(await written(), [SettingKeys.featurePrivateClasses]);
+      });
+
+      test('لم يتغيّر شيء عمّا عُرض: لا كتابة', () async {
+        final shown = await service.load();
+        await arrives(SettingKeys.graceMinutes, '12');
+        await service.save(shown, base: shown);
+        expect((await service.load()).graceMinutes, 12);
+        expect(await written(), isEmpty);
+      });
+
+      test(
+        'جهاز أوقف الأفواج وهذا يوقف الأقسام: لا تبقى المدرسة بلا نوع',
+        () async {
+          await arrives(SettingKeys.featurePrivateClasses, 'true');
+          final shown = await service.load();
+          await arrives(SettingKeys.featureSupportGroups, 'false');
+          await expectLater(
+            service.save(
+              shown.copyWith(privateClassesEnabled: false),
+              base: shown,
+            ),
+            throwsA(
+              isA<SettingsValidationException>().having(
+                (e) => e.errors.keys,
+                'keys',
+                [SettingKeys.featureSupportGroups],
+              ),
+            ),
+          );
+          expect((await service.load()).privateClassesEnabled, isTrue);
+        },
+      );
+
+      test('خطأ قديم في خانة لم تُلمس لا يمنع غيرها، ويمنع من لمسها', () async {
+        await arrives(SettingKeys.schoolPhone, '033861234');
+        final shown = await service.load();
+        await service.save(
+          shown.copyWith(privateClassesEnabled: true),
+          base: shown,
+        );
+        expect((await service.load()).privateClassesEnabled, isTrue);
+        await expectLater(
+          service.save(shown.copyWith(schoolPhone: '033'), base: shown),
+          throwsA(isA<SettingsValidationException>()),
+        );
+        expect((await service.load()).schoolPhone, '033861234');
+      });
+    });
+
     test('watch يُبلغ بالتغيير', () async {
       final seen = <String>[];
       final sub = service.watch().listen((s) => seen.add(s.schoolName));

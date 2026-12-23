@@ -349,6 +349,7 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
         supportGroupsEnabled: current.supportGroupsEnabled || hasGroups,
         privateClassesEnabled: current.privateClassesEnabled || hasClasses,
       ),
+      base: current,
     );
   }
 
@@ -364,6 +365,7 @@ class _SchoolKindPromptState extends ConsumerState<_SchoolKindPrompt> {
           privateClassesEnabled: classes,
           featuresChosen: true,
         ),
+        base: current,
       );
     } on SettingsValidationException catch (e) {
       if (mounted) {
@@ -466,7 +468,10 @@ Future<void> showClasses(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   final service = ref.read(settingsServiceProvider);
   final current = await service.load();
-  await service.save(current.copyWith(privateClassesEnabled: true));
+  await service.save(
+    current.copyWith(privateClassesEnabled: true),
+    base: current,
+  );
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
