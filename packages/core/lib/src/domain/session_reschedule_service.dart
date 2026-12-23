@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
@@ -60,7 +62,8 @@ class ReschedulePlan {
 /// إلى صف موعدها الجديد ويُنقل معها كل ما يشير إليها (الحضور، ووسوم الدفع بالحصة، والضيوف، وأرصدة
 /// الغياب برخصة، وحضور الأستاذ، وطلبات الحصص)، ثم يُحذف صفها القديم حذفاً ناعماً. الحصة التي يصير
 /// موعدها قبل الآن ولم تُغلق تُغلق دون تسجيل غياب أو رسائل (يُسجَّل حضورها من الشبكة)، وحصة مغلقة بلا
-/// حضور يصير موعدها قادماً تُفتح من جديد. الحصص الملغاة تبقى أيامها محجوزة فلا تُبرمج فيها حصة.
+/// حضور يصير موعدها قادماً تُفتح من جديد ويُفرَّغ وقتاها الفعليان. الحصص الملغاة تبقى أيامها محجوزة فلا
+/// تُبرمج فيها حصة.
 class SessionRescheduleService {
   SessionRescheduleService(this.db, this.writer, this.cycles, {this.payouts});
 
@@ -235,6 +238,13 @@ class SessionRescheduleService {
         await cycles.renumber(result.groupId, cycle);
       }
       await _completeIfDone(result.groupId, now);
+      final group = await (db.select(
+        db.groups,
+      )..where((g) => g.id.equals(result.groupId))).getSingle();
+      if (GroupPayModel.of(group.payModel) == GroupPayModel.perHour) {
+        // حصة صارت قادمة أو منعقدة تغيّر ما لم يُسلَّم من أجر الساعات.
+        await payouts?.syncOpenPayouts(result.groupId);
+      }
       return result;
     });
   }
@@ -262,10 +272,12 @@ class SessionRescheduleService {
         occupant?.id ??
         StableId.session(old.groupId, shift.date, shift.startMinutes);
     final ended = _endedBefore(shift.date, shift.endMinutes, now);
+    // حصة صارت قادمة لا وقت فعلياً لها؛ والمنعقدة (مضت أو فيها حضور) تحتفظ بوقتيها.
+    final upcoming = !ended && !shift.hasAttendance;
     final int? closedAt;
     if (old.closedAt != null) {
       // حصة مغلقة بلا حضور يصير موعدها قادماً تعود مفتوحة.
-      closedAt = !ended && !shift.hasAttendance ? null : old.closedAt;
+      closedAt = upcoming ? null : old.closedAt;
     } else {
       // صار موعدها قبل الآن: تُغلق دون تسجيل غياب ولا رسائل، ويُسجَّل حضورها من الشبكة.
       closedAt = ended ? writer.now() : null;
@@ -277,6 +289,8 @@ class SessionRescheduleService {
       endMinutes: shift.endMinutes,
       roomId: Value(shift.roomId),
       closedAt: Value(closedAt),
+      actualStartMinutes: upcoming ? const Value(null) : const Value.absent(),
+      actualEndMinutes: upcoming ? const Value(null) : const Value.absent(),
       deletedAt: const Value(null),
     );
     await writer.save(db.sessions, moved, key: {'id': newId});
@@ -365,6 +379,39 @@ class SessionRescheduleService {
         values: {
           'period_key': [for (final t in tokens) t == oldId ? newId : t]
               .join(','),
+        },
+      );
+    }
+
+    await _movePayoutLines(oldId, newId);
+  }
+
+  /// سطر الحصة في خلاص فوج «بالساعة» يحمل معرّفها، وبه يُعرف ما سُلِّم للأستاذ عنها فلا يُدفع أجرها مرتين.
+  Future<void> _movePayoutLines(String oldId, String newId) async {
+    final oldKey = '${PayoutLine.sessionKeyPrefix}$oldId';
+    final handed =
+        await (db.select(db.teacherPayouts)..where(
+              (p) => p.deletedAt.isNull() & p.details.like('%"$oldKey"%'),
+            ))
+            .get();
+    for (final payout in handed) {
+      final lines = [
+        for (final line in jsonDecode(payout.details) as List<Object?>)
+          (line! as Map).cast<String, Object?>(),
+      ];
+      await writer.patch(
+        db.teacherPayouts,
+        key: {'id': payout.id},
+        values: {
+          'details': jsonEncode([
+            for (final line in lines)
+              line['student_id'] == oldKey
+                  ? {
+                      ...line,
+                      'student_id': '${PayoutLine.sessionKeyPrefix}$newId',
+                    }
+                  : line,
+          ]),
         },
       );
     }

@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart' show ValidationException;
+import 'date_key.dart';
 import 'dues_service.dart';
 import 'enums.dart';
 import 'group_sql.dart';
@@ -23,6 +24,8 @@ class PayoutLine {
     required this.full,
     this.minutes = 0,
     this.date,
+    this.start,
+    this.end,
   });
 
   factory PayoutLine.fromJson(Map<String, Object?> json) => PayoutLine(
@@ -33,16 +36,20 @@ class PayoutLine {
     full: json['full']! as int,
     minutes: json['minutes'] as int? ?? 0,
     date: json['date'] as String?,
+    start: json['start'] as int?,
+    end: json['end'] as int?,
   );
 
-  /// سطر حصة في فوج «بالساعة»: [studentId] فيه `h:` ثم معرّف الحصة، فتعمل عليه حسابات
-  /// الإفراج والتسليم كسطر تلميذ.
+  /// سطر حصة في فوج «بالساعة» من [start] إلى [end]: [studentId] فيه `h:` ثم معرّف الحصة، فتعمل عليه
+  /// حسابات الإفراج والتسليم كسطر تلميذ.
   factory PayoutLine.session({
     required String sessionId,
     required String date,
-    required int minutes,
+    required int start,
+    required int end,
     required int hourlyRate,
   }) {
+    final minutes = end - start;
     final amount = Money.roundToTen(hourlyRate * minutes / 60);
     return PayoutLine(
       studentId: '$sessionKeyPrefix$sessionId',
@@ -52,6 +59,8 @@ class PayoutLine {
       full: amount,
       minutes: minutes,
       date: date,
+      start: start,
+      end: end,
     );
   }
 
@@ -67,6 +76,11 @@ class PayoutLine {
   /// تاريخ الحصة (`YYYY-MM-DD`) في سطر حصة من فوج «بالساعة».
   final String? date;
 
+  /// بداية الحصة ونهايتها (دقائق اليوم) كما حُسبت مدتها: الفعليتان إن سُجّلتا، وإلا المبرمجتان. `null` في
+  /// سطر تلميذ، وفي تفصيل حُفظ قبل أن يحمل الوقت.
+  final int? start;
+  final int? end;
+
   /// هل هو سطر حصة من فوج «بالساعة» (لا سطر تلميذ)؟
   bool get isSession => studentId.startsWith(sessionKeyPrefix);
 
@@ -74,8 +88,13 @@ class PayoutLine {
   String? get sessionId =>
       isSession ? studentId.substring(sessionKeyPrefix.length) : null;
 
-  /// وصف سطر الحصة: «حصة 2026-11-14 · 1 سا 30 د».
-  String get sessionLabel => 'حصة ${date ?? ''} · ${durationLabel(minutes)}';
+  /// وصف سطر الحصة: «حصة 2026-11-14 · 14:00–15:30 · 1 سا 30 د» (بلا وقت في تفصيل قديم).
+  String get sessionLabel => [
+    'حصة ${date ?? ''}',
+    if (start != null && end != null)
+      '${DateKey.formatMinutes(start!)}–${DateKey.formatMinutes(end!)}',
+    durationLabel(minutes),
+  ].join(' · ');
 
   /// مدة بالساعات والدقائق: «2 سا»، «1 سا 30 د»، «45 د».
   static String durationLabel(int minutes) {
@@ -109,6 +128,8 @@ class PayoutLine {
     'full': full,
     if (minutes > 0) 'minutes': minutes,
     if (date != null) 'date': date,
+    if (start != null) 'start': start,
+    if (end != null) 'end': end,
   };
 
   /// نسخة بمبلغ مستحق آخر (لما بقي بعد ما سُلِّم من قبل).
@@ -120,6 +141,8 @@ class PayoutLine {
     full: full,
     minutes: minutes,
     date: date,
+    start: start,
+    end: end,
   );
 }
 
@@ -733,7 +756,8 @@ class PayoutService {
   }
 
   /// خلاص فوج «بالساعة»: سطر لكل حصة منعقدة في الدورة، بأجر الساعة × مدتها، دون انتظار ما يدفعه
-  /// التلاميذ (أجر الأستاذ على المدرسة). الحصة المنعقدة: غير ملغاة، وأُغلقت أو سُجّل فيها حضور.
+  /// التلاميذ (أجر الأستاذ على المدرسة). مدتها بوقتها الفعلي إن سُجّل، وإلا كما بُرمجت. الحصة المنعقدة: غير
+  /// ملغاة، وأُغلقت أو سُجّل فيها حضور أو وقتها الفعلي.
   Future<Map<int, CyclePayout>> _hourlyCycles(
     GroupRow group,
     Set<int> wanted,
@@ -743,9 +767,12 @@ class PayoutService {
     final rows = await db
         .customSelect(
           'SELECT se.id, se.cycle_number, se.date, se.start_minutes, '
-          'se.end_minutes FROM sessions se '
+          'se.end_minutes, se.actual_start_minutes, se.actual_end_minutes '
+          'FROM sessions se '
           'WHERE se.group_id = ? AND se.deleted_at IS NULL '
           "AND se.status <> 'cancelled' AND (se.closed_at IS NOT NULL OR "
+          '(se.actual_start_minutes IS NOT NULL '
+          'AND se.actual_end_minutes IS NOT NULL) OR '
           'EXISTS (SELECT 1 FROM attendance a WHERE a.session_id = se.id '
           'AND a.deleted_at IS NULL)) '
           'ORDER BY se.date, se.start_minutes, se.id',
@@ -757,16 +784,20 @@ class PayoutService {
     for (final row in rows) {
       final cycle = row.read<int>('cycle_number');
       if (!wanted.contains(cycle)) continue;
-      final minutes =
-          row.read<int>('end_minutes') - row.read<int>('start_minutes');
-      if (minutes <= 0) continue;
+      final actualStart = row.read<int?>('actual_start_minutes');
+      final actualEnd = row.read<int?>('actual_end_minutes');
+      final recorded = actualStart != null && actualEnd != null;
+      final start = recorded ? actualStart : row.read<int>('start_minutes');
+      final end = recorded ? actualEnd : row.read<int>('end_minutes');
+      if (end <= start) continue;
       lines
           .putIfAbsent(cycle, () => [])
           .add(
             PayoutLine.session(
               sessionId: row.read<String>('id'),
               date: row.read<String>('date'),
-              minutes: minutes,
+              start: start,
+              end: end,
               hourlyRate: hourly,
             ),
           );

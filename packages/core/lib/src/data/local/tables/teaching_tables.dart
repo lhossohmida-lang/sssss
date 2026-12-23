@@ -185,6 +185,12 @@ class Sessions extends Table with SyncColumns {
 
   /// وقت إغلاق الحصة: تغييب من لم يمسح وتجهيز سجل الحضور.
   IntColumn get closedAt => integer().nullable()();
+
+  /// وقت بداية الحصة ونهايتها كما درّسها الأستاذ فعلاً (دقائق اليوم)، تسجّلهما الإدارة في فوج الدورة ومنهما
+  /// أجر الساعات. الاثنان معاً أو كلاهما `null`: كما بُرمجت ([startMinutes] و[endMinutes]).
+  IntColumn get actualStartMinutes => integer().nullable()();
+
+  IntColumn get actualEndMinutes => integer().nullable()();
 }
 
 /// حضور التلاميذ.

@@ -189,4 +189,115 @@ void main() {
       expect(payout.single.cycleNumber, 1);
     },
   );
+
+  group('وقت الحصة الفعلي (فوج الدورة)', () {
+    late SessionTimeService times;
+
+    /// الاثنين 2026-11-30: حصص الدورة الأربع مضت.
+    final after = DateTime(2026, 11, 30, 9);
+
+    setUp(() async {
+      await (env.db.update(
+        env.db.groups,
+      )..where((g) => g.id.equals('g1'))).write(
+        const GroupsCompanion(
+          payModel: Value('perHour'),
+          hourlyRate: Value(1000),
+        ),
+      );
+      times = SessionTimeService(
+        env.db,
+        env.writer,
+        payouts,
+        clock: () => after,
+      );
+    });
+
+    Future<void> close(String id) =>
+        (env.db.update(env.db.sessions)..where((s) => s.id.equals(id))).write(
+          const SessionsCompanion(closedAt: Value(5)),
+        );
+
+    test('حصة منعقدة تنتقل إلى يوم مضى: وقتاها معها', () async {
+      final last = (await live()).last;
+      await close(last.id);
+      await times.setActual(last.id, start: 610, end: 730);
+      await reschedule.apply(last.id, toDate: '2026-11-26', now: after);
+      final moved = (await live()).last;
+      expect(moved.date, '2026-11-26');
+      expect(moved.closedAt, isNotNull);
+      expect((moved.actualStartMinutes, moved.actualEndMinutes), (610, 730));
+    });
+
+    test('حصة صارت قادمة: يُفرَّغ وقتاها ولا تُحسب للأستاذ', () async {
+      final last = (await live()).last;
+      await close(last.id);
+      await times.setActual(last.id, start: 610, end: 730);
+      expect((await payouts.compute('g1', 1)).earned, 2000);
+      await reschedule.apply(last.id, toDate: '2026-12-05', now: after);
+      final moved = (await live()).last;
+      expect(moved.closedAt, isNull);
+      expect(moved.actualStartMinutes, isNull);
+      expect(moved.actualEndMinutes, isNull);
+      expect((await payouts.compute('g1', 1)).earned, 0);
+    });
+
+    test('حصة بدأت ولم تُغلق ثم أُجِّلت: يُفرَّغ وقتاها', () async {
+      final last = (await live()).last;
+      await times.setActual(last.id, start: 610, end: 730);
+      await reschedule.apply(last.id, toDate: '2026-12-05', now: after);
+      expect((await live()).last.actualStartMinutes, isNull);
+    });
+
+    test('حصة سُجّل حضورها تبقى منعقدة بوقتيها أينما نُقلت', () async {
+      await env.student(id: 'a');
+      await enrolments.enrol(studentId: 'a', groupId: 'g1');
+      final last = (await live()).last;
+      await attendance.mark(
+        sessionId: last.id,
+        studentId: 'a',
+        status: AttendanceStatus.present,
+      );
+      await close(last.id);
+      await times.setActual(last.id, start: 610, end: 730);
+      await reschedule.apply(last.id, toDate: '2026-12-05', now: after);
+      final moved = (await live()).last;
+      expect(moved.closedAt, isNotNull);
+      expect((moved.actualStartMinutes, moved.actualEndMinutes), (610, 730));
+    });
+
+    test('خلاصة لم تُسلَّم تتبع الحصة إن صارت قادمة', () async {
+      final sessions = await live();
+      for (final s in sessions) {
+        await close(s.id);
+      }
+      final payout = await payouts.createCyclePayout('g1', 1);
+      expect(payout.amount, 6000);
+      await reschedule.apply(
+        sessions.last.id,
+        toDate: '2026-12-05',
+        now: after,
+      );
+      final row = await env.db.select(env.db.teacherPayouts).getSingle();
+      expect(row.amount, 4500);
+    });
+
+    test('حصة سُلِّم أجرها ثم غُيِّر تاريخها لا يُدفع أجرها مرتين', () async {
+      final sessions = await live();
+      for (final s in sessions) {
+        await close(s.id);
+      }
+      final payout = await payouts.createCyclePayout('g1', 1);
+      await payouts.markPaid(payout.id, paidBy: 'u1');
+      await reschedule.apply(
+        sessions.last.id,
+        toDate: '2026-11-26',
+        now: after,
+      );
+      expect(await payouts.releasePending('g1'), isEmpty);
+      final row = await env.db.select(env.db.teacherPayouts).getSingle();
+      expect(row.amount, payout.amount);
+      expect(row.paidAt, isNotNull);
+    });
+  });
 }
