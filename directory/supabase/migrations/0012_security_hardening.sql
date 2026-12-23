@@ -508,3 +508,15 @@ end $$;
 -- ---------------------------------------------------------------------------
 
 revoke all on all functions in schema app from public, anon, authenticated;
+
+-- الدوال العامة التي أعيد تعريفها هنا تبقى مفتوحة للتطبيقات بالمفتاح العام كما كانت، ولو طُبّق هذا الملف وحده.
+revoke all on function public.trial_contact(text, text, text),
+  public.trial_link_create(text),
+  public.trial_link_redeem(text, text, jsonb, text, text, text),
+  public.trial_sync_push(text, jsonb),
+  public.submit_recovery(text, uuid, text, text, text, text) from public;
+grant execute on function public.trial_contact(text, text, text),
+  public.trial_link_create(text),
+  public.trial_link_redeem(text, text, jsonb, text, text, text),
+  public.trial_sync_push(text, jsonb),
+  public.submit_recovery(text, uuid, text, text, text, text) to anon, authenticated;
