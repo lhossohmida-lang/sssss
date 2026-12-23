@@ -1,6 +1,7 @@
 /// نظام التصميم claymorphism والمكونات المشتركة.
 library;
 
+export 'src/clay/bounded_list.dart';
 export 'src/clay/clay_button.dart';
 export 'src/clay/clay_calendar.dart';
 export 'src/clay/clay_charts.dart';
@@ -17,6 +18,7 @@ export 'src/clay/clay_table.dart';
 export 'src/clay/clay_time_picker.dart';
 export 'src/clay/encoded_image.dart';
 export 'src/clay/search_text.dart';
+export 'src/clay/windowed_rows.dart';
 export 'src/shell/account_screen.dart';
 export 'src/shell/app_page.dart';
 export 'src/shell/app_tab.dart';

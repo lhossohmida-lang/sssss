@@ -5,6 +5,9 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
+import '../clay/clay_inputs.dart';
+import '../clay/search_text.dart';
+import '../clay/windowed_rows.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'providers.dart';
@@ -124,6 +127,10 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
   /// الدورة المعروضة؛ `null` يعني الحالية.
   int? _cycle;
 
+  /// فوج أكبر من هذا يُبحث فيه عن تلميذ بالاسم بدل التمرير إليه.
+  static const int _searchFrom = 30;
+  String _query = '';
+
   @override
   Widget build(BuildContext context) {
     final grid = ref.watch(
@@ -139,6 +146,13 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
         if (g == null) {
           return ClayEmptyView(title: tr('هذا الفوج غير موجود'));
         }
+        final searchable = g.students.length > _searchFrom;
+        final shown = !searchable || _query.trim().isEmpty
+            ? g.students
+            : [
+                for (final s in g.students)
+                  if (SearchText.matches(_query, [s.name])) s,
+              ];
         return ListView(
           padding: const EdgeInsets.all(ClaySpacing.screenPadding),
           children: [
@@ -201,14 +215,32 @@ class _GroupGridViewState extends ConsumerState<GroupGridView> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-              AttendanceGridTable(
-                grid: g,
-                // شهر لم يبدأ: حضوره يُعدَّل من الخانة (R26)، ولا ورقة حصة ولا تغيير تاريخ.
-                onCellTap: widget.onCellTap,
-                onSessionTap: g.isFuture ? null : widget.onSessionTap,
-                onDateTap: g.isFuture ? null : widget.onDateTap,
-                onStudentTap: widget.onStudentTap,
-              ),
+              if (searchable)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+                  child: ClayTextField(
+                    key: const ValueKey('grid-search'),
+                    hint: tr('ابحث باسم التلميذ'),
+                    prefixIcon: ClayIcons.search,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) => setState(() => _query = value),
+                  ),
+                ),
+              if (shown.isEmpty)
+                ClayEmptyView(
+                  title: tr('لا نتائج مطابقة للبحث'),
+                  icon: ClayIcons.search,
+                )
+              else
+                AttendanceGridTable(
+                  grid: g,
+                  students: shown,
+                  // شهر لم يبدأ: حضوره يُعدَّل من الخانة (R26)، ولا ورقة حصة ولا تغيير تاريخ.
+                  onCellTap: widget.onCellTap,
+                  onSessionTap: g.isFuture ? null : widget.onSessionTap,
+                  onDateTap: g.isFuture ? null : widget.onDateTap,
+                  onStudentTap: widget.onStudentTap,
+                ),
             ],
             const SizedBox(height: ClaySpacing.lg),
             _Legend(
@@ -381,10 +413,11 @@ class _CycleStrip extends ConsumerWidget {
 }
 
 /// جدول الحضور: عمود للتلميذ وعمود لكل حصة، وخلية بحالته. يتمرر أفقياً إن
-/// ضاق العرض، والصفوف في `ListView.builder` بارتفاع ثابت.
+/// ضاق العرض، ولا يُبنى من صفوفه (ارتفاعها ثابت) إلا الظاهر، مهما كثر تلاميذ الفوج.
 class AttendanceGridTable extends StatelessWidget {
   const AttendanceGridTable({
     required this.grid,
+    this.students,
     this.onCellTap,
     this.onSessionTap,
     this.onDateTap,
@@ -393,6 +426,9 @@ class AttendanceGridTable extends StatelessWidget {
   });
 
   final GroupGrid grid;
+
+  /// من يُعرض من تلاميذ [grid] (نتيجة البحث)؛ `null` كلهم.
+  final List<GridStudent>? students;
   final GridCellTap? onCellTap;
   final GridSessionTap? onSessionTap;
   final GridSessionTap? onDateTap;
@@ -433,6 +469,7 @@ class AttendanceGridTable extends StatelessWidget {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     final sessions = grid.sessions;
+    final rows = students ?? grid.students;
     // أعمدة الدورة بالترتيب الزمني: حصصها، وحصص المراجعة التي حضرها بعض تلاميذ الفوج (تُعدّ حصصاً من
     // دورتهم فتقع بين حصصها بحسب تاريخها).
     final columns = _GridColumn.merge(sessions, grid.reviewSessions);
@@ -540,7 +577,6 @@ class AttendanceGridTable extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: SizedBox(
           width: tableWidth,
-          height: headerHeight + grid.students.length * rowHeight,
           child: Column(
             children: [
               Container(
@@ -571,22 +607,19 @@ class AttendanceGridTable extends StatelessWidget {
                   ],
                 ),
               ),
-              Expanded(
-                child: ListView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: grid.students.length,
-                  itemExtent: rowHeight,
-                  itemBuilder: (context, i) => _GridRow(
-                    student: grid.students[i],
-                    sessions: sessions,
-                    columns: columns,
-                    cellWidth: cellWidth,
-                    today: today,
-                    onCellTap: onCellTap,
-                    onStudentTap: onStudentTap == null
-                        ? null
-                        : (student) => onStudentTap!(grid, student),
-                  ),
+              WindowedRows(
+                count: rows.length,
+                extent: rowHeight,
+                itemBuilder: (context, i) => _GridRow(
+                  student: rows[i],
+                  sessions: sessions,
+                  columns: columns,
+                  cellWidth: cellWidth,
+                  today: today,
+                  onCellTap: onCellTap,
+                  onStudentTap: onStudentTap == null
+                      ? null
+                      : (student) => onStudentTap!(grid, student),
                 ),
               ),
             ],

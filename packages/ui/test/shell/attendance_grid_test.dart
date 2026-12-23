@@ -233,4 +233,90 @@ void main() {
     );
     semantics.dispose();
   });
+
+  group('فوج بألف تلميذ', () {
+    GroupGrid big(int count) {
+      final small = _grid();
+      return GroupGrid(
+        group: small.group,
+        cycleNumber: 1,
+        sessions: small.sessions,
+        reviewSessions: small.reviewSessions,
+        students: [
+          for (var i = 0; i < count; i++)
+            GridStudent(
+              studentId: 's$i',
+              name: 'تلميذ رقم $i',
+              cells: const {'a': AttendanceStatus.present},
+              leftGroup: false,
+            ),
+        ],
+      );
+    }
+
+    int built(WidgetTester tester) =>
+        find.textContaining('تلميذ رقم').evaluate().length;
+
+    appTest('يُبنى الظاهر وحده، والتمرير يبلغ آخر تلميذ وخانته تعمل', (
+      tester,
+    ) async {
+      final tapped = <String>[];
+      await _show(
+        tester,
+        grid: big(1000),
+        textScale: 1,
+        onCellTap: (_, student) => tapped.add(student.studentId),
+      );
+      expect(built(tester), lessThan(80));
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      // ارتفاع الأسطر كلها محجوز: الشريط يعرف طول القائمة من البداية.
+      expect(position.maxScrollExtent, greaterThan(1000 * 52));
+      for (final at in [0.25, 0.5, 1.0]) {
+        position.jumpTo(position.maxScrollExtent * at);
+        await tester.pumpAndSettle();
+        expect(built(tester), inInclusiveRange(1, 80));
+      }
+      final last = _cell('a', 's999');
+      expect(last, findsOneWidget);
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      expect(tapped, ['s999']);
+      // والعودة إلى الأعلى.
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.text('تلميذ رقم 0'), findsOneWidget);
+      expect(find.text('تلميذ رقم 999'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    appTest('البحث بالاسم يجد تلميذاً بعيداً دون تمرير', (tester) async {
+      await _show(tester, grid: big(1000), textScale: 1);
+      await tester.enterText(find.byKey(const ValueKey('grid-search')), '987');
+      await tester.pumpAndSettle();
+      expect(find.text('تلميذ رقم 987'), findsOneWidget);
+      expect(built(tester), 1);
+      await tester.enterText(find.byKey(const ValueKey('grid-search')), 'xyz');
+      await tester.pumpAndSettle();
+      expect(find.text('لا نتائج مطابقة للبحث'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('grid-search')), '');
+      await tester.pumpAndSettle();
+      expect(find.text('تلميذ رقم 0'), findsOneWidget);
+    });
+
+    appTest('فوج عادي: كل أسطره مبنية وبلا حقل بحث', (tester) async {
+      await _show(tester, grid: big(30), textScale: 1);
+      expect(built(tester), 30);
+      expect(find.byKey(const ValueKey('grid-search')), findsNothing);
+    });
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:admin/screens/past_sessions_screen.dart';
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ openPast(
   WidgetTester tester, {
   TestAccount account = owner,
   bool fromLastWeek = true,
+  int extraStudents = 0,
 }) async {
   tester.view.physicalSize = const Size(900, 2400);
   final runtime = await openGroups(tester, account: account);
@@ -49,7 +51,12 @@ openPast(
       startDate: DateKey.of(today),
     );
     final group = (await db.select(db.groups).get()).single;
-    for (final (id, first) in [('s1', 'سمير'), ('s2', 'نور')]) {
+    for (final (id, first, last) in [
+      ('s1', 'سمير', 'بن علي'),
+      ('s2', 'نور', 'بن علي'),
+      for (var i = 0; i < extraStudents; i++)
+        ('x$i', 'إضافي', '$i'.padLeft(3, '0')),
+    ]) {
       await db
           .into(db.students)
           .insert(
@@ -58,7 +65,7 @@ openPast(
               createdAt: 1,
               updatedAt: 1,
               firstName: first,
-              lastName: 'بن علي',
+              lastName: last,
               parentPhone: '0550123456',
               qrCode: 'S-$id',
             ),
@@ -194,6 +201,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(cell('حاضر')), findsOneWidget);
     semantics.dispose();
+  });
+
+  appTest('فوج بمئات التلاميذ: يُبنى الظاهر وحده وتُسجَّل خانة آخرهم', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final opened = await openPast(tester, extraStudents: 400);
+    tester.view.physicalSize = const Size(900, 1000);
+    await tester.pumpAndSettle();
+    // صفحة الفوج تحتها فيها التلاميذ أنفسهم في شبكتها.
+    final screen = find.byType(PastSessionsScreen);
+    Finder inScreen(Finder matching) =>
+        find.descendant(of: screen, matching: matching);
+    final names = inScreen(find.textContaining('إضافي '));
+    expect(names.evaluate().length, inInclusiveRange(1, 100));
+    final position = tester
+        .state<ScrollableState>(inScreen(find.byType(Scrollable)).first)
+        .position;
+    // طول ما لم يُبنَ بعد من الصفحة تقدير يصحَّح بعد بلوغه.
+    for (var i = 0; i < 4; i++) {
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    final last = inScreen(find.text('إضافي 399'));
+    expect(last, findsOneWidget);
+    expect(names.evaluate().length, lessThan(100));
+    String cell(String state) => 'إضافي 399، ${opened.yesterday}: $state';
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(cell('حاضر')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(cell('غائب')), findsOneWidget);
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
   });
 
   appTest('الحفظ يسجّل الحصتين مغلقتين بحضورهما ويُبقي الدورة بثماني حصص', (
