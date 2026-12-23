@@ -208,6 +208,40 @@ void main() {
       expect(await attendance(), hasLength(1));
     });
 
+    test(
+      'حاضر بلا وقت دخول ثم مسح رمزه أثناء الحصة: يُكتب وقته وحده',
+      () async {
+        await cycles.topUp('g1', fromDate: '2026-11-14');
+        final session = (await cycles.cycleSessions('g1', 1)).first;
+        await AttendanceService(
+          env.db,
+          env.writer,
+          cycles,
+          dues,
+        ).markAllPresent(session.id);
+        Future<AttendanceRow> mark() async => (await attendance()).firstWhere(
+          (a) => a.studentId == 's1' && a.sessionId == session.id,
+        );
+        final before = await mark();
+        expect(before.scannedAt, isNull);
+
+        // قبل الهامش لا حصة له الآن، فلا يُكتب وقت.
+        await scanner.scan(studentQr, now: at(9, 0));
+        expect(await mark(), before);
+
+        final result = await scanner.scan(studentQr, now: at(10, 5));
+        expect(result.outcome, ScanOutcome.studentAlreadyPresent);
+        final entered = await mark();
+        expect(entered.scannedAt, at(10, 5).millisecondsSinceEpoch);
+        expect(entered.status, before.status);
+        expect(entered.method, before.method);
+
+        // المسح الثاني لا يغيّر وقت دخوله.
+        await scanner.scan(studentQr, now: at(10, 40));
+        expect(await mark(), entered);
+      },
+    );
+
     test('هامش المسح: 30 دقيقة قبل البداية وحتى نهاية الحصة', () async {
       Future<ScanOutcome> outcomeAt(DateTime now) async {
         final fresh = ScanService(env.db, env.writer, cycles, dues);
