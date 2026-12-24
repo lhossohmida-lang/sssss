@@ -7,6 +7,7 @@ import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import '../data/remote/upload_worker.dart';
 import 'catalog_service.dart';
+import 'file_signature.dart';
 
 /// ملف مرفوع لمجموعة (درس PDF أو تمارين) مع حالة رفعه.
 class GroupFileItem {
@@ -116,6 +117,8 @@ class GroupFileService {
       errors[fieldFile] = 'الملف فارغ';
     } else if (bytes.length > maxBytes) {
       errors[fieldFile] = 'الملف أكبر من 10 ميغابايت';
+    } else if (!FileSignature.matches(ext, bytes)) {
+      errors[fieldFile] = FileSignature.mismatch;
     }
     if (errors.isNotEmpty) throw ValidationException(errors);
     await _checkOwner(groupId, teacherId);
@@ -186,7 +189,8 @@ class GroupFileService {
     await db.customUpdate(
       "UPDATE upload_queue SET status = 'failed', "
       "last_error = 'حُذف الملف قبل رفعه' "
-      "WHERE dedupe_key = 'group_file:$id' AND status = 'pending'",
+      "WHERE dedupe_key = ? AND status = 'pending'",
+      variables: [Variable<String>('group_file:$id')],
       updates: {db.uploadQueue},
     );
     final path = row.localPath;

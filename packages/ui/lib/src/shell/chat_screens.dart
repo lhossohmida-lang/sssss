@@ -533,12 +533,16 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         _showMessage(tr('الحد الأقصى لحجم المرفق 10 ميغابايت'));
         return;
       }
+      final extension = _safeExtension(picked.name);
+      if (!FileSignature.matches(extension, picked.bytes)) {
+        _showMessage(tr(FileSignature.mismatch));
+        return;
+      }
       final runtime = ref.read(runtimeProvider);
       final directory = Directory(
         '${runtime.photosDirectory.path}${platformPathSeparator}chat_attachments',
       );
       await directory.create(recursive: true);
-      final extension = _safeExtension(picked.name);
       final local = File(
         '${directory.path}$platformPathSeparator'
         '${runtime.writer.newId()}.$extension',

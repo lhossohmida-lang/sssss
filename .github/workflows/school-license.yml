@@ -37,6 +37,8 @@ jobs:
     environment: demo
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set or list the school licenses
         env:
           DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}

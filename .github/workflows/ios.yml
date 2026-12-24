@@ -34,6 +34,8 @@ jobs:
         app: [admin, teacher, student]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Show Xcode
         run: echo "::notice title=ios-xcode::$(xcodebuild -version | paste -sd ' ' -)"
       - uses: subosito/flutter-action@v2

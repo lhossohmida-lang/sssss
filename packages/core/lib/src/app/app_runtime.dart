@@ -195,6 +195,8 @@ class AppRuntime {
       await Supabase.initialize(
         url: settings.supabaseUrl,
         publishableKey: settings.supabaseAnonKey,
+        // الدخول بالاسم وكلمة السر وحدهما: لا تُقبل جلسة تصل في رابط يفتحه المستخدم.
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
       );
       ownsSupabase = true;
       client = Supabase.instance.client;

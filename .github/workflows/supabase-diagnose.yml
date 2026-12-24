@@ -27,6 +27,8 @@ jobs:
     environment: ${{ inputs.school || 'demo' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Read-only database diagnosis
         shell: bash
         env:

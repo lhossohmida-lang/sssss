@@ -203,6 +203,8 @@ const Map<String, String> frenchStrings = {
   'تعديل': 'Modifier',
   'تعديل المصروف': 'Modifier la dépense',
   'حجم الصورة أكبر من 10 ميغابايت': 'L\'image dépasse 10 Mo',
+  'محتوى الملف ليس PDF ولا صورة صالحة':
+      'Le contenu du fichier n\'est ni un PDF ni une image valide',
   'تعذّر فتح الصورة: {0}': 'Impossible d\'ouvrir l\'image : {0}',
   'أضف نوع مصروف أولاً': 'Ajoutez d\'abord un type de dépense',
   'اكتب مبلغاً صحيحاً أكبر من صفر':

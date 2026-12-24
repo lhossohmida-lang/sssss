@@ -102,11 +102,38 @@ class WorkflowRulesTest(unittest.TestCase):
                 writers[(os.path.basename(path), job_at(lines, index))] = granted
         self.assertEqual(writers, WRITERS)
 
-    def test_a_job_that_may_write_leaves_no_token_in_its_checkout(self):
-        for (name, job), _ in WRITERS.items():
+    def test_no_checkout_leaves_its_token_on_disk(self):
+        for path in WORKFLOWS:
+            text = "\n".join(lines_of(path))
+            self.assertEqual(
+                text.count("actions/checkout@"), text.count("persist-credentials: false"), os.path.basename(path)
+            )
+
+    def test_tools_from_the_network_have_a_fixed_version(self):
+        for path in WORKFLOWS:
+            for number, line in scripts(lines_of(path)):
+                where = f"{os.path.basename(path)}:{number}"
+                self.assertNotIn("/releases/latest/", line, where)
+                for package in re.findall(r"npx (?:--yes |-y )?(\S+)", line):
+                    self.assertRegex(package, r"^@?[\w./-]+@\d+\.\d+\.\d+$", where)
+
+    def test_the_supabase_cli_is_checked_before_it_runs(self):
+        for name in ("supabase-deploy.yml", "directory-deploy.yml"):
             text = "\n".join(lines_of(os.path.join(ROOT, "workflows", name)))
-            body = re.search(rf"^  {job}:\n((?:    .*\n|\s*\n|  #.*\n)*)", text, re.M).group(1)
-            self.assertEqual(body.count("actions/checkout@"), body.count("persist-credentials: false"), job)
+            self.assertRegex(text, r"SUPABASE_CLI_SHA256: [0-9a-f]{64}\n", name)
+            self.assertLess(text.index("sha256sum --check"), text.index("tar -xzf"), name)
+
+    def test_a_school_gets_its_own_functions_only(self):
+        text = "\n".join(lines_of(os.path.join(ROOT, "workflows", "supabase-deploy.yml")))
+        command = re.search(r"supabase functions deploy ((?:[^\n]*\\\n)*[^\n]*)", text).group(1)
+        deployed = set(re.findall(r"(?<![\w-])[a-z]+(?:-[a-z]+)*(?![\w=])", command.split("--remote")[0]))
+        folder = os.path.join(ROOT, "..", "supabase", "functions")
+        every = {n for n in os.listdir(folder) if os.path.isfile(os.path.join(folder, n, "index.ts"))}
+        self.assertEqual(deployed, every - {"notify-developer", "read-attendance-sheet"})
+
+    def test_a_release_is_checked_for_the_public_key_before_it_is_published(self):
+        text = "\n".join(lines_of(os.path.join(ROOT, "workflows", "build.yml")))
+        self.assertLess(text.index("tool/apk_signer_check.py"), text.index("softprops/action-gh-release"))
 
     def test_values_from_outside_reach_a_script_through_env(self):
         for path in WORKFLOWS + ACTIONS:

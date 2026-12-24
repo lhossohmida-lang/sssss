@@ -55,8 +55,16 @@ Future<void> refresh(WidgetTester tester) async {
   await settleIo(tester);
 }
 
+/// محتوى بنوع امتداد [name] وبطول [size].
+Uint8List _content(String name, int size) => Uint8List(size)
+  ..fillRange(0, size, 9)
+  ..setAll(
+    0,
+    name.endsWith('.pdf') ? '%PDF-1.7'.codeUnits : const [0xFF, 0xD8, 0xFF],
+  );
+
 PickedFile pdfFile({String name = 'tamarin.pdf', int size = 3000}) =>
-    PickedFile(name: name, bytes: Uint8List.fromList(List.filled(size, 9)));
+    PickedFile(name: name, bytes: _content(name, size));
 
 Future<void> addFile(WidgetTester tester, {String? title}) async {
   await tester.tap(find.widgetWithText(ClayButton, 'إضافة ملف'));

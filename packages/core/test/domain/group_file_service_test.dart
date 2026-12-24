@@ -10,7 +10,12 @@ void main() {
   late TestEnv env;
   late Directory dir;
   late GroupFileService service;
-  final pdf = Uint8List.fromList(List<int>.filled(2048, 7));
+
+  /// ملف PDF بطول [length]: ترويسته ثم حشو.
+  Uint8List pdfOf(int length) => Uint8List(length)
+    ..fillRange(0, length, 7)
+    ..setAll(0, '%PDF-1.7\n'.codeUnits);
+  final pdf = pdfOf(2048);
 
   setUp(() async {
     env = TestEnv();
@@ -65,7 +70,11 @@ void main() {
   test('القراءة: الأحدث أولاً وحالة الرفع من وجود الرابط', () async {
     await add(title: 'الأول');
     env.time += 10;
-    final second = await add(title: 'الثاني', fileName: 'Cours.PNG');
+    final second = await add(
+      title: 'الثاني',
+      fileName: 'Cours.PNG',
+      bytes: Uint8List.fromList(const [0xFF, 0xD8, 0xFF, 1]),
+    );
     final list = await service.files('g1');
     expect(list.map((f) => f.title), ['الثاني', 'الأول']);
     expect(list.first.isImage, isTrue);
@@ -128,8 +137,36 @@ void main() {
         ),
       );
       // الحد نفسه مقبول.
-      await add(bytes: Uint8List(GroupFileService.maxBytes));
+      await add(bytes: pdfOf(GroupFileService.maxBytes));
     });
+
+    test(
+      'برنامج أو صفحة باسم PDF أو صورة: مرفوض قبل أن يُحفظ أو يُرفع',
+      () async {
+        final fakes = {
+          'درس.pdf': 'MZ\u0090\u0000 This program cannot be run in DOS mode',
+          'صفحة.pdf': '<html><script>alert(1)</script></html>',
+          'صورة.png': '#!/bin/sh\nrm -rf /',
+          'صورة.jpg':
+              '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
+        };
+        for (final MapEntry(key: name, value: content) in fakes.entries) {
+          await expectLater(
+            add(fileName: name, bytes: Uint8List.fromList(content.codeUnits)),
+            throwsA(
+              isA<ValidationException>().having(
+                (e) => e.errors[GroupFileService.fieldFile],
+                'file',
+                FileSignature.mismatch,
+              ),
+            ),
+            reason: name,
+          );
+        }
+        expect(await env.db.select(env.db.groupFiles).get(), isEmpty);
+        expect(await env.db.select(env.db.uploadQueue).get(), isEmpty);
+      },
+    );
 
     test('فوج أستاذ آخر أو مجهولة: مرفوضة', () async {
       await expectLater(

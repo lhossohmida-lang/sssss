@@ -31,6 +31,8 @@ jobs:
     environment: demo
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Ping the directory and every school
         env:
           DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}

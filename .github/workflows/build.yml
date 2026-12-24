@@ -38,6 +38,8 @@ jobs:
         app: [admin, teacher, student]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -138,6 +140,8 @@ jobs:
     environment: ${{ inputs.school || 'public' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # صورة windows-latest صارت بلا unzip، وsubosito/flutter-action يفك به Flutter عند غياب الكاش.
       - name: Make unzip available for flutter-action
         shell: bash
@@ -233,6 +237,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: apk-*
@@ -292,6 +298,13 @@ jobs:
           missing=$(python3 tool/release_check.py --missing dist)
           echo "missing=$missing" >> "$GITHUB_OUTPUT"
           if [ -n "$missing" ]; then echo "::warning title=release-missing::$missing"; fi
+      # المفتاح التجريبي في المستودع عام: نسخة موقَّعة به لا تُنشر.
+      - name: Check who signed the APKs
+        shell: bash
+        run: |
+          shopt -s nullglob
+          apks=(dist/*.apk)
+          if [ "${#apks[@]}" != "0" ]; then python3 tool/apk_signer_check.py "${apks[@]}"; fi
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:

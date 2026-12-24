@@ -36,6 +36,8 @@ jobs:
     environment: public
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -63,6 +65,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/webdb"
           curl -fsSL -o "$RUNNER_TEMP/webdb/sqlite3.wasm" \
             "https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-$version/sqlite3.wasm?codex=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python3 tool/web_sqlite.py "$RUNNER_TEMP/webdb/sqlite3.wasm"
           (cd packages/core && dart compile js -O4 -o "$RUNNER_TEMP/webdb/drift_worker.js" web/drift_worker.dart)
           rm -f "$RUNNER_TEMP/webdb/"*.map "$RUNNER_TEMP/webdb/"*.deps
           echo "::notice title=web-sqlite::sqlite3 $version ($(stat -c %s "$RUNNER_TEMP/webdb/sqlite3.wasm") bytes)"
@@ -113,8 +116,8 @@ jobs:
             echo "::notice title=web-deploy::لم يُنشر: ضع CLOUDFLARE_API_TOKEN وCLOUDFLARE_ACCOUNT_ID (WEB.md). الموقع في أرتيفاكت web-site."
             exit 0
           fi
-          npx --yes wrangler@3 pages project create "$PROJECT" --production-branch main >/dev/null 2>&1 || true
-          npx --yes wrangler@3 pages deploy site --project-name "$PROJECT" --branch main --commit-dirty=true
+          npx --yes wrangler@3.114.17 pages project create "$PROJECT" --production-branch main >/dev/null 2>&1 || true
+          npx --yes wrangler@3.114.17 pages deploy site --project-name "$PROJECT" --branch main --commit-dirty=true
           for app in admin teacher student; do
             echo "::notice title=web-url-$app::https://$PROJECT.pages.dev/$app/"
           done

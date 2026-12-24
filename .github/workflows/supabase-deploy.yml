@@ -46,6 +46,8 @@ jobs:
     environment: ${{ inputs.school || 'demo' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Verify access to the project
         env:
@@ -57,11 +59,17 @@ jobs:
       # واجهة GitHub دون رمز فيتجاوز حدّ الطلبات على عناوين المشغّلات المشتركة.
       - name: Install the Supabase CLI
         shell: bash
+        env:
+          SUPABASE_CLI_VERSION: "3.8.0"
+          SUPABASE_CLI_SHA256: 2400039a779e802bd6b347e153162b6bc22e9961d160e3fabe14d032a9dffc96
         run: |
           set -e
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL --retry 3 "https://github.com/supabase/cli/releases/latest/download/supabase_linux_amd64.tar.gz" \
-            | tar -xz -C "$HOME/.local/bin" supabase
+          # إصدار بعينه وبصمته: هذه الأداة تأخذ رمز الخادم، فلا يُشغَّل إلا هذا الملف نفسه.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/supabase.tar.gz" \
+            "https://github.com/supabase/cli/releases/download/v$SUPABASE_CLI_VERSION/supabase_linux_amd64.tar.gz"
+          echo "$SUPABASE_CLI_SHA256  $RUNNER_TEMP/supabase.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/supabase.tar.gz" -C "$HOME/.local/bin" supabase
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "::notice title=supabase-cli::$("$HOME/.local/bin/supabase" --version)"
 
@@ -96,7 +104,9 @@ jobs:
         run: |
           set +e
           # الإصدار 3 من CLI يطلب تأكيداً (--yes) ولا يطلبه في بيئة بلا طرفية، ويفضّل --remote على --project-ref.
-          supabase functions deploy --remote="$SUPABASE_PROJECT_REF" --yes > supabase-functions.log 2>&1
+          # دوال المدرسة وحدها: notify-developer وread-attendance-sheet لمشروع الدليل (directory-deploy).
+          supabase functions deploy assistant change-login provision-account reset-account-password reset-school \
+            send-push --remote="$SUPABASE_PROJECT_REF" --yes > supabase-functions.log 2>&1
           status=$?
           cat supabase-functions.log
           if [ "$status" != "0" ]; then
