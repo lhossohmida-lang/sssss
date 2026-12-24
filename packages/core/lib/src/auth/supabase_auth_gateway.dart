@@ -120,6 +120,10 @@ class SupabaseAuthGateway implements AuthGateway {
         AuthFailure.unknown,
         message: 'رقم الهاتف مستعمل في حساب آخر',
       ),
+      (429, _) => const AuthFailureException(
+        AuthFailure.unknown,
+        message: 'محاولات كثيرة بكلمة سر خاطئة؛ أعد المحاولة بعد 10 دقائق',
+      ),
       (502, 'directory_unavailable') => const AuthFailureException(
         AuthFailure.network,
         message:

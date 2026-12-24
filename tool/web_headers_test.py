@@ -31,9 +31,9 @@ def index_html(app: str) -> str:
     return (ROOT / f"apps/{app}/web/index.html").read_text(encoding="utf-8")
 
 
-def report_only() -> dict[str, list[str]]:
+def content_policy() -> dict[str, list[str]]:
     headers = web_headers.headers_for(site_rules(), "/admin/")
-    return web_headers.directives(headers["Content-Security-Policy-Report-Only"])
+    return web_headers.directives(headers["Content-Security-Policy"])
 
 
 class ParserTest(unittest.TestCase):
@@ -61,9 +61,16 @@ class SiteHeadersTest(unittest.TestCase):
                 headers = web_headers.headers_for(rules, path)
                 self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
                 self.assertEqual(headers["Referrer-Policy"], "strict-origin-when-cross-origin")
-                # المفروضة قاعدة واحدة؛ والسياسة الكاملة للمراقبة فقط.
-                self.assertEqual(headers["Content-Security-Policy"], "frame-ancestors 'self'")
-                self.assertIn("Content-Security-Policy-Report-Only", headers)
+                self.assertEqual(headers["X-Frame-Options"], "SAMEORIGIN")
+                # السياسة مفروضة لا للمراقبة فقط، ومرة واحدة: سياستان تُطبَّقان معاً فيمنع كل منهما ما يسمح به الآخر.
+                self.assertTrue(headers["Content-Security-Policy"].startswith("default-src 'self';"))
+                self.assertEqual(headers["Content-Security-Policy"].count("default-src"), 1)
+                self.assertNotIn("Content-Security-Policy-Report-Only", headers)
+
+    def test_browsers_come_back_over_https_only(self) -> None:
+        value = web_headers.headers_for(site_rules(), "/")["Strict-Transport-Security"]
+        self.assertGreaterEqual(int(re.search(r"max-age=(\d+)", value).group(1)), 31536000)
+        self.assertIn("includeSubDomains", value)
 
     def test_the_scanner_keeps_the_camera(self) -> None:
         policy = web_headers.headers_for(site_rules(), "/admin/")["Permissions-Policy"]
@@ -83,9 +90,9 @@ class SiteHeadersTest(unittest.TestCase):
         )
 
 
-class ReportOnlyPolicyTest(unittest.TestCase):
+class ContentPolicyTest(unittest.TestCase):
     def test_closed_by_default(self) -> None:
-        policy = report_only()
+        policy = content_policy()
         self.assertEqual(policy["default-src"], ["'self'"])
         self.assertEqual(policy["object-src"], ["'none'"])
         self.assertEqual(policy["base-uri"], ["'self'"])
@@ -97,7 +104,7 @@ class ReportOnlyPolicyTest(unittest.TestCase):
                 self.assertFalse(value.startswith("http://"), f"{name} {value}")
 
     def test_knows_the_inline_code_of_the_pages_and_of_printing(self) -> None:
-        allowed = report_only()["script-src"]
+        allowed = content_policy()["script-src"]
         for app in APPS:
             codes = web_headers.inline_scripts(index_html(app))
             self.assertTrue(codes, app)
@@ -113,7 +120,7 @@ class ReportOnlyPolicyTest(unittest.TestCase):
         )
 
     def test_knows_the_outside_addresses_of_the_pages(self) -> None:
-        policy = report_only()
+        policy = content_policy()
         for app in APPS:
             for url in re.findall(r"https://[^'\"\s]+", index_html(app)):
                 for name in ("script-src", "connect-src"):
@@ -123,6 +130,27 @@ class ReportOnlyPolicyTest(unittest.TestCase):
                     )
         for name in ("https://*.supabase.co", "wss://*.supabase.co"):
             self.assertIn(name, policy["connect-src"])
+
+    def test_knows_the_addresses_the_app_itself_asks(self) -> None:
+        """كل خادم في كود التطبيقات: مسموح في السياسة، أو لا تطلبه نسخة الويب."""
+        # روابط تُفتح خارج الصفحة، وأمثلة في التعليقات.
+        outside = {"https://github.com", "https://supabase.com", "https://xxxx.supabase.co", "https://xyz.supabase.co"}
+        allowed = content_policy()["connect-src"]
+        found = {
+            url
+            for base in ("apps", "packages")
+            for path in (ROOT / base).glob("*/lib/**/*.dart")
+            for url in re.findall(r"https://[a-zA-Z0-9.-]+", path.read_text(encoding="utf-8"))
+        }
+        self.assertIn("https://www.googleapis.com", found)
+        for url in sorted(found - outside):
+            self.assertIn(url, allowed, f"{url}: أضفه إلى connect-src في web_site/_headers، أو إلى outside هنا إن لم يُطلب من الويب")
+        self.assertIn("https://www.googleapis.com", allowed, "ملفات Google Drive")
+
+    def test_only_fixed_versions_of_outside_code_may_run(self) -> None:
+        for value in content_policy()["script-src"]:
+            if value.startswith("https://") and "accounts.google.com/gsi/" not in value:
+                self.assertRegex(value, r"@\d+\.\d+\.\d+/$", "إصدار مثبَّت لا الموقع كله")
 
 
 class LocalServerTest(unittest.TestCase):
@@ -154,10 +182,11 @@ class LocalServerTest(unittest.TestCase):
         headers, body = self.fetch("/admin/")
         self.assertEqual(body, b"<p>ok</p>")
         self.assertEqual(headers.get_all("X-Content-Type-Options"), ["nosniff"])
-        self.assertEqual(headers.get_all("Content-Security-Policy"), ["frame-ancestors 'self'"])
+        self.assertEqual(len(headers.get_all("Content-Security-Policy")), 1)
+        self.assertIn("default-src 'self'", headers["Content-Security-Policy"])
         self.assertIn("camera=(self)", headers["Permissions-Policy"])
         self.assertEqual(headers["Cache-Control"], "no-cache")
-        self.assertIn("default-src 'self'", headers["Content-Security-Policy-Report-Only"])
+        self.assertEqual(headers.get_all("X-Frame-Options"), ["SAMEORIGIN"])
         headers, _ = self.fetch("/admin/sqlite3.wasm?v=1")
         self.assertEqual(headers.get_all("Content-Type"), ["application/wasm"])
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
@@ -167,12 +196,12 @@ class LocalServerTest(unittest.TestCase):
         self.assertEqual(body, b"<p>ok</p>")
         self.assertIsNone(headers["Content-Security-Policy"])
 
-    def test_policy_reports_become_warnings_once(self) -> None:
+    def test_what_the_policy_blocks_stops_the_deploy_once(self) -> None:
         text = "Loading the script 'https://x.example/a.js' violates the following Content Security Policy directive"
         self.assertEqual(
-            web_smoke.policy_warnings(["school-start-ms", text, text + "\n"]), [f"سياسة المحتوى: {text}"]
+            web_smoke.policy_problems(["school-start-ms", text, text + "\n"]), [f"سياسة المحتوى: {text}"]
         )
-        self.assertEqual(web_smoke.policy_warnings(["school-start-ms"]), [])
+        self.assertEqual(web_smoke.policy_problems(["school-start-ms"]), [])
 
 
 if __name__ == "__main__":

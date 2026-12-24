@@ -1,13 +1,38 @@
 // أدوات مشتركة بين دالتَي إنشاء الحسابات (provision-account) وإعادة كلمة السر
 // (reset-account-password). بلا اعتماديات خارجية. لا تُسجَّل هنا كلمات سر ولا رموز.
 
+/** رؤوس كل رد. الموقع المسموح يضيفه [withCors] وحده بحسب الطلب، فلا موقع مسموح هنا. */
 export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Vary": "Origin",
 };
+
+/** نسخة الويب المنشورة ومعايناتها. موقع آخر للمدرسة يُضاف في سرّ الدوال WEB_ORIGINS (عناوين بفواصل). */
+const WEB_ORIGIN = /^https:\/\/(?:[a-z0-9-]+\.)?school-apps\.pages\.dev$/;
+
+/** هل يقرأ موقع [origin] ردود الدوال؟ تطبيقات الهاتف والحاسوب لا ترسل Origin ولا يعنيها هذا. */
+export function allowedOrigin(origin: string | null): boolean {
+  if (!origin) return false;
+  if (WEB_ORIGIN.test(origin)) return true;
+  return (Deno.env.get("WEB_ORIGINS") ?? "").split(",")
+    .some((entry) => entry.trim().replace(/\/$/, "") === origin && origin.startsWith("https://"));
+}
+
+/** يغلّف دالة خادم: متصفح موقع غير معروف لا يقرأ ردّها ولا يُسمح له بطلبها. */
+export function withCors(handler: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+  return async (req) => {
+    const response = await handler(req);
+    const origin = req.headers.get("origin");
+    if (origin !== null && allowedOrigin(origin)) {
+      response.headers.set("Access-Control-Allow-Origin", origin);
+    }
+    return response;
+  };
+}
 
 export const roles = new Set<string>(["owner", "worker", "teacher", "parent"]);
 

@@ -18,6 +18,7 @@ import {
   secretKey,
   validEmail,
   validPassword,
+  withCors,
 } from "../_shared/accounts.ts";
 import {
   directoryConfig,
@@ -25,6 +26,7 @@ import {
   phoneOfLoginEmail,
   registerStaffPhone,
 } from "../_shared/directory.ts";
+import { forbiddenCall } from "../_shared/limits.ts";
 
 /** دور الحساب المحفوظ بهذا المعرّف (ولو محذوفاً)، أو null إن لم يوجد. */
 async function savedRole(supabaseUrl: string, secret: string, id: string): Promise<string | null> {
@@ -69,14 +71,16 @@ export async function handle(req: Request): Promise<Response> {
     const requestedId = typeof body.id === "string" ? body.id : undefined;
 
     const caller = await getCaller(authorization, supabaseUrl, publishable);
-    if (!canManage(caller, body.role, "add")) return json(403, { error: "forbidden" });
+    const refuse = async () => {
+      await forbiddenCall({ url: supabaseUrl, key: secret }, caller.id, "provision-account");
+      return json(403, { error: "forbidden" });
+    };
+    if (!canManage(caller, body.role, "add")) return await refuse();
 
     // معرّف له حساب محفوظ: يبقى على دوره، ويلزم من ينشئ له دخولاً صلاحية تعديله.
     if (requestedId !== undefined) {
       const saved = await savedRole(supabaseUrl, secret, requestedId);
-      if (saved !== null && (saved !== body.role || !canManage(caller, saved, "edit"))) {
-        return json(403, { error: "forbidden" });
-      }
+      if (saved !== null && (saved !== body.role || !canManage(caller, saved, "edit"))) return await refuse();
     }
 
     const created = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
@@ -139,4 +143,4 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-if (import.meta.main) Deno.serve(handle);
+if (import.meta.main) Deno.serve(withCors(handle));

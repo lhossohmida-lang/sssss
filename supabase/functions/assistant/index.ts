@@ -16,7 +16,10 @@ import {
   publishableKey,
   readJson,
   rejection,
+  secretKey,
+  withCors,
 } from "../_shared/accounts.ts";
+import { securityEvent, useCount } from "../_shared/limits.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_MODEL = "openrouter/free";
@@ -494,6 +497,12 @@ export async function askModel(
   }
 }
 
+/**
+ * أقصى طلبات للنموذج في اليوم لكل حساب بحسب دوره: الأسئلة المجانية للمدرسة كلها 50 في اليوم، فلا يستنفدها حساب واحد.
+ * السؤال الواحد طلبان إلى أربعة (قراءة بيانات ثم جواب). صاحب المدرسة بلا حد.
+ */
+const DAILY_REQUESTS: Record<string, number> = { worker: 40, teacher: 30, parent: 20 };
+
 export async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -530,6 +539,16 @@ export async function handle(req: Request): Promise<Response> {
       return json(413, { error: "conversation_too_large" });
     }
 
+    const daily = DAILY_REQUESTS[caller.role];
+    const secret = secretKey();
+    if (daily !== undefined && secret !== undefined) {
+      const limits = { url: supabaseUrl, key: secret };
+      const used = await useCount(limits, `assistant:${caller.id}`, 86_400, 1) ?? 0;
+      if (used === daily + 1) await securityEvent(limits, "assistant_limit", caller.id, { limit: daily });
+      // الرمز نفسه الذي يعرفه التطبيق: يقول له إن أسئلة اليوم انتهت.
+      if (used > daily) return json(429, { error: "model_daily_limit" });
+    }
+
     const started = Date.now();
     const reply = await askModels(
       { baseUrl, apiKey: llmKey, models: modelChain(Deno.env.get("LLM_MODEL"), baseUrl) },
@@ -556,4 +575,4 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-if (import.meta.main) Deno.serve(handle);
+if (import.meta.main) Deno.serve(withCors(handle));

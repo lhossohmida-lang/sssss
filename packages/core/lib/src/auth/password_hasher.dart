@@ -3,8 +3,9 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'pbkdf2_sha256.dart';
 
 /// كلمة سر مشتقة جاهزة للتخزين: الملح والتكرارات والبصمة.
 class PasswordDigest {
@@ -27,11 +28,10 @@ class PasswordDigest {
 /// في وضع الخادم لا تُخزَّن كلمات السر على الجهاز أبداً؛ هذا للمعاينة
 /// المحلية فقط. الاشتقاق ثقيل عمداً، فيُنفَّذ في isolate خلفي.
 abstract final class PasswordHasher {
-  /// عدد التكرارات الافتراضي.
-  static const int defaultIterations = 60000;
+  /// عدد التكرارات الافتراضي: توصية OWASP لـPBKDF2-HMAC-SHA256. كلمة سر حُفظت بعدد أقل تبقى صالحة بعددها المحفوظ معها.
+  static const int defaultIterations = 600000;
 
   static const int _saltLength = 16;
-  static const int _keyLength = 32;
 
   /// يشتق بصمة جديدة بملح عشوائي، خارج خيط الواجهة.
   static Future<PasswordDigest> create(
@@ -77,21 +77,8 @@ abstract final class PasswordHasher {
 
   /// PBKDF2-HMAC-SHA256 بمفتاح من 32 بايتاً (كتلة واحدة). عام ليُتحقق من
   /// متجهات الاختبار المعروفة.
-  static Uint8List derive(String password, Uint8List salt, int iterations) {
-    final hmac = Hmac(sha256, utf8.encode(password));
-    final block = Uint8List(salt.length + 4)
-      ..setRange(0, salt.length, salt)
-      ..[salt.length + 3] = 1;
-    var u = Uint8List.fromList(hmac.convert(block).bytes);
-    final result = Uint8List.fromList(u);
-    for (var i = 1; i < iterations; i++) {
-      u = Uint8List.fromList(hmac.convert(u).bytes);
-      for (var j = 0; j < _keyLength; j++) {
-        result[j] ^= u[j];
-      }
-    }
-    return result;
-  }
+  static Uint8List derive(String password, Uint8List salt, int iterations) =>
+      pbkdf2Sha256(password, salt, iterations);
 }
 
 /// حساب ثقيل خارج خيط الواجهة؛ في المتصفح (نسخة الويب) لا `Isolate.run` فيُحسب في الخيط نفسه.

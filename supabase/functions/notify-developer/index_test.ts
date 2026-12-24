@@ -187,3 +187,50 @@ Deno.test("without the secret the body is not even read, and with it the body is
   assert(response.status === 413 && large.bytes < 100_000, `status ${response.status}, ${large.bytes} bytes`);
   assert(world.fcm.length === 0, "nothing was sent");
 });
+
+Deno.test("a security alert goes to the developer's devices with a fixed text only", async () => {
+  const seen: string[] = [];
+  const original = globalThis.fetch;
+  const pair = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const der = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der))}\n-----END PRIVATE KEY-----\n`;
+  Deno.env.set("NOTIFY_SECRET", "n".repeat(64));
+  Deno.env.set("SUPABASE_URL", "https://directory.supabase.co");
+  Deno.env.set("SUPABASE_SECRET_KEYS", JSON.stringify({ default: "sb_secret_test" }));
+  Deno.env.set(
+    "FIREBASE_SERVICE_ACCOUNT",
+    JSON.stringify({ project_id: "alert-project", client_email: "alert@example.test", private_key: pem }),
+  );
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    seen.push(url.pathname + (typeof init?.body === "string" ? init.body : ""));
+    if (url.pathname === "/rest/v1/developer_devices") return Promise.resolve(Response.json([{ installation_id: "fid-1" }]));
+    if (url.hostname === "oauth2.googleapis.com") return Promise.resolve(Response.json({ access_token: "t", expires_in: 3600 }));
+    return Promise.resolve(Response.json({ name: "sent" }));
+  }) as typeof fetch;
+  const call = (body: unknown) =>
+    handle(
+      new Request("https://functions.example/notify-developer", {
+        method: "POST",
+        headers: { "x-notify-secret": "n".repeat(64) },
+        body: JSON.stringify(body),
+      }),
+    );
+  try {
+    const response = await call({ alert: "developer_password", title: "injected", body: "injected" });
+    if (response.status !== 200 || (await response.json()).sent !== 1) throw new Error("the alert was not sent");
+    if (!seen.some((s) => s.includes("تنبيه أمان"))) throw new Error("the text is missing");
+    if (seen.some((s) => s.includes("injected") || s.includes("recovery_requests"))) throw new Error("only the fixed text");
+    for (const alert of ["other", "toString", "__proto__", 5]) {
+      const refused = await call({ alert });
+      if (refused.status !== 400) throw new Error(`${alert}: ${refused.status}`);
+      await refused.body?.cancel();
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});

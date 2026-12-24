@@ -141,6 +141,12 @@ class SupabaseSchoolResetGateway implements SchoolResetGateway {
         'إعادة تعيين المدرسة لصاحبها وحده',
       );
     }
+    if (status == 429) {
+      return const SchoolResetException(
+        SchoolResetFailure.wrongPassword,
+        'محاولات كثيرة بكلمة سر خاطئة؛ أعد المحاولة بعد 10 دقائق',
+      );
+    }
     if (status == 401) {
       return const SchoolResetException(
         SchoolResetFailure.forbidden,

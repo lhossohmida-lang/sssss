@@ -27,7 +27,7 @@ select test.same_list('جداول الدليل',
   array(select c.oid::regclass::text from pg_class c
          where c.relnamespace in ('public'::regnamespace, 'app'::regnamespace) and c.relkind in ('r', 'p')),
   array['app.developer_addresses', 'app.developer_secret', 'app.directory_pepper', 'app.lookup_attempts',
-        'app.notify_config', 'developer_devices', 'recovery_requests', 'school_payments', 'schools',
+        'app.notify_config', 'app.security_events', 'app.use_counts', 'developer_devices', 'recovery_requests', 'school_payments', 'schools',
         'staff_phones', 'trial_accounts', 'trial_devices', 'trial_link_codes', 'trial_rows', 'trial_signals']);
 select test.same_list('جداول بلا RLS',
   array(select c.oid::regclass::text from pg_class c
@@ -140,6 +140,7 @@ select test.same_list('دوال المفتاح السرّي',
   array['admin_list_schools()',
         'admin_sync_staff_phones(text,text[])',
         'register_school(text,text,text,text,boolean,text,text)',
+        'server_count(text,integer,integer)',
         'set_school_license(text,text,timestamp with time zone)']);
 
 -- كل دالة للمطوّر تتحقق من كلمة سره قبل أي عمل (النسخة الخماسية من dev_record_payment تستدعي السداسية).

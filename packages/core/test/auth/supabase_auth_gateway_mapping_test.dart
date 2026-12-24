@@ -101,6 +101,12 @@ void main() {
       );
     });
 
+    test('بعد محاولات خاطئة كثيرة: ينتظر، ولا يُقال إن الإنترنت مقطوع', () {
+      final e = change(429, {'error': 'too_many_attempts'});
+      expect(e.failure, AuthFailure.unknown);
+      expect(e.message, contains('محاولات كثيرة'));
+    });
+
     test('رقم مستعمل، وردّ بلا تفاصيل', () {
       expect(
         change(409, {'error': 'email_exists'}).message,

@@ -23,7 +23,9 @@ import {
   readJson,
   rejection,
   secretKey,
+  withCors,
 } from "../_shared/accounts.ts";
+import { useCount } from "../_shared/limits.ts";
 import { canTryNext, modelChain, ProviderError } from "../assistant/index.ts";
 
 const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
@@ -502,6 +504,10 @@ export function visionConfig(): VisionConfig | null {
   };
 }
 
+/** أقصى صور في اليوم لكل حساب ولكل مدرسة: المفتاح واحد لكل المدارس، فلا تستنفده مدرسة. */
+const DAILY_SHEETS_PER_ACCOUNT = 80;
+const DAILY_SHEETS_PER_SCHOOL = 200;
+
 export async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -539,6 +545,16 @@ export async function handle(req: Request): Promise<Response> {
     const caller = await getCaller(authorization, schoolUrl, publishable);
     if (caller.role !== "owner" && caller.role !== "worker") return json(403, { error: "forbidden" });
 
+    const limits = { url: directoryUrl, key };
+    const school = new URL(schoolUrl).hostname.split(".")[0];
+    const [byAccount, bySchool] = await Promise.all([
+      useCount(limits, `sheet:${school}:${caller.id}`, 86_400, 1),
+      useCount(limits, `sheet:${school}`, 86_400, 1),
+    ]);
+    if ((byAccount ?? 0) > DAILY_SHEETS_PER_ACCOUNT || (bySchool ?? 0) > DAILY_SHEETS_PER_SCHOOL) {
+      return json(429, { error: "model_daily_quota" });
+    }
+
     // عدد حصص الدورة في الفوج (اختياري، من تطبيق الإدارة).
     const sessions = typeof body.sessions === "number" ? body.sessions : 0;
     const sheet = await readSheet(config, `data:${mime};base64,${image}`, today, sessions);
@@ -553,4 +569,4 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-if (import.meta.main) Deno.serve(handle);
+if (import.meta.main) Deno.serve(withCors(handle));

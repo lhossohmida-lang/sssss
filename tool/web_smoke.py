@@ -83,8 +83,8 @@ def serve(root: Path) -> tuple[socketserver.TCPServer, str]:
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
-def policy_warnings(console: list[str]) -> list[str]:
-    """ما خالف سياسة _headers في سجل المتصفح: مرة لكل مخالفة، تنبيهاً لا يمنع النشر."""
+def policy_problems(console: list[str]) -> list[str]:
+    """ما منعته سياسة _headers في سجل المتصفح، مرة لكل مخالفة: السياسة مفروضة فما منعته لا يعمل، ولا يُنشر الموقع."""
     found = dict.fromkeys(
         " ".join(text.split())[:300] for text in console if "content security policy" in text.lower()
     )
@@ -192,7 +192,7 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
         fatal = [e for e in errors if "ResizeObserver" not in e]
         if fatal:
             outcome.problems.append("أخطاء الصفحة: " + " | ".join(e[:160] for e in fatal[:3]))
-        outcome.warnings += policy_warnings(console)
+        outcome.problems += policy_problems(console)
         context.close()
     return outcome
 

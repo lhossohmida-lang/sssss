@@ -16,7 +16,9 @@ import {
   secretKey,
   validPassword,
   validUuid,
+  withCors,
 } from "../_shared/accounts.ts";
+import { forbiddenCall } from "../_shared/limits.ts";
 
 export async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -58,7 +60,10 @@ export async function handle(req: Request): Promise<Response> {
     if (!isRecord(target) || typeof target.role !== "string") {
       return json(404, { error: "not_found" });
     }
-    if (!canManage(caller, target.role, "edit")) return json(403, { error: "forbidden" });
+    if (!canManage(caller, target.role, "edit")) {
+      await forbiddenCall({ url: supabaseUrl, key: secret }, caller.id, "reset-account-password");
+      return json(403, { error: "forbidden" });
+    }
 
     const updated = await fetch(`${supabaseUrl}/auth/v1/admin/users/${body.id}`, {
       method: "PUT",
@@ -78,4 +83,4 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-if (import.meta.main) Deno.serve(handle);
+if (import.meta.main) Deno.serve(withCors(handle));

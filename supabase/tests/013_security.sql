@@ -162,12 +162,13 @@ select test.same_list('دوال الحسابات',
         'request_password_recovery(text,text,text)',
         'school_epoch()',
         'submit_visit_request(text,text,text,text)']);
--- وما بقي في public لا يستدعيه إلا مفتاح الخادم السرّي أو المشغّلات.
+-- وما بقي في public لا يستدعيه إلا مفتاح الخادم السرّي أو المشغّلات (server_*: عدّادات دوال الخادم وسجل الأمان).
 select test.same_list('دوال مغلقة',
   array(select p.oid::regprocedure::text from pg_proc p
          where p.pronamespace = 'public'::regnamespace
            and not has_function_privilege('authenticated', p.oid, 'execute')),
-  array['reset_school_data(text,text)', 'set_push_config(text,text)', 'sync_stamp()']);
+  array['reset_school_data(text,text)', 'server_count(text,integer,integer)',
+        'server_security_event(text,text,jsonb)', 'set_push_config(text,text)', 'sync_stamp()']);
 
 -- دوال app الداخلية التي لا تُمنح لأحد.
 select test.same_list('دوال app المغلقة',
@@ -177,10 +178,15 @@ select test.same_list('دوال app المغلقة',
              to_regprocedure('app.count_recovery_attempt(text)'),
              to_regprocedure('app.client_key()'),
              to_regprocedure('app.recovery_name(text)'),
-             to_regprocedure('app.recovery_phone(text)'))
+             to_regprocedure('app.recovery_phone(text)'),
+             to_regprocedure('app.security_alert_text(text,text)'),
+             to_regprocedure('app.security_event(text,text,jsonb)'),
+             to_regprocedure('app.spend_write_budget()'),
+             to_regprocedure('app.apply_upload_limit()'))
            and not has_function_privilege('authenticated', p.oid, 'execute')),
   array['app.apply_storage_rules()', 'app.client_key()', 'app.count_recovery_attempt(text)',
-        'app.recovery_name(text)', 'app.recovery_phone(text)']);
+        'app.recovery_name(text)', 'app.recovery_phone(text)', 'app.security_alert_text(text,text)',
+        'app.security_event(text,text,jsonb)', 'app.spend_write_budget()', 'app.apply_upload_limit()']);
 
 -- العروض: كلها بصلاحية مالكها (تحجب أعمدة)، بأعمدتها الظاهرة، ومعها حاجز التصفية.
 select test.same_list('العروض وأعمدتها',
@@ -209,6 +215,14 @@ select test.same_list('جداول بلا تثبيت المعرّف',
            and not exists (select 1 from pg_trigger g
                             where g.tgrelid = c.oid and g.tgname = 'trg_keep_id')),
   '{}');
+
+-- كل جدول مزامَن له حدّ كتابة على الوليّ والأستاذ، إضافةً وتعديلاً.
+select test.same_list('جداول بلا حدّ كتابة',
+  array(select c.relname::text from pg_class c
+         where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+           and (select count(*) from pg_trigger g
+                 where g.tgrelid = c.oid and g.tgname in ('trg_budget_insert', 'trg_budget_update')) <> 2),
+  array['push_installations']);
 
 -- ===========================================================================
 -- A2. مصفوفة الأدوار
@@ -402,8 +416,8 @@ select test.fx_add('chat_messages',
   '{"id":"z-new1","room_id":"z-own","sender_id":"@me","sender_role":"@role"}',
   '{"id":"z-new2","room_id":"z-other","sender_id":"@me","sender_role":"@role"}');
 select test.fx_add('grades',
-  '{"id":"z-own","group_id":"z-g1","student_id":"z-s1"}', '{"id":"z-other","group_id":"z-g2","student_id":"z-s2"}',
-  '{"id":"z-new1","group_id":"z-g1","student_id":"z-s1"}', '{"id":"z-new2","group_id":"z-g2","student_id":"z-s2"}');
+  '{"id":"z-own","group_id":"z-g1","student_id":"z-s1","max_score":20}', '{"id":"z-other","group_id":"z-g2","student_id":"z-s2","max_score":20}',
+  '{"id":"z-new1","group_id":"z-g1","student_id":"z-s1","max_score":20}', '{"id":"z-new2","group_id":"z-g2","student_id":"z-s2","max_score":20}');
 select test.fx_add('group_files',
   '{"id":"z-own","group_id":"z-g1"}', '{"id":"z-other","group_id":"z-g2"}',
   '{"id":"z-new1","group_id":"z-g1"}', '{"id":"z-new2","group_id":"z-g2"}');

@@ -5,12 +5,13 @@ import { adminHeaders, bodyRejection, isRecord, json, readJson, secretKey } from
 import {
   accessToken,
   parseServiceAccount,
+  type PushMessage,
   type ServiceAccount,
   sendToInstallation,
 } from "../_shared/fcm.ts";
 
 const MAX_DEVICES = 20;
-/** الطلب معرّف صف لا غير. */
+/** الطلب معرّف صف أو نوع تنبيه لا غير. */
 const MAX_BODY_BYTES = 4 * 1024;
 
 const ROLE_LABELS: Record<string, string> = {
@@ -45,6 +46,39 @@ async function rows(url: string, key: string, path: string): Promise<Record<stri
 const clip = (value: unknown, max: number): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
+/** ما يُنبَّه إليه المطوّر من أحداث الدليل (app.security_event في قاعدته). */
+const ALERTS: Record<string, PushMessage> = {
+  developer_password: {
+    title: "تنبيه أمان",
+    body: "محاولات كثيرة بكلمة سر خاطئة لفتح واجهة المطوّر",
+    data: { type: "developer_alert" },
+  },
+};
+
+/** يرسل [message] إلى أجهزة المطوّر، ويزيل ما لم تعد Firebase تعرفه منها. */
+async function toDeveloper(account: ServiceAccount, url: string, key: string, message: PushMessage): Promise<Response> {
+  const devices = (await rows(url, key, `developer_devices?select=installation_id&limit=${MAX_DEVICES}`))
+    .map((r) => r.installation_id)
+    .filter((v): v is string => typeof v === "string");
+  if (devices.length === 0) return json(200, { sent: 0, removed: 0 });
+  const token = await accessToken(account);
+  let sent = 0;
+  const gone: string[] = [];
+  const outcomes = await Promise.all(devices.map((fid) => sendToInstallation(account, token, fid, message)));
+  outcomes.forEach((outcome, index) => {
+    if (outcome === "sent") sent++;
+    else if (outcome === "gone") gone.push(devices[index]);
+  });
+  for (const fid of gone) {
+    await fetch(`${url}/rest/v1/developer_devices?installation_id=eq.${encodeURIComponent(fid)}`, {
+      method: "DELETE",
+      headers: adminHeaders(key),
+      signal: AbortSignal.timeout(10_000),
+    }).then((r) => r.body?.cancel()).catch(() => {});
+  }
+  return json(200, { sent, removed: gone.length });
+}
+
 export async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   const expected = Deno.env.get("NOTIFY_SECRET") ?? "";
@@ -62,15 +96,22 @@ export async function handle(req: Request): Promise<Response> {
   } catch (error) {
     return bodyRejection(error);
   }
-  if (!isRecord(body) || typeof body.id !== "string" || !/^[0-9a-f-]{36}$/.test(body.id)) {
+  const alert = isRecord(body) && typeof body.alert === "string" && Object.hasOwn(ALERTS, body.alert)
+    ? ALERTS[body.alert]
+    : undefined;
+  if (
+    alert === undefined &&
+    (!isRecord(body) || typeof body.id !== "string" || !/^[0-9a-f-]{36}$/.test(body.id))
+  ) {
     return json(400, { error: "invalid_request" });
   }
 
   try {
+    if (alert !== undefined) return await toDeveloper(account, url, key, alert);
     const [request] = await rows(
       url,
       key,
-      `recovery_requests?id=eq.${body.id}&select=account_name,role,status,school_id&limit=1`,
+      `recovery_requests?id=eq.${(body as { id: string }).id}&select=account_name,role,status,school_id&limit=1`,
     );
     if (!request || request.status !== "pending" || typeof request.school_id !== "string") {
       return json(200, { sent: 0, removed: 0 });
@@ -80,11 +121,6 @@ export async function handle(req: Request): Promise<Response> {
       key,
       `schools?id=eq.${encodeURIComponent(request.school_id)}&select=name&limit=1`,
     );
-    const devices = (await rows(url, key, `developer_devices?select=installation_id&limit=${MAX_DEVICES}`))
-      .map((r) => r.installation_id)
-      .filter((v): v is string => typeof v === "string");
-    if (devices.length === 0) return json(200, { sent: 0, removed: 0 });
-
     const role = ROLE_LABELS[String(request.role)] ?? "";
     const message = {
       title: "طلب استعادة كلمة السر",
@@ -93,22 +129,7 @@ export async function handle(req: Request): Promise<Response> {
         .join(" · "),
       data: { type: "developer_recovery" },
     };
-    const token = await accessToken(account);
-    let sent = 0;
-    const gone: string[] = [];
-    const outcomes = await Promise.all(devices.map((fid) => sendToInstallation(account, token, fid, message)));
-    outcomes.forEach((outcome, index) => {
-      if (outcome === "sent") sent++;
-      else if (outcome === "gone") gone.push(devices[index]);
-    });
-    for (const fid of gone) {
-      await fetch(`${url}/rest/v1/developer_devices?installation_id=eq.${encodeURIComponent(fid)}`, {
-        method: "DELETE",
-        headers: adminHeaders(key),
-        signal: AbortSignal.timeout(10_000),
-      }).then((r) => r.body?.cancel()).catch(() => {});
-    }
-    return json(200, { sent, removed: gone.length });
+    return await toDeveloper(account, url, key, message);
   } catch {
     console.error("Developer notification failed");
     return json(502, { error: "push_failed" });

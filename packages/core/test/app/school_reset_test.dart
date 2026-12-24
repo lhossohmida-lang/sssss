@@ -426,6 +426,7 @@ void main() {
       );
       expect(kind(403, {'error': 'forbidden'}), SchoolResetFailure.forbidden);
       expect(kind(403), SchoolResetFailure.forbidden);
+      expect(kind(429), SchoolResetFailure.wrongPassword);
       expect(kind(401), SchoolResetFailure.forbidden);
       expect(kind(400), SchoolResetFailure.notAvailable);
       expect(kind(404), SchoolResetFailure.notAvailable);

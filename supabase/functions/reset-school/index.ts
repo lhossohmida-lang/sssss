@@ -19,6 +19,7 @@ import {
   readJson,
   rejection,
   secretKey,
+  withCors,
 } from "../_shared/accounts.ts";
 import {
   directoryConfig,
@@ -26,6 +27,7 @@ import {
   phoneOfLoginEmail,
   unregisterStaffPhone,
 } from "../_shared/directory.ts";
+import { forbiddenCall, tooManyGuesses, wrongGuess } from "../_shared/limits.ts";
 
 /** العبارة التي يرسلها التطبيق بعد أن يكتبها المالك: لا إعادة تعيين بطلب ناقص. */
 export const CONFIRMATION = "RESET-SCHOOL";
@@ -103,16 +105,24 @@ export async function handle(req: Request): Promise<Response> {
     }
 
     const caller = await getCaller(authorization, supabaseUrl, publishable);
-    if (caller.role !== "owner") return json(403, { error: "forbidden" });
+    const limits = { url: supabaseUrl, key: secret };
+    if (caller.role !== "owner") {
+      await forbiddenCall(limits, caller.id, "reset-school");
+      return json(403, { error: "forbidden" });
+    }
     if (caller.email === "") return json(502, { error: "auth_unavailable" });
 
     // كلمة السر الحالية: من يمسك جلسة مفتوحة لا يمسح مدرسة بلا كلمة صاحبها.
+    if (await tooManyGuesses(limits, caller.id)) return json(429, { error: "too_many_attempts" });
     const check = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
       method: "POST",
       headers: { apikey: publishable, "Content-Type": "application/json" },
       body: JSON.stringify({ email: caller.email, password: body.current_password }),
     });
-    if (check.status === 400 || check.status === 401) return json(403, { error: "wrong_password" });
+    if (check.status === 400 || check.status === 401) {
+      await wrongGuess(limits, caller.id, "reset-school");
+      return json(403, { error: "wrong_password" });
+    }
     if (!check.ok) return json(502, { error: "auth_unavailable" });
     await closeSession(supabaseUrl, publishable, check);
 
@@ -241,4 +251,4 @@ export async function handle(req: Request): Promise<Response> {
   }
 }
 
-if (import.meta.main) Deno.serve(handle);
+if (import.meta.main) Deno.serve(withCors(handle));
