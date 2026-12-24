@@ -18,6 +18,7 @@ class SessionCloser {
     this.classes,
     this.classFeeReminders,
     this.teacherNotes,
+    this.studentEntries,
     this.beforeClosing,
     this.afterClosing,
     DateTime Function()? clock,
@@ -34,6 +35,9 @@ class SessionCloser {
 
   /// رسائل ملاحظات الأساتذة الجديدة لأولياء الأمور (§4.16): تصل بالمزامنة فتوضع في الطابور هنا.
   final Future<int> Function(DateTime now)? teacherNotes;
+
+  /// رسائل دخول من مسح بطاقاتهم هاتف الأستاذ أو ورقة الحصة: توضع على هاتف الإرسال وحده.
+  final Future<int> Function(DateTime now)? studentEntries;
 
   /// يجلب ما سجّلته بقية الأجهزة قبل الإغلاق (جولة مزامنة كاملة بمهلة)؛ `null` دون خادم. فشله لا يمنع
   /// الإغلاق: العمل دون إنترنت يبقى كما هو.
@@ -81,6 +85,7 @@ class SessionCloser {
       }
       await classFeeReminders?.call(now);
       await teacherNotes?.call(now);
+      await studentEntries?.call(now);
       lastError = null;
       await _archive();
       return closed;

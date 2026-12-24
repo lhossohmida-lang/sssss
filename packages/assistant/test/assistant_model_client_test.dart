@@ -84,10 +84,10 @@ void main() {
         fail('لم يُرمَ استثناء');
       }
 
-      expect(await messageFor(429), contains('حدّ الطلبات'));
-      expect(await messageFor(503), contains('غير مهيّأ'));
-      expect(await messageFor(504), contains('تأخّر'));
-      expect(await messageFor(502), contains('غير متاح'));
+      expect(await messageFor(429), contains('بزاف أسئلة'));
+      expect(await messageFor(503), contains('ما تركّبش'));
+      expect(await messageFor(504), contains('طوّل'));
+      expect(await messageFor(502), contains('ما نقدرش نجاوبك'));
     },
   );
 
@@ -119,7 +119,7 @@ void main() {
           isA<AssistantUnavailableException>().having(
             (e) => e.message,
             'message',
-            contains('انقطع الاتصال'),
+            contains('تقطع الاتصال'),
           ),
         ),
       );
@@ -140,7 +140,7 @@ void main() {
           isA<AssistantUnavailableException>().having(
             (e) => e.message,
             'message',
-            contains('لهذا اليوم'),
+            contains('تاع اليوم'),
           ),
         ),
       );

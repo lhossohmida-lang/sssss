@@ -24,6 +24,9 @@ abstract final class StableId {
   static String guardianStudent(String guardianId, String studentId) =>
       _of('guardian_student', [guardianId, studentId]);
 
+  /// رسالة حدث قد يضعها جهازان (الماسح وهاتف الإرسال): سجل واحد لا رسالتان.
+  static String smsEvent(String eventKey) => _of('sms_event', [eventKey]);
+
   /// أثر سجل حُذف نهائياً.
   static String deletedRecord(String table, String rowId) =>
       _of('deleted_record', [table, rowId]);

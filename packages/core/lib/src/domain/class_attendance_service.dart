@@ -590,13 +590,12 @@ class ClassAttendanceService {
       );
     }
     if (pending != null) await sms.cancelQueued(pending);
-    if (late > 0) {
-      await sms.classLate(
-        sessionId: session.id,
-        studentId: studentId,
-        minutes: late,
-      );
-    }
+    await sms.studentEnteredClass(
+      sessionId: session.id,
+      studentId: studentId,
+      at: now,
+      lateMinutes: late,
+    );
     return ClassScanMark(
       sessionId: session.id,
       alreadyPresent: false,

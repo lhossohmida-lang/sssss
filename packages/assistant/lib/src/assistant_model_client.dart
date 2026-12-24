@@ -49,9 +49,7 @@ class SupabaseAssistantModelClient implements AssistantModelClient {
       try {
         return await _invoke('assistant', body).timeout(timeout);
       } on TimeoutException {
-        throw AssistantUnavailableException(
-          tr('تأخّر النموذج في الرد. حاول مرة أخرى.'),
-        );
+        throw AssistantUnavailableException(tr('الجواب طوّل بزاف. عاود جرّب.'));
       } on FunctionException catch (error) {
         if (error.status != 0) {
           throw AssistantUnavailableException(_unavailableMessage(error));
@@ -61,7 +59,7 @@ class SupabaseAssistantModelClient implements AssistantModelClient {
       }
       if (attempt > 0) {
         throw AssistantUnavailableException(
-          tr('انقطع الاتصال قبل وصول الجواب. تحقق من الإنترنت ثم أعد السؤال.'),
+          tr('تقطع الاتصال قبل ما يوصل الجواب. شوف الإنترنت وعاود السؤال.'),
         );
       }
       await Future<void>.delayed(_retryDelay);
@@ -136,12 +134,12 @@ String _unavailableMessage(FunctionException error) {
   final code = details is Map ? details['error'] : null;
   return switch (error.status) {
     429 when code == 'model_daily_limit' => tr(
-      'انتهت الأسئلة المجانية لهذا اليوم، ويعود المساعد غداً. عدد التلاميذ والمقبوضات والغيابات يجيب عنها التطبيق دائماً.',
+      'كملو الأسئلة المجانية تاع اليوم، ونرجع غدوة. عدد التلاميذ والدراهم اللي قبضتوهم والغيابات نجاوبك عليهم ديما.',
     ),
-    429 => tr('تجاوز المساعد حدّ الطلبات المسموح به مؤقتاً. حاول بعد دقيقة.'),
-    504 => tr('تأخّر النموذج في الرد. حاول مرة أخرى.'),
-    503 => tr('المساعد غير مهيّأ في هذه المدرسة بعد.'),
-    _ => tr('المساعد غير متاح الآن. حاول لاحقاً.'),
+    429 => tr('كاين بزاف أسئلة في وقت واحد. عاود جرّب بعد دقيقة.'),
+    504 => tr('الجواب طوّل بزاف. عاود جرّب.'),
+    503 => tr('المساعد مازال ما تركّبش في هاد المدرسة.'),
+    _ => tr('ما نقدرش نجاوبك دوك. عاود جرّب من بعد.'),
   };
 }
 

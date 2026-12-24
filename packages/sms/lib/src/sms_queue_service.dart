@@ -255,16 +255,21 @@ class SmsQueueService {
       if (pending.isEmpty) return const SmsProcessResult(SmsProcessKind.empty);
 
       SmsQueueRow? row;
+      int? nextStamp;
       for (final candidate in pending) {
-        if (candidate.notBefore == null || candidate.notBefore! <= nowStamp) {
-          row = candidate;
-          break;
+        final notBefore = candidate.notBefore;
+        if (notBefore != null && notBefore > nowStamp) {
+          if (nextStamp == null || notBefore < nextStamp) nextStamp = notBefore;
+          continue;
         }
+        if (await _cancelObsoleteEntry(candidate, now)) continue;
+        row = candidate;
+        break;
       }
       if (row == null) {
-        final nextStamp = pending
-            .map((candidate) => candidate.notBefore!)
-            .reduce((a, b) => a < b ? a : b);
+        if (nextStamp == null) {
+          return const SmsProcessResult(SmsProcessKind.empty);
+        }
         return SmsProcessResult(
           SmsProcessKind.deferred,
           scheduledAt: _fromEpoch(nextStamp),
@@ -406,6 +411,22 @@ class SmsQueueService {
       );
     }
     return kept;
+  }
+
+  /// يلغي رسالة دخول أو تأخر لم تعد صحيحة (صُحّح الحضور، أو فات وقتها). يعيد هل أُلغيت.
+  Future<bool> _cancelObsoleteEntry(SmsQueueRow row, DateTime now) async {
+    final reason = await SmsEventService(db, writer).entryObsolete(row, now);
+    if (reason == null) return false;
+    await writer.patch(
+      db.smsQueue,
+      key: {'id': row.id},
+      values: {
+        'status': SmsStatus.cancelled.code,
+        'last_error': reason,
+        'not_before': null,
+      },
+    );
+    return true;
   }
 
   Future<void> _defer(String id, DateTime at) async {

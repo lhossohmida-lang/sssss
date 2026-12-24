@@ -18,8 +18,13 @@ class SmsKindPolicy {
   final AppDatabase db;
   final SyncWriter writer;
 
-  /// أنواع معطّلة حتى يفعّلها المدير (تأخر تلميذ القسم).
-  static const Set<String> offByDefault = {SmsTemplateKeys.classLate};
+  /// أنواع معطّلة حتى يفعّلها المدير: دخول التلميذ وتأخره عن فوجه أو قسمه. رسالة لكل دخول تستهلك
+  /// الشريحة، فلا تبدأ مدرسة قائمة بإرسالها من تحديث.
+  static const Set<String> offByDefault = {
+    SmsTemplateKeys.attendancePresent,
+    SmsTemplateKeys.attendanceLate,
+    SmsTemplateKeys.classLate,
+  };
 
   /// الأنواع المعطَّلة الآن.
   Future<Set<String>> disabled() async {

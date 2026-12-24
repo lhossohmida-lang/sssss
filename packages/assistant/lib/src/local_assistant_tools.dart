@@ -541,10 +541,12 @@ class _ProposeSessionRequestTool extends _LocalTool {
         'error': 'هذا الفوج ليس من أفواجك',
       });
     }
-    final summary = StringBuffer('${type.label} للفوج ${group.number}.');
+    final summary = StringBuffer(
+      'نبعثو للإدارة طلب «${type.label}» للفوج ${group.number}.',
+    );
     if (type.needsNewSlot) {
       summary.write(
-        ' الموعد المقترح: $newDate، ${DateKey.formatMinutes(start!)}–${DateKey.formatMinutes(end!)}.',
+        ' الوقت اللي طلبتو: $newDate، ${DateKey.formatMinutes(start!)}–${DateKey.formatMinutes(end!)}.',
       );
       if (preview.suggestedRoom != null) {
         summary.write(' القاعة: ${preview.suggestedRoom!.name}.');
@@ -554,7 +556,7 @@ class _ProposeSessionRequestTool extends _LocalTool {
 
     return AssistantToolResult.action(
       AssistantActionDraft(
-        title: 'تأكيد إرسال طلب الحصة',
+        title: 'نبعثو طلب الحصة؟',
         summary: summary.toString(),
         confirm: () async {
           // يعاد فحص الملكية والتعارض لحظة التأكيد قبل أي كتابة.

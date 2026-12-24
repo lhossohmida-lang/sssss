@@ -32,7 +32,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     _AssistantChatEntry.answer(
       AssistantReply(
         text: tr(
-          'مرحباً، أنا مساعد المدرسة. اكتب سؤالك وسأجيب من البيانات التي يسمح بها حسابك.',
+          'مرحبا، أنا مساعد المدرسة. اكتب سؤالك ونجاوبك من البيانات اللي يسمح بيها حسابك.',
         ),
       ),
     ),
@@ -304,7 +304,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final service = ref.read(assistantServiceProvider);
     if (service == null) {
       reply = AssistantReply(
-        text: tr('المساعد غير متاح دون اتصال بالإنترنت أو قبل إعداد الخادم.'),
+        text: tr('المساعد ما يخدمش بلا إنترنت، ولا قبل ما يتركّب الخادم.'),
       );
     } else {
       try {
@@ -315,7 +315,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       } on Object {
         failed = true;
         reply = AssistantReply(
-          text: tr('تعذّر الاتصال بالمساعد. تحقق من الإنترنت ثم أعد المحاولة.'),
+          text: tr('ما قدرتش نتصل. شوف الإنترنت وعاود جرّب.'),
         );
       }
     }
@@ -344,7 +344,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       reply = await service.confirmAction(action.id, confirmed: confirmed);
     } on Object {
       reply = AssistantReply(
-        text: tr('تعذّر معالجة التأكيد؛ أعد فتح المحادثة.'),
+        text: tr('ما قدرتش نكمّل التأكيد. عاود افتح المحادثة.'),
       );
     }
     if (!mounted) return;

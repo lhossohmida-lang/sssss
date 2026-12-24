@@ -114,6 +114,7 @@ class _Device {
     attendance,
     classes: classes,
     period: period,
+    studentEntries: SmsEventService(db, writer).studentEntriesDue,
     beforeClosing: () =>
         coordinator.waitForFullRound(timeout: timeout, retryEvery: retryEvery),
     clock: () => now,
@@ -304,6 +305,50 @@ void main() {
       expect(await second.messages(), 0);
     },
   );
+
+  test('بطاقة مسحها هاتف آخر: هاتف الإرسال يخبر الوليّ مرة واحدة', () async {
+    await first.seed();
+    await second.seed();
+    // هاتف الإرسال فعّل رسالة الدخول.
+    second.now = DateTime(2026, 11, 14, 13);
+    final sender = await DevicePreferences(second.db).deviceId();
+    await second.writer.save(
+      second.db.settings,
+      SettingsCompanion.insert(
+        key: SettingKeys.smsSenderDevice,
+        value: sender,
+        updatedAt: second.writer.now(),
+      ),
+      key: {'key': SettingKeys.smsSenderDevice},
+    );
+    await SmsKindPolicy(
+      second.db,
+      second.writer,
+    ).setEnabled(SmsTemplateKeys.attendancePresent, enabled: true);
+    await second.engine.syncOnce();
+
+    await first.db.customUpdate(
+      "UPDATE students SET qr_code = 'S-AAAAAAAAAA' WHERE id = 's1'",
+    );
+    final scanned = await first.attendance.scanCard(
+      sessionId: 'se1',
+      code: 'S-AAAAAAAAAA',
+    );
+    expect(scanned.outcome, CardScanOutcome.present);
+    await first.engine.syncOnce();
+    expect(await first.messages(), 0);
+
+    second.now = DateTime(2026, 11, 14, 14, 22);
+    final closer = second.closer();
+    addTearDown(closer.dispose);
+    second.coordinator.start();
+    await closer.runOnce();
+    await closer.runOnce();
+    final message = await second.db.select(second.db.smsQueue).getSingle();
+    expect(message.kind, SmsTemplateKeys.attendancePresent);
+    expect(message.message, contains('سمير بن علي'));
+    expect(message.message, contains('14:20'));
+  });
 
   test('خلاص سُلِّم على جهاز يبقى مسلَّماً حين يُفتح جهاز آخر', () async {
     await first.seed(sessionsPerCycle: 1);

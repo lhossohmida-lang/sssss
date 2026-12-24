@@ -161,6 +161,7 @@ class ScanService {
     this.dues, {
     this.config = const ScanConfig(),
   }) : classes = ClassAttendanceService(db, writer),
+       _sms = SmsEventService(db, writer),
        _classFees = ClassFeeService(db, writer);
 
   final AppDatabase db;
@@ -171,6 +172,7 @@ class ScanService {
 
   /// حضور أقسام المدرسة الخاصة (§4.13).
   final ClassAttendanceService classes;
+  final SmsEventService _sms;
   final ClassFeeService _classFees;
 
   final Map<String, QrEntry> _index = {};
@@ -327,7 +329,10 @@ class ScanService {
         existing.deletedAt == null &&
         existing.status == AttendanceStatus.present.code;
 
+    // دخل الآن: سُجّل بهذا المسح، أو كان مسجَّلاً قبل مجيئه بلا وقت.
+    final bool entered;
     if (!alreadyPresent) {
+      entered = true;
       final row = existing == null
           ? AttendanceRow(
               id: StableId.attendance(session.id, owner.id),
@@ -347,14 +352,26 @@ class ScanService {
             );
       await writer.save(db.attendance, row, key: {'id': row.id});
       if (existing != null) {
-        // كان غائباً برخصة ثم حضر: يُلغى رصيد الغياب.
+        // كان غائباً برخصة ثم حضر: يُلغى رصيد الغياب، وتنبيه غيابه إن لم يُرسل.
         await dues.syncExcusedCredit(
+          sessionId: session.id,
+          studentId: owner.id,
+        );
+        await _sms.cancelPendingAbsence(
           sessionId: session.id,
           studentId: owner.id,
         );
       }
     } else {
-      await _fillEntryTime(existing, stamp);
+      entered = await _fillEntryTime(existing, stamp);
+    }
+    if (entered) {
+      await _sms.studentEntered(
+        sessionId: session.id,
+        studentId: owner.id,
+        at: now,
+        lateMinutes: _lateMinutes(DateKey.minutesOf(now), session.startMinutes),
+      );
     }
 
     final info = await _groupInfo(session);
@@ -382,10 +399,10 @@ class ScanService {
   }
 
   /// حاضر سُجّل بلا وقت دخول (سُجّل قبل وقت الحصة مثلاً) ثم مسح رمزه أثناء حصته: يُكتب وقته وحده، وتبقى
-  /// طريقة تسجيله. من له وقت لا يتغيّر.
-  Future<void> _fillEntryTime(AttendanceRow row, int stamp) async {
-    if (row.scannedAt != null) return;
-    await writer.patch(
+  /// طريقة تسجيله. من له وقت لا يتغيّر. يعيد هل كُتب الوقت الآن.
+  Future<bool> _fillEntryTime(AttendanceRow row, int stamp) async {
+    if (row.scannedAt != null) return false;
+    return writer.patch(
       db.attendance,
       key: {'id': row.id},
       values: {'scanned_at': stamp},
@@ -548,10 +565,16 @@ class ScanService {
           studentId: owner.id,
         );
       }
-      await SmsEventService(
-        db,
-        writer,
-      ).cancelPendingAbsence(sessionId: session.id, studentId: owner.id);
+      await _sms.cancelPendingAbsence(
+        sessionId: session.id,
+        studentId: owner.id,
+      );
+      // الوقت المسجَّل وقت دخوله اليوم ولو كانت حصة فوجه في يوم آخر؛ ولا تأخر عن حصة ليست حصته.
+      await _sms.studentEntered(
+        sessionId: session.id,
+        studentId: owner.id,
+        at: now,
+      );
     }
 
     final info = await _groupInfo(session);
@@ -901,7 +924,9 @@ class ScanService {
     if (existing != null &&
         existing.deletedAt == null &&
         existing.status == AttendanceStatus.present.code) {
-      await _fillEntryTime(existing, stamp);
+      if (await _fillEntryTime(existing, stamp)) {
+        await _guestEntered(guest, session, now);
+      }
       if (guest.usedAt == null) {
         await writer.patch(
           db.sessionGuests,
@@ -936,6 +961,7 @@ class ScanService {
             deletedAt: const Value(null),
           );
     await writer.save(db.attendance, row, key: {'id': id});
+    await _guestEntered(guest, session, now);
     await writer.patch(
       db.sessionGuests,
       key: {'id': guest.id},
@@ -954,6 +980,17 @@ class ScanService {
       sessionId: session.id,
     );
   }
+
+  Future<bool> _guestEntered(
+    SessionGuestRow guest,
+    SessionRow session,
+    DateTime now,
+  ) => _sms.studentEntered(
+    sessionId: session.id,
+    studentId: guest.studentId,
+    at: now,
+    lateMinutes: _lateMinutes(DateKey.minutesOf(now), session.startMinutes),
+  );
 
   /// حصة اليوم التي يضيف فيها تلميذٌ مسجَّل ضيفاً (ضمن هامش المسح قبل بدايتها حتى نهايتها)، أو `null`.
   Future<({SessionGuestRow guest, SessionRow session})?> _guestSessionFor(
