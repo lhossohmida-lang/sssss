@@ -77,7 +77,7 @@ class SiteHeadersTest(unittest.TestCase):
         values = dict(part.strip().split("=", 1) for part in policy.split(","))
         self.assertEqual(values["camera"], "(self)")
         # الصوت في المساعد للهاتف فقط (assistant_screens.dart): إن فُتح للويب افتح الميكروفون هنا وفي _headers.
-        for closed in ("microphone", "geolocation", "payment", "usb", "serial", "bluetooth"):
+        for closed in ("microphone", "geolocation", "payment", "usb", "serial"):
             self.assertEqual(values[closed], "()")
 
     def test_the_older_rules_stay(self) -> None:

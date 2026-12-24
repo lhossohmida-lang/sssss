@@ -12,7 +12,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), display-capture=()
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=(), display-capture=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' 'sha256-+nNIQaa5miusQSLqb64ln5snrLA57do8bpYjNdp34jc=' 'sha256-+M0fGRkOqgYlCQCff9oNQn6k6a7Si4Et8iofLMceadE=' https://unpkg.com/pdfjs-dist@6.2.108/ https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.6/ https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' data: blob:; connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://fonts.gstatic.com https://unpkg.com/pdfjs-dist@6.2.108/ https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.6/ https://fastly.jsdelivr.net/npm/zxing-wasm@3.1.6/ https://accounts.google.com/gsi/ https://www.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob: https://accounts.google.com/gsi/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
 
 # رؤوس Cloudflare Pages. الصفحة وعامل الخدمة لا يُخزَّنان في ذاكرة المتصفح العادية: يجلب المتصفح عامل الخدمة الجديد
