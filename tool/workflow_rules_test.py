@@ -118,18 +118,29 @@ class WorkflowRulesTest(unittest.TestCase):
                     self.assertRegex(package, r"^@?[\w./-]+@\d+\.\d+\.\d+$", where)
 
     def test_the_supabase_cli_is_checked_before_it_runs(self):
-        for name in ("supabase-deploy.yml", "directory-deploy.yml"):
+        for name in ("supabase-deploy.yml", "directory-deploy.yml", "functions-deploy.yml"):
             text = "\n".join(lines_of(os.path.join(ROOT, "workflows", name)))
             self.assertRegex(text, r"SUPABASE_CLI_SHA256: [0-9a-f]{64}\n", name)
             self.assertLess(text.index("sha256sum --check"), text.index("tar -xzf"), name)
 
     def test_a_school_gets_its_own_functions_only(self):
-        text = "\n".join(lines_of(os.path.join(ROOT, "workflows", "supabase-deploy.yml")))
-        command = re.search(r"supabase functions deploy ((?:[^\n]*\\\n)*[^\n]*)", text).group(1)
-        deployed = set(re.findall(r"(?<![\w-])[a-z]+(?:-[a-z]+)*(?![\w=])", command.split("--remote")[0]))
         folder = os.path.join(ROOT, "..", "supabase", "functions")
         every = {n for n in os.listdir(folder) if os.path.isfile(os.path.join(folder, n, "index.ts"))}
-        self.assertEqual(deployed, every - {"notify-developer", "read-attendance-sheet"})
+        directory = {"notify-developer", "read-attendance-sheet"}
+        for name, expected in (
+            ("supabase-deploy.yml", [every - directory]),
+            ("directory-deploy.yml", [directory]),
+            ("functions-deploy.yml", [every - directory, directory]),
+        ):
+            text = "\n".join(lines_of(os.path.join(ROOT, "workflows", name)))
+            commands = re.findall(r"supabase functions deploy ((?:[^\n]*\\\n)*[^\n]*)", text)
+            deployed = [set(re.findall(r"(?<![\w-])[a-z]+(?:-[a-z]+)*(?![\w=])", c.split("--remote")[0])) for c in commands]
+            self.assertEqual(deployed, expected, name)
+
+    def test_functions_alone_change_no_secret_and_no_table(self):
+        text = "\n".join(lines_of(os.path.join(ROOT, "workflows", "functions-deploy.yml")))
+        for command in ("secrets set", "db push", "directory_register.py", "configure", "push-config", " bootstrap"):
+            self.assertNotIn(command, text)
 
     def test_a_release_is_checked_for_the_public_key_before_it_is_published(self):
         text = "\n".join(lines_of(os.path.join(ROOT, "workflows", "build.yml")))

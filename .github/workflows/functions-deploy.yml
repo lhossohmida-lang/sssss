@@ -1,0 +1,118 @@
+name: functions-deploy
+# دوال الخادم وحدها على خادم واحد، كما هي في هذا الالتزام: لا ترحيل، ولا سرّ يتغير، ولا تسجيل للمدرسة من جديد (كل ذلك في
+# supabase-deploy وdirectory-deploy). لإصلاح دالة على مدرسة قائمة.
+#
+# الخادم في الملف supabase/FUNCTIONS: اسم Environment المدرسة، أو `directory` لدليل المدارس. تغييره ودفعه يشغّل المسار.
+on:
+  push:
+    paths:
+      - supabase/FUNCTIONS
+  workflow_dispatch:
+    inputs:
+      target:
+        description: اسم المدرسة (اسم الـEnvironment)، أو directory لدليل المدارس
+        required: true
+        default: demo
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.read.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read which server
+        id: read
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          name="${TARGET:-$(head -n 1 supabase/FUNCTIONS)}"
+          [[ "$name" =~ ^[a-z][a-z0-9-]{1,30}$ ]] || { echo "::error title=functions-deploy::اسم غير صالح"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: target
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # رمز Environment مدرسة demo هو الذي يصل إلى مشروع الدليل (كما في directory-deploy).
+    environment: ${{ needs.target.outputs.name == 'directory' && 'demo' || needs.target.outputs.name }}
+    # لا يتداخل مع نشر الخادم نفسه.
+    concurrency:
+      group: ${{ needs.target.outputs.name == 'directory' && 'directory-deploy' || format('supabase-deploy-{0}', needs.target.outputs.name) }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify access to the project
+        if: ${{ needs.target.outputs.name != 'directory' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
+        run: python3 tool/supabase_bootstrap.py verify
+
+      - name: Find the directory project
+        if: ${{ needs.target.outputs.name == 'directory' }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 tool/directory_developer.py ref
+
+      - name: Install the Supabase CLI
+        shell: bash
+        env:
+          SUPABASE_CLI_VERSION: "3.8.0"
+          SUPABASE_CLI_SHA256: 2400039a779e802bd6b347e153162b6bc22e9961d160e3fabe14d032a9dffc96
+        run: |
+          set -e
+          mkdir -p "$HOME/.local/bin"
+          # إصدار بعينه وبصمته: هذه الأداة تأخذ رمز الخادم، فلا يُشغَّل إلا هذا الملف نفسه.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/supabase.tar.gz" \
+            "https://github.com/supabase/cli/releases/download/v$SUPABASE_CLI_VERSION/supabase_linux_amd64.tar.gz"
+          echo "$SUPABASE_CLI_SHA256  $RUNNER_TEMP/supabase.tar.gz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/supabase.tar.gz" -C "$HOME/.local/bin" supabase
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Deploy the school functions
+        if: ${{ needs.target.outputs.name != 'directory' }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
+          MASK_ENV: SUPABASE_ACCESS_TOKEN
+        run: |
+          set +e
+          # دوال المدرسة وحدها: notify-developer وread-attendance-sheet لمشروع الدليل.
+          supabase functions deploy assistant change-login provision-account reset-account-password reset-school \
+            send-push --remote="$SUPABASE_PROJECT_REF" --yes > supabase-functions.log 2>&1
+          status=$?
+          cat supabase-functions.log
+          if [ "$status" != "0" ]; then
+            python3 tool/ci_error.py supabase-functions supabase-functions.log 40
+          fi
+          exit "$status"
+
+      - name: Deploy the directory functions
+        if: ${{ needs.target.outputs.name == 'directory' }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MASK_ENV: SUPABASE_ACCESS_TOKEN
+        run: |
+          set +e
+          supabase functions deploy notify-developer read-attendance-sheet --remote="$DIRECTORY_REF" --yes > directory-functions.log 2>&1
+          status=$?
+          cat directory-functions.log
+          if [ "$status" != "0" ]; then
+            python3 tool/ci_error.py directory-functions directory-functions.log 40
+          fi
+          exit "$status"
