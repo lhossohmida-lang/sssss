@@ -261,6 +261,42 @@ class Suite:
         )
         assert status in (400, 413), f"حدّ حجم الصور لم يُطبَّق ({status})"
 
+    def limits(self) -> str:
+        """الترحيل 0027 والدوال معاً على الخادم الحقيقي: مبلغ سالب يُرفض، وتخمين كلمة السر يتوقف ويُسجَّل المرفوض."""
+        owner = self.user(self.owner)
+        status, payload = self.upsert(
+            "expenses", owner,
+            {"id": f"server-check-{uuid.uuid4()}", "created_at": 1, "updated_at": 1, "category_id": "server-check",
+             "amount": -1, "date": 1, "note": "", "created_by": "server-check"},
+        )
+        code = payload.get("code") if isinstance(payload, dict) else None
+        assert status == 400 and code == "23514", f"مبلغ سالب أعاد {status} {code}"
+
+        status, me = self.call("GET", "/auth/v1/user", owner)
+        account = me.get("id") if status == 200 and isinstance(me, dict) else None
+        assert isinstance(account, str), f"حساب المالك أعاد {status}"
+
+        def guess() -> tuple[int, Any]:
+            status, payload = self.call(
+                "POST", "/functions/v1/change-login", owner,
+                {"new_email": "0550000009@school.local", "current_password": f"wrong-{uuid.uuid4()}"},
+            )
+            return status, payload.get("error") if isinstance(payload, dict) else None
+
+        first = guess()
+        assert first == (403, "wrong_password"), f"كلمة سر خاطئة أعادت {first}"
+        # الأربع الباقية تُضاف إلى العدّاد مباشرة: بلوغ الحد بالدالة ينبّه صاحب المدرسة الحقيقي.
+        status, used = self.call(
+            "POST", "/rest/v1/rpc/server_count", self.admin(),
+            {"p_key": f"password:{account}", "p_seconds": 600, "p_add": 4},
+        )
+        assert status == 200 and used == 5, f"العدّاد أعاد {status} {used}"
+        after = guess()
+        assert after == (429, "too_many_attempts"), f"بعد خمس محاولات أعادت {after}"
+        status, _ = self.call("POST", "/rest/v1/rpc/server_count", owner, {"p_key": "x", "p_seconds": 600, "p_add": 1})
+        assert status in (401, 403, 404), f"المالك وصل إلى العدّاد ({status})"
+        return "429"
+
     def assistant_live(self) -> Optional[str]:
         """طلب حقيقي إلى دالة المساعد بنموذج المدرسة (بلا بيانات تلاميذ، وطلب واحد لكل نشر)."""
         body = {
@@ -317,6 +353,7 @@ class Suite:
         self.check("old-session-after-reset", self.old_session_is_closed)
         self.check("teacher-limited-by-rls", self.teacher_is_limited_by_rls)
         self.check("storage-policies", self.storage_policies)
+        self.check("limits", self.limits)
         self.check("assistant-live", self.assistant_live)
 
 
