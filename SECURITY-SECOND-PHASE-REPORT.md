@@ -2,6 +2,7 @@
 
 - **التاريخ:** 2026-12-24. يكمل `SECURITY_AUDIT_REPORT.md`.
 - **ملخص عام:** الثغرات بوصفها والمخاطر الباقية في نسخة خاصة عند صاحب المشروع، لأن المستودع عام.
+- **الحالة:** مطبّق على كل الخوادم بعد نسخة احتياطية، والموقع والإصدار preview-46 منشوران.
 
 | # | الطلب | الحالة قبل | ما تغيّر |
 | --- | --- | --- | --- |
@@ -20,7 +21,7 @@
 
 ## الملفات
 
-67 ملف. الجديد معلّم بـ (جديد)، والباقي تبدّل فيه جزء.
+72 ملف. الجديد معلّم بـ (جديد)، والباقي تبدّل فيه جزء.
 
 **التطبيق (كود)**
 
@@ -69,6 +70,7 @@
 - `supabase/functions/read-attendance-sheet/index.ts`
 - `supabase/functions/reset-account-password/index.ts`
 - `supabase/functions/reset-school/index.ts`
+- `supabase/FUNCTIONS`
 
 **الدليل**
 
@@ -83,6 +85,7 @@
 - `.github/workflows/check.yml`
 - `.github/workflows/directory-deploy.yml`
 - `.github/workflows/directory-staff-sync.yml`
+- `.github/workflows/functions-deploy.yml` (جديد)
 - `.github/workflows/ios.yml`
 - `.github/workflows/keepalive.yml`
 - `.github/workflows/perf.yml`
@@ -102,6 +105,8 @@
 - `tool/apk_signer_check.py` (جديد)
 - `tool/apk_signer_check_test.py` (جديد)
 - `tool/env_example_test.py` (جديد)
+- `tool/server_check.py`
+- `tool/server_check_test.py`
 - `tool/sql_text_test.py` (جديد)
 - `tool/web_headers_test.py`
 - `tool/web_smoke.py`
@@ -113,6 +118,7 @@
 
 - `.env.example` (جديد)
 - `OPERATIONS.md`
+- `RELEASE_VERSION`
 - `SECURITY_AUDIT_REPORT.md` (جديد)
 - `SECURITY-SECOND-PHASE-REPORT.md` (جديد)
 
@@ -127,12 +133,13 @@
 | الشاشات المشتركة | 532 ناجح | 532 ناجح |
 | المساعد، المحادثة، الرسائل | 149 ناجح | 149 ناجح |
 | دوال الخادم | 148 ناجح | 157 ناجح |
-| أدوات البناء والنشر | 362 ناجح | 382 ناجح |
+| أدوات البناء والنشر | 362 ناجح | 385 ناجح |
 | قاعدة المدرسة والدليل | ناجح كامل (27 ملف) | ناجح كامل (31 ملف) |
 | فحص الكود وتنسيقو | بلا ملاحظة | بلا ملاحظة |
 | فتح الموقع المبني في متصفح: الإدارة، الأستاذ، الوليّ | يفتحو | يفتحو، بالإنترنت وبلاه |
 
 ما كاين حتى اختبار قديم فشل. 11 اختبار ما يمشيوش هنا، من قبل التعديل ومن بعد: يلزمهم خادم حقيقي ولا Windows ولا قياس سرعة طويل.
 
-**لم يُجرَّب:** رؤوس الموقع الحي، والترحيلات على Supabase حقيقي، ووصول التنبيه إلى هاتف، والطباعة والكاميرا على جهاز.
+**على الخوادم الحية:** فحص العقد كله نجح على demo بحساب مؤقت، ورؤوس الموقع قُرئت من الموقع الحي.
+**لم يُجرَّب:** وصول التنبيه إلى هاتف، والطباعة والكاميرا على جهاز.
 التشغيل والتراجع في `OPERATIONS.md` §22.
