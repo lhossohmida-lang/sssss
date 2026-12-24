@@ -1,5 +1,5 @@
 import { allowedOrigin, withCors } from "./accounts.ts";
-import { forbiddenCall, MAX_GUESSES, tooManyGuesses, useCount, wrongGuess } from "./limits.ts";
+import { forbiddenCall, MAX_ATTEMPTS, MAX_GUESSES, tooManyGuesses, useCount, wrongGuess } from "./limits.ts";
 import { handle as assistant } from "../assistant/index.ts";
 import { handle as changeLogin } from "../change-login/index.ts";
 import { handle as provision } from "../provision-account/index.ts";
@@ -141,6 +141,16 @@ Deno.test("five wrong passwords close the current password check, in both functi
     assert(p.events[0].account === "caller-1", "with its account");
     assert(!JSON.stringify(p.events).includes("Sentinel"), "and never the password");
     assert([...p.keys].every((key) => key === LIMITS.key), "counted with the server key only");
+  });
+});
+
+Deno.test("many wrong passwords sent at the same moment do not get past the limit", async () => {
+  await withPlatform("owner", async (p) => {
+    const answers = await Promise.all(Array.from({ length: 60 }, guessLogin));
+    const refused = answers.filter((response) => response.status === 429).length;
+    await Promise.all(answers.map((response) => response.body?.cancel()));
+    assert(p.passwords <= MAX_ATTEMPTS && refused >= 60 - MAX_ATTEMPTS, `${p.passwords} were checked`);
+    assert(p.events.length === 1, "one event");
   });
 });
 

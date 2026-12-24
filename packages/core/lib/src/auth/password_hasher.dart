@@ -28,8 +28,9 @@ class PasswordDigest {
 /// في وضع الخادم لا تُخزَّن كلمات السر على الجهاز أبداً؛ هذا للمعاينة
 /// المحلية فقط. الاشتقاق ثقيل عمداً، فيُنفَّذ في isolate خلفي.
 abstract final class PasswordHasher {
-  /// عدد التكرارات الافتراضي: توصية OWASP لـPBKDF2-HMAC-SHA256. كلمة سر حُفظت بعدد أقل تبقى صالحة بعددها المحفوظ معها.
-  static const int defaultIterations = 600000;
+  /// عدد التكرارات الافتراضي: أكبر ما يبقي زمن الدخول كما كان على هاتف ضعيف وفي المتصفح (لا خيط ثانياً فيه). كلمة سر
+  /// حُفظت بعدد أقل تبقى صالحة بعددها المحفوظ معها.
+  static const int defaultIterations = 200000;
 
   static const int _saltLength = 16;
 

@@ -74,7 +74,7 @@ void main() {
       );
       expect(await PasswordHasher.verify('كلمة-Sentinel-1', saved), isTrue);
       expect(await PasswordHasher.verify('كلمة-Sentinel-2', saved), isFalse);
-      expect(PasswordHasher.defaultIterations, greaterThanOrEqualTo(600000));
+      expect(PasswordHasher.defaultIterations, greaterThanOrEqualTo(200000));
     },
   );
 }

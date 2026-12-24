@@ -45,12 +45,18 @@ export async function securityEvent(
 const GUESS_WINDOW = 600;
 /** محاولات خاطئة لكلمة السر الحالية في 10 دقائق. */
 export const MAX_GUESSES = 5;
+/** محاولات كلها، صحيحة وخاطئة، في 10 دقائق: تُعدّ قبل فحص كلمة السر، فلا تتجاوز الحد طلبات أُرسلت معاً في لحظة واحدة. */
+export const MAX_ATTEMPTS = 15;
 
 const guesses = (account: string) => `password:${account}`;
 
-/** هل بلغ الحساب حدّ المحاولات الخاطئة؟ */
+/** يعدّ محاولة جديدة، ويجيب: هل بلغ الحساب الحد؟ يُستدعى مرة قبل كل فحص لكلمة السر. */
 export async function tooManyGuesses(limits: Limits, account: string): Promise<boolean> {
-  return (await useCount(limits, guesses(account), GUESS_WINDOW, 0) ?? 0) >= MAX_GUESSES;
+  const [wrong, attempts] = await Promise.all([
+    useCount(limits, guesses(account), GUESS_WINDOW, 0),
+    useCount(limits, `attempt:${account}`, GUESS_WINDOW, 1),
+  ]);
+  return (wrong ?? 0) >= MAX_GUESSES || (attempts ?? 0) > MAX_ATTEMPTS;
 }
 
 /** يعدّ كلمة سر حالية خاطئة في [what]، ويسجّل الحدث عند بلوغ الحد. */
