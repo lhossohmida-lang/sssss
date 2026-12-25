@@ -285,7 +285,14 @@ void main() {
       );
       expect(find.text('مأ'), findsOneWidget);
       expect(tester.getSize(find.byType(ClayAvatar)), const Size(60, 60));
-      expect(find.byType(ClipOval), findsOneWidget);
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(ClayAvatar),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      expect((box.decoration as BoxDecoration).shape, BoxShape.circle);
+      expect(find.byType(ClipOval), findsNothing);
     });
 
     testWidgets('مع صورة: تُصغَّر بـ ResizeImage وتُعلن باسم صاحبها', (

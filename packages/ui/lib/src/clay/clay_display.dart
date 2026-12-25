@@ -106,12 +106,19 @@ class ClayAvatar extends StatelessWidget {
       excludeSemantics: true,
       child: SizedBox.square(
         dimension: size,
-        child: ClipOval(
-          child: ColoredBox(
-            color: p.soft(p.accent),
-            child: image == null
-                ? fallback
-                : Image(
+        // القص لصاحب الصورة وحده: دائرة ملوّنة تُرسم أسرع في القوائم الطويلة.
+        child: image == null
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.soft(p.accent),
+                  shape: BoxShape.circle,
+                ),
+                child: fallback,
+              )
+            : ClipOval(
+                child: ColoredBox(
+                  color: p.soft(p.accent),
+                  child: Image(
                     image: ResizeImage(
                       image!,
                       width: pixels,
@@ -122,8 +129,8 @@ class ClayAvatar extends StatelessWidget {
                     gaplessPlayback: true,
                     errorBuilder: (_, _, _) => fallback,
                   ),
-          ),
-        ),
+                ),
+              ),
       ),
     );
   }
