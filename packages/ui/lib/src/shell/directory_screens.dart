@@ -308,7 +308,7 @@ class _SchoolPickerScreenState extends State<SchoolPickerScreen> {
             if (error != null) {
               final message = error is DirectoryException
                   ? error.message
-                  : DirectoryFailure.unavailable.message;
+                  : tr(DirectoryFailure.unavailable.message);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

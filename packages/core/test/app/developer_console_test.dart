@@ -700,8 +700,9 @@ void main() {
                 phone: '0661234567',
               );
 
-      expect(await reply(() => _json('no_match')), RecoveryResult.noMatch);
-      expect(await reply(() => _json('already')), RecoveryResult.already);
+      for (final code in ['sent', 'no_match', 'already']) {
+        expect(await reply(() => _json(code)), RecoveryResult.sent);
+      }
       expect(await reply(() => _json('busy')), RecoveryResult.busy);
       expect(
         await reply(() => _json('unavailable')),

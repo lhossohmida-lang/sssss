@@ -3509,4 +3509,61 @@ const Map<String, String> frenchStrings = {
   'على هذا الجهاز {0} تغيير لم يصل إلى المدرسة بعد. الأحسن أن تتصل بالإنترنت قبل الخروج حتى يُرسل؛ وإن خرجت الآن يبقى محفوظاً هنا حتى تعود بحسابك.': '{0} modification(s) de cet appareil ne sont pas encore arrivées à l\'école. Connectez-vous à Internet avant de quitter pour les envoyer ; sinon elles restent enregistrées ici jusqu\'à votre retour.',
   'على هذا الجهاز عمل لم يصل إلى المدرسة بعد{0}. ادخل بذلك الحساب مع الإنترنت حتى يُرسل، أو امسح بيانات الجهاز.': 'Cet appareil contient un travail pas encore arrivé à l\'école{0}. Connectez-vous avec ce compte et Internet pour l\'envoyer, ou effacez les données de l\'appareil.',
   'يحتاج متابعتك': 'À suivre',
+  'الاسم أو كلمة السر غير صحيحة': 'Nom ou mot de passe incorrect',
+  'كلمة السر غير مقبولة': 'Mot de passe refusé',
+  'رقم الهاتف غير مكتوب بصيغة صحيحة': 'Numéro de téléphone mal écrit',
+  'لا يوجد اتصال بالإنترنت': 'Pas de connexion Internet',
+  'رفض خادم المدرسة الطلب لأن مفتاح ربط هذا الجهاز غير صالح. اضغط «ربط الجهاز بمدرسة أخرى» وأعد الربط، أو حدّث التطبيق': 'Le serveur de l\'école a refusé la demande : la clé de liaison de cet appareil n\'est plus valable. Touchez « Lier l\'appareil à une autre école » puis refaites la liaison, ou mettez l\'application à jour',
+  'لم يُسجَّل الدخول': 'Vous n\'êtes pas connecté',
+  'لا يوجد حساب لهذا المستخدم في النظام': 'Aucun compte pour cet utilisateur',
+  'هذا الحساب لا يدخل من هذا التطبيق':
+      'Ce compte ne se connecte pas depuis cette application',
+  'تعذّر إتمام العملية، أعد المحاولة': 'Opération impossible, réessayez',
+  'تعذّر الدخول ({0})، أعد المحاولة': 'Connexion impossible ({0}), réessayez',
+  'حساب {0} لا يدخل من تطبيق {1}':
+      'Un compte {0} ne se connecte pas depuis l\'application {1}',
+  'تعذّر إنشاء الحساب على الخادم ({0})':
+      'Impossible de créer le compte sur le serveur ({0})',
+  'رقم الهاتف مستعمل في حساب آخر':
+      'Ce numéro est déjà utilisé par un autre compte',
+  'تم إنشاء حساب على هذا الجهاز من قبل':
+      'Un compte a déjà été créé sur cet appareil',
+  'يوجد حساب بهذا البريد مسبقاً': 'Un compte existe déjà avec cette adresse',
+  'رد غير مفهوم من الخادم عند إنشاء الحساب':
+      'Réponse incompréhensible du serveur lors de la création du compte',
+  'كلمة السر الجديدة يجب أن تختلف عن الحالية':
+      'Le nouveau mot de passe doit être différent de l\'actuel',
+  'كلمة السر الحالية غير صحيحة': 'Mot de passe actuel incorrect',
+  'تغيير رقم الدخول لصاحب المدرسة؛ غيره يدخل باسمه': 'Seul le propriétaire de l\'école change son numéro de connexion ; les autres se connectent avec leur nom',
+  'هذا هو رقم دخولك الحالي': 'C\'est déjà votre numéro de connexion',
+  'رفض الخادم حسابك: اخرج ثم ادخل من جديد وأعد المحاولة': 'Le serveur a refusé votre compte : déconnectez-vous, reconnectez-vous puis réessayez',
+  'محاولات كثيرة بكلمة سر خاطئة؛ أعد المحاولة بعد 10 دقائق':
+      'Trop d\'essais avec un mauvais mot de passe ; réessayez dans 10 minutes',
+  'لم يقبل دليل المدارس الرقم الجديد فبقي رقمك القديم. أعد المحاولة بعد قليل، وإن تكرّر فأخبر المطوّر': 'Le nouveau numéro n\'a pas été accepté, l\'ancien reste valable. Réessayez dans un moment et prévenez le développeur si cela se répète',
+  'تعذّر تغيير رقم الدخول الآن، أعد المحاولة بعد قليل': 'Impossible de changer le numéro pour l\'instant, réessayez dans un moment',
+  'تعذّر تغيير رقم الدخول': 'Impossible de changer le numéro de connexion',
+  'محاولات دخول كثيرة، انتظر دقيقة ثم أعد المحاولة':
+      'Trop d\'essais de connexion, attendez une minute puis réessayez',
+  'أدخل الاسم': 'Saisissez le nom',
+  'اكتب اسمك كما سُجّل في المدرسة':
+      'Écrivez votre nom comme il est inscrit à l\'école',
+  'كلمة السر لا تبدأ ولا تنتهي بمسافة':
+      'Le mot de passe ne commence ni ne finit par un espace',
+  'كلمة السر {0} رموز على الأقل': '{0} caractères au moins',
+  'كلمة السر سهلة التخمين، اختر غيرها (لا رقم هاتف ولا أرقاماً متتابعة)': 'Mot de passe trop facile à deviner, choisissez-en un autre (ni numéro de téléphone, ni chiffres qui se suivent)',
+  'أدخل البريد': 'Saisissez l\'adresse e-mail',
+  'البريد غير مكتوب بصيغة صحيحة': 'Adresse e-mail mal écrite',
+  'تعذّر الاتصال بدليل المدارس، تحقق من الإنترنت ثم أعد المحاولة':
+      'Connexion impossible, vérifiez Internet puis réessayez',
+  'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة':
+      'Trop d\'essais, attendez un peu puis réessayez',
+  'دليل المدارس غير متاح الآن، أعد المحاولة بعد قليل':
+      'Service indisponible pour l\'instant, réessayez dans un moment',
+  'إن كان الاسم والرقم مطابقين لحسابك فقد وصل طلبك إلى المطوّر، ويرسل لك كلمة سر مؤقتة عبر واتساب. إن لم تصلك رسالة، راجع كتابة الاسم والرقم وأعد الطلب بعد عشر دقائق، أو اتصل بإدارة المدرسة.': 'Si le nom et le numéro correspondent à votre compte, votre demande est arrivée au développeur, qui vous enverra un mot de passe temporaire par WhatsApp. Si vous ne recevez rien, vérifiez le nom et le numéro et refaites la demande dans dix minutes, ou appelez l\'école.',
+  'طلبات كثيرة الآن، أعد المحاولة بعد عشر دقائق.':
+      'Trop de demandes en ce moment, réessayez dans dix minutes.',
+  'لا يستطيع خادم مدرستك إيصال الطلب الآن. اطلب من إدارة المدرسة إعادة ضبط كلمة سرك.': 'Le serveur de votre école ne peut pas transmettre la demande. Demandez à l\'administration de réinitialiser votre mot de passe.',
+  'تعذّر الاتصال، تحقق من الإنترنت ثم أعد المحاولة.':
+      'Connexion impossible, vérifiez Internet puis réessayez.',
+  'استلمنا طلبك': 'Demande reçue',
 };

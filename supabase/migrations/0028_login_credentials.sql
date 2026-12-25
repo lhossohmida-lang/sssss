@@ -164,3 +164,98 @@ begin
   end loop;
 end
 $$;
+
+-- كما في 0026، بجواب واحد: من يطلب استعادة كلمة السر لا يعرف من الجواب هل طابق الاسم والرقم حساباً. فحص قدرة
+-- الخادم على الإرسال قبل البحث عن الحساب، وإلا كشف 'unavailable' وجوده.
+create or replace function public.request_password_recovery(
+  p_name text,
+  p_phone text,
+  p_school_url text
+) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  wanted_name text := app.recovery_name(p_name);
+  wanted_phone text := app.recovery_phone(p_phone);
+  school_url text := rtrim(lower(btrim(coalesce(p_school_url, ''))), '/');
+  own_url text;
+  client text := app.client_key();
+  account record;
+  link record;
+  token text;
+  request uuid;
+  recent int;
+  missed int;
+begin
+  if school_url !~ '^https://[a-z0-9]{20}\.supabase\.co$' then
+    return 'unavailable';
+  end if;
+  if client is not null and app.count_recovery_attempt(client) > 20 then
+    return 'busy';
+  end if;
+  select coalesce(sum(t.attempts), 0) into missed from app.recovery_attempts t
+   where t.who = 'missed' and t.bucket = floor(extract(epoch from now()) / 600);
+  if missed >= 100 then
+    return 'busy';
+  end if;
+  select substring(c.value from '^https://[a-z0-9]{20}\.supabase\.co') into own_url
+    from app.push_config c where c.key = 'url';
+  school_url := coalesce(own_url, school_url);
+  select count(*) into recent from app.password_recovery r where r.created_at > now() - interval '10 minutes';
+  if recent >= 20 then
+    return 'busy';
+  end if;
+  select l.url, l.anon_key into link from app.directory_link l where l.id;
+  if not found or not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'net' and p.proname = 'http_post'
+  ) then
+    return 'unavailable';
+  end if;
+  select u.id, u.display_name, u.role into account
+  from public.user_accounts u
+  left join public.teachers t on u.role = 'teacher' and t.id = u.entity_id
+  left join public.workers w on u.role = 'worker' and w.id = u.entity_id
+  left join public.parents pa on u.role = 'parent' and pa.id = u.entity_id
+  where u.deleted_at is null
+    and u.email !~ '@disabled\.school\.local$'
+    and app.recovery_name(u.display_name) = wanted_name
+    and wanted_phone = case u.role
+      when 'owner' then app.recovery_phone(split_part(u.email, '@', 1))
+      when 'teacher' then app.recovery_phone(t.phone)
+      when 'worker' then app.recovery_phone(w.phone)
+      when 'parent' then app.recovery_phone(pa.phone)
+    end
+  order by case u.role when 'owner' then 0 when 'worker' then 1 when 'teacher' then 2 else 3 end
+  limit 1;
+  if not found then
+    perform app.count_recovery_attempt('missed');
+    return 'sent';
+  end if;
+  if exists (
+    select 1 from app.password_recovery r
+    where r.account_id = account.id and r.used_at is null and r.created_at > now() - interval '10 minutes'
+  ) then
+    return 'sent';
+  end if;
+  token := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+  insert into app.password_recovery (account_id, token_hash)
+  values (account.id, encode(sha256(convert_to(token, 'UTF8')), 'hex'))
+  returning id into request;
+  perform net.http_post(
+    url := link.url || '/rest/v1/rpc/submit_recovery',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'apikey', link.anon_key
+    ),
+    body := jsonb_build_object(
+      'p_school_url', school_url,
+      'p_request_id', request,
+      'p_token', token,
+      'p_name', account.display_name,
+      'p_role', account.role,
+      'p_phone', wanted_phone
+    ),
+    timeout_milliseconds := 5000
+  );
+  return 'sent';
+end $$;

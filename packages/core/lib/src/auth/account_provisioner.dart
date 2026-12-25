@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../domain/enums.dart';
+import '../i18n/app_language.dart';
 import 'auth_gateway.dart';
 import 'local_auth_gateway.dart';
 
@@ -127,7 +128,7 @@ class SupabaseAccountProvisioner implements AccountProvisioner {
         e.status >= 500 ? AuthFailure.network : AuthFailure.unknown,
         message: e.status == 409
             ? 'يوجد حساب بهذا البريد مسبقاً'
-            : 'تعذّر إنشاء الحساب على الخادم (${e.status})',
+            : tr('تعذّر إنشاء الحساب على الخادم ({0})', [e.status]),
       );
     } on AuthFailureException {
       rethrow;

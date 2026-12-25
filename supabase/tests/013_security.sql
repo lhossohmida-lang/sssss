@@ -1605,6 +1605,10 @@ $$;
 select test.logout();
 
 -- استعادة كلمة السر: عدد المحاولات محدود لكل عنوان، وللمدرسة كلها وإن تغيّر العنوان والاسم والرقم.
+-- بديل pg_net: دونه يتوقف الطلب قبل البحث عن الحساب.
+create schema net;
+create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint
+language sql as 'select 1::bigint';
 delete from app.recovery_attempts;
 select set_config('role', 'anon', false);
 do $$
@@ -1616,7 +1620,7 @@ begin
   perform set_config('request.headers', '{"cf-connecting-ip":"10.0.0.1"}', true);
   for i in 1..20 loop
     answer := public.request_password_recovery('اسم ' || i, '0550900001', url);
-    perform test.expect(answer = 'no_match', 'محاولة ' || i || ': ' || answer);
+    perform test.expect(answer = 'sent', 'محاولة ' || i || ': ' || answer);
   end loop;
   perform test.expect(public.request_password_recovery('أستاذ أول', '0770900001', url) = 'busy', 'بعد 20 محاولة من عنوان واحد');
   perform set_config('request.headers', '{"x-forwarded-for":"10.0.0.2, 10.9.9.9"}', true);
@@ -1636,9 +1640,10 @@ select test.expect(not exists (select 1 from app.recovery_attempts where who lik
 update app.recovery_attempts set bucket = bucket - 1;
 select set_config('role', 'anon', false);
 select test.expect(
-  public.request_password_recovery('أستاذ أول', '0770900001', 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co') in ('sent', 'unavailable'),
+  public.request_password_recovery('أستاذ أول', '0770900001', 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co') = 'sent',
   'الطلب الصحيح بعد انتهاء النافذة');
 select test.logout();
+drop schema net cascade;
 
 -- الرمز: يعمل مرة واحدة، وفي مدته، ونجاح طلب يُبطل بقية طلبات الحساب ويغلق جلساته.
 create table auth.sessions (id text primary key, user_id text);

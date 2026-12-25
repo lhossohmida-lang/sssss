@@ -259,6 +259,10 @@ drop table auth.sessions;
 drop table auth.users;
 
 -- محاولات كثيرة لا تطابق حساباً: تُسجَّل ويصل تنبيه، ثم «مشغول».
+-- (بديل pg_net: دونه يتوقف الطلب قبل البحث عن الحساب.)
+create schema net;
+create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint
+language sql as 'select 1::bigint';
 delete from app.security_events;
 delete from app.recovery_attempts;
 delete from notifications where kind = 'security_alert';
@@ -274,6 +278,7 @@ begin
   perform test.q_expect(answer = 'busy', 'بعد 100 محاولة: مشغول');
   perform test.q_expect((select count(*) from app.security_events where kind = 'recovery_flood') = 1, 'إغراق الاستعادة مسجَّل');
 end $$;
+drop schema net cascade;
 
 -- ---------------------------------------------------------------------------
 -- حدّ الرفع

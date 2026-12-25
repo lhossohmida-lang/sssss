@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../domain/phone.dart';
+import '../i18n/app_language.dart';
 import 'school_pairing.dart';
 
 /// عنوان دليل المدارس ومفتاحه العام: يُضمَّنان وقت البناء بـ `--dart-define`
@@ -111,7 +112,7 @@ class DirectoryException implements Exception {
 
   final DirectoryFailure failure;
 
-  String get message => failure.message;
+  String get message => tr(failure.message);
 
   @override
   String toString() => 'DirectoryException(${failure.name})';

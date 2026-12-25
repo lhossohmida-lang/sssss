@@ -72,14 +72,14 @@ void main() {
       'p_phone': '0661234567',
       'p_school_url': _url,
     });
-    expect(find.text('وصل طلبك'), findsOneWidget);
+    expect(find.text('استلمنا طلبك'), findsOneWidget);
     expect(find.text(RecoveryResult.sent.message), findsOneWidget);
     await tester.tap(find.text('حسناً'));
     await tester.pumpAndSettle();
-    expect(find.text('وصل طلبك'), findsNothing);
+    expect(find.text('استلمنا طلبك'), findsNothing);
   });
 
-  testWidgets('خانات ناقصة لا تُرسل، ونتيجة «لا يطابق» تبقى للتصحيح', (
+  testWidgets('خانات ناقصة لا تُرسل، ومن لا يطابق حساباً يرى الجواب نفسه', (
     tester,
   ) async {
     final sent = await _open(tester, 'no_match');
@@ -103,7 +103,6 @@ void main() {
     await tester.tap(find.text('إرسال الطلب'));
     await tester.pumpAndSettle();
     expect(sent, hasLength(1));
-    expect(find.text(RecoveryResult.noMatch.message), findsOneWidget);
-    expect(find.text('إرسال الطلب'), findsOneWidget);
+    expect(find.text(RecoveryResult.sent.message), findsOneWidget);
   });
 }

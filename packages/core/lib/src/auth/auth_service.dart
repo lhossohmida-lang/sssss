@@ -7,6 +7,7 @@ import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import '../domain/enums.dart';
 import '../domain/phone.dart';
+import '../i18n/app_language.dart';
 import 'account_directory.dart';
 import 'auth_gateway.dart';
 import 'auth_session.dart';
@@ -123,8 +124,10 @@ class AuthService {
       await gateway.signOut();
       throw AuthFailureException(
         AuthFailure.wrongApp,
-        message:
-            'حساب ${record.role.label} لا يدخل من تطبيق ${target.displayName}',
+        message: tr('حساب {0} لا يدخل من تطبيق {1}', [
+          tr(record.role.label),
+          tr(target.displayName),
+        ]),
       );
     }
     try {

@@ -32,6 +32,27 @@ void main() {
     }
   });
 
+  test('كل رسالة غلط في الدخول والاستعادة مترجمة', () {
+    AppLanguage.current = AppLanguage.fr;
+    for (final message in [
+      for (final f in AuthFailure.values) f.message,
+      for (final f in DirectoryFailure.values) f.message,
+      for (final r in RecoveryResult.values) r.message,
+    ]) {
+      expect(frenchStrings, contains(message));
+    }
+    expect(
+      const AuthFailureException(AuthFailure.invalidCredentials).message,
+      'Nom ou mot de passe incorrect',
+    );
+    for (final password in ['', ' 12345678', '1234', '12345678']) {
+      expect(
+        LoginCredentials.passwordProblem(password),
+        isNot(matches(RegExp('[ء-ي]'))),
+      );
+    }
+  });
+
   test('اللغة تُحفظ وتُقرأ', () async {
     SharedPreferences.setMockInitialValues({});
     await AppLanguage.save(AppLanguage.fr);

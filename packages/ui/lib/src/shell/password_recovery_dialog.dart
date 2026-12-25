@@ -90,8 +90,8 @@ class _PasswordRecoveryDialogState
     final result = _result;
     if (result != null && result.success) {
       return ClayDialog(
-        title: tr('وصل طلبك'),
-        message: result.message,
+        title: tr('استلمنا طلبك'),
+        message: tr(result.message),
         actions: [
           ClayButton(
             label: tr('حسناً'),
@@ -132,7 +132,7 @@ class _PasswordRecoveryDialogState
           ),
           if (result != null) ...[
             const SizedBox(height: ClaySpacing.md),
-            FormErrorText(result.message),
+            FormErrorText(tr(result.message)),
           ],
         ],
       ),

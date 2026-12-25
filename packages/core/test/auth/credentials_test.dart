@@ -68,7 +68,20 @@ void main() {
       expect(LoginCredentials.passwordProblem('1234567'), isNotNull);
       expect(LoginCredentials.passwordProblem(' 12345678'), isNotNull);
       expect(LoginCredentials.passwordProblem('12345678 '), isNotNull);
-      expect(LoginCredentials.passwordProblem('12345678'), isNull);
+      for (final weak in [
+        '12345678',
+        '87654321',
+        '11111111',
+        '0550123456',
+        'password1',
+        'Azerty123',
+      ]) {
+        expect(
+          LoginCredentials.passwordProblem(weak),
+          contains('سهلة التخمين'),
+        );
+      }
+      expect(LoginCredentials.passwordProblem('27051987'), isNull);
       expect(LoginCredentials.passwordProblem('كلمة سر طويلة'), isNull);
     });
 

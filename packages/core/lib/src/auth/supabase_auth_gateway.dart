@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../i18n/app_language.dart';
 import 'auth_gateway.dart';
 
 /// [AuthGateway] على Supabase Auth (بريد + كلمة سر).
@@ -174,7 +175,9 @@ class SupabaseAuthGateway implements AuthGateway {
       // 400 آخر (بريد غير مؤكد، بيانات غير صالحة...): يُذكر رمزه ليُعرف سببه بدل «كلمة سر خاطئة».
       return AuthFailureException(
         AuthFailure.unknown,
-        message: 'تعذّر الدخول (${code.isEmpty ? '400' : code})، أعد المحاولة',
+        message: tr('تعذّر الدخول ({0})، أعد المحاولة', [
+          if (code.isEmpty) '400' else code,
+        ]),
       );
     }
     return const AuthFailureException(AuthFailure.unknown);

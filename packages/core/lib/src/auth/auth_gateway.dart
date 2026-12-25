@@ -1,3 +1,5 @@
+import '../i18n/app_language.dart';
+
 /// سبب فشل عملية مصادقة، مع نصه العربي الظاهر للمستخدم.
 enum AuthFailure {
   invalidCredentials('الاسم أو كلمة السر غير صحيحة'),
@@ -29,8 +31,8 @@ class AuthFailureException implements Exception {
   final AuthFailure failure;
   final String? _message;
 
-  /// النص العربي الظاهر للمستخدم.
-  String get message => _message ?? failure.message;
+  /// النص الظاهر للمستخدم بلغة التطبيق.
+  String get message => tr(_message ?? failure.message);
 
   /// هل العطل مؤقت فيُعاد المحاولة؟
   bool get transient => failure.transient;
