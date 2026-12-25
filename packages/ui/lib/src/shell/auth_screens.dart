@@ -7,7 +7,6 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
-import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -18,12 +17,12 @@ import 'password_recovery_dialog.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
 
-/// شاشة البداية: اسم التطبيق واسم المدرسة، ثم تنتقل بعد لحظة.
+/// شاشة البداية: اسم التطبيق واسم المدرسة على حبر التطبيق. لا انتظار مصطنع فيها: تنتقل حالما تُرسم.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({
     required this.app,
     required this.onFinished,
-    this.duration = const Duration(milliseconds: 900),
+    this.duration = Duration.zero,
     super.key,
   });
 
@@ -52,39 +51,37 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final p = context.palette;
     final school = ref.watch(schoolNameProvider).value ?? '';
     return Scaffold(
-      body: Center(
-        child: Semantics(
-          label: widget.app.displayName,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClayContainer(
-                radius: ClayRadius.xl,
-                padding: const EdgeInsets.all(ClaySpacing.xl),
-                child: Icon(ClayIcons.students, size: 56, color: p.accent),
-              ),
-              const SizedBox(height: ClaySpacing.xl),
-              Text(widget.app.displayName, style: text.displaySmall),
-              if (school.isNotEmpty) ...[
-                const SizedBox(height: ClaySpacing.sm),
-                Text(
-                  school,
-                  style: text.titleMedium!.copyWith(color: p.textMuted),
+      body: SizedBox.expand(
+        child: ClayInk(
+          child: Builder(
+            builder: (context) {
+              final text = Theme.of(context).textTheme;
+              final p = context.palette;
+              return Semantics(
+                label: widget.app.displayName,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 32,
+                      height: 4,
+                      child: ColoredBox(color: p.marker),
+                    ),
+                    const SizedBox(height: ClaySpacing.lg),
+                    Text(widget.app.displayName, style: text.displaySmall),
+                    if (school.isNotEmpty) ...[
+                      const SizedBox(height: ClaySpacing.sm),
+                      Text(
+                        school,
+                        style: text.titleMedium!.copyWith(color: p.textMuted),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-              const SizedBox(height: ClaySpacing.xl),
-              SizedBox.square(
-                dimension: 28,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  color: p.accent,
-                ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -191,7 +188,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final visibility = IconButton(
       tooltip: _showPassword ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
       icon: Icon(
-        _showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+        _showPassword
+            ? Icons.visibility_off_outlined
+            : Icons.visibility_outlined,
         color: p.textMuted,
       ),
       onPressed: () => setState(() => _showPassword = !_showPassword),
@@ -416,8 +415,8 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                 : tr('إظهار كلمة السر'),
             icon: Icon(
               _showPassword
-                  ? Icons.visibility_off_rounded
-                  : Icons.visibility_rounded,
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
               color: p.textMuted,
             ),
             onPressed: () => setState(() => _showPassword = !_showPassword),

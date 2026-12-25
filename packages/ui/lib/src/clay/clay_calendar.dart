@@ -118,7 +118,7 @@ class ClayCalendar extends StatelessWidget {
               IconButton(
                 tooltip: tr('الشهر السابق'),
                 // السهمان ينعكسان تلقائياً في RTL: السابق على اليمين يشير يميناً.
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const Icon(Icons.chevron_left_outlined),
                 onPressed: () => _shift(-1),
               ),
               Expanded(
@@ -133,7 +133,7 @@ class ClayCalendar extends StatelessWidget {
               ),
               IconButton(
                 tooltip: tr('الشهر التالي'),
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const Icon(Icons.chevron_right_outlined),
                 onPressed: () => _shift(1),
               ),
             ],

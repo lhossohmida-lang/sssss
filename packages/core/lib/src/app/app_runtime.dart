@@ -70,10 +70,10 @@ class SyncLifecycle {
   Future<void> stopped() async {
     // خبر الخروج يصل عبر البث بعد هذه الدورة، فيُنتظر حتى يبدأ التوقّف.
     await Future<void>.delayed(Duration.zero);
-    await _stopped;
+    if (_stopped case final stopped?) await stopped;
   }
 
-  Future<void> _stopped = Future<void>.value();
+  Future<void>? _stopped;
 
   void _onSession(AuthSession? session) {
     if (session?.accountId == _accountId) return;

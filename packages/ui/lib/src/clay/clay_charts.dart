@@ -316,7 +316,7 @@ class ClayChartCard extends StatelessWidget {
     } else if (isEmpty) {
       body = ClayEmptyView(
         title: tr('لا توجد بيانات للفترة'),
-        icon: Icons.bar_chart_rounded,
+        icon: Icons.bar_chart_outlined,
       );
     } else {
       body = chart;

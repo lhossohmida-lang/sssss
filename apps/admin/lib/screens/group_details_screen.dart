@@ -513,6 +513,46 @@ class GroupDetailsScreen extends ConsumerWidget {
         .firstOrNull;
     // فوج مؤرشف (دورة انتهت): سجله يُصحَّح ويُدفع عنه ويُطبع، ولا يُضاف إليه تلميذ ولا يتغيّر جدوله.
     final archived = item?.group.archivedAt != null;
+    final active = item != null && !item.group.isReview && !archived;
+    final running = active && waiting == null;
+    final addsStudents = active && canAddStudent;
+    final secondary = <(String, IconData, VoidCallback)>[
+      // فوج فارغ: تلاميذه وحضورهم من صورة ورقة الحضور الورقية.
+      if (addsStudents &&
+          running &&
+          canPast &&
+          sheetImportOn &&
+          item.studentCount == 0)
+        (
+          tr('إدخال من صورة ورقة الحضور'),
+          ClayIcons.camera,
+          () => openSheetImport(context, groupId),
+        ),
+      if (addsStudents)
+        (
+          tr('إضافة تلاميذ مسجَّلين'),
+          ClayIcons.students,
+          () => GroupStudentActions.addExisting(context, ref, groupId),
+        ),
+      if (running && canGuests)
+        (
+          tr('إضافة تلميذ لحصة واحدة'),
+          ClayIcons.add,
+          () => _addGuest(context, ref),
+        ),
+      if (running && canEdit)
+        (
+          tr('تاريخ أول حصة'),
+          ClayIcons.schedule,
+          () => _changeFirstDate(context, ref),
+        ),
+      if (running && canPast)
+        (
+          tr('تسجيل الحصص الماضية'),
+          ClayIcons.attendance,
+          () => _openPastSessions(context),
+        ),
+    ];
     return Scaffold(
       appBar: ClayAppBar(
         title: item == null ? tr('الفوج') : tr('الفوج {0}', [item.number]),
@@ -548,10 +588,17 @@ class GroupDetailsScreen extends ConsumerWidget {
                   if (canSeePayouts) GroupMoneyCard(grid: grid),
                   if (canSeePayouts && grid.group.isCourse)
                     CourseHoursCard(grid: grid),
-                  if (canSeePayouts) TeacherPayButton(grid: grid),
-                  if (canSeePayouts) PrintAttendanceButton(grid: grid),
-                  if (canPast && !archived)
-                    ClearGroupAttendanceButton(grid: grid),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: ClaySpacing.md),
+                    child: ClayActions(
+                      children: [
+                        if (canSeePayouts) TeacherPayButton(grid: grid),
+                        if (canSeePayouts) PrintAttendanceButton(grid: grid),
+                        if (canPast && !archived)
+                          ClearGroupAttendanceButton(grid: grid),
+                      ],
+                    ),
+                  ),
                 ],
               )
             : null,
@@ -676,18 +723,10 @@ class GroupDetailsScreen extends ConsumerWidget {
                           onPressed: () => _openRoster(context, ref),
                         ),
                       ],
-                    ] else if (canGuests && waiting == null && !archived) ...[
-                      const SizedBox(height: ClaySpacing.md),
-                      ClayButton(
-                        label: tr('إضافة تلميذ لحصة واحدة'),
-                        icon: ClayIcons.add,
-                        kind: ClayButtonKind.secondary,
-                        expand: true,
-                        onPressed: () => _addGuest(context, ref),
-                      ),
                     ],
-                    if (canAddStudent && !item.group.isReview && !archived) ...[
-                      const SizedBox(height: ClaySpacing.md),
+                    // إجراء أساسي واحد، وما يقلّ استعماله بعده بعرض نصّه: لا كومة أزرار متساوية قبل الشبكة.
+                    if (addsStudents) ...[
+                      const SizedBox(height: ClaySpacing.lg),
                       ClayButton(
                         label: tr('تلميذ جديد'),
                         icon: ClayIcons.add,
@@ -698,57 +737,21 @@ class GroupDetailsScreen extends ConsumerWidget {
                           groupId,
                         ),
                       ),
-                      // فوج فارغ: تلاميذه وحضورهم من صورة ورقة الحضور الورقية.
-                      if (canPast &&
-                          sheetImportOn &&
-                          waiting == null &&
-                          item.studentCount == 0) ...[
-                        const SizedBox(height: ClaySpacing.sm),
-                        ClayButton(
-                          label: tr('إدخال من صورة ورقة الحضور'),
-                          icon: ClayIcons.camera,
-                          kind: ClayButtonKind.secondary,
-                          expand: true,
-                          onPressed: () => openSheetImport(context, groupId),
-                        ),
-                      ],
+                    ],
+                    if (secondary.isNotEmpty) ...[
                       const SizedBox(height: ClaySpacing.sm),
-                      ClayButton(
-                        label: tr('إضافة تلاميذ مسجَّلين'),
-                        icon: ClayIcons.students,
-                        kind: ClayButtonKind.secondary,
-                        expand: true,
-                        onPressed: () => GroupStudentActions.addExisting(
-                          context,
-                          ref,
-                          groupId,
-                        ),
-                      ),
-                    ],
-                    if (canEdit &&
-                        waiting == null &&
-                        !item.group.isReview &&
-                        !archived) ...[
-                      const SizedBox(height: ClaySpacing.md),
-                      ClayButton(
-                        label: tr('تاريخ أول حصة'),
-                        icon: ClayIcons.schedule,
-                        kind: ClayButtonKind.secondary,
-                        expand: true,
-                        onPressed: () => _changeFirstDate(context, ref),
-                      ),
-                    ],
-                    if (canPast &&
-                        waiting == null &&
-                        !item.group.isReview &&
-                        !archived) ...[
-                      const SizedBox(height: ClaySpacing.md),
-                      ClayButton(
-                        label: tr('تسجيل الحصص الماضية'),
-                        icon: ClayIcons.attendance,
-                        kind: ClayButtonKind.secondary,
-                        expand: true,
-                        onPressed: () => _openPastSessions(context),
+                      Wrap(
+                        spacing: ClaySpacing.sm,
+                        runSpacing: ClaySpacing.sm,
+                        children: [
+                          for (final (label, icon, onPressed) in secondary)
+                            ClayButton(
+                              label: label,
+                              icon: icon,
+                              kind: ClayButtonKind.secondary,
+                              onPressed: onPressed,
+                            ),
+                        ],
                       ),
                     ],
                   ],
@@ -957,63 +960,55 @@ class ClearGroupAttendanceButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ClaySpacing.md),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: ClayButton(
-          label: tr('حذف حضور الفوج'),
-          icon: ClayIcons.delete,
-          kind: ClayButtonKind.secondary,
-          onPressed: () async {
-            final messenger = ScaffoldMessenger.of(context);
-            final scope = await showClayDialog<String>(
-              context,
-              title: tr('حذف حضور الفوج كأنه لم يكن؟'),
-              content: Text(
-                tr(
-                  'تعود الحصص بلا تسجيل لكل التلاميذ (ولو كانت مغلقة)، وتُحذف أرصدة الغياب برخصة. الحصص والمدفوعات لا تتغير.',
-                ),
+    return ClayButton(
+      label: tr('حذف حضور الفوج'),
+      icon: ClayIcons.delete,
+      kind: ClayButtonKind.secondary,
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        final scope = await showClayDialog<String>(
+          context,
+          title: tr('حذف حضور الفوج كأنه لم يكن؟'),
+          content: Text(
+            tr(
+              'تعود الحصص بلا تسجيل لكل التلاميذ (ولو كانت مغلقة)، وتُحذف أرصدة الغياب برخصة. الحصص والمدفوعات لا تتغير.',
+            ),
+          ),
+          actions: [
+            Builder(
+              builder: (context) => ClayButton(
+                label: tr('هذه الدورة ({0})', [grid.cycleNumber]),
+                kind: ClayButtonKind.danger,
+                onPressed: () => Navigator.of(context).pop('cycle'),
               ),
-              actions: [
-                Builder(
-                  builder: (context) => ClayButton(
-                    label: tr('هذه الدورة ({0})', [grid.cycleNumber]),
-                    kind: ClayButtonKind.danger,
-                    onPressed: () => Navigator.of(context).pop('cycle'),
-                  ),
-                ),
-                Builder(
-                  builder: (context) => ClayButton(
-                    label: tr('كل الدورات'),
-                    kind: ClayButtonKind.danger,
-                    onPressed: () => Navigator.of(context).pop('all'),
-                  ),
-                ),
-                Builder(
-                  builder: (context) => ClayButton(
-                    label: tr('إلغاء'),
-                    kind: ClayButtonKind.secondary,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ],
-            );
-            if (scope == null) return;
-            final count = await ref
-                .read(attendanceServiceProvider)
-                .clearGroup(
-                  grid.group.id,
-                  cycleNumber: scope == 'cycle' ? grid.cycleNumber : null,
-                );
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(tr('حُذف {0} تسجيل حضور من الفوج', [count])),
+            ),
+            Builder(
+              builder: (context) => ClayButton(
+                label: tr('كل الدورات'),
+                kind: ClayButtonKind.danger,
+                onPressed: () => Navigator.of(context).pop('all'),
               ),
+            ),
+            Builder(
+              builder: (context) => ClayButton(
+                label: tr('إلغاء'),
+                kind: ClayButtonKind.secondary,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ],
+        );
+        if (scope == null) return;
+        final count = await ref
+            .read(attendanceServiceProvider)
+            .clearGroup(
+              grid.group.id,
+              cycleNumber: scope == 'cycle' ? grid.cycleNumber : null,
             );
-          },
-        ),
-      ),
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr('حُذف {0} تسجيل حضور من الفوج', [count]))),
+        );
+      },
     );
   }
 }

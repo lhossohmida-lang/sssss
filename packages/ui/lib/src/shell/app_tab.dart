@@ -53,7 +53,6 @@ class AppTab {
     return ClayDestination(
       label: alt.label,
       icon: destination.icon,
-      selectedIcon: destination.selectedIcon,
       badge: destination.badge,
       coachId: destination.coachId,
     );

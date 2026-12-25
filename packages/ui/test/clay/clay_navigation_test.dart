@@ -5,11 +5,7 @@ import 'package:school_ui/school_ui.dart';
 
 const destinations = [
   ClayDestination(label: 'الرئيسية', icon: Icons.home_outlined),
-  ClayDestination(
-    label: 'التلاميذ',
-    icon: Icons.people_outline,
-    selectedIcon: Icons.people,
-  ),
+  ClayDestination(label: 'التلاميذ', icon: ClayIcons.students),
   ClayDestination(label: 'الرسائل', icon: Icons.chat_outlined, badge: 3),
 ];
 
@@ -67,8 +63,8 @@ void main() {
         tester.widget<Text>(find.text('الرئيسية')).style!.color,
         p.textMuted,
       );
-      expect(find.byIcon(Icons.people), findsOneWidget);
-      expect(find.byIcon(Icons.people_outline), findsNothing);
+      expect(find.byIcon(ClayIcons.filled(ClayIcons.students)), findsOneWidget);
+      expect(find.byIcon(ClayIcons.students), findsNothing);
     });
 
     testWidgets('الشارة تُعرض، و99+ للكبيرة، ولا شارة للصفر', (tester) async {
@@ -197,7 +193,7 @@ void main() {
       expect(picked, 2);
     });
 
-    testWidgets('المحدد بخلفية اللون الرئيسي', (tester) async {
+    testWidgets('المحدد بعلامة ذهبية واحدة', (tester) async {
       setSize(tester, const Size(1200, 800));
       await tester.pumpWidget(
         host(
@@ -215,13 +211,19 @@ void main() {
           size: const Size(1200, 800),
         ),
       );
-      final p = ClayPalette.of(AppIdentity.admin, Brightness.light);
-      final boxes = tester
-          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-          .map((d) => d.decoration)
-          .whereType<BoxDecoration>()
-          .where((d) => d.color == p.accent);
-      expect(boxes, hasLength(1));
+      final marker = ClayPalette.of(AppIdentity.admin, Brightness.dark).marker;
+      // لكل وجهة مكان علامتها، وارتفاعه صفر لغير المحددة.
+      final marks = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color == marker,
+      );
+      final visible = [
+        for (final element in marks.evaluate())
+          if (!element.size!.isEmpty) element,
+      ];
+      expect(visible, hasLength(1));
     });
 
     testWidgets('القائمة تستعمل ListView.builder بارتفاع ثابت للعناصر', (
@@ -250,7 +252,7 @@ void main() {
   });
 
   group('ClayAppBar', () {
-    testWidgets('العنوان في الوسط والإجراءات', (tester) async {
+    testWidgets('العنوان والإجراءات', (tester) async {
       var taps = 0;
       await tester.pumpWidget(
         host(
@@ -259,7 +261,7 @@ void main() {
               title: 'التلاميذ',
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.search),
+                  icon: const Icon(Icons.search_outlined),
                   onPressed: () => taps++,
                 ),
               ],
@@ -268,7 +270,7 @@ void main() {
         ),
       );
       expect(find.text('التلاميذ'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.search));
+      await tester.tap(find.byIcon(Icons.search_outlined));
       expect(taps, 1);
     });
 
@@ -295,8 +297,8 @@ void main() {
       );
       await tester.tap(find.text('افتح'));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      expect(find.byIcon(Icons.arrow_back_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back_outlined));
       await tester.pumpAndSettle();
       expect(find.text('تفاصيل'), findsNothing);
     });
@@ -307,7 +309,7 @@ void main() {
           const Scaffold(appBar: ClayAppBar(title: 'الرئيسية', showBack: true)),
         ),
       );
-      expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+      expect(find.byIcon(Icons.arrow_back_outlined), findsNothing);
     });
 
     testWidgets('العنوان الطويل لا يفيض ويُعلن كعنوان', (tester) async {

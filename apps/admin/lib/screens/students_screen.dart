@@ -89,7 +89,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         icon: ClayIcons.students,
       );
     } else {
-      body = ListView.builder(
+      body = ClayRows(
         controller: _scroll,
         padding: const EdgeInsets.symmetric(
           horizontal: ClaySpacing.screenPadding,
@@ -100,26 +100,17 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       );
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            ClaySpacing.screenPadding,
-            ClaySpacing.sm,
-            ClaySpacing.screenPadding,
-            ClaySpacing.xs,
-          ),
-          child: ClayTextField(
-            hint: tr('ابحث بالاسم أو اللقب أو هاتف الوليّ'),
-            prefixIcon: ClayIcons.search,
-            onChanged: _search,
-          ),
-        ),
+    return ClayListLayout(
+      search: ClayTextField(
+        hint: tr('ابحث بالاسم أو اللقب أو هاتف الوليّ'),
+        prefixIcon: ClayIcons.search,
+        onChanged: _search,
+      ),
+      meta: [
         if (page != null && page.items.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: ClaySpacing.screenPadding,
-              vertical: ClaySpacing.xs,
             ),
             child: Row(
               children: [
@@ -133,27 +124,26 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 ),
                 TextButton.icon(
                   onPressed: () => context.push('/bulk/students'),
-                  icon: const Icon(Icons.checklist_rounded, size: 18),
+                  icon: const Icon(Icons.checklist_outlined, size: 18),
                   label: Text(tr('تحديد وطباعة')),
                 ),
               ],
             ),
           ),
-        Expanded(child: body),
+      ],
+      actions: [
         if (ref.can(PermissionModule.students, PermissionAction.add))
-          Padding(
-            padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            child: CoachTarget(
-              id: 'students.add',
-              child: ClayButton(
-                label: tr('تسجيل تلميذ'),
-                icon: ClayIcons.add,
-                expand: true,
-                onPressed: () => context.push('/students/new'),
-              ),
+          CoachTarget(
+            id: 'students.add',
+            child: ClayButton(
+              label: tr('تسجيل تلميذ'),
+              icon: ClayIcons.add,
+              expand: true,
+              onPressed: () => context.push('/students/new'),
             ),
           ),
       ],
+      body: body,
     );
   }
 }

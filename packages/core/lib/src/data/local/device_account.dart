@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../auth/auth_gateway.dart';
 import '../../domain/device_preferences.dart';
+import '../../i18n/app_language.dart';
 import '../remote/sync_engine.dart';
 import 'app_database.dart';
 import 'school_data_reset.dart';
@@ -32,12 +33,12 @@ class DeviceAccount {
   static const String _released = '-';
 
   late final DevicePreferences _preferences = DevicePreferences(db);
-  Future<void> _pending = Future<void>.value();
+  Future<void>? _pending;
 
   /// يعدّ البيانات لصاحب [accountId] قبل أن تبدأ مزامنته. يرمي [AuthFailureException] إن كان على الجهاز
   /// عمل لم يُرسل لحساب آخر.
   Future<void> claim(String accountId) async {
-    await _pending;
+    if (_pending case final pending?) await pending;
     final owner = await _preferences.read(ownerKey);
     if (owner == accountId) return retryNow();
     if (keepData) {
@@ -47,9 +48,10 @@ class DeviceAccount {
       if (owner != null && owner != _released && unsent > 0) {
         throw AuthFailureException(
           AuthFailure.unknown,
-          message:
-              'على هذا الجهاز عمل لم يصل إلى المدرسة بعد${await _nameOf(owner)}. '
-              'ادخل بذلك الحساب مع الإنترنت حتى يُرسل، أو امسح بيانات الجهاز.',
+          message: tr(
+            'على هذا الجهاز عمل لم يصل إلى المدرسة بعد{0}. ادخل بذلك الحساب مع الإنترنت حتى يُرسل، أو امسح بيانات الجهاز.',
+            [await _nameOf(owner)],
+          ),
         );
       }
       // جهاز من قبل هذه القاعدة (لا يُعرف صاحبه) وفيه ما لم يُرسل: لا يُمسح، ويُعاد السحب من البداية.
@@ -151,6 +153,6 @@ class DeviceAccount {
       db.userAccounts,
     )..where((a) => a.id.equals(accountId))).getSingleOrNull();
     final name = row?.displayName.trim() ?? '';
-    return name.isEmpty ? '' : ' من حساب «$name»';
+    return name.isEmpty ? '' : tr(' من حساب «{0}»', [name]);
   }
 }

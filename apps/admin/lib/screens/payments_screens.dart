@@ -102,7 +102,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
         icon: ClayIcons.payments,
       );
     } else {
-      body = ListView.builder(
+      body = ClayRows(
         controller: _scroll,
         padding: const EdgeInsets.symmetric(
           horizontal: ClaySpacing.screenPadding,
@@ -113,41 +113,16 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
       );
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            ClaySpacing.screenPadding,
-            ClaySpacing.sm,
-            ClaySpacing.screenPadding,
-            ClaySpacing.xs,
-          ),
-          child: ClayCard(
-            flat: true,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(tr('استُلم اليوم'), style: text.titleSmall),
-                ),
-                Text(Money.format(today), style: text.titleMedium),
-              ],
-            ),
-          ),
-        ),
+    return ClayListLayout(
+      search: ClayTextField(
+        hint: tr('ابحث باسم التلميذ أو رقم الوصل'),
+        prefixIcon: ClayIcons.search,
+        onChanged: _search,
+      ),
+      meta: [
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: ClaySpacing.screenPadding,
-          ),
-          child: ClayTextField(
-            hint: tr('ابحث باسم التلميذ أو رقم الوصل'),
-            prefixIcon: ClayIcons.search,
-            onChanged: _search,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: ClaySpacing.screenPadding,
-            vertical: ClaySpacing.xs,
           ),
           child: Wrap(
             spacing: ClaySpacing.sm,
@@ -166,34 +141,47 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             ],
           ),
         ),
-        if (page != null && page.items.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: ClaySpacing.screenPadding,
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                tr('{0} دفعة', [page.total]),
-                style: text.bodySmall!.copyWith(color: p.textMuted),
-              ),
-            ),
+        // مجموع اليوم أهم ما في الشاشة بعد البحث: رقم كبير بلا بطاقة، والعدد بجانبه.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ClaySpacing.screenPadding,
+            ClaySpacing.xs,
+            ClaySpacing.screenPadding,
+            ClaySpacing.md,
           ),
-        Expanded(child: body),
-        if (canReceive)
-          Padding(
-            padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            child: CoachTarget(
-              id: 'payments.add',
-              child: ClayButton(
-                label: tr('تسجيل دفعة'),
-                icon: ClayIcons.add,
-                expand: true,
-                onPressed: () => context.push('/payments/new'),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                tr('استُلم اليوم'),
+                style: text.bodyMedium!.copyWith(color: p.textMuted),
               ),
+              const SizedBox(width: ClaySpacing.sm),
+              Text(Money.format(today), style: text.titleLarge),
+              const Spacer(),
+              if (page != null && page.items.isNotEmpty)
+                Text(
+                  tr('{0} دفعة', [page.total]),
+                  style: text.bodySmall!.copyWith(color: p.textMuted),
+                ),
+            ],
+          ),
+        ),
+      ],
+      actions: [
+        if (canReceive)
+          CoachTarget(
+            id: 'payments.add',
+            child: ClayButton(
+              label: tr('تسجيل دفعة'),
+              icon: ClayIcons.add,
+              expand: true,
+              onPressed: () => context.push('/payments/new'),
             ),
           ),
       ],
+      body: body,
     );
   }
 }
@@ -540,7 +528,7 @@ class _StudentPicker extends StatelessWidget {
             horizontal: ClaySpacing.screenPadding,
           ),
           itemBuilder: (context, item) => SizedBox(
-            height: 72,
+            height: ClayRows.scaled(context, 72),
             child: ClayListTile(
               leading: ClayAvatar(name: item.fullName),
               title: item.fullName,
@@ -599,8 +587,8 @@ class _PayableTile extends StatelessWidget {
             children: [
               Icon(
                 selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
+                    ? Icons.radio_button_checked_outlined
+                    : Icons.radio_button_unchecked_outlined,
                 color: selected ? p.accent : p.textMuted,
               ),
               const SizedBox(width: ClaySpacing.md),

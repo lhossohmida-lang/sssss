@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-
 import 'package:school_core/school_core.dart' show tr;
 
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
 import 'clay_display.dart';
+import 'clay_layout.dart';
+import 'clay_pressable.dart';
 
 /// عمود في [ClayTable]. [flex] عرض نسبي، و[width] عرض ثابت يتقدم عليه.
 class ClayColumn<T> {
@@ -53,7 +54,7 @@ class ClayTable<T> extends StatelessWidget {
           _sized(
             column,
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.sm),
+              padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
               child: Align(
                 alignment: column.numeric
                     ? AlignmentDirectional.centerEnd
@@ -87,7 +88,6 @@ class ClayTable<T> extends StatelessWidget {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     return ClayContainer(
-      padding: const EdgeInsets.all(ClaySpacing.xs),
       child: Column(
         children: [
           SizedBox(
@@ -95,7 +95,9 @@ class ClayTable<T> extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: p.surfacePressed,
-                borderRadius: BorderRadius.circular(ClayRadius.md),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(ClayRadius.lg - 1),
+                ),
               ),
               child: Semantics(
                 header: true,
@@ -112,24 +114,27 @@ class ClayTable<T> extends StatelessWidget {
                 ? ClayEmptyView(title: tr(emptyTitle))
                 : ListView.builder(
                     itemCount: rows.length,
-                    itemExtent: rowHeight,
+                    itemExtent: ClayRows.scaled(context, rowHeight),
                     itemBuilder: (context, i) {
                       final row = rows[i];
-                      final content = DecoratedBox(
+                      Widget content(Color? color) => DecoratedBox(
                         decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(
-                              color: p.outline.withValues(alpha: 0.4),
-                            ),
-                          ),
+                          color: color,
+                          border: Border(bottom: BorderSide(color: p.outline)),
                         ),
                         child: _cells(context, row, style: null),
                       );
-                      if (onRowTap == null) return content;
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      if (onRowTap == null) return content(null);
+                      return ClayPressable(
                         onTap: () => onRowTap!(row),
-                        child: content,
+                        radius: 0,
+                        builder: (context, state) => content(
+                          state.pressed
+                              ? p.accent.withValues(alpha: 0.10)
+                              : state.hovered
+                              ? p.accent.withValues(alpha: 0.04)
+                              : null,
+                        ),
                       );
                     },
                   ),

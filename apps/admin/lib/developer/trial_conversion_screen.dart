@@ -407,7 +407,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                       'السلام عليكم ${_account.name ?? ''}، لإنشاء مدرستك الحقيقية '
                       'أرسل العربون ${LicenseTerms.deposit} دج، وأخبرني حين ترسله.',
                     ),
-                    icon: Icons.chat_rounded,
+                    icon: Icons.chat_outlined,
                   ),
                 ]),
               ],
@@ -443,7 +443,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                   ),
                   ClayButton(
                     label: tr('توليد كلمة سر قاعدة'),
-                    icon: Icons.password_rounded,
+                    icon: Icons.password_outlined,
                     kind: ClayButtonKind.secondary,
                     onPressed: () =>
                         setState(() => _dbPassword = generatePassword(24)),
@@ -548,7 +548,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                   _buttons([
                     ClayButton(
                       label: tr('توليد OWNER_INITIAL_PASSWORD'),
-                      icon: Icons.password_rounded,
+                      icon: Icons.password_outlined,
                       kind: ClayButtonKind.secondary,
                       onPressed: () =>
                           setState(() => _ownerPassword = generatePassword(10)),
@@ -600,7 +600,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                 _buttons([
                   ClayButton(
                     label: tr('تحقق الآن'),
-                    icon: Icons.fact_check_rounded,
+                    icon: Icons.fact_check_outlined,
                     loading: _busy,
                     onPressed: _verify,
                   ),
@@ -658,7 +658,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                   _link(
                     tr('إرسال عبر واتساب'),
                     DeveloperLinks.whatsapp(_phone.text, _handoverMessage),
-                    icon: Icons.chat_rounded,
+                    icon: Icons.chat_outlined,
                   ),
                   _copyButton(
                     tr('نسخ الرسالة'),
@@ -711,7 +711,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                 CircleAvatar(
                   radius: 14,
                   child: done
-                      ? const Icon(Icons.check_rounded, size: 16)
+                      ? const Icon(Icons.check_outlined, size: 16)
                       : Text('$number'),
                 ),
                 const SizedBox(width: ClaySpacing.sm),
@@ -741,17 +741,20 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
     children: buttons,
   );
 
-  Widget _link(String label, Uri? uri, {IconData icon = Icons.open_in_new}) =>
-      ClayButton(
-        label: label,
-        icon: icon,
-        kind: ClayButtonKind.secondary,
-        onPressed: uri == null ? null : () => unawaited(_open(uri)),
-      );
+  Widget _link(
+    String label,
+    Uri? uri, {
+    IconData icon = Icons.open_in_new_outlined,
+  }) => ClayButton(
+    label: label,
+    icon: icon,
+    kind: ClayButtonKind.secondary,
+    onPressed: uri == null ? null : () => unawaited(_open(uri)),
+  );
 
   Widget _copyButton(String label, String value, String what) => ClayButton(
     label: label,
-    icon: Icons.copy_rounded,
+    icon: Icons.copy_outlined,
     kind: ClayButtonKind.secondary,
     onPressed: value.isEmpty ? null : () => _copy(value, what),
   );
@@ -767,7 +770,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
       ),
       IconButton(
         tooltip: tr('نسخ {0}', [name]),
-        icon: const Icon(Icons.copy_rounded),
+        icon: const Icon(Icons.copy_outlined),
         onPressed: value.isEmpty ? null : () => _copy(value, name),
       ),
     ],
@@ -785,7 +788,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
       ),
       IconButton(
         tooltip: tr('نسخ {0}', [name]),
-        icon: const Icon(Icons.copy_rounded),
+        icon: const Icon(Icons.copy_outlined),
         onPressed: () => _copy(value, name),
       ),
     ],

@@ -69,6 +69,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
               icon: ClayIcons.payments,
             )
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   height: 56,
@@ -126,26 +127,22 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                       ),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-                  child: ClayTextField(
-                    hint: tr('ابحث باسم التلميذ أو هاتف الوليّ'),
-                    prefixIcon: ClayIcons.search,
-                    onChanged: _search,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: ClaySpacing.screenPadding,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: ClayChip(
-                      label: tr('غير المسدَّد فقط'),
-                      selected: _unpaidOnly,
-                      onTap: () => setState(() => _unpaidOnly = !_unpaidOnly),
+                ClayFilterRow(
+                  children: [
+                    ClayTextField(
+                      hint: tr('ابحث باسم التلميذ أو هاتف الوليّ'),
+                      prefixIcon: ClayIcons.search,
+                      onChanged: _search,
                     ),
-                  ),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ClayChip(
+                        label: tr('غير المسدَّد فقط'),
+                        selected: _unpaidOnly,
+                        onTap: () => setState(() => _unpaidOnly = !_unpaidOnly),
+                      ),
+                    ),
+                  ],
                 ),
                 Expanded(
                   child: report!.when(
@@ -167,7 +164,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                           icon: ClayIcons.payments,
                         );
                       }
-                      return ListView.builder(
+                      return ClayRows(
                         padding: const EdgeInsets.symmetric(
                           horizontal: ClaySpacing.screenPadding,
                         ),

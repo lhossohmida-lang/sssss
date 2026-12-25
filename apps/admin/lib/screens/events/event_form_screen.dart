@@ -360,7 +360,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                       keyboardType: TextInputType.number,
                       inputFormatters: digits,
                       error: _errors[EventService.fieldFee],
-                      suffix: Text(tr('دج')),
+                      suffix: Center(widthFactor: 1.6, child: Text(tr('دج'))),
                     ),
                     gap,
                     ClayTextField(

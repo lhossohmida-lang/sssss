@@ -787,7 +787,7 @@ class LicenseBanner extends StatelessWidget {
           children: [
             if (link != null) const TrialLinkPrompt(),
             Icon(
-              trial ? Icons.science_rounded : Icons.hourglass_bottom_rounded,
+              trial ? Icons.science_outlined : Icons.hourglass_bottom_outlined,
               color: p.accent,
             ),
             const SizedBox(width: ClaySpacing.md),
@@ -821,7 +821,7 @@ class LicenseBanner extends StatelessWidget {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
-                        icon: const Icon(Icons.devices_rounded, size: 18),
+                        icon: const Icon(Icons.devices_outlined, size: 18),
                         label: Text(tr('ربط جهاز')),
                         onPressed: () => showTrialLinkCode(context, link),
                       ),

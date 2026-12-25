@@ -39,6 +39,7 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('حضور الأساتذة'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -117,7 +118,7 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
                     icon: ClayIcons.teachers,
                   );
                 }
-                return ListView.builder(
+                return ClayRows(
                   padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                   itemCount: items.length,
                   itemExtent: 96,

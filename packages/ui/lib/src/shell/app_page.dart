@@ -15,6 +15,7 @@ class AppPage {
     this.anyPermissions,
     this.ownerOnly = false,
     this.feature,
+    this.maxWidth = formWidth,
   });
 
   /// مسار الصفحة، ويقبل معاملات مثل `/students/:id`.
@@ -42,6 +43,14 @@ class AppPage {
 
   /// نوع الدراسة الذي ترتبط به الصفحة؛ تُمنع إن عطّلته المدرسة.
   final SchoolFeature? feature;
+
+  /// أقصى عرض للصفحة على الشاشات العريضة: [formWidth] للنماذج والتفاصيل، و[listWidth] للقوائم، و[full] للجداول
+  /// والشبكات.
+  final double maxWidth;
+
+  static const double formWidth = 760;
+  static const double listWidth = 1120;
+  static const double full = double.infinity;
 
   /// هل تنطبق هذه الصفحة على [location]؟ (للتحقق من الصلاحية)
   bool matches(String location) {

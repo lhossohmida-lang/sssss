@@ -402,7 +402,7 @@ class TransportLineDetailsScreen extends ConsumerWidget {
                                 ),
                                 icon: ClayIcons.students,
                               )
-                            : ListView.builder(
+                            : ClayRows(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: ClaySpacing.screenPadding,
                                 ),
@@ -515,7 +515,7 @@ class _AssignStudentsDialogState extends ConsumerState<_AssignStudentsDialog> {
                         message: tr('تأكد من تفعيل النقل في ملف التلميذ'),
                         icon: ClayIcons.students,
                       )
-                    : ListView.builder(
+                    : ClayRows(
                         itemCount: items.length,
                         itemExtent: 84,
                         itemBuilder: (context, index) {
@@ -547,7 +547,7 @@ class _AssignStudentsDialogState extends ConsumerState<_AssignStudentsDialog> {
                                       )
                                     : Icon(
                                         moving
-                                            ? Icons.swap_horiz_rounded
+                                            ? Icons.swap_horiz_outlined
                                             : ClayIcons.add,
                                       ),
                               ),

@@ -1,192 +1,94 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import 'clay_pressable.dart';
 
-/// شكل سطح الطين: بارز (يبدو منفوخاً) أو غائر (مضغوط).
-enum ClayDepth { raised, pressed }
-
-/// يرسم سطح claymorphism: ظل فاتح من أعلى اليسار وداكن من أسفل اليمين
-/// خلف سطح ناعم. الغائر يرسم الظلين داخل السطح.
-///
-/// الرسم كله في [CustomPainter] واحد (لا طبقات `BoxShadow` متعددة ولا
-/// `BackdropFilter`)، ويُغلَّف بـ [RepaintBoundary] فيُخزَّن مرة واحدة ولا
-/// يُعاد رسمه عند تحريك ما حوله.
-class ClaySurfacePainter extends CustomPainter {
-  const ClaySurfacePainter({
-    required this.color,
-    required this.shadowLight,
-    required this.shadowDark,
-    required this.radius,
-    required this.depth,
-    required this.elevation,
-  });
-
-  final Color color;
-  final Color shadowLight;
-  final Color shadowDark;
-  final double radius;
-  final ClayDepth depth;
-
-  /// إزاحة الظل وتشويشه بالبكسل المنطقي.
-  final double elevation;
-
-  /// أقصى ما يتجاوزه الظل خارج حدود السطح، ليحجز [ClayContainer] مكانه.
-  static double bleed(double elevation) => elevation * 2;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(math.min(radius, size.shortestSide / 2)),
-    );
-    final sigma = elevation * 0.8;
-    if (depth == ClayDepth.raised) {
-      canvas
-        ..drawRRect(
-          rrect.shift(Offset(elevation, elevation)),
-          Paint()
-            ..color = shadowDark
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
-        )
-        ..drawRRect(
-          rrect.shift(Offset(-elevation, -elevation)),
-          Paint()
-            ..color = shadowLight
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
-        )
-        ..drawRRect(rrect, Paint()..color = color);
-      return;
-    }
-    // غائر: يُقصّ الرسم داخل السطح، وتُرسم حلقة خارجه ببلورة فتظهر ظلالاً
-    // داخلية.
-    canvas
-      ..save()
-      ..clipRRect(rrect)
-      ..drawRRect(rrect, Paint()..color = color);
-    final outside = Path()
-      ..addRect(rrect.outerRect.inflate(bleed(elevation) + 8))
-      ..addRRect(rrect)
-      ..fillType = PathFillType.evenOdd;
-    canvas
-      ..drawPath(
-        outside.shift(Offset(elevation, elevation)),
-        Paint()
-          ..color = shadowDark
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
-      )
-      ..drawPath(
-        outside.shift(Offset(-elevation, -elevation)),
-        Paint()
-          ..color = shadowLight
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
-      )
-      ..restore();
-  }
-
-  @override
-  bool shouldRepaint(ClaySurfacePainter old) =>
-      old.color != color ||
-      old.shadowLight != shadowLight ||
-      old.shadowDark != shadowDark ||
-      old.radius != radius ||
-      old.depth != depth ||
-      old.elevation != elevation;
-}
-
-/// حاوية بسطح طيني. الاختيار بين النسختين:
-///
-/// - [ClayContainer]: الأصلية بالظلال المرسومة، للعناصر القليلة (أزرار،
-///   بطاقات الرئيسية، حوارات).
-/// - [ClayContainer.flat]: المبسّطة (لون وحدّ فقط) لعناصر القوائم الطويلة،
-///   فلا يُرسم تشويش لكل صف أثناء التمرير.
+/// سطح: أبيض بحدّ رقيق (بطاقة)، أو ثانوي بلا حدّ ([sunken])، أو طافٍ بظل خفيف ([floating]: نافذة وورقة).
 class ClayContainer extends StatelessWidget {
   const ClayContainer({
     this.child,
     this.padding,
     this.radius = ClayRadius.lg,
-    this.depth = ClayDepth.raised,
+    this.sunken = false,
+    this.floating = false,
     this.color,
-    this.elevation = 6,
+    this.tint,
     this.width,
     this.height,
     this.alignment,
     super.key,
-  }) : flat = false;
+  }) : margin = const EdgeInsets.symmetric(vertical: ClaySpacing.xs);
 
-  /// النسخة المبسطة للقوائم: بلا تشويش ولا ظلال مرسومة.
+  /// صف قائمة أو عنصر داخل بطاقة: الزاوية أصغر، ولا هامش حوله.
   const ClayContainer.flat({
     this.child,
     this.padding,
     this.radius = ClayRadius.md,
     this.color,
+    this.tint,
     this.width,
     this.height,
     this.alignment,
     super.key,
-  }) : flat = true,
-       depth = ClayDepth.raised,
-       elevation = 0;
+  }) : margin = EdgeInsets.zero,
+       sunken = false,
+       floating = false;
 
   final Widget? child;
   final EdgeInsetsGeometry? padding;
   final double radius;
-  final ClayDepth depth;
 
-  /// يستبدل لون السطح (مثلاً اللون الرئيسي في الأزرار).
+  /// سطح ثانوي أغمق قليلاً بلا حدّ.
+  final bool sunken;
+
+  /// يطفو فوق الصفحة: له ظل.
+  final bool floating;
+
+  /// يستبدل لون السطح (مثلاً اللون الرئيسي في الأزرار)، فلا يُرسم له حدّ.
   final Color? color;
 
-  /// إزاحة الظل بالبكسل؛ 0 يعني بلا ظل.
-  final double elevation;
+  /// طبقة شفافة فوق اللون (مرور الفأرة، الضغط).
+  final Color? tint;
   final double? width;
   final double? height;
   final AlignmentGeometry? alignment;
-
-  /// هل هي النسخة المبسطة؟
-  final bool flat;
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fill =
-        color ?? (depth == ClayDepth.pressed ? p.surfacePressed : p.surface);
-    final inner = Container(
-      width: width,
-      height: height,
-      alignment: alignment,
-      padding: padding,
-      child: child,
-    );
-    if (flat) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: p.outline.withValues(alpha: 0.5)),
-        ),
-        child: inner,
-      );
-    }
-    return RepaintBoundary(
-      child: Padding(
-        // مساحة للظل خارج السطح حتى لا يُقصّ.
-        padding: EdgeInsets.all(ClaySurfacePainter.bleed(elevation) / 2),
-        child: CustomPaint(
-          painter: ClaySurfacePainter(
-            color: fill,
-            shadowLight: p.shadowLight,
-            shadowDark: p.shadowDark,
-            radius: radius,
-            depth: depth,
-            elevation: elevation,
-          ),
-          child: inner,
-        ),
+    final fill = color ?? (sunken ? p.surfacePressed : p.surface);
+    final box = DecoratedBox(
+      decoration: BoxDecoration(
+        color: tint == null ? fill : Color.alphaBlend(tint!, fill),
+        borderRadius: BorderRadius.circular(radius),
+        border: sunken || color != null ? null : Border.all(color: p.outline),
+        boxShadow: floating
+            ? [
+                BoxShadow(
+                  color: p.shadow,
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
+                ),
+              ]
+            : null,
+      ),
+      child: Container(
+        width: width,
+        height: height,
+        alignment: alignment,
+        padding: padding,
+        // عناصر Material داخل البطاقة (ListTile, ExpansionTile) ترسم أثر الضغط فوق لونها لا تحته. صفوف القوائم
+        // الطويلة لا تحتاجه.
+        child: margin == EdgeInsets.zero || child == null
+            ? child
+            : Material(type: MaterialType.transparency, child: child),
       ),
     );
+    return floating || margin == EdgeInsets.zero
+        ? box
+        : Padding(padding: margin, child: box);
   }
 }
 
@@ -213,20 +115,91 @@ class ClayCard extends StatelessWidget {
   /// وصف لقارئ الشاشة عندما تكون البطاقة قابلة للنقر.
   final String? semanticLabel;
 
+  Widget _surface({Color? tint}) => flat
+      ? ClayContainer.flat(
+          radius: radius == ClayRadius.lg ? ClayRadius.md : radius,
+          padding: padding,
+          tint: tint,
+          child: child,
+        )
+      : ClayContainer(
+          radius: radius,
+          padding: padding,
+          tint: tint,
+          child: child,
+        );
+
   @override
   Widget build(BuildContext context) {
-    final surface = flat
-        ? ClayContainer.flat(radius: radius, padding: padding, child: child)
-        : ClayContainer(radius: radius, padding: padding, child: child);
-    if (onTap == null) return surface;
+    if (onTap == null) return _surface();
+    final accent = context.palette.accent;
     return Semantics(
       button: true,
       label: semanticLabel,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: ClayPressable(
         onTap: onTap,
-        child: surface,
+        radius: radius,
+        builder: (context, state) => _surface(
+          tint: state.pressed
+              ? accent.withValues(alpha: 0.10)
+              : state.hovered
+              ? accent.withValues(alpha: 0.04)
+              : null,
+        ),
       ),
     );
   }
+}
+
+/// خلفية بحبر التطبيق، وما فوقها بألوان تُقرأ عليه.
+class ClayInk extends StatelessWidget {
+  const ClayInk({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final theme = ClayThemeData.onInk(context.clay.app, p.brightness);
+    return Theme(
+      data: theme,
+      child: ColoredBox(
+        color: p.panel,
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: p.onPanel),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// لوحة بحبر التطبيق لأهم ما في الشاشة: واحدة لكل شاشة على الأكثر، وعلى بدايتها علامة ذهبية كعلامة القسم
+/// المفتوح في القائمة.
+class ClayPanel extends StatelessWidget {
+  const ClayPanel({
+    required this.child,
+    this.padding = const EdgeInsets.all(ClaySpacing.lg),
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(ClayRadius.lg),
+    child: ClayInk(
+      child: Builder(
+        builder: (context) => DecoratedBox(
+          decoration: BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(color: context.palette.marker, width: 4),
+            ),
+          ),
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    ),
+  );
 }

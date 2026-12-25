@@ -115,7 +115,7 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
                   icon: ClayIcons.workers,
                 );
               }
-              return ListView.builder(
+              return ClayRows(
                 padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                 itemCount: items.length,
                 itemExtent: 96,
@@ -156,8 +156,8 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
                             w.wageExpenseId == null
                                 ? Icons.add_card_outlined
                                 : needsUpdate
-                                ? Icons.sync_rounded
-                                : Icons.check_circle_outline_rounded,
+                                ? Icons.sync_outlined
+                                : Icons.check_circle_outline_outlined,
                           ),
                         ),
                     ],
@@ -506,7 +506,7 @@ class _DayCell extends StatelessWidget {
                       Text('$dayNumber', style: text.titleSmall),
                       const Spacer(),
                       if (day.overridden)
-                        Icon(Icons.edit_rounded, size: 12, color: p.textMuted),
+                        Icon(Icons.edit_outlined, size: 12, color: p.textMuted),
                     ],
                   ),
                   if (!future || day.present)

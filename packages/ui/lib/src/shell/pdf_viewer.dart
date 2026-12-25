@@ -81,7 +81,7 @@ class PrintingPdfPresenter implements PdfPresenter {
                 Builder(
                   builder: (context) => IconButton(
                     tooltip: tr('طباعة على {0}', [printer.name]),
-                    icon: const Icon(Icons.print_rounded),
+                    icon: const Icon(Icons.print_outlined),
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
                       final done = await directPrint(
@@ -107,7 +107,7 @@ class PrintingPdfPresenter implements PdfPresenter {
               if (kIsWeb)
                 IconButton(
                   tooltip: tr('فتح الملف'),
-                  icon: const Icon(Icons.open_in_new_rounded),
+                  icon: const Icon(Icons.open_in_new_outlined),
                   onPressed: () => unawaited(open()),
                 ),
             ],
@@ -188,7 +188,7 @@ class _PdfLoadingFallbackState extends State<PdfLoadingFallback> {
               const SizedBox(height: ClaySpacing.lg),
               ClayButton(
                 label: tr('فتح الملف'),
-                icon: Icons.open_in_new_rounded,
+                icon: Icons.open_in_new_outlined,
                 onPressed: () => unawaited(widget.onOpen()),
               ),
             ],

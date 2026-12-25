@@ -216,9 +216,12 @@ class SmsAutoStatusCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              spacing: ClaySpacing.sm,
+              runSpacing: ClaySpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(child: Text(title, style: text.titleSmall)),
+                Text(title, style: text.titleSmall),
                 ClayBadge(label: _badge(tone), tone: tone),
               ],
             ),

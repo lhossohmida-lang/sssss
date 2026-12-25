@@ -30,7 +30,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
         body: ClayEmptyView(
           title: tr('الصلاحية غير متاحة'),
           message: tr('تحتاج إلى صلاحية عرض إحدى وحدات المدرسة'),
-          icon: Icons.query_stats_rounded,
+          icon: Icons.query_stats_outlined,
         ),
       );
     }
@@ -99,7 +99,7 @@ class _YearPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('السنة السابقة'),
             onPressed: year <= 1 ? null : onPrevious,
-            icon: const Icon(Icons.chevron_right_rounded),
+            icon: const Icon(Icons.chevron_right_outlined),
           ),
           Expanded(
             child: Text(
@@ -111,7 +111,7 @@ class _YearPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('السنة التالية'),
             onPressed: canGoNext ? onNext : null,
-            icon: const Icon(Icons.chevron_left_rounded),
+            icon: const Icon(Icons.chevron_left_outlined),
           ),
         ],
       ),
@@ -211,15 +211,15 @@ class _StatisticsBody extends StatelessWidget {
       padding: const EdgeInsets.all(ClaySpacing.screenPadding),
       children: [
         if (snapshot.scope.hasEnrollment) ...[
-          Wrap(
-            spacing: ClaySpacing.md,
-            runSpacing: ClaySpacing.md,
+          Row(
             children: [
               if (snapshot.scope.students)
                 _TotalCard(
                   label: tr('التلاميذ النشطون'),
                   value: '${snapshot.activeStudents}',
                 ),
+              if (snapshot.scope.students && snapshot.scope.groups)
+                const SizedBox(width: ClaySpacing.md),
               if (snapshot.scope.groups)
                 _TotalCard(
                   label: tr('الأفواج النشطة'),
@@ -292,8 +292,7 @@ class _TotalCard extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 200,
+  Widget build(BuildContext context) => Expanded(
     child: ClayCard(
       flat: true,
       child: Column(

@@ -104,12 +104,12 @@ void main() {
       await tester.tap(find.text('تثبيت'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.ios_share_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.ios_share_outlined), findsOneWidget);
       expect(find.textContaining('إضافة إلى الشاشة الرئيسية'), findsOneWidget);
       expect(bridge.prompts, 0);
       await tester.tap(find.text('فهمت'));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.ios_share_rounded), findsNothing);
+      expect(find.byIcon(Icons.ios_share_outlined), findsNothing);
       expect(find.text('تثبيت'), findsOneWidget);
     },
   );
@@ -131,7 +131,7 @@ void main() {
 
   testWidgets('Later hides the card', (tester) async {
     await pump(tester, FakeBridge(isIos: true));
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.tap(find.byIcon(Icons.close_outlined));
     await tester.pump();
     expect(find.text('تثبيت'), findsNothing);
   });

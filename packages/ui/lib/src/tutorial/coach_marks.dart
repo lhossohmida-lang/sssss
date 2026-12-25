@@ -389,7 +389,7 @@ class _CoachMarkLayerState extends ConsumerState<CoachMarkLayer>
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.touch_app_rounded, color: p.accent),
+                        Icon(Icons.touch_app_outlined, color: p.accent),
                         const SizedBox(width: ClaySpacing.sm),
                         Expanded(
                           child: Text(step.message, style: text.bodyMedium),

@@ -715,7 +715,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
     final sheetsWaiting = sheetRows.length - sheetsDone;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Google Drive')),
+      appBar: const ClayAppBar(title: 'Google Drive', showBack: true),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -748,7 +748,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                         ),
                         TextButton.icon(
                           onPressed: _busy ? null : _editOwnerEmail,
-                          icon: const Icon(Icons.edit_rounded),
+                          icon: const Icon(Icons.edit_outlined),
                           label: Text(
                             _controller.ownerEmail.isEmpty
                                 ? tr('ضبط البريد')
@@ -779,7 +779,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                           onPressed: _busy || !_controller.isConfigured
                               ? null
                               : () => _run(_controller.signIn),
-                          icon: const Icon(Icons.login_rounded),
+                          icon: const Icon(Icons.login_outlined),
                           label: Text(
                             current?.isOwner == true
                                 ? tr('تحديث الاتصال')
@@ -791,7 +791,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                             onPressed: _busy
                                 ? null
                                 : () => _run(_controller.signOut),
-                            icon: const Icon(Icons.logout_rounded),
+                            icon: const Icon(Icons.logout_outlined),
                             label: Text(tr('تسجيل الخروج')),
                           ),
                         OutlinedButton.icon(
@@ -800,7 +800,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                               : () => _run(() async {
                                   await _controller.uploadPending();
                                 }),
-                          icon: const Icon(Icons.cloud_sync_rounded),
+                          icon: const Icon(Icons.cloud_sync_outlined),
                           label: Text(tr('رفع المنتظر ({0})', [pending])),
                         ),
                       ],
@@ -840,7 +840,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                     const SizedBox(height: 10),
                     FilledButton.icon(
                       onPressed: _busy ? null : _pickFiles,
-                      icon: const Icon(Icons.attach_file_rounded),
+                      icon: const Icon(Icons.attach_file_outlined),
                       label: Text(tr('اختيار ملفات')),
                     ),
                     const SizedBox(height: 4),
@@ -914,7 +914,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                       onPressed: _busy || _sheetsEnabled != true
                           ? null
                           : _uploadSheets,
-                      icon: const Icon(Icons.picture_as_pdf_rounded),
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
                       label: Text(tr('رفع أوراق الحضور الآن')),
                     ),
                   ],
@@ -937,7 +937,7 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                         : () => _run(() async {
                             await _controller.retryFailed();
                           }),
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: const Icon(Icons.refresh_outlined),
                     label: Text(tr('إعادة المحاولة ({0})', [failed])),
                   ),
               ],
@@ -967,10 +967,10 @@ class _DriveScreenState extends ConsumerState<DriveScreen> {
                   ),
                   subtitle: Text(_statusLabel(row)),
                   trailing: row.status == UploadWorker.statusPending
-                      ? const Icon(Icons.schedule_rounded)
+                      ? const Icon(Icons.schedule_outlined)
                       : row.status == UploadWorker.statusDone
-                      ? const Icon(Icons.cloud_done_rounded)
-                      : const Icon(Icons.error_outline_rounded),
+                      ? const Icon(Icons.cloud_done_outlined)
+                      : const Icon(Icons.error_outline_outlined),
                 ),
               ),
           ],

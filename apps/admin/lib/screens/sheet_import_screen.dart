@@ -327,7 +327,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
         const SizedBox(height: ClaySpacing.md),
         ClayButton(
           label: tr('اختيار صورة من الجهاز'),
-          icon: Icons.image_rounded,
+          icon: Icons.image_outlined,
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: () => _take(camera: false),
@@ -366,7 +366,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       IconButton(
         key: const ValueKey('sheet-page-previous'),
         tooltip: tr('السابق'),
-        icon: const Icon(Icons.chevron_left_rounded),
+        icon: const Icon(Icons.chevron_left_outlined),
         onPressed: from == 0 ? null : () => _goTo(_page - 1),
       ),
       Expanded(
@@ -378,7 +378,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
       IconButton(
         key: const ValueKey('sheet-page-next'),
         tooltip: tr('التالي'),
-        icon: const Icon(Icons.chevron_right_rounded),
+        icon: const Icon(Icons.chevron_right_outlined),
         onPressed: to >= _rows.length ? null : () => _goTo(_page + 1),
       ),
     ],
@@ -553,7 +553,7 @@ class _SheetImportScreenState extends ConsumerState<SheetImportScreen> {
         if (result.payments.isNotEmpty) ...[
           ClayButton(
             label: tr('وصولات الدفعات'),
-            icon: Icons.receipt_long_rounded,
+            icon: Icons.receipt_long_outlined,
             kind: ClayButtonKind.secondary,
             expand: true,
             onPressed: () => announcePayments(
@@ -748,7 +748,7 @@ class _StudentCard extends StatelessWidget {
                 Expanded(child: Text(tr('حصص مدفوعة (المظللة بالأزرق)'))),
                 IconButton(
                   tooltip: tr('أقل'),
-                  icon: const Icon(Icons.remove_rounded),
+                  icon: const Icon(Icons.remove_outlined),
                   onPressed: row.paidSessions == 0
                       ? null
                       : () {
@@ -760,7 +760,7 @@ class _StudentCard extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('sheet-paid-more'),
                   tooltip: tr('أكثر'),
-                  icon: const Icon(Icons.add_rounded),
+                  icon: const Icon(Icons.add_outlined),
                   onPressed: row.paidSessions >= maxPaid
                       ? null
                       : () {

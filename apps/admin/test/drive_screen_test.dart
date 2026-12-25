@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
+import 'package:school_ui/school_ui.dart';
 
 class _FakeDriveController implements DriveController {
   @override
@@ -79,7 +80,7 @@ Future<void> _pumpScreen(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [driveControllerProvider.overrideWithValue(controller)],
-      child: const MaterialApp(home: DriveScreen()),
+      child: const ClayApp(app: AppIdentity.admin, home: DriveScreen()),
     ),
   );
   await tester.pumpAndSettle();

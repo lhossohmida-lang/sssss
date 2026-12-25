@@ -5,6 +5,7 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
+import '../clay/clay_layout.dart';
 import '../clay/clay_navigation.dart';
 import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
@@ -29,7 +30,7 @@ class MonthBar extends StatelessWidget {
       children: [
         IconButton(
           tooltip: tr('الشهر السابق'),
-          icon: const Icon(Icons.chevron_left_rounded),
+          icon: const Icon(Icons.chevron_left_outlined),
           onPressed: () => onChanged(DateKey.shiftMonth(month, -1)),
         ),
         Expanded(
@@ -44,7 +45,7 @@ class MonthBar extends StatelessWidget {
         ),
         IconButton(
           tooltip: tr('الشهر التالي'),
-          icon: const Icon(Icons.chevron_right_rounded),
+          icon: const Icon(Icons.chevron_right_outlined),
           onPressed: () => onChanged(DateKey.shiftMonth(month, 1)),
         ),
       ],
@@ -139,6 +140,7 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
                           icon: ClayIcons.teachers,
                         ))
                 : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
                         padding: const EdgeInsets.symmetric(
@@ -166,7 +168,7 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
                             ClaySpacing.screenPadding,
                           ),
                           itemCount: month.sessions.length,
-                          itemExtent: 96,
+                          itemExtent: ClayRows.scaled(context, 96),
                           itemBuilder: (context, i) {
                             final s = month.sessions[i];
                             final badge = switch (s.status) {

@@ -51,19 +51,48 @@ void main() {
           }
         });
 
-        test('$name: الظل الفاتح أفتح من السطح والداكن أغمق منه', () {
+        test('$name: حدود ما يُضغط أو يُكتب فيه ظاهرة (3 على الأقل)', () {
+          expect(contrast(p.outlineStrong, p.surface), greaterThanOrEqualTo(3));
           expect(
-            p.shadowLight.computeLuminance(),
-            greaterThan(p.surface.computeLuminance()),
+            contrast(p.outlineStrong, p.background),
+            greaterThanOrEqualTo(3),
           );
+        });
+
+        test('$name: نص الشارة مقروء على خلفيتها الخفيفة', () {
+          for (final color in [
+            p.accent,
+            p.status.success,
+            p.status.danger,
+            p.status.warning,
+            p.status.info,
+            p.status.excused,
+          ]) {
+            expect(contrast(color, p.soft(color)), greaterThanOrEqualTo(4.5));
+          }
+        });
+
+        test('$name: ما فوق حبر التطبيق مقروء', () {
+          final ink = ClayPalette.onInk(app, mode);
+          expect(ink.background, p.panel);
+          for (final color in [ink.text, ink.textMuted, ink.accent]) {
+            expect(contrast(color, ink.background), greaterThanOrEqualTo(4.5));
+          }
+          expect(contrast(ink.text, ink.surface), greaterThanOrEqualTo(4.5));
           expect(
-            p.shadowDark.computeLuminance(),
-            lessThan(p.surface.computeLuminance()),
+            contrast(ink.outlineStrong, ink.surface),
+            greaterThanOrEqualTo(3),
           );
-          expect(
-            p.surfacePressed.computeLuminance(),
-            lessThan(p.surface.computeLuminance()),
-          );
+          expect(contrast(ink.marker, ink.background), greaterThanOrEqualTo(3));
+          for (final color in [
+            ink.status.success,
+            ink.status.danger,
+            ink.status.warning,
+            ink.status.info,
+            ink.status.excused,
+          ]) {
+            expect(contrast(color, ink.soft(color)), greaterThanOrEqualTo(4.5));
+          }
         });
       }
     }
@@ -132,20 +161,22 @@ void main() {
       expect(ClaySpacing.minTouchTarget, greaterThanOrEqualTo(48));
     });
 
-    test('تحويل وزن الخط إلى FontWeight', () {
-      expect(ClayFontWeight.asFontWeight(400), FontWeight.w400);
-      expect(ClayFontWeight.asFontWeight(500), FontWeight.w500);
-      expect(ClayFontWeight.asFontWeight(600), FontWeight.w600);
-      expect(ClayFontWeight.asFontWeight(700), FontWeight.w700);
-      expect(ClayFontWeight.asFontWeight(10), FontWeight.w100);
-      expect(ClayFontWeight.asFontWeight(2000), FontWeight.w900);
+    test('وزنان فقط، ولكل منهما ملف خط', () {
+      expect(
+        ClayFontWeight.asFontWeight(ClayFontWeight.regular),
+        FontWeight.w400,
+      );
+      expect(
+        ClayFontWeight.asFontWeight(ClayFontWeight.semiBold),
+        FontWeight.w600,
+      );
     });
   });
 
   group('ThemeData', () {
     for (final app in apps) {
       for (final mode in modes) {
-        test('${app.name} ${mode.name}: ألوان وخط Cairo وامتداد الرموز', () {
+        test('${app.name} ${mode.name}: ألوان وخط الواجهة وامتداد الرموز', () {
           final theme = ClayThemeData.build(app, mode);
           final p = ClayPalette.of(app, mode);
           expect(theme.brightness, mode);
@@ -160,7 +191,6 @@ void main() {
             theme.textTheme.labelSmall!,
           ]) {
             expect(style.fontFamily, contains(clayFontFamily));
-            expect(style.fontVariations, isNotEmpty);
           }
         });
       }
@@ -173,13 +203,21 @@ void main() {
       expect(theme.textTheme.bodySmall!.color, p.textMuted);
     });
 
-    test('الخط Cairo مضمَّن في الحزمة ومعلَن في pubspec', () {
-      final font = File('assets/fonts/Cairo.ttf');
-      expect(font.existsSync(), isTrue);
-      expect(font.lengthSync(), greaterThan(100000));
-      expect(File('assets/fonts/OFL.txt').existsSync(), isTrue);
+    test('خط الواجهة برخصته مضمَّن في الحزمة، وCairo للوصولات المطبوعة', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('assets/fonts/Cairo.ttf'));
+      for (final name in [
+        'IBMPlexSansArabic-Regular.ttf',
+        'IBMPlexSansArabic-SemiBold.ttf',
+        'Cairo.ttf',
+      ]) {
+        expect(File('assets/fonts/$name').lengthSync(), greaterThan(100000));
+        expect(pubspec, contains('assets/fonts/$name'));
+      }
+      expect(File('assets/fonts/OFL.txt').existsSync(), isTrue);
+      expect(
+        File('assets/fonts/IBMPlexSansArabic-OFL.txt').existsSync(),
+        isTrue,
+      );
     });
 
     test('lerp يبدّل التطبيق والألوان', () {

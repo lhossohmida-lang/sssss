@@ -153,7 +153,7 @@ class _ResetFormState extends ConsumerState<_ResetForm> {
           suffix: IconButton(
             tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
             icon: Icon(
-              _show ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+              _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               color: p.textMuted,
             ),
             onPressed: () => setState(() => _show = !_show),

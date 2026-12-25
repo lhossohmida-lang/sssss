@@ -57,7 +57,7 @@ class TeacherClassesScreen extends ConsumerWidget {
                 icon: Icons.class_outlined,
               );
             }
-            return ListView.builder(
+            return ClayRows(
               padding: const EdgeInsets.all(ClaySpacing.screenPadding),
               itemCount: items.length,
               itemExtent: 96,
@@ -70,7 +70,7 @@ class TeacherClassesScreen extends ConsumerWidget {
                     c.studentCount,
                   ]),
                   onTap: () => context.push('/classes/${c.id}'),
-                  trailing: const [Icon(Icons.chevron_left_rounded)],
+                  trailing: const [Icon(Icons.chevron_left_outlined)],
                 );
               },
             );
@@ -285,7 +285,7 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
                     children: [
                       IconButton(
                         tooltip: tr('الأسبوع السابق'),
-                        icon: const Icon(Icons.chevron_right_rounded),
+                        icon: const Icon(Icons.chevron_right_outlined),
                         onPressed: _date == null ? null : () => _shift(-7),
                       ),
                       Expanded(
@@ -300,7 +300,7 @@ class _TeacherClassRosterState extends ConsumerState<TeacherClassRoster> {
                       ),
                       IconButton(
                         tooltip: tr('الأسبوع التالي'),
-                        icon: const Icon(Icons.chevron_left_rounded),
+                        icon: const Icon(Icons.chevron_left_outlined),
                         onPressed: canNext ? () => _shift(7) : null,
                       ),
                     ],
@@ -464,7 +464,7 @@ class _Roster extends ConsumerWidget {
                             ClayButton(
                               key: const Key('batch-open'),
                               label: tr('تسجيل عدة تلاميذ'),
-                              icon: Icons.checklist_rounded,
+                              icon: Icons.checklist_outlined,
                               expand: true,
                               onPressed: onBatch,
                             ),
@@ -583,7 +583,7 @@ class NoteButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => IconButton(
     key: Key('note-$studentId'),
     tooltip: tr('ملاحظة لولي الأمر'),
-    icon: const Icon(Icons.edit_note_rounded),
+    icon: const Icon(Icons.edit_note_outlined),
     onPressed: () => showDialog<void>(
       context: context,
       builder: (_) => StudentNoteDialog(

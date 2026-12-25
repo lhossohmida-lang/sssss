@@ -58,6 +58,7 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
       return Scaffold(
         appBar: ClayAppBar(title: tr('خلاص الأساتذة'), showBack: true),
         body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ?sections,
             const Expanded(child: ClassPayoutsPanel()),
@@ -77,6 +78,7 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('خلاص الأساتذة'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ?sections,
           if (summary != null)
@@ -115,34 +117,30 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
                 ),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            child: ClayDropdown<String?>(
-              label: tr('الأستاذ'),
-              value: _teacherId,
-              options: [
-                ClayOption(value: null, label: tr('كل الأساتذة')),
-                for (final t in teachers)
-                  ClayOption(value: t.id, label: t.name),
-              ],
-              onChanged: (value) => setState(() => _teacherId = value),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: ClaySpacing.screenPadding,
-            ),
-            child: Wrap(
-              spacing: ClaySpacing.sm,
-              children: [
-                for (final status in PayoutStatus.values)
-                  ClayChip(
-                    label: status.label,
-                    selected: _status == status,
-                    onTap: () => setState(() => _status = status),
-                  ),
-              ],
-            ),
+          ClayFilterRow(
+            children: [
+              ClayDropdown<String?>(
+                label: tr('الأستاذ'),
+                value: _teacherId,
+                options: [
+                  ClayOption(value: null, label: tr('كل الأساتذة')),
+                  for (final t in teachers)
+                    ClayOption(value: t.id, label: t.name),
+                ],
+                onChanged: (value) => setState(() => _teacherId = value),
+              ),
+              Wrap(
+                spacing: ClaySpacing.sm,
+                children: [
+                  for (final status in PayoutStatus.values)
+                    ClayChip(
+                      label: status.label,
+                      selected: _status == status,
+                      onTap: () => setState(() => _status = status),
+                    ),
+                ],
+              ),
+            ],
           ),
           Expanded(
             child: payouts.when(
@@ -161,7 +159,7 @@ class _PayoutsScreenState extends ConsumerState<PayoutsScreen> {
                     icon: ClayIcons.payments,
                   );
                 }
-                return ListView.builder(
+                return ClayRows(
                   padding: const EdgeInsets.symmetric(
                     horizontal: ClaySpacing.screenPadding,
                   ),
@@ -311,6 +309,7 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
           }
           final item = d.item;
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
                 padding: const EdgeInsets.all(ClaySpacing.screenPadding),
@@ -430,7 +429,7 @@ class _PayoutDetailsScreenState extends ConsumerState<PayoutDetailsScreen> {
                         title: tr('لا تلاميذ في هذا الخلاص'),
                         icon: ClayIcons.students,
                       )
-                    : ListView.builder(
+                    : ClayRows(
                         padding: const EdgeInsets.symmetric(
                           horizontal: ClaySpacing.screenPadding,
                         ),

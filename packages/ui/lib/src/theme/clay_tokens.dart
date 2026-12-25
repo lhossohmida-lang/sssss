@@ -1,4 +1,6 @@
-import 'dart:ui';
+import 'package:flutter/widgets.dart';
+
+// اسم «Clay» في الرموز والمكوّنات اسم تاريخي من الشكل الأول؛ الشكل الحالي سطوح مسطّحة بحدود رقيقة.
 
 /// المسافات بالبكسل المنطقي (شبكة 4).
 abstract final class ClaySpacing {
@@ -18,14 +20,21 @@ abstract final class ClaySpacing {
   static const double minTouchTarget = 48;
 }
 
-/// أنصاف أقطار الزوايا: دائرية سميكة بأسلوب claymorphism.
+/// أنصاف أقطار الزوايا: كلما كبر العنصر كبرت زاويته، ولا شيء بشكل حبّة إلا العدّادات والمؤشرات.
 abstract final class ClayRadius {
-  static const double sm = 12;
-  static const double md = 18;
-  static const double lg = 24;
-  static const double xl = 32;
+  /// الشارات والخانات الصغيرة.
+  static const double sm = 6;
 
-  /// للأزرار الحبّية والشارات.
+  /// الأزرار والحقول والصفوف.
+  static const double md = 10;
+
+  /// البطاقات والجداول.
+  static const double lg = 14;
+
+  /// النوافذ والأوراق السفلية.
+  static const double xl = 18;
+
+  /// العدّادات والمؤشرات المستديرة.
   static const double pill = 999;
 }
 
@@ -36,30 +45,33 @@ abstract final class ClayFontSize {
   static const double bodyLarge = 16;
   static const double title = 18;
   static const double headline = 22;
-  static const double display = 28;
+  static const double display = 30;
 }
 
-/// أوزان الخط. الخط Cairo متغيّر المحور `wght` فيُحدَّد الوزن بدقة.
+/// أوزان الخط. الملفان المضمَّنان: عادي (400) ونصف عريض (600)، وما فوقه يأخذ نصف العريض.
 abstract final class ClayFontWeight {
   static const double regular = 400;
-  static const double medium = 500;
   static const double semiBold = 600;
-  static const double bold = 700;
 
-  /// الوزن كقيمة [FontWeight] مع محور الخط المتغيّر.
+  /// الوزن كقيمة [FontWeight].
   static FontWeight asFontWeight(double weight) =>
       FontWeight.values[((weight / 100).round() - 1).clamp(0, 8)];
 }
 
-/// مدد الحركة. قصيرة حتى لا تُشعر المستخدم ببطء على الأجهزة المتواضعة.
+/// مدد الحركة: قصيرة، وجواب على فعل المستخدم لا زينة.
 abstract final class ClayDuration {
   static const Duration press = Duration(milliseconds: 90);
   static const Duration fast = Duration(milliseconds: 150);
-  static const Duration normal = Duration(milliseconds: 220);
+  static const Duration normal = Duration(milliseconds: 200);
+
+  /// [duration]، أو صفر لمن اختار «تقليل الحركة» في جهازه.
+  static Duration of(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }
 
-/// اسم عائلة الخط المضمَّن في الحزمة.
-const String clayFontFamily = 'Cairo';
+/// اسم عائلة خط الواجهة المضمَّن في الحزمة. فيه الحروف المستعملة في الجزائر (ڨ پ ڤ) والفرنسية كاملة، وأرقامه
+/// متساوية العرض فتصطف في الجداول.
+const String clayFontFamily = 'IBMPlexSansArabic';
 
 /// اسم الحزمة التي تضم الخط، ليجده أي تطبيق يستعمل `school_ui`.
 const String clayFontPackage = 'school_ui';

@@ -218,7 +218,7 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                 ),
               ),
               Expanded(
-                child: ListView.builder(
+                child: ClayRows(
                   padding: const EdgeInsets.symmetric(
                     horizontal: ClaySpacing.screenPadding,
                   ),

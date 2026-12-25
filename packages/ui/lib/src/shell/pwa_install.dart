@@ -92,7 +92,10 @@ class _PwaInstallOverlayState extends State<PwaInstallOverlay> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.install_mobile_rounded, color: p.accent),
+                            Icon(
+                              Icons.install_mobile_outlined,
+                              color: p.accent,
+                            ),
                             const SizedBox(width: ClaySpacing.sm),
                             Expanded(
                               child: Text(words.title, style: text.bodyMedium),
@@ -112,7 +115,7 @@ class _PwaInstallOverlayState extends State<PwaInstallOverlay> {
                                 child: SizedBox.square(
                                   dimension: 44,
                                   child: Icon(
-                                    Icons.close_rounded,
+                                    Icons.close_outlined,
                                     color: p.textMuted,
                                   ),
                                 ),
@@ -268,13 +271,13 @@ class PwaInstallSteps extends StatelessWidget {
   final PwaInstallTexts texts;
 
   static const _iosIcons = [
-    Icons.ios_share_rounded,
+    Icons.ios_share_outlined,
     Icons.add_box_outlined,
-    Icons.check_circle_outline_rounded,
+    Icons.check_circle_outline_outlined,
   ];
   static const _otherIcons = [
-    Icons.more_vert_rounded,
-    Icons.install_mobile_rounded,
+    Icons.more_vert_outlined,
+    Icons.install_mobile_outlined,
   ];
 
   @override

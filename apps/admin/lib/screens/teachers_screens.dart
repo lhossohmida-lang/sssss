@@ -62,7 +62,7 @@ class _CredentialsDialog extends StatelessWidget {
           ),
           IconButton(
             tooltip: tr('نسخ {0}', [label]),
-            icon: const Icon(Icons.copy_rounded),
+            icon: const Icon(Icons.copy_outlined),
             onPressed: () => Clipboard.setData(ClipboardData(text: value)),
           ),
         ],
@@ -146,7 +146,7 @@ class TeachersScreen extends ConsumerWidget {
       actions: [
         IconButton(
           tooltip: tr('تحديد للطباعة والرسائل'),
-          icon: const Icon(Icons.checklist_rounded),
+          icon: const Icon(Icons.checklist_outlined),
           onPressed: () => context.push('/bulk/teachers'),
         ),
       ],
@@ -163,7 +163,7 @@ class TeachersScreen extends ConsumerWidget {
             ? item.teacher.phone
             : '${item.subjectNames.join(tr('، '))} · ${item.teacher.phone}',
         onTap: () => context.push('/teachers/${item.id}'),
-        trailing: const [Icon(Icons.chevron_left_rounded)],
+        trailing: const [Icon(Icons.chevron_left_outlined)],
       ),
     );
   }

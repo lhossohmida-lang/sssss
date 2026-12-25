@@ -135,7 +135,7 @@ class SubjectScreen extends ConsumerWidget {
                 horizontal: ClaySpacing.screenPadding,
               ),
               sliver: SliverFixedExtentList(
-                itemExtent: _gradeHeight,
+                itemExtent: ClayRows.scaled(context, _gradeHeight),
                 delegate: SliverChildBuilderDelegate((context, i) {
                   final g = list[i];
                   return ClayListTile(
@@ -193,7 +193,7 @@ class SubjectScreen extends ConsumerWidget {
               horizontal: ClaySpacing.screenPadding,
             ),
             sliver: SliverFixedExtentList(
-              itemExtent: _fileHeight,
+              itemExtent: ClayRows.scaled(context, _fileHeight),
               delegate: SliverChildBuilderDelegate((context, i) {
                 final f = list[i];
                 return ClayListTile(

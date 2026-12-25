@@ -282,10 +282,10 @@ void main() {
     tester.view.physicalSize = const Size(900, 1400);
     await openDetails(tester);
     final prev = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.chevron_left_rounded),
+      find.widgetWithIcon(IconButton, Icons.chevron_left_outlined),
     );
     final next = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.chevron_right_rounded),
+      find.widgetWithIcon(IconButton, Icons.chevron_right_outlined),
     );
     expect(prev.onPressed, isNull);
     expect(next.onPressed, isNotNull);

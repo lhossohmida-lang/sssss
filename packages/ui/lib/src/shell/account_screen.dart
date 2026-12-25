@@ -20,6 +20,26 @@ import 'providers.dart';
 import 'school_bootstrap.dart';
 import 'school_reset_flow.dart';
 
+/// الخروج بعد التأكيد (من «حسابي» ومن القائمة الجانبية). ما لم يصل إلى المدرسة بعد يُقال قبل الخروج لا بعده.
+Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
+  final unsent = await countUnsyncedChanges(ref.read(runtimeProvider).db);
+  if (!context.mounted) return;
+  final ok = await showClayConfirm(
+    context,
+    title: tr('الخروج'),
+    message: [
+      tr('سيُطلب منك اسمك (أو رقم هاتفك) وكلمة السر عند الدخول من جديد.'),
+      if (unsent > 0 && !ref.read(runtimeProvider).isLocalMode)
+        tr(
+          'على هذا الجهاز {0} تغيير لم يصل إلى المدرسة بعد. الأحسن أن تتصل بالإنترنت قبل الخروج حتى يُرسل؛ وإن خرجت الآن يبقى محفوظاً هنا حتى تعود بحسابك.',
+          [unsent],
+        ),
+    ].join('\n\n'),
+    confirmLabel: tr('خروج'),
+  );
+  if (ok) await ref.read(pushNotificationsProvider).signOut();
+}
+
 /// سطر في بطاقة الحساب: عنوانه وقيمته.
 typedef AccountDetail = ({String label, String value});
 
@@ -69,18 +89,6 @@ class AccountScreen extends ConsumerWidget {
         ),
       );
     }
-  }
-
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    final ok = await showClayConfirm(
-      context,
-      title: tr('الخروج'),
-      message: tr(
-        'سيُطلب منك اسمك (أو رقم هاتفك) وكلمة السر عند الدخول من جديد.',
-      ),
-      confirmLabel: tr('خروج'),
-    );
-    if (ok) await ref.read(pushNotificationsProvider).signOut();
   }
 
   @override
@@ -212,7 +220,7 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
             label: tr('إعادة تعيين بيانات المصنع'),
-            icon: Icons.delete_forever_rounded,
+            icon: Icons.delete_forever_outlined,
             kind: ClayButtonKind.danger,
             expand: true,
             onPressed: () => runSchoolReset(context, ref),
@@ -223,7 +231,7 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: ClaySpacing.md),
           ClayButton(
             label: tr('مسح بيانات هذا الجهاز'),
-            icon: Icons.restart_alt_rounded,
+            icon: Icons.restart_alt_outlined,
             kind: ClayButtonKind.secondary,
             expand: true,
             onPressed: () => runDeviceReset(context, ref),
@@ -235,7 +243,7 @@ class AccountScreen extends ConsumerWidget {
           icon: ClayIcons.logout,
           kind: ClayButtonKind.danger,
           expand: true,
-          onPressed: () => _signOut(context, ref),
+          onPressed: () => confirmSignOut(context, ref),
         ),
       ],
     );
@@ -340,7 +348,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
           suffix: IconButton(
             tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
             icon: Icon(
-              _show ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+              _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               color: p.textMuted,
             ),
             onPressed: () => setState(() => _show = !_show),
@@ -487,7 +495,7 @@ class _LoginPhoneFormState extends ConsumerState<_LoginPhoneForm> {
           suffix: IconButton(
             tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
             icon: Icon(
-              _show ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+              _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               color: p.textMuted,
             ),
             onPressed: () => setState(() => _show = !_show),

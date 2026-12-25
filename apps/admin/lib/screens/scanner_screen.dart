@@ -230,7 +230,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
       if (_system.available)
         IconButton(
           tooltip: tr('ماسح الهاتف'),
-          icon: const Icon(Icons.qr_code_scanner_rounded),
+          icon: const Icon(Icons.qr_code_scanner_outlined),
           onPressed: _systemOpen ? null : () => unawaited(_useSystemScanner()),
         ),
       IconButton(
@@ -292,7 +292,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
                             horizontal: ClaySpacing.screenPadding,
                           ),
                           itemCount: _history.length,
-                          itemExtent: 64,
+                          itemExtent: ClayRows.scaled(context, 64),
                           itemBuilder: (context, i) =>
                               _HistoryTile(entry: _history[i]),
                         ),

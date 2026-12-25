@@ -187,7 +187,7 @@ class _RequestCard extends ConsumerWidget {
                   ),
                   IconButton(
                     tooltip: tr('نسخ الهاتف'),
-                    icon: const Icon(Icons.copy_rounded),
+                    icon: const Icon(Icons.copy_outlined),
                     onPressed: () =>
                         Clipboard.setData(ClipboardData(text: item.phone)),
                   ),

@@ -62,36 +62,7 @@ class TeacherHomeScreen extends ConsumerWidget {
           ].join(' · '),
           style: text.bodyMedium!.copyWith(color: p.textMuted),
         ),
-        const SizedBox(height: ClaySpacing.md),
-        Wrap(
-          spacing: ClaySpacing.sm,
-          children: [
-            ClayButton(
-              label: tr('رمزي'),
-              icon: ClayIcons.scan,
-              kind: ClayButtonKind.secondary,
-              onPressed: () => context.push('/my-qr'),
-            ),
-            ClayButton(
-              label: tr('حضوري'),
-              icon: ClayIcons.attendance,
-              kind: ClayButtonKind.secondary,
-              onPressed: () => context.push('/my-attendance'),
-            ),
-            // مع النوعين معاً لا مكان لـ«أقسامي» في الشريط: مدخلها هنا.
-            if (flags.privateClasses && flags.supportGroups)
-              ClayButton(
-                key: const Key('my-classes'),
-                label: tr('أقسامي'),
-                icon: Icons.class_outlined,
-                kind: ClayButtonKind.secondary,
-                onPressed: () => context.go('/classes'),
-              ),
-          ],
-        ),
         const SizedBox(height: ClaySpacing.lg),
-        Text(tr('حصص اليوم'), style: text.titleMedium),
-        const SizedBox(height: ClaySpacing.sm),
         _TodayList(
           groups: sessions,
           classes: flags.privateClasses
@@ -99,6 +70,32 @@ class TeacherHomeScreen extends ConsumerWidget {
               : const AsyncData(<ClassDayItem>[]),
           now: now,
           me: session?.entityId,
+          shortcuts: Wrap(
+            spacing: ClaySpacing.sm,
+            children: [
+              ClayButton(
+                label: tr('رمزي'),
+                icon: ClayIcons.scan,
+                kind: ClayButtonKind.secondary,
+                onPressed: () => context.push('/my-qr'),
+              ),
+              ClayButton(
+                label: tr('حضوري'),
+                icon: ClayIcons.attendance,
+                kind: ClayButtonKind.secondary,
+                onPressed: () => context.push('/my-attendance'),
+              ),
+              // مع النوعين معاً لا مكان لـ«أقسامي» في الشريط: مدخلها هنا.
+              if (flags.privateClasses && flags.supportGroups)
+                ClayButton(
+                  key: const Key('my-classes'),
+                  label: tr('أقسامي'),
+                  icon: Icons.class_outlined,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () => context.go('/classes'),
+                ),
+            ],
+          ),
           onRetry: () {
             ref.invalidate(myDaySessionsProvider);
             ref.invalidate(myClassDayProvider);
@@ -109,13 +106,25 @@ class TeacherHomeScreen extends ConsumerWidget {
   }
 }
 
-/// حصص الأفواج وحصص الأقسام في قائمة واحدة مرتبة بالوقت.
+/// حصة اليوم أياً كان نوعها (فوج أو قسم)، بما يُعرض منها وأين تُفتح.
+typedef _Lesson = ({
+  int start,
+  String title,
+  String place,
+  String counts,
+  SessionPhase phase,
+  String? path,
+});
+
+/// يوم الأستاذ: الحصة الجارية (أو التالية) في لوحة الحبر ومنها إلى ورقة حضورها بضغطة، ثم اختصاراته، ثم بقية
+/// حصص اليوم مرتبة بالوقت. حصص الأفواج والأقسام معاً.
 class _TodayList extends StatelessWidget {
   const _TodayList({
     required this.groups,
     required this.classes,
     required this.now,
     required this.me,
+    required this.shortcuts,
     required this.onRetry,
   });
 
@@ -123,10 +132,62 @@ class _TodayList extends StatelessWidget {
   final AsyncValue<List<ClassDayItem>> classes;
   final DateTime now;
   final String? me;
+  final Widget shortcuts;
   final VoidCallback onRetry;
+
+  _Lesson _ofGroup(DaySession item) {
+    final s = item.session;
+    return (
+      start: s.startMinutes,
+      title: tr('الفوج {0} · {1}', [item.groupNumber, item.subjectName]),
+      place:
+          '${DateKey.formatMinutes(s.startMinutes)}–'
+          '${DateKey.formatMinutes(s.endMinutes)} · '
+          '${item.roomName ?? tr('بلا قاعة')}',
+      counts: tr('حاضر {0} · غائب {1} · بلا تسجيل {2}', [
+        item.present,
+        item.absent,
+        item.unmarked < 0 ? 0 : item.unmarked,
+      ]),
+      phase: SessionPhase.of(item, now),
+      path: item.cancelled ? '/groups/${s.groupId}' : '/attendance/${s.id}',
+    );
+  }
+
+  _Lesson _ofClass(ClassDayItem item) {
+    final minutes = DateKey.minutesOf(now);
+    return (
+      start: item.startMinutes,
+      title: tr('القسم {0} · {1}', [item.className, item.subjectName]),
+      place: [
+        item.timeText,
+        item.roomName ?? tr('بلا قاعة'),
+        if (item.substituteId == me && item.teacherId != me)
+          tr('بديلاً عن {0}', [item.teacherName]),
+      ].join(' · '),
+      counts: tr('حاضر {0} · غائب {1} · بلا تسجيل {2}', [
+        item.present,
+        item.absent,
+        item.unmarked,
+      ]),
+      phase: item.cancelled
+          ? SessionPhase.cancelled
+          : item.closed
+          ? SessionPhase.closed
+          : minutes < item.startMinutes
+          ? SessionPhase.upcoming
+          : minutes < item.endMinutes
+          ? SessionPhase.ongoing
+          : SessionPhase.finished,
+      path: !item.cancelled && item.periodId != null && item.teacherId == me
+          ? '/classes/${item.classId}/period/${item.periodId}?date=${item.date}'
+          : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     if (groups.hasError || classes.hasError) {
       return ClayErrorView(
         message: tr('تعذّرت قراءة حصص اليوم'),
@@ -135,112 +196,98 @@ class _TodayList extends StatelessWidget {
     }
     final g = groups.value;
     final c = classes.value;
-    if (g == null || c == null) {
-      return const SizedBox(
-        height: 320,
-        child: ClaySkeletonList(count: 3, itemExtent: 96),
-      );
-    }
-    if (g.isEmpty && c.isEmpty) {
-      return ClayEmptyView(
-        title: tr('لا حصص لك اليوم'),
-        message: tr('تظهر هنا حصصك المبرمجة في هذا اليوم'),
-        icon: ClayIcons.schedule,
-      );
-    }
-    final entries = <(int, Widget)>[
-      for (final item in g)
-        (item.session.startMinutes, _SessionTile(item: item, now: now)),
-      for (final item in c)
-        (item.startMinutes, _ClassSessionTile(item: item, now: now, me: me)),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final lessons = [...?g?.map(_ofGroup), ...?c?.map(_ofClass)]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    _Lesson? firstIn(SessionPhase phase) =>
+        lessons.where((l) => l.phase == phase && l.path != null).firstOrNull;
+    final loading = g == null || c == null;
+    final focus = loading
+        ? null
+        : firstIn(SessionPhase.ongoing) ?? firstIn(SessionPhase.upcoming);
+    final rest = [
+      for (final lesson in lessons)
+        if (lesson != focus) lesson,
+    ];
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final entry in entries) SizedBox(height: 104, child: entry.$2),
+        if (focus != null) ...[
+          _FocusLesson(lesson: focus),
+          const SizedBox(height: ClaySpacing.lg),
+        ],
+        shortcuts,
+        const SizedBox(height: ClaySpacing.xl),
+        if (focus == null || rest.isNotEmpty) ...[
+          Text(
+            focus == null ? tr('حصص اليوم') : tr('بقية حصص اليوم'),
+            style: text.titleMedium,
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+        ],
+        if (loading)
+          const SizedBox(
+            height: 320,
+            child: ClaySkeletonList(count: 3, itemExtent: 96),
+          )
+        else if (lessons.isEmpty)
+          ClayEmptyView(
+            title: tr('لا حصص لك اليوم'),
+            message: tr('تظهر هنا حصصك المبرمجة في هذا اليوم'),
+            icon: ClayIcons.schedule,
+          )
+        else
+          for (final lesson in rest)
+            Padding(
+              padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
+              child: ClayListTile(
+                title: lesson.title,
+                subtitle: '${lesson.place}\n${lesson.counts}',
+                subtitleLines: 2,
+                onTap: lesson.path == null
+                    ? null
+                    : () => context.push(lesson.path!),
+                trailing: [
+                  ClayBadge(label: lesson.phase.label, tone: lesson.phase.tone),
+                ],
+              ),
+            ),
       ],
     );
   }
 }
 
-/// حصة قسم في «حصص اليوم»: منها إلى ورقة حضورها.
-class _ClassSessionTile extends StatelessWidget {
-  const _ClassSessionTile({
-    required this.item,
-    required this.now,
-    required this.me,
-  });
+/// الحصة التي يعمل عليها الأستاذ الآن (أو التي تليها): إجراؤها الوحيد ورقة حضورها.
+class _FocusLesson extends StatelessWidget {
+  const _FocusLesson({required this.lesson});
 
-  final ClassDayItem item;
-  final DateTime now;
-  final String? me;
+  final _Lesson lesson;
 
   @override
-  Widget build(BuildContext context) {
-    final minutes = DateKey.minutesOf(now);
-    final phase = item.cancelled
-        ? SessionPhase.cancelled
-        : item.closed
-        ? SessionPhase.closed
-        : minutes < item.startMinutes
-        ? SessionPhase.upcoming
-        : minutes < item.endMinutes
-        ? SessionPhase.ongoing
-        : SessionPhase.finished;
-    final canOpen =
-        !item.cancelled && item.periodId != null && item.teacherId == me;
-    return ClayListTile(
-      title: tr('القسم {0} · {1}', [item.className, item.subjectName]),
-      subtitle: tr('{0} · {1}{2}\nحاضر {3} · غائب {4} · بلا تسجيل {5}', [
-        item.timeText,
-        item.roomName ?? 'بلا قاعة',
-        item.substituteId == me && item.teacherId != me
-            ? ' · بديلاً عن ${item.teacherName}'
-            : '',
-        item.present,
-        item.absent,
-        item.unmarked,
-      ]),
-      subtitleLines: 2,
-      onTap: canOpen
-          ? () => context.push(
-              '/classes/${item.classId}/period/${item.periodId}'
-              '?date=${item.date}',
-            )
-          : null,
-      trailing: [ClayBadge(label: phase.label, tone: phase.tone)],
-    );
-  }
-}
-
-class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.item, required this.now});
-
-  final DaySession item;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = item.session;
-    final phase = SessionPhase.of(item, now);
-    final times =
-        '${DateKey.formatMinutes(s.startMinutes)}–'
-        '${DateKey.formatMinutes(s.endMinutes)}';
-    return ClayListTile(
-      title: tr('الفوج {0} · {1}', [item.groupNumber, item.subjectName]),
-      subtitle: tr('{0} · {1}\nحاضر {2} · غائب {3} · بلا تسجيل {4}', [
-        times,
-        item.roomName ?? 'بلا قاعة',
-        item.present,
-        item.absent,
-        item.unmarked < 0 ? 0 : item.unmarked,
-      ]),
-      subtitleLines: 2,
-      onTap: item.cancelled
-          ? () => context.push('/groups/${s.groupId}')
-          : () => context.push('/attendance/${s.id}'),
-      trailing: [ClayBadge(label: phase.label, tone: phase.tone)],
-    );
-  }
+  Widget build(BuildContext context) => ClayPanel(
+    child: Builder(
+      builder: (context) {
+        final text = Theme.of(context).textTheme;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClayBadge(label: lesson.phase.label, tone: lesson.phase.tone),
+            const SizedBox(height: ClaySpacing.sm),
+            Text(lesson.title, style: text.titleLarge),
+            Text(lesson.place, style: text.bodyMedium),
+            const SizedBox(height: ClaySpacing.xs),
+            Text(lesson.counts, style: text.bodySmall),
+            const SizedBox(height: ClaySpacing.md),
+            ClayButton(
+              label: tr('ورقة الحضور'),
+              icon: ClayIcons.attendance,
+              expand: true,
+              onPressed: () => context.push(lesson.path!),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 /// مجموعاتي: مجموعات الأستاذ النشطة بجدولها وعدد تلاميذها.
@@ -264,7 +311,7 @@ class TeacherGroupsScreen extends ConsumerWidget {
             icon: ClayIcons.groups,
           );
         }
-        return ListView.builder(
+        return ClayRows(
           padding: const EdgeInsets.all(ClaySpacing.screenPadding),
           itemCount: items.length,
           itemExtent: 112,
@@ -279,7 +326,7 @@ class TeacherGroupsScreen extends ConsumerWidget {
               ]),
               subtitleLines: 2,
               onTap: () => context.push('/groups/${g.id}'),
-              trailing: const [Icon(Icons.chevron_left_rounded)],
+              trailing: const [Icon(Icons.chevron_left_outlined)],
             );
           },
         );
@@ -328,26 +375,23 @@ class TeacherGroupDetailsScreen extends ConsumerWidget {
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                     const SizedBox(height: ClaySpacing.md),
-                    Row(
+                    Wrap(
+                      spacing: ClaySpacing.sm,
+                      runSpacing: ClaySpacing.sm,
                       children: [
-                        Expanded(
-                          child: ClayButton(
-                            label: tr('النتائج'),
-                            icon: ClayIcons.attendance,
-                            kind: ClayButtonKind.secondary,
-                            onPressed: () =>
-                                context.push('/groups/${item.id}/grades'),
-                          ),
+                        ClayButton(
+                          label: tr('النتائج'),
+                          icon: ClayIcons.attendance,
+                          kind: ClayButtonKind.secondary,
+                          onPressed: () =>
+                              context.push('/groups/${item.id}/grades'),
                         ),
-                        const SizedBox(width: ClaySpacing.sm),
-                        Expanded(
-                          child: ClayButton(
-                            label: tr('الملفات'),
-                            icon: ClayIcons.files,
-                            kind: ClayButtonKind.secondary,
-                            onPressed: () =>
-                                context.push('/groups/${item.id}/files'),
-                          ),
+                        ClayButton(
+                          label: tr('الملفات'),
+                          icon: ClayIcons.files,
+                          kind: ClayButtonKind.secondary,
+                          onPressed: () =>
+                              context.push('/groups/${item.id}/files'),
                         ),
                       ],
                     ),

@@ -270,7 +270,7 @@ List<MoreEntry> get moreEntries => [
   ),
   MoreEntry(
     label: tr('الإحصائيات'),
-    icon: Icons.query_stats_rounded,
+    icon: Icons.query_stats_outlined,
     path: '/statistics',
     section: MoreSection.finance,
     anyPermissions: {
@@ -382,7 +382,7 @@ class MorePage extends ConsumerWidget {
       title: tr('حسابي'),
       subtitle: row.name.isEmpty ? row.role : '${row.name} · ${row.role}',
       onTap: () => context.push(AppRoutes.account),
-      trailing: const [Icon(Icons.chevron_left_rounded)],
+      trailing: const [Icon(Icons.chevron_left_outlined)],
     );
     return padded
         ? Padding(
@@ -402,7 +402,7 @@ class MorePage extends ConsumerWidget {
     title: tr('دليل الاستخدام'),
     subtitle: tr('دروس قصيرة تعلّمك استعمال التطبيق'),
     onTap: () => context.push(HelpRoutes.list),
-    trailing: const [Icon(Icons.chevron_left_rounded)],
+    trailing: const [Icon(Icons.chevron_left_outlined)],
   );
 
   static Widget _classesOffTile(BuildContext context, WidgetRef ref) =>
@@ -421,11 +421,8 @@ class MorePage extends ConsumerWidget {
           );
           if (ok && context.mounted) await showClasses(context, ref);
         },
-        trailing: const [Icon(Icons.chevron_left_rounded)],
+        trailing: const [Icon(Icons.chevron_left_outlined)],
       );
-
-  static const double _headerExtent = 48;
-  static const double _entryExtent = 84;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -496,50 +493,132 @@ class MorePage extends ConsumerWidget {
         ],
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-      itemCount: rows.length,
-      itemExtentBuilder: (i, _) =>
-          rows[i] is _Header ? _headerExtent : _entryExtent,
-      itemBuilder: (context, i) {
-        final row = rows[i];
-        if (row is _AccountRow) {
-          return _accountTile(context, row, padded: false);
-        }
-        if (row is _HelpRow) return _helpTile(context);
-        if (row is _ClassesOffRow) return _classesOffTile(context, ref);
-        if (row is _Header) {
-          return Align(
-            alignment: AlignmentDirectional.bottomStart,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  row.title,
-                  style: Theme.of(context).textTheme.titleSmall!
-                      .copyWith(color: context.palette.textMuted),
-                ),
-              ),
+    // حسابه ودليله أولاً، ثم كل مجموعة بعنوانها وأقسامها جنباً إلى جنب: القائمة كلها في شاشة أو شاشتين.
+    final head = [
+      for (final row in rows)
+        if (row is _AccountRow)
+          _accountTile(context, row, padded: false)
+        else if (row is _HelpRow)
+          _helpTile(context),
+    ];
+    final groups = <(String, List<Widget>)>[];
+    for (final row in rows) {
+      switch (row) {
+        case _Header():
+          groups.add((row.title, []));
+        case _ClassesOffRow():
+          groups.last.$2.add(_classesOffTile(context, ref));
+        case _Entry():
+          groups.last.$2.add(
+            _EntryTile(
+              entry: row.entry,
+              badge: row.entry.path == '/requests' && pendingRequests > 0
+                  ? tr('{0} معلّق', [pendingRequests])
+                  : null,
             ),
           );
-        }
-        final entry = (row as _Entry).entry;
-        return ClayListTile(
-          leading: Icon(entry.icon, color: context.palette.accent),
-          title: entry.label,
-          onTap: () =>
-              entry.isTab ? context.go(entry.path) : context.push(entry.path),
-          trailing: [
-            if (entry.path == '/requests' && pendingRequests > 0)
-              ClayBadge(
-                label: tr('{0} معلّق', [pendingRequests]),
-                tone: ClayTone.warning,
+        case _AccountRow() || _HelpRow():
+          break;
+      }
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = (box.maxWidth / 260).floor().clamp(2, 4);
+        return ListView(
+          padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+          children: [
+            _Columns(columns: columns > 2 ? 2 : 1, children: head),
+            for (final (title, tiles) in groups) ...[
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: ClaySpacing.xl,
+                  bottom: ClaySpacing.sm,
+                ),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall!
+                        .copyWith(color: context.palette.textMuted),
+                  ),
+                ),
               ),
-            const Icon(Icons.chevron_left_rounded),
+              _Columns(columns: columns, children: tiles),
+            ],
           ],
         );
       },
     );
   }
+}
+
+/// أبناء متساوو العرض، وكل صف بارتفاع أطولهم (فلا يُقص نص كبّره صاحبه).
+class _Columns extends StatelessWidget {
+  const _Columns({required this.columns, required this.children});
+
+  final int columns;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i += columns) ...[
+        if (i > 0) const SizedBox(height: ClaySpacing.sm),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var c = 0; c < columns; c++) ...[
+                if (c > 0) const SizedBox(width: ClaySpacing.sm),
+                Expanded(
+                  child: i + c < children.length
+                      ? children[i + c]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// قسم في «المزيد»: أيقونته واسمه.
+class _EntryTile extends StatelessWidget {
+  const _EntryTile({required this.entry, this.badge});
+
+  final MoreEntry entry;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) => ClayCard(
+    flat: true,
+    onTap: () =>
+        entry.isTab ? context.go(entry.path) : context.push(entry.path),
+    padding: const EdgeInsets.symmetric(
+      horizontal: ClaySpacing.md,
+      vertical: ClaySpacing.lg,
+    ),
+    child: Row(
+      children: [
+        Icon(entry.icon, color: context.palette.accent),
+        const SizedBox(width: ClaySpacing.md),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(entry.label, style: Theme.of(context).textTheme.titleSmall),
+              if (badge != null) ...[
+                const SizedBox(height: ClaySpacing.xs),
+                ClayBadge(label: badge!, tone: ClayTone.warning),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

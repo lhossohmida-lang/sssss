@@ -407,7 +407,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                           ))
                             IconButton(
                               tooltip: tr('حذف الدفعة نهائياً'),
-                              icon: const Icon(Icons.delete_outline_rounded),
+                              icon: const Icon(Icons.delete_outline_outlined),
                               onPressed: () => unawaited(_delete(payment)),
                             ),
                         ],

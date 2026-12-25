@@ -416,7 +416,7 @@ class NotesEntry extends ConsumerWidget {
         onTap: () => context.push('/notes'),
         trailing: [
           if (unread > 0) ClayBadge(label: '$unread', tone: ClayTone.danger),
-          const Icon(Icons.chevron_left_rounded),
+          const Icon(Icons.chevron_left_outlined),
         ],
       ),
     );
@@ -470,7 +470,7 @@ class _ChildNotesScreenState extends ConsumerState<ChildNotesScreen> {
                             return ClayEmptyView(
                               title: tr('لا ملاحظات بعد'),
                               message: tr('تظهر هنا ملاحظات أساتذة ابنك'),
-                              icon: Icons.edit_note_rounded,
+                              icon: Icons.edit_note_outlined,
                             );
                           }
                           return ListView(

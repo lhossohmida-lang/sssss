@@ -26,7 +26,7 @@ class UndoToolbarAction extends ConsumerWidget {
               dimension: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.undo_rounded),
+          : const Icon(Icons.undo_outlined),
     );
   }
 

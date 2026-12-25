@@ -7,6 +7,7 @@ import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
+import '../clay/clay_navigation.dart';
 import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -242,12 +243,13 @@ class VisitorScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final school = ref.watch(publicCatalogProvider).value?.schoolName ?? '';
     return Scaffold(
-      appBar: AppBar(
-        title: Text(school.isEmpty ? tr('تصفّح المدرسة') : school),
+      appBar: ClayAppBar(
+        title: school.isEmpty ? tr('تصفّح المدرسة') : school,
+        showBack: true,
         actions: [
           IconButton(
             tooltip: tr('تحديث'),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
             onPressed: () => ref.invalidate(publicCatalogProvider),
           ),
         ],

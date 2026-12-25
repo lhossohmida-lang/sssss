@@ -111,11 +111,11 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
     final sendButton = find.ancestor(
-      of: find.byIcon(Icons.send_rounded),
+      of: find.byIcon(Icons.send_outlined),
       matching: find.byType(IconButton),
     );
     final attachmentButton = find.ancestor(
-      of: find.byIcon(Icons.attach_file_rounded),
+      of: find.byIcon(Icons.attach_file_outlined),
       matching: find.byType(IconButton),
     );
     expect(tester.widget<IconButton>(sendButton).onPressed, isNull);

@@ -33,7 +33,7 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
         body: ClayEmptyView(
           title: tr('الصلاحية غير متاحة'),
           message: tr('يتطلب التقرير صلاحية عرض المدفوعات والمصاريف والخلاص'),
-          icon: Icons.lock_outline,
+          icon: Icons.lock_outlined,
         ),
       );
     }
@@ -158,7 +158,7 @@ class _MonthPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('الشهر السابق'),
             onPressed: onPrevious,
-            icon: const Icon(Icons.chevron_right),
+            icon: const Icon(Icons.chevron_right_outlined),
           ),
           Expanded(
             child: Text(
@@ -170,7 +170,7 @@ class _MonthPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('الشهر التالي'),
             onPressed: onNext,
-            icon: const Icon(Icons.chevron_left),
+            icon: const Icon(Icons.chevron_left_outlined),
           ),
         ],
       ),
@@ -191,7 +191,7 @@ class _ReportBody extends StatelessWidget {
         title: tr('إجمالي المقبوضات'),
         amount: report.receivedAmount,
         subtitle: tr('{0} وصل', [report.receiptCount]),
-        icon: Icons.south_west,
+        icon: Icons.south_west_outlined,
         tone: ClayTone.success,
       ),
       const SizedBox(height: ClaySpacing.sm),
@@ -205,7 +205,7 @@ class _ReportBody extends StatelessWidget {
               ? ' · ${report.classTeacherPayCount} أجر أستاذ قسم'
               : '',
         ]),
-        icon: Icons.north_east,
+        icon: Icons.north_east_outlined,
         tone: ClayTone.danger,
       ),
       const SizedBox(height: ClaySpacing.sm),

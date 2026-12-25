@@ -190,6 +190,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('المصاريف'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (totals != null)
             Padding(
@@ -275,7 +276,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 if (canAdd)
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _openExpense(),
-                    icon: const Icon(Icons.add_rounded),
+                    icon: const Icon(Icons.add_outlined),
                     label: Text(tr('إضافة مصروف')),
                   ),
                 OutlinedButton.icon(
@@ -293,7 +294,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 ? ClayEmptyView(
                     title: tr('سجل المصاريف مخفي'),
                     message: tr('لديك صلاحية الإضافة دون عرض السجل.'),
-                    icon: Icons.lock_outline_rounded,
+                    icon: Icons.lock_outlined,
                   )
                 : expenses!.when(
                     loading: () => const ClaySkeletonList(),
@@ -309,7 +310,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                 : tr('تظهر المصاريف المسجلة هنا.'),
                             icon: ClayIcons.expenses,
                           )
-                        : ListView.builder(
+                        : ClayRows(
                             padding: const EdgeInsets.symmetric(
                               horizontal: ClaySpacing.screenPadding,
                             ),
@@ -579,10 +580,11 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
                   onPressed: _createCategory,
-                  icon: const Icon(Icons.add_rounded),
+                  icon: const Icon(Icons.add_outlined),
                   label: Text(tr('إضافة نوع جديد')),
                 ),
               ),
+            const SizedBox(height: ClaySpacing.sm),
             TextField(
               controller: _amount,
               keyboardType: TextInputType.number,
@@ -597,6 +599,7 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
               icon: const Icon(Icons.calendar_month_outlined),
               label: Text(_date),
             ),
+            const SizedBox(height: ClaySpacing.sm),
             TextField(
               controller: _note,
               maxLines: 2,
@@ -697,7 +700,7 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
                   .toDouble(),
               child: ListView.builder(
                 itemCount: widget.categories.length,
-                itemExtent: 56,
+                itemExtent: ClayRows.scaled(context, 56),
                 itemBuilder: (context, index) {
                   final category = widget.categories[index];
                   return ListTile(
@@ -715,7 +718,7 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
                           IconButton(
                             tooltip: tr('حذف النوع'),
                             onPressed: () => _delete(category),
-                            icon: const Icon(Icons.delete_outline),
+                            icon: const Icon(Icons.delete_outline_outlined),
                           ),
                       ],
                     ),
@@ -745,7 +748,7 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
               if (mounted) setState(() => _error = _errorText(error));
             }
           },
-          icon: const Icon(Icons.add_rounded),
+          icon: const Icon(Icons.add_outlined),
           label: Text(tr('إضافة نوع')),
         ),
       TextButton(

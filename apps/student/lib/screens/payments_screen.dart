@@ -90,7 +90,7 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
                         horizontal: ClaySpacing.screenPadding,
                       ),
                       sliver: SliverFixedExtentList(
-                        itemExtent: 104,
+                        itemExtent: ClayRows.scaled(context, 104),
                         delegate: SliverChildBuilderDelegate(
                           (context, i) => _PaymentTile(
                             item: page.items[i],
@@ -171,7 +171,6 @@ class _EventFees extends ConsumerWidget {
         0,
       ),
       child: ClayCard(
-        flat: true,
         padding: EdgeInsets.zero,
         child: ExpansionTile(
           key: const ValueKey('event-fees'),

@@ -6,12 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 
-import '../clay/clay_button.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_theme.dart';
-import '../theme/clay_tokens.dart';
 import '../tutorial/coach_marks.dart';
 import '../tutorial/tutorial_screens.dart';
 import 'account_screen.dart';
@@ -144,31 +142,37 @@ GoRouter buildAppRouter({
         path: AppRoutes.changePassword,
         builder: (context, state) => ChangePasswordScreen(app: runtime.app),
       ),
-      GoRoute(
-        path: AppRoutes.notifications,
-        builder: (context, state) => const NotificationsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.assistant,
-        builder: (context, state) => const AssistantScreen(),
-      ),
-      GoRoute(
-        path: HelpRoutes.list,
-        builder: (context, state) => const HelpScreen(),
-      ),
-      GoRoute(
-        path: HelpRoutes.lessonPattern,
-        builder: (context, state) =>
-            LessonScreen(lessonId: state.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: AppRoutes.account,
-        builder: (context, state) => Scaffold(
-          appBar: ClayAppBar(title: tr('حسابي'), showBack: true),
-          body: const AccountScreen(),
+      for (final (path, builder) in <(String, GoRouterWidgetBuilder)>[
+        (AppRoutes.notifications, (_, _) => const NotificationsScreen()),
+        (AppRoutes.assistant, (_, _) => const AssistantScreen()),
+        (HelpRoutes.list, (_, _) => const HelpScreen()),
+        (
+          HelpRoutes.lessonPattern,
+          (_, state) => LessonScreen(lessonId: state.pathParameters['id']!),
         ),
-      ),
-      for (final page in pages) GoRoute(path: page.path, builder: page.builder),
+        (
+          AppRoutes.account,
+          (_, _) => Scaffold(
+            appBar: ClayAppBar(title: tr('حسابي'), showBack: true),
+            body: const AccountScreen(),
+          ),
+        ),
+      ])
+        GoRoute(
+          path: path,
+          builder: (context, state) => _PageWidth(
+            max: AppPage.formWidth,
+            child: builder(context, state),
+          ),
+        ),
+      for (final page in pages)
+        GoRoute(
+          path: page.path,
+          builder: (context, state) => _PageWidth(
+            max: page.maxWidth,
+            child: page.builder(context, state),
+          ),
+        ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => ShellPage(tabs: tabs, shell: shell),
         branches: [
@@ -222,7 +226,6 @@ class ShellPage extends ConsumerWidget {
         .watch(schoolFeatureSwitchesProvider)
         .isOn(SchoolFeatureKeys.assistant);
     final p = context.palette;
-    final text = Theme.of(context).textTheme;
 
     return ClayAdaptiveScaffold(
       destinations: [
@@ -269,36 +272,42 @@ class ShellPage extends ConsumerWidget {
           HelpButton(tabPath: tab.path),
         ],
       ),
-      sidebarHeader: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            school.isEmpty ? session.role.label : school,
-            style: text.titleLarge,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+      sidebarHeader: Builder(
+        builder: (context) => Text(
+          school.isEmpty ? session.role.label : school,
+          style: Theme.of(context).textTheme.titleLarge,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
-      sidebarFooter: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            session.displayName,
-            style: text.titleSmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          Text(session.role.label, style: text.bodySmall),
-          const SizedBox(height: ClaySpacing.sm),
-          ClayButton(
-            label: tr('خروج'),
-            icon: ClayIcons.logout,
-            kind: ClayButtonKind.secondary,
-            onPressed: () => ref.read(pushNotificationsProvider).signOut(),
-          ),
-        ],
+      sidebarFooter: Builder(
+        builder: (context) {
+          final text = Theme.of(context).textTheme;
+          return Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      session.displayName,
+                      style: text.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(session.role.label, style: text.bodySmall),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: tr('خروج'),
+                icon: Icon(ClayIcons.logout, color: context.palette.text),
+                onPressed: () => confirmSignOut(context, ref),
+              ),
+            ],
+          );
+        },
       ),
       body: Column(
         children: [
@@ -311,12 +320,33 @@ class ShellPage extends ConsumerWidget {
   }
 }
 
+/// صفحة لا تمتد نماذجها وفقراتها بعرض شاشة الحاسوب: تتوسّطها بعرض مقروء ([AppPage.maxWidth]).
+class _PageWidth extends StatelessWidget {
+  const _PageWidth({required this.max, required this.child});
+
+  final double max;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width <= max) return child;
+    return ColoredBox(
+      color: context.palette.background,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: max),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// وجهة الشريط بمفتاح تشير إليه الجولة التعليمية (`nav:/groups`).
 ClayDestination _withCoachKey(ClayDestination d, String path) =>
     ClayDestination(
       label: d.label,
       icon: d.icon,
-      selectedIcon: d.selectedIcon,
       badge: d.badge,
       coachId: 'nav:$path',
     );
@@ -331,7 +361,7 @@ class TabPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) => ClayEmptyView(
     title: title,
     message: tr('تُبنى هذه الشاشة في مرحلة لاحقة من الخطة'),
-    icon: Icons.construction_rounded,
+    icon: Icons.construction_outlined,
   );
 }
 

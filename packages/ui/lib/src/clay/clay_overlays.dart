@@ -7,7 +7,7 @@ import '../theme/clay_tokens.dart';
 import 'clay_button.dart';
 import 'clay_container.dart';
 
-/// حوار بسطح طيني: عنوان، محتوى، وأزرار.
+/// نافذة: عنوان، محتوى، وأزرار.
 class ClayDialog extends StatelessWidget {
   const ClayDialog({
     required this.title,
@@ -43,7 +43,7 @@ class ClayDialog extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 420),
         child: ClayContainer(
           radius: ClayRadius.xl,
-          elevation: 6,
+          floating: true,
           padding: const EdgeInsets.all(ClaySpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -137,7 +137,7 @@ Future<bool> showClayConfirm(
   return result ?? false;
 }
 
-/// ورقة سفلية بسطح طيني مدوّر من الأعلى ومقبض سحب.
+/// ورقة سفلية بمقبض سحب، ملتصقة بأسفل الشاشة.
 class ClayBottomSheet extends StatelessWidget {
   const ClayBottomSheet({required this.child, this.title, super.key});
 
@@ -148,16 +148,17 @@ class ClayBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: ClaySpacing.sm,
-          right: ClaySpacing.sm,
-          bottom: MediaQuery.viewInsetsOf(context).bottom + ClaySpacing.sm,
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(ClayRadius.xl),
+          ),
         ),
-        child: ClayContainer(
-          radius: ClayRadius.xl,
-          elevation: 6,
+        child: SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

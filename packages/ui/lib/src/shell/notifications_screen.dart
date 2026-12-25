@@ -6,6 +6,7 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
+import '../clay/clay_layout.dart';
 import '../clay/clay_navigation.dart';
 import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
@@ -111,7 +112,7 @@ class NotificationsScreen extends ConsumerWidget {
             IconButton(
               key: const ValueKey('notifications-delete-all'),
               tooltip: tr('حذف الكل'),
-              icon: const Icon(Icons.delete_sweep_rounded),
+              icon: const Icon(Icons.delete_sweep_outlined),
               onPressed: () => _deleteAll(context, ref, rows),
             ),
         ],
@@ -136,7 +137,7 @@ class NotificationsScreen extends ConsumerWidget {
               vertical: ClaySpacing.sm,
             ),
             itemCount: rows.length,
-            itemExtent: 92,
+            itemExtent: ClayRows.scaled(context, 92),
             itemBuilder: (context, i) => _NotificationTile(
               row: rows[i],
               onTap: () => _open(context, ref, rows[i]),
@@ -217,7 +218,7 @@ class _NotificationTile extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: tr('حذف'),
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const Icon(Icons.delete_outline_outlined),
                   onPressed: onDelete,
                 ),
               ],

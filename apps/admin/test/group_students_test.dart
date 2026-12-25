@@ -105,8 +105,8 @@ Future<void> openNewStudent(
   String first = 'أحمد',
   String phone = '0550123456',
 }) async {
-  await tester.ensureVisible(find.widgetWithText(ClayButton, 'تلميذ جديد'));
-  await tester.tap(find.widgetWithText(ClayButton, 'تلميذ جديد'));
+  await tester.ensureVisible(find.text('تلميذ جديد'));
+  await tester.tap(find.text('تلميذ جديد'));
   await tester.pumpAndSettle();
   expect(find.text('تلميذ جديد في الفوج'), findsOneWidget);
   await tester.enterText(fieldOf('الاسم'), first);

@@ -337,7 +337,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       title: tr('حسابي'),
                       subtitle: tr('رقم الدخول وكلمة السر والخروج'),
                       onTap: () => context.push(AppRoutes.account),
-                      trailing: const [Icon(Icons.chevron_left_rounded)],
+                      trailing: const [Icon(Icons.chevron_left_outlined)],
                     ),
                     const SizedBox(height: ClaySpacing.sm),
                     ClayListTile(
@@ -346,7 +346,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       title: tr('إعدادات الطباعة'),
                       subtitle: tr('طابعة لكل ورقة، ومقاسها، وتصميمها بالسحب'),
                       onTap: () => context.push('/settings/printing'),
-                      trailing: const [Icon(Icons.chevron_left_rounded)],
+                      trailing: const [Icon(Icons.chevron_left_outlined)],
                     ),
                     if (ref.watch(sessionProvider).value?.role ==
                         UserRole.owner) ...[
@@ -357,7 +357,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         subtitle: tr('تحويل الحسابات القائمة (مرة واحدة)'),
                         onTap: () =>
                             unawaited(convertToNameLogin(context, ref)),
-                        trailing: const [Icon(Icons.chevron_left_rounded)],
+                        trailing: const [Icon(Icons.chevron_left_outlined)],
                       ),
                     ],
                     const SizedBox(height: ClaySpacing.lg),
@@ -852,7 +852,7 @@ class _AttendanceArchiveFieldState
           children: [
             ClayButton(
               label: folder == null ? tr('اختيار المجلد') : tr('تغيير المجلد'),
-              icon: Icons.folder_open_rounded,
+              icon: Icons.folder_open_outlined,
               kind: ClayButtonKind.secondary,
               loading: _busy,
               onPressed: widget.canEdit && !_busy ? _choose : null,
@@ -955,7 +955,7 @@ class _AttendanceWorkbookFieldState
               label: folder == null
                   ? tr('اختيار مجلد الإكسل')
                   : tr('تغيير مجلد الإكسل'),
-              icon: Icons.table_chart_rounded,
+              icon: Icons.table_chart_outlined,
               kind: ClayButtonKind.secondary,
               loading: _busy,
               onPressed: widget.canEdit && !_busy ? _choose : null,

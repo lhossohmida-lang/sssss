@@ -37,6 +37,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('طلبات الأساتذة'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -90,7 +91,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                     icon: ClayIcons.schedule,
                   );
                 }
-                return ListView.builder(
+                return ClayRows(
                   padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                   itemCount: items.length,
                   itemExtent: 112,

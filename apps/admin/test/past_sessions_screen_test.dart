@@ -247,7 +247,7 @@ void main() {
       find.bySemanticsLabel('سمير بن علي، ${opened.yesterday}: حاضر'),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'حفظ الحضور السابق'));
+    await tester.tap(find.text('حفظ الحضور السابق'));
     await tester.pumpAndSettle();
     expect(find.textContaining('ستُسجَّل 2 حصة سابقة'), findsOneWidget);
     await tester.tap(find.widgetWithText(ClayButton, 'تسجيل'));
@@ -317,7 +317,7 @@ void main() {
     expect(find.text('حصص الدورة 8: 0 منعقدة و8 قادمة.'), findsOneWidget);
     expect(find.text('قادمة'), findsNWidgets(8));
 
-    await tester.tap(find.widgetWithText(ClayButton, 'حفظ الحصص المقررة'));
+    await tester.tap(find.text('حفظ الحصص المقررة'));
     await tester.pumpAndSettle();
     expect(find.textContaining('ستُعاد برمجة حصص الدورة'), findsOneWidget);
     await tester.tap(find.widgetWithText(ClayButton, 'برمجة'));
@@ -417,7 +417,7 @@ void main() {
       expect(find.text(targetKey), findsOneWidget);
       expect(find.text('حصص الدورة 8: 0 منعقدة و8 قادمة.'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ClayButton, 'حفظ الحصص المقررة'));
+      await tester.tap(find.text('حفظ الحصص المقررة'));
       await tester.pumpAndSettle();
       expect(find.textContaining('تُنقل 1 حصة قادمة'), findsOneWidget);
       await tester.tap(find.widgetWithText(ClayButton, 'برمجة'));

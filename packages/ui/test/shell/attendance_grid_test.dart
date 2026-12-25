@@ -145,7 +145,7 @@ void main() {
       expect(start.bottom, lessThanOrEqualTo(number.top));
       expect(number.bottom, lessThanOrEqualTo(date.top));
       expect(start.center.dx, moreOrLessEquals(number.center.dx, epsilon: 1));
-      expect(start.width, lessThanOrEqualTo(AttendanceGridTable.cellWidth));
+      expect(start.width, lessThanOrEqualTo(56));
 
       // الخانة: وقت الدخول فوق المربع وداخل خانته.
       final cell = _cell('a', 's1');

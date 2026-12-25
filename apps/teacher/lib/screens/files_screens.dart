@@ -83,7 +83,7 @@ class GroupFilesScreen extends ConsumerWidget {
                     icon: ClayIcons.files,
                   );
                 }
-                return ListView.builder(
+                return ClayRows(
                   padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                   itemCount: items.length,
                   itemExtent: 96,

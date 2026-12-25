@@ -7,13 +7,12 @@ import 'package:school_ui/school_ui.dart';
 
 /// مقارنة صور golden بتسامح يعتمد على المنصة.
 ///
-/// اللقطات الأصلية تُولَّد على Windows، فتُقارَن هناك بتسامح ضئيل. وعلى
-/// Linux (مسار `check` في Actions) يختلف تنعيم النص والحواف قليلاً (قِيس
-/// نحو 1.3٪ إلى 1.9٪ في اللقطات النصية)، فيُسمح بـ 2.5٪؛ وأي تغيير حقيقي في
-/// التصميم (لون، حجم، موضع) يتجاوز ذلك.
+/// اللقطات الأصلية تُولَّد على Linux (كمسار `check` في Actions)، فتُقارَن هناك بتسامح ضئيل. وعلى Windows
+/// يختلف تنعيم النص والحواف قليلاً (قِيس نحو 1.3٪ إلى 1.9٪ في اللقطات النصية)، فيُسمح بـ 2.5٪؛ وأي تغيير
+/// حقيقي في التصميم (لون، حجم، موضع) يتجاوز ذلك.
 class TolerantGoldenComparator extends LocalFileComparator {
   TolerantGoldenComparator(super.testFile, {double? tolerance})
-    : tolerance = tolerance ?? (Platform.isWindows ? 0.002 : 0.025);
+    : tolerance = tolerance ?? (Platform.isLinux ? 0.005 : 0.025);
 
   /// أكبر نسبة اختلاف مسموحة بين الصورتين (0.01 = 1٪).
   final double tolerance;
@@ -30,7 +29,7 @@ class TolerantGoldenComparator extends LocalFileComparator {
   }
 }
 
-/// يضبط مقارنة golden المتسامحة ويحمّل خط Cairo ليظهر النص كما في التطبيق.
+/// يضبط مقارنة golden المتسامحة ويحمّل خط الواجهة ليظهر النص كما في التطبيق.
 Future<void> setUpGoldens() async {
   final comparator = goldenFileComparator;
   if (comparator is LocalFileComparator) {
@@ -51,9 +50,12 @@ Future<void> setUpGoldens() async {
           .load();
     }
   }
-  final font = File('../../packages/ui/assets/fonts/Cairo.ttf')
-      .readAsBytesSync();
-  final loader = FontLoader('packages/$clayFontPackage/$clayFontFamily')
-    ..addFont(Future.value(ByteData.sublistView(font)));
+  final loader = FontLoader('packages/$clayFontPackage/$clayFontFamily');
+  for (final weight in ['Regular', 'SemiBold']) {
+    final font = File(
+      '../../packages/ui/assets/fonts/IBMPlexSansArabic-$weight.ttf',
+    ).readAsBytesSync();
+    loader.addFont(Future.value(ByteData.sublistView(font)));
+  }
   await loader.load();
 }

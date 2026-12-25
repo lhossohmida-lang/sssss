@@ -32,7 +32,7 @@ class PrintSettingsScreen extends ConsumerWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded, color: p.accent),
+                    Icon(Icons.info_outlined, color: p.accent),
                     const SizedBox(width: ClaySpacing.md),
                     Expanded(
                       child: Text(_platformNote(info), style: text.bodyMedium),
@@ -217,7 +217,7 @@ class _KindCardState extends ConsumerState<_KindCard> {
                 IconButton(
                   tooltip: tr('تحديث قائمة الطابعات'),
                   onPressed: widget.loadingPrinters ? null : widget.onRefresh,
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(Icons.refresh_outlined),
                 ),
               ],
             ),

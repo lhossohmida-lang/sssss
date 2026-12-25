@@ -49,6 +49,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('المستحقات'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -83,31 +84,27 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: ClaySpacing.screenPadding,
-            ),
-            child: ClayTextField(
-              hint: tr('ابحث باسم التلميذ أو هاتف الوليّ'),
-              prefixIcon: ClayIcons.search,
-              onChanged: _search,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            child: ClayDropdown<String?>(
-              label: tr('الفوج'),
-              value: _groupId,
-              options: [
-                ClayOption(value: null, label: tr('كل الأفواج')),
-                for (final g in groups)
-                  ClayOption(
-                    value: g.id,
-                    label: tr('الفوج {0} · {1}', [g.number, g.subjectName]),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _groupId = value),
-            ),
+          ClayFilterRow(
+            children: [
+              ClayTextField(
+                hint: tr('ابحث باسم التلميذ أو هاتف الوليّ'),
+                prefixIcon: ClayIcons.search,
+                onChanged: _search,
+              ),
+              ClayDropdown<String?>(
+                label: tr('الفوج'),
+                value: _groupId,
+                options: [
+                  ClayOption(value: null, label: tr('كل الأفواج')),
+                  for (final g in groups)
+                    ClayOption(
+                      value: g.id,
+                      label: tr('الفوج {0} · {1}', [g.number, g.subjectName]),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _groupId = value),
+              ),
+            ],
           ),
           Expanded(
             child: report.when(
@@ -127,7 +124,7 @@ class _DuesScreenState extends ConsumerState<DuesScreen> {
                     icon: ClayIcons.check,
                   );
                 }
-                return ListView.builder(
+                return ClayRows(
                   padding: const EdgeInsets.symmetric(
                     horizontal: ClaySpacing.screenPadding,
                   ),

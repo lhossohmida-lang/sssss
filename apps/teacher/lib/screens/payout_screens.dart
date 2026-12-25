@@ -40,6 +40,7 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
     final body = classes ? const MyClassPayPanel() : _groupsBody(context);
     if (!flags.privateClasses || !flags.supportGroups) return body;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -81,6 +82,7 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
       payoutsProvider((status: PayoutStatus.all, teacherId: me)),
     );
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (summary != null)
           Padding(
@@ -130,7 +132,7 @@ class _TeacherPayoutScreenState extends ConsumerState<TeacherPayoutScreen> {
                   icon: ClayIcons.payments,
                 );
               }
-              return ListView.builder(
+              return ClayRows(
                 padding: const EdgeInsets.symmetric(
                   horizontal: ClaySpacing.screenPadding,
                 ),
@@ -199,6 +201,7 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
           }
           final item = d.item;
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
                 padding: const EdgeInsets.all(ClaySpacing.screenPadding),
@@ -249,7 +252,7 @@ class TeacherPayoutDetailsScreen extends ConsumerWidget {
                 ),
               ),
               Expanded(
-                child: ListView.builder(
+                child: ClayRows(
                   padding: const EdgeInsets.symmetric(
                     horizontal: ClaySpacing.screenPadding,
                   ),

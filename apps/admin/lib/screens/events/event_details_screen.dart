@@ -653,7 +653,7 @@ class _ParticipantTile extends ConsumerWidget {
             ClayListTile(
               title: tr('اتصال بالوليّ'),
               subtitle: item.parentPhone,
-              leading: const Icon(Icons.call_rounded),
+              leading: const Icon(Icons.call_outlined),
               onTap: () => Navigator.of(sheet).pop('call'),
             ),
         ],
@@ -730,8 +730,8 @@ class _ParticipantTile extends ConsumerWidget {
       subtitleLines: 2,
       leading: Icon(
         state == EventParticipantState.pending
-            ? Icons.hourglass_bottom_rounded
-            : Icons.check_circle_outline_rounded,
+            ? Icons.hourglass_bottom_outlined
+            : Icons.check_circle_outline_outlined,
         color: state == EventParticipantState.pending
             ? context.palette.status.warning
             : context.palette.status.success,

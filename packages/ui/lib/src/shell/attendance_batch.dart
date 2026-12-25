@@ -365,7 +365,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
     final select = [
       TextButton.icon(
         key: const Key('batch-select-all'),
-        icon: const Icon(Icons.done_all_rounded, size: 20),
+        icon: const Icon(Icons.done_all_outlined, size: 20),
         label: Text(tr('تحديد الكل ({0})', [all.length])),
         onPressed: all.isEmpty || picked.containsAll(all)
             ? null
@@ -521,7 +521,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
                     if (time != null) ...[
                       ClayChip(
                         key: const Key('batch-time'),
-                        icon: Icons.schedule_rounded,
+                        icon: Icons.schedule_outlined,
                         label: minutes != null
                             ? tr('الدخول: {0}', [
                                 DateKey.formatMinutes(minutes),

@@ -278,7 +278,7 @@ class _TrialLinkCodeDialogState extends State<TrialLinkCodeDialog> {
     final List<Widget> body;
     if (_linked) {
       body = [
-        Icon(Icons.check_circle_rounded, color: p.accent, size: 48),
+        Icon(Icons.check_circle_outline_outlined, color: p.accent, size: 48),
         const SizedBox(height: ClaySpacing.md),
         Text(
           tr(
@@ -345,7 +345,7 @@ class _TrialLinkCodeDialogState extends State<TrialLinkCodeDialog> {
         else
           ClayButton(
             label: tr('نسخ'),
-            icon: Icons.copy_rounded,
+            icon: Icons.copy_outlined,
             kind: ClayButtonKind.secondary,
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: code.code));
@@ -564,7 +564,7 @@ class TrialLinkEntry extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: ClaySpacing.sm),
       child: TextButton.icon(
-        icon: const Icon(Icons.devices_rounded),
+        icon: const Icon(Icons.devices_outlined),
         label: Text(tr('ربط تجربة الجهاز')),
         onPressed: () => open(context, c),
       ),
@@ -659,7 +659,7 @@ class TrialConvertedCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.verified_rounded, color: p.accent),
+              Icon(Icons.verified_outlined, color: p.accent),
               const SizedBox(width: ClaySpacing.sm),
               Expanded(
                 child: Text(

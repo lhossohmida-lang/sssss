@@ -757,7 +757,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           if (row.movedFrom != null)
             IconButton(
               tooltip: tr('التراجع عن نقل حصة {0}', [s.date]),
-              icon: const Icon(Icons.undo_rounded),
+              icon: const Icon(Icons.undo_outlined),
               onPressed: _saving ? null : () => _undoMove(row),
             ),
           Directionality(
@@ -967,7 +967,7 @@ class _PastCell extends StatelessWidget {
       ),
       AttendanceStatus.absent => (ClayIcons.close, p.status.danger, tr('غائب')),
       AttendanceStatus.excused => (
-        Icons.remove_circle_outline_rounded,
+        Icons.remove_circle_outline_outlined,
         p.status.excused,
         tr('غائب برخصة'),
       ),

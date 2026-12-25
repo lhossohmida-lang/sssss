@@ -19,13 +19,14 @@ class LanguageChoice extends StatelessWidget {
     final current = AppLanguage.current;
     return Wrap(
       alignment: center ? WrapAlignment.center : WrapAlignment.start,
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: ClaySpacing.sm,
       children: [
         for (final language in AppLanguage.values)
           ClayChip(
             key: ValueKey('language-${language.name}'),
             label: language.nativeName,
-            icon: Icons.translate_rounded,
+            icon: Icons.translate_outlined,
             selected: language == current,
             onTap: language == current
                 ? null

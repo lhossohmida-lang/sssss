@@ -28,7 +28,17 @@ class IdCardView extends StatelessWidget {
   final ImageProvider? photo;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(
+    // صورة البطاقة المطبوعة: بيضاء في الوضعين، فألوانها ألوان الوضع الفاتح، ونصّها لا يكبر أكثر مما يتسع له إطارها
+    // (الاسم مكتوب فوقها بحجم الجهاز).
+    data: ClayThemeData.light(context.clay.app),
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Builder(builder: _card),
+    ),
+  );
+
+  Widget _card(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     return Center(
@@ -43,13 +53,6 @@ class IdCardView extends StatelessWidget {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: p.accent, width: 1.5),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x22000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(13),

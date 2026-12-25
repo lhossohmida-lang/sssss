@@ -171,42 +171,35 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           final newSubject = _level != null && inLevel.isNotEmpty
               ? inLevel.first.group.subjectId
               : null;
-          return Column(
-            children: [
-              if (_subject != null && inSubject.isNotEmpty)
-                _breadcrumb(inSubject.first, inLevel),
-              Expanded(child: body),
-              if (canAdd)
-                Padding(
-                  padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      CoachTarget(
-                        id: 'groups.add',
-                        child: ClayButton(
-                          label: tr('إنشاء فوج'),
-                          icon: ClayIcons.add,
-                          expand: true,
-                          onPressed: () => context.push(
-                            newSubject == null
-                                ? '/groups/new'
-                                : '/groups/new?subject=$newSubject',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: ClaySpacing.sm),
-                      ClayButton(
-                        label: tr('حصة مراجعة (حصة واحدة)'),
-                        icon: ClayIcons.schedule,
-                        kind: ClayButtonKind.secondary,
-                        expand: true,
-                        onPressed: () => context.push('/groups/review'),
-                      ),
-                    ],
+          return ClayListLayout(
+            search: _subject != null && inSubject.isNotEmpty
+                ? _breadcrumb(inSubject.first, inLevel)
+                : null,
+            actions: [
+              if (canAdd) ...[
+                CoachTarget(
+                  id: 'groups.add',
+                  child: ClayButton(
+                    label: tr('إنشاء فوج'),
+                    icon: ClayIcons.add,
+                    expand: true,
+                    onPressed: () => context.push(
+                      newSubject == null
+                          ? '/groups/new'
+                          : '/groups/new?subject=$newSubject',
+                    ),
                   ),
                 ),
+                ClayButton(
+                  label: tr('حصة مراجعة (حصة واحدة)'),
+                  icon: ClayIcons.schedule,
+                  kind: ClayButtonKind.secondary,
+                  expand: true,
+                  onPressed: () => context.push('/groups/review'),
+                ),
+              ],
             ],
+            body: body,
           );
         },
       ),
@@ -230,18 +223,16 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       (inLevel.first.levelName ?? tr('كل المستويات'), null),
   ]);
 
-  Widget _crumbs(List<(String, VoidCallback?)> parts) {
+  Widget _crumbs(List<(String, VoidCallback?)> parts, {double side = 0}) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: ClaySpacing.screenPadding,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: side),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final (i, (label, onTap)) in parts.indexed) ...[
-            if (i > 0) Icon(Icons.chevron_left_rounded, color: p.textMuted),
+            if (i > 0) Icon(Icons.chevron_left_outlined, color: p.textMuted),
             TextButton(
               onPressed: onTap,
               child: Text(
@@ -262,7 +253,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     key: const ValueKey('ended-courses'),
     title: tr('دورات انتهت'),
     subtitle: tr('{0} دورة · أوقات حصصها وخلاص أساتذتها', [count]),
-    trailing: const [Icon(Icons.chevron_left_rounded)],
+    trailing: const [Icon(Icons.chevron_left_outlined)],
     onTap: () => setState(() => _ended = true),
   );
 
@@ -273,9 +264,9 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       _crumbs([
         (tr('أفواج الدعم'), () => setState(() => _ended = false)),
         (tr('دورات انتهت'), null),
-      ]),
+      ], side: ClaySpacing.screenPadding),
       Expanded(
-        child: ListView.builder(
+        child: ClayRows(
           padding: const EdgeInsets.symmetric(
             horizontal: ClaySpacing.screenPadding,
             vertical: ClaySpacing.sm,
@@ -296,7 +287,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                 DateKey.of(endedAt),
               ]),
               subtitleLines: 2,
-              trailing: const [Icon(Icons.chevron_left_rounded)],
+              trailing: const [Icon(Icons.chevron_left_outlined)],
               onTap: () => context.push('/groups/${item.id}'),
             );
           },
@@ -335,7 +326,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               tr('{0} سنة', [years.length]),
             _countText(group.length, students),
           ].join(' · '),
-          trailing: const [Icon(Icons.chevron_left_rounded)],
+          trailing: const [Icon(Icons.chevron_left_outlined)],
           onTap: () => setState(() {
             _subject = keys[i];
             _level = null;
@@ -369,7 +360,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         return ClayListTile(
           title: group.first.levelName ?? tr('كل المستويات'),
           subtitle: _countText(group.length, students),
-          trailing: const [Icon(Icons.chevron_left_rounded)],
+          trailing: const [Icon(Icons.chevron_left_outlined)],
           onTap: () => setState(() => _level = keys[i]),
         );
       },
@@ -381,7 +372,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     final canEdit = ref.can(PermissionModule.groups, PermissionAction.edit);
     final canDelete = ref.can(PermissionModule.groups, PermissionAction.delete);
     final sorted = [...items]..sort((a, b) => a.number.compareTo(b.number));
-    return ListView.builder(
+    return ClayRows(
       padding: const EdgeInsets.symmetric(
         horizontal: ClaySpacing.screenPadding,
         vertical: ClaySpacing.sm,

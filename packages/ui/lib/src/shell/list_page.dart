@@ -8,6 +8,7 @@ import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
+import '../clay/clay_layout.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -150,73 +151,57 @@ class _ClayListPageState<T> extends State<ClayListPage<T>> {
   @override
   Widget build(BuildContext context) {
     final canAdd = widget.addLabel != null && widget.onAdd != null;
-    final body = Column(
-      children: [
-        if (widget.searchHint != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              ClaySpacing.screenPadding,
-              0,
-              ClaySpacing.screenPadding,
-              ClaySpacing.sm,
-            ),
-            child: ClayTextField(
+    final body = ClayListLayout(
+      search: widget.searchHint == null
+          ? null
+          : ClayTextField(
               hint: widget.searchHint,
               prefixIcon: ClayIcons.search,
               onChanged: (value) => setState(() => _query = value.trim()),
             ),
-          ),
-        Expanded(
-          child: widget.data.when(
-            // هيكل القائمة نفسها بدل مؤشر دوّار: يرى المستخدم شكل ما سيظهر (كبقية قوائم التطبيق).
-            loading: () => ClaySkeletonList(itemExtent: widget.itemExtent),
-            error: (_, _) => ClayErrorView(
-              message: tr('تعذّرت قراءة البيانات من القاعدة المحلية'),
-              onRetry: widget.onRetry,
-            ),
-            data: (items) {
-              final shown = widget.matches == null || _query.isEmpty
-                  ? items
-                  : [
-                      for (final item in items)
-                        if (widget.matches!(item, _query)) item,
-                    ];
-              if (shown.isEmpty) {
-                return ClayEmptyView(
-                  title: items.isEmpty
-                      ? widget.emptyTitle
-                      : tr('لا نتائج مطابقة للبحث'),
-                  message: items.isEmpty ? widget.emptyMessage : null,
-                );
-              }
-              return ListView.builder(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: ClaySpacing.screenPadding,
-                ),
-                itemCount: shown.length,
-                itemExtent: widget.itemExtent,
-                itemBuilder: (context, i) =>
-                    widget.itemBuilder(context, shown[i]),
-              );
-            },
-          ),
-        ),
+      actions: [
         if (canAdd)
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-              child: _coach(
-                ClayButton(
-                  label: widget.addLabel!,
-                  icon: ClayIcons.add,
-                  expand: true,
-                  onPressed: widget.onAdd,
-                ),
-              ),
+          _coach(
+            ClayButton(
+              label: widget.addLabel!,
+              icon: ClayIcons.add,
+              expand: true,
+              onPressed: widget.onAdd,
             ),
           ),
       ],
+      body: widget.data.when(
+        // هيكل القائمة نفسها بدل مؤشر دوّار: يرى المستخدم شكل ما سيظهر (كبقية قوائم التطبيق).
+        loading: () => ClaySkeletonList(itemExtent: widget.itemExtent),
+        error: (_, _) => ClayErrorView(
+          message: tr('تعذّرت قراءة البيانات من القاعدة المحلية'),
+          onRetry: widget.onRetry,
+        ),
+        data: (items) {
+          final shown = widget.matches == null || _query.isEmpty
+              ? items
+              : [
+                  for (final item in items)
+                    if (widget.matches!(item, _query)) item,
+                ];
+          if (shown.isEmpty) {
+            return ClayEmptyView(
+              title: items.isEmpty
+                  ? widget.emptyTitle
+                  : tr('لا نتائج مطابقة للبحث'),
+              message: items.isEmpty ? widget.emptyMessage : null,
+            );
+          }
+          return ClayRows(
+            padding: const EdgeInsets.symmetric(
+              horizontal: ClaySpacing.screenPadding,
+            ),
+            itemCount: shown.length,
+            itemExtent: widget.itemExtent,
+            itemBuilder: (context, i) => widget.itemBuilder(context, shown[i]),
+          );
+        },
+      ),
     );
     if (widget.embedded) return body;
     return Scaffold(

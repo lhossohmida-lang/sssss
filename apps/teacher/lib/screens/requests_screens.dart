@@ -100,7 +100,7 @@ class TeacherRequestsScreen extends ConsumerWidget {
                   icon: ClayIcons.schedule,
                 );
               }
-              return ListView.builder(
+              return ClayRows(
                 padding: const EdgeInsets.symmetric(
                   horizontal: ClaySpacing.screenPadding,
                   vertical: ClaySpacing.sm,

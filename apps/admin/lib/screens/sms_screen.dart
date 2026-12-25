@@ -73,7 +73,14 @@ class SmsCenterScreen extends ConsumerWidget {
         appBar: ClayAppBar(title: tr('مركز الرسائل القصيرة'), showBack: true),
         body: Column(
           children: [
-            TabBar(tabs: [for (final tab in tabs) Tab(text: tab.title)]),
+            // أربعة عناوين: على الهاتف تأخذ عرض نصوصها وتُمرَّر، فلا يُقصّ عنوان بالفرنسية.
+            TabBar(
+              isScrollable: MediaQuery.sizeOf(context).width < 600,
+              tabAlignment: MediaQuery.sizeOf(context).width < 600
+                  ? TabAlignment.start
+                  : null,
+              tabs: [for (final tab in tabs) Tab(text: tab.title)],
+            ),
             Expanded(
               child: TabBarView(children: [for (final tab in tabs) tab.page]),
             ),
@@ -258,7 +265,7 @@ class _SmsQueueTile extends StatelessWidget {
                   if (status == SmsStatus.failed && canRetry)
                     TextButton.icon(
                       onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(Icons.refresh_outlined),
                       label: Text(tr('إعادة المحاولة')),
                     ),
                 ],
@@ -710,14 +717,14 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                       children: [
                         ClayButton(
                           label: tr('حفظ القالب'),
-                          icon: Icons.save_rounded,
+                          icon: Icons.save_outlined,
                           loading: _saving,
                           onPressed: canEdit && !_saving ? _save : null,
                         ),
                         ClayButton(
                           label: tr('استعادة الافتراضي'),
                           kind: ClayButtonKind.secondary,
-                          icon: Icons.restart_alt_rounded,
+                          icon: Icons.restart_alt_outlined,
                           onPressed: canEdit && !_saving
                               ? () => _reset(items)
                               : null,

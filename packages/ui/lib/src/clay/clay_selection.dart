@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
+import 'clay_icons.dart';
+import 'clay_pressable.dart';
 
 /// شريحة اختيار (مستوى، مادة، حالة). المحددة بلون التطبيق الرئيسي.
 class ClayChip extends StatelessWidget {
@@ -32,15 +34,16 @@ class ClayChip extends StatelessWidget {
     final tone = color ?? p.accent;
     final filled = selected && color == null;
     final foreground = filled ? p.onAccent : (color ?? p.text);
-    final chip = ClayContainer.flat(
-      radius: ClayRadius.pill,
+    Widget chip(Color? tint) => ClayContainer.flat(
+      radius: ClayRadius.md,
       color: filled ? p.accent : null,
+      tint: tint,
       padding: const EdgeInsets.symmetric(
         horizontal: ClaySpacing.md,
         vertical: ClaySpacing.xs,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 32),
+        constraints: const BoxConstraints(minHeight: 28),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -53,21 +56,28 @@ class ClayChip extends StatelessWidget {
         ),
       ),
     );
-    if (onTap == null) return chip;
+    if (onTap == null) return chip(null);
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ClayPressable(
         onTap: onTap,
-        child: ConstrainedBox(
+        builder: (context, state) => ConstrainedBox(
           // مساحة لمس 48 دون تكبير الشكل المرسوم.
           constraints: const BoxConstraints(
             minHeight: ClaySpacing.minTouchTarget,
           ),
-          child: Center(widthFactor: 1, child: chip),
+          child: Center(
+            widthFactor: 1,
+            child: chip(
+              state.hovered || state.pressed
+                  ? tone.withValues(alpha: 0.08)
+                  : null,
+            ),
+          ),
         ),
       ),
     );
@@ -104,10 +114,9 @@ class ClayToggle extends StatelessWidget {
       label: semanticLabel,
       excludeSemantics: true,
       onTap: enabled ? () => onChanged!(!value) : null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: ClayPressable(
         onTap: enabled ? () => onChanged!(!value) : null,
-        child: SizedBox(
+        builder: (context, state) => SizedBox(
           width: ClaySpacing.minTouchTarget + 8,
           height: ClaySpacing.minTouchTarget,
           child: Center(
@@ -118,42 +127,39 @@ class ClayToggle extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: AnimatedContainer(
-                      duration: ClayDuration.fast,
+                      duration: ClayDuration.of(context, ClayDuration.fast),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(height),
-                        color: value && enabled
-                            ? p.accent.withValues(alpha: 0.35)
-                            : p.surfacePressed,
+                        color: value && enabled ? p.accent : p.surfacePressed,
                         border: Border.all(
-                          color: p.outline.withValues(alpha: 0.6),
+                          color: value && enabled
+                              ? p.accent
+                              : enabled
+                              ? p.outlineStrong
+                              : p.outline,
                         ),
                       ),
                     ),
                   ),
                   AnimatedAlign(
-                    duration: ClayDuration.fast,
+                    duration: ClayDuration.of(context, ClayDuration.fast),
                     curve: Curves.easeOut,
                     // الاتجاه RTL: «مشغّل» نحو اليسار (نهاية السطر) تلقائياً.
                     alignment: value
                         ? AlignmentDirectional.centerEnd
                         : AlignmentDirectional.centerStart,
                     child: Padding(
-                      padding: const EdgeInsets.all(3),
+                      padding: const EdgeInsets.all(4),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: enabled
-                              ? (value ? p.accent : p.surface)
-                              : p.outline,
-                          boxShadow: [
-                            BoxShadow(
-                              color: p.shadowDark.withValues(alpha: 0.6),
-                              blurRadius: 3,
-                              offset: const Offset(1, 1),
-                            ),
-                          ],
+                          color: !enabled
+                              ? p.outline
+                              : value
+                              ? p.onAccent
+                              : p.outlineStrong,
                         ),
-                        child: const SizedBox.square(dimension: height - 6),
+                        child: const SizedBox.square(dimension: height - 8),
                       ),
                     ),
                   ),
@@ -180,7 +186,7 @@ class ClayCheckbox extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
 
-  static const double size = 28;
+  static const double size = 24;
 
   @override
   Widget build(BuildContext context) {
@@ -192,28 +198,33 @@ class ClayCheckbox extends StatelessWidget {
       label: semanticLabel,
       excludeSemantics: true,
       onTap: enabled ? () => onChanged!(!value) : null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: ClayPressable(
         onTap: enabled ? () => onChanged!(!value) : null,
-        child: SizedBox.square(
+        builder: (context, state) => SizedBox.square(
           dimension: ClaySpacing.minTouchTarget,
           child: Center(
             child: AnimatedContainer(
-              duration: ClayDuration.fast,
+              duration: ClayDuration.of(context, ClayDuration.fast),
               width: size,
               height: size,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(ClayRadius.sm / 1.5),
+                borderRadius: BorderRadius.circular(ClayRadius.sm),
                 color: value
                     ? (enabled ? p.accent : p.outline)
+                    : enabled
+                    ? p.surface
                     : p.surfacePressed,
                 border: Border.all(
-                  color: value ? Colors.transparent : p.outline,
+                  color: value
+                      ? Colors.transparent
+                      : enabled
+                      ? p.outlineStrong
+                      : p.outline,
                   width: 1.5,
                 ),
               ),
               child: value
-                  ? Icon(Icons.check_rounded, size: 20, color: p.onAccent)
+                  ? Icon(ClayIcons.check, size: 18, color: p.onAccent)
                   : null,
             ),
           ),

@@ -211,7 +211,7 @@ class GuestsSheet extends ConsumerWidget {
           if (guest.ticketCode != null)
             IconButton(
               tooltip: tr('تذكرة الدخول'),
-              icon: const Icon(Icons.qr_code_2_rounded),
+              icon: const Icon(Icons.qr_code_2_outlined),
               onPressed: () => showTicket(context, guest),
             ),
           if (canPay && !guest.isPaid)

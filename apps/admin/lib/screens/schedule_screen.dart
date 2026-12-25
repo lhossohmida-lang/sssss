@@ -22,6 +22,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('الجدول الأسبوعي'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -58,7 +59,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 return ListView.builder(
                   padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                   itemCount: resources.length,
-                  itemExtent: _ResourceGrid.height + ClaySpacing.md,
+                  itemExtent: _ResourceGrid.height(context) + ClaySpacing.md,
                   itemBuilder: (context, i) => Padding(
                     padding: const EdgeInsets.only(bottom: ClaySpacing.md),
                     child: _ResourceGrid(
@@ -94,13 +95,17 @@ class _ResourceGrid extends StatelessWidget {
 
   static const double titleHeight = 44;
   static const double headerHeight = 28;
-  static const double rowHeight = 52;
+  static double rowHeight(BuildContext context) => ClayRows.scaled(context, 52);
   static const double dayWidth = 72;
   static const double hourWidth = 72;
 
   /// ارتفاع البطاقة: عنوان، رأس الساعات، سبعة أيام، وحشوة البطاقة وإطارها.
-  static const double height =
-      titleHeight + headerHeight + rowHeight * 7 + ClaySpacing.md * 2 + 16;
+  static double height(BuildContext context) =>
+      titleHeight +
+      headerHeight +
+      rowHeight(context) * 7 +
+      ClaySpacing.md * 2 +
+      16;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +141,7 @@ class _ResourceGrid extends StatelessWidget {
                       const SizedBox(height: headerHeight),
                       for (final day in GroupService.displayWeekdays)
                         SizedBox(
-                          height: rowHeight,
+                          height: rowHeight(context),
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: Text(
@@ -226,7 +231,7 @@ class _DayRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return SizedBox(
-      height: _ResourceGrid.rowHeight,
+      height: _ResourceGrid.rowHeight(context),
       width: width,
       child: DecoratedBox(
         decoration: BoxDecoration(

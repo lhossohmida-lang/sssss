@@ -42,7 +42,7 @@ class GradesScreen extends ConsumerWidget {
                     icon: ClayIcons.attendance,
                   );
                 }
-                return ListView.builder(
+                return ClayRows(
                   padding: const EdgeInsets.all(ClaySpacing.screenPadding),
                   itemCount: items.length,
                   itemExtent: 96,

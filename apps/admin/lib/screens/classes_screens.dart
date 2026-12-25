@@ -333,6 +333,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
         ],
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (levels.isNotEmpty)
             SizedBox(
@@ -384,7 +385,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                   item.roomName == null ? '' : ' · ${item.roomName}',
                 ]),
                 onTap: () => context.push('/classes/${item.id}'),
-                trailing: const [Icon(Icons.chevron_left_rounded)],
+                trailing: const [Icon(Icons.chevron_left_outlined)],
               ),
             ),
           ),
@@ -2548,6 +2549,7 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
           showBack: true,
         ),
         body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (session != null)
               Padding(
@@ -2596,7 +2598,7 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
                     children: [
                       IconButton(
                         tooltip: tr('الأسبوع السابق'),
-                        icon: const Icon(Icons.chevron_right_rounded),
+                        icon: const Icon(Icons.chevron_right_outlined),
                         onPressed: _date == null ? null : () => _shift(-7),
                       ),
                       Expanded(
@@ -2611,7 +2613,7 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
                       ),
                       IconButton(
                         tooltip: tr('الأسبوع التالي'),
-                        icon: const Icon(Icons.chevron_left_rounded),
+                        icon: const Icon(Icons.chevron_left_outlined),
                         onPressed: _date == null ? null : () => _shift(7),
                       ),
                     ],
@@ -3013,7 +3015,7 @@ class LateClassFeesScreen extends ConsumerWidget {
           if (item.parentPhone.trim().isNotEmpty)
             IconButton(
               tooltip: tr('اتصال بالولي'),
-              icon: const Icon(Icons.call_rounded),
+              icon: const Icon(Icons.call_outlined),
               onPressed: () => unawaited(
                 launchExternal(
                   Uri(scheme: 'tel', path: item.parentPhone.trim()),

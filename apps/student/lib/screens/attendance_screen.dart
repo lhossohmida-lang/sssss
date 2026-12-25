@@ -198,7 +198,7 @@ class _SubjectAttendance extends ConsumerWidget {
                   horizontal: ClaySpacing.screenPadding,
                 ),
                 sliver: SliverFixedExtentList(
-                  itemExtent: 80,
+                  itemExtent: ClayRows.scaled(context, 80),
                   delegate: SliverChildBuilderDelegate(
                     (context, i) => ClayListTile(
                       title: teacherDayLabel(list[i].date),
@@ -292,13 +292,20 @@ class _CalendarGrid extends StatelessWidget {
       for (var day = 1; day <= days; day++)
         _DayCell(day: day, state: byDay[day]),
     ];
-    return GridView.count(
-      crossAxisCount: 7,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: ClaySpacing.xs,
-      crossAxisSpacing: ClaySpacing.xs,
-      children: cells,
+    // تقويم بحجم يُقرأ بنظرة، لا بعرض شاشة الحاسوب كلها.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: GridView.count(
+          crossAxisCount: 7,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: ClaySpacing.xs,
+          crossAxisSpacing: ClaySpacing.xs,
+          children: cells,
+        ),
+      ),
     );
   }
 }

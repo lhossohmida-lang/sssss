@@ -53,7 +53,7 @@ void main() {
         children: [
           Expanded(child: ClayContainer(height: 70)),
           SizedBox(width: ClaySpacing.md),
-          Expanded(child: ClayContainer(height: 70, depth: ClayDepth.pressed)),
+          Expanded(child: ClayContainer(height: 70, sunken: true)),
         ],
       ),
       const ClayContainer.flat(

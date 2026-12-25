@@ -244,7 +244,9 @@ class _ScannerToolbar extends StatelessWidget {
                     : tr('الفلاش'),
                 color: Colors.white,
                 icon: Icon(
-                  torch == TorchState.on ? Icons.flash_on : Icons.flash_off,
+                  torch == TorchState.on
+                      ? Icons.flash_on_outlined
+                      : Icons.flash_off_outlined,
                 ),
                 onPressed: torch == TorchState.unavailable
                     ? null
@@ -253,7 +255,7 @@ class _ScannerToolbar extends StatelessWidget {
               IconButton(
                 tooltip: tr('تصغير'),
                 color: Colors.white,
-                icon: const Icon(Icons.zoom_out),
+                icon: const Icon(Icons.zoom_out_outlined),
                 onPressed: () => onZoom(zoom - 0.1),
               ),
               Expanded(
@@ -262,7 +264,7 @@ class _ScannerToolbar extends StatelessWidget {
               IconButton(
                 tooltip: tr('تقريب'),
                 color: Colors.white,
-                icon: const Icon(Icons.zoom_in),
+                icon: const Icon(Icons.zoom_in_outlined),
                 onPressed: () => onZoom(zoom + 0.1),
               ),
               IconButton(

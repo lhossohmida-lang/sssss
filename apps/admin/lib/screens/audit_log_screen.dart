@@ -105,7 +105,7 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
         body: ClayEmptyView(
           title: tr('الصلاحية غير متاحة'),
           message: tr('يتطلب سجل العمليات صلاحية العرض'),
-          icon: Icons.lock_outline,
+          icon: Icons.lock_outlined,
         ),
       );
     }
@@ -115,57 +115,49 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('سجل العمليات'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              ClaySpacing.screenPadding,
-              ClaySpacing.sm,
-              ClaySpacing.screenPadding,
-              0,
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _search,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => _applySearch(),
-                        decoration: InputDecoration(
-                          labelText: tr('ابحث باسم المنفّذ أو معرّف السجل'),
-                          prefixIcon: const Icon(Icons.search_rounded),
-                        ),
+          ClayFilterRow(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _search,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _applySearch(),
+                      decoration: InputDecoration(
+                        labelText: tr('ابحث باسم المنفّذ أو معرّف السجل'),
+                        prefixIcon: const Icon(Icons.search_outlined),
                       ),
                     ),
-                    const SizedBox(width: ClaySpacing.xs),
-                    IconButton.filledTonal(
-                      tooltip: tr('بحث'),
-                      onPressed: _applySearch,
-                      icon: const Icon(Icons.search_rounded),
+                  ),
+                  const SizedBox(width: ClaySpacing.xs),
+                  IconButton.filledTonal(
+                    tooltip: tr('بحث'),
+                    onPressed: _applySearch,
+                    icon: const Icon(Icons.search_outlined),
+                  ),
+                ],
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _action,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr('نوع العملية')),
+                items: [
+                  DropdownMenuItem(value: '', child: Text(tr('كل العمليات'))),
+                  for (final entry in _auditActionLabels.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
                     ),
-                  ],
-                ),
-                const SizedBox(height: ClaySpacing.sm),
-                DropdownButtonFormField<String>(
-                  initialValue: _action,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: tr('نوع العملية')),
-                  items: [
-                    DropdownMenuItem(value: '', child: Text(tr('كل العمليات'))),
-                    for (final entry in _auditActionLabels.entries)
-                      DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() {
-                    _action = value ?? '';
-                    _page = 0;
-                  }),
-                ),
-              ],
-            ),
+                ],
+                onChanged: (value) => setState(() {
+                  _action = value ?? '';
+                  _page = 0;
+                }),
+              ),
+            ],
           ),
           Expanded(
             child: logs.when(
@@ -226,7 +218,7 @@ class _AuditLogPageView extends StatelessWidget {
       return ClayEmptyView(
         title: tr('لا توجد عمليات مطابقة'),
         message: tr('ستظهر هنا التغييرات التي تُسجَّل في قاعدة المدرسة'),
-        icon: Icons.history_rounded,
+        icon: Icons.history_outlined,
       );
     }
     final start = page.page * page.pageSize + 1;
@@ -237,7 +229,7 @@ class _AuditLogPageView extends StatelessWidget {
           child: ListView.builder(
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             itemCount: page.entries.length,
-            itemExtent: 84,
+            itemExtent: ClayRows.scaled(context, 84),
             itemBuilder: (context, index) {
               final entry = page.entries[index];
               return ClayListTile(
@@ -278,13 +270,13 @@ class _AuditLogPageView extends StatelessWidget {
               IconButton(
                 tooltip: tr('الأحدث'),
                 onPressed: onPrevious,
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const Icon(Icons.chevron_left_outlined),
               ),
               Text('${page.page + 1}/${page.pageCount}'),
               IconButton(
                 tooltip: tr('الأقدم'),
                 onPressed: onNext,
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const Icon(Icons.chevron_right_outlined),
               ),
             ],
           ),
@@ -335,7 +327,7 @@ class _AuditDetailsSheet extends StatelessWidget {
                     ? Center(child: Text(tr('لا توجد تفاصيل إضافية مسجّلة')))
                     : ListView.builder(
                         itemCount: changes.length,
-                        itemExtent: 84,
+                        itemExtent: ClayRows.scaled(context, 84),
                         itemBuilder: (context, index) => changes[index],
                       ),
               ),
@@ -463,11 +455,11 @@ String _entityLabel(String entity) =>
     _auditEntityLabels[entity] ?? entity.replaceAll('_', ' ');
 
 IconData _actionIcon(String action) => switch (action) {
-  'create' => Icons.add_circle_outline_rounded,
+  'create' => Icons.add_circle_outline_outlined,
   'update' || 'set_permissions' => Icons.edit_outlined,
-  'delete' => Icons.delete_outline_rounded,
+  'delete' => Icons.delete_outline_outlined,
   'receive_money' || 'pay_teacher' => Icons.payments_outlined,
-  _ => Icons.history_rounded,
+  _ => Icons.history_outlined,
 };
 
 String _dateTimeLabel(int milliseconds) {

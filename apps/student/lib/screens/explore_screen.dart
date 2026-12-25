@@ -17,12 +17,13 @@ class ExploreScreen extends ConsumerWidget {
         ? ref.watch(joinRequestsProvider(me)).value ?? const []
         : const <JoinRequestItem>[];
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('المواد والنشاطات')),
+      appBar: ClayAppBar(
+        title: tr('المواد والنشاطات'),
+        showBack: true,
         actions: [
           IconButton(
             tooltip: tr('تحديث'),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
             onPressed: () => ref.invalidate(publicCatalogProvider),
           ),
         ],

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
@@ -77,10 +76,7 @@ final List<AppTab> adminTabs = [
   // تظهر الأقسام في الشريط متى فُعّلت (مع أفواج الدعم أو دونها)، وتصغر البقية لتتسع.
   AppTab(
     path: '/classes',
-    destination: ClayDestination(
-      label: tr('الأقسام'),
-      icon: Icons.class_outlined,
-    ),
+    destination: ClayDestination(label: tr('الأقسام'), icon: ClayIcons.classes),
     requires: PermissionModule.classes,
     feature: SchoolFeature.privateClasses,
     builder: (_) => const ClassesScreen(),
@@ -123,16 +119,19 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/join-requests',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.requests,
     builder: (context, state) => const JoinRequestsScreen(),
   ),
   AppPage(
     path: '/guardians',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.students,
     builder: (context, state) => const GuardiansScreen(),
   ),
   AppPage(
     path: '/notes',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.students,
     builder: (context, state) => const StudentNotesScreen(),
   ),
@@ -140,6 +139,7 @@ final List<AppPage> adminPages = [
   // الأفواج، وتبويب الفعاليات لمن يملك عرضها.
   AppPage(
     path: '/activities',
+    maxWidth: AppPage.listWidth,
     anyPermissions: {
       PermissionModule.events: PermissionAction.view,
       PermissionModule.groups: PermissionAction.view,
@@ -171,6 +171,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/requests',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.requests,
     builder: (context, state) => const RequestsScreen(),
   ),
@@ -182,6 +183,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/teacher-attendance',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.teachers,
     builder: (context, state) => const TeacherSheetScreen(),
   ),
@@ -195,24 +197,28 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/bulk/students',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.students,
     builder: (context, state) =>
         const BulkPeopleScreen(kind: PersonKind.student),
   ),
   AppPage(
     path: '/bulk/teachers',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.teachers,
     builder: (context, state) =>
         const BulkPeopleScreen(kind: PersonKind.teacher),
   ),
   AppPage(
     path: '/bulk/workers',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.workers,
     builder: (context, state) =>
         const BulkPeopleScreen(kind: PersonKind.worker),
   ),
   AppPage(
     path: '/worker-attendance',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.workers,
     builder: (context, state) => const WorkersScreen(initialTab: 1),
   ),
@@ -226,6 +232,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/workers',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.workers,
     builder: (context, state) => WorkersScreen(
       initialTab: state.uri.queryParameters['tab'] == 'attendance' ? 1 : 0,
@@ -264,23 +271,27 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/payouts',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.payouts,
     builder: (context, state) => const PayoutsScreen(),
   ),
   AppPage(
     path: '/staff-debts',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.payouts,
     ownerOnly: true,
     builder: (context, state) => const StaffDebtsScreen(),
   ),
   AppPage(
     path: '/payouts/:id',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.payouts,
     builder: (context, state) =>
         PayoutDetailsScreen(payoutId: state.pathParameters['id']!),
   ),
   AppPage(
     path: '/payouts/classes/:teacherId',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.payouts,
     feature: SchoolFeature.privateClasses,
     builder: (context, state) =>
@@ -288,16 +299,19 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/fees',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.payments,
     builder: (context, state) => const FeesScreen(),
   ),
   AppPage(
     path: '/dues',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.payments,
     builder: (context, state) => const DuesScreen(),
   ),
   AppPage(
     path: '/expenses',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.expenses,
     anyActions: {
       PermissionAction.view,
@@ -309,6 +323,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/monthly-report',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.payments,
     action: PermissionAction.view,
     requiredPermissions: {
@@ -319,6 +334,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/transport',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.transport,
     anyActions: {
       PermissionAction.view,
@@ -343,6 +359,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/transport/:id',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.transport,
     action: PermissionAction.view,
     builder: (context, state) =>
@@ -373,12 +390,14 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/waiting',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.waiting,
     feature: SchoolFeature.supportGroups,
     builder: (context, state) => const WaitingListsScreen(),
   ),
   AppPage(
     path: '/waiting/:id',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.waiting,
     feature: SchoolFeature.supportGroups,
     builder: (context, state) =>
@@ -386,6 +405,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/classes/late',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.classes,
     feature: SchoolFeature.privateClasses,
     builder: (context, state) => const LateClassFeesScreen(),
@@ -393,6 +413,7 @@ final List<AppPage> adminPages = [
   // بعد `/classes/late` حتى لا يُقرأ «late» معرّفاً لقسم.
   AppPage(
     path: '/classes/:id',
+    maxWidth: AppPage.full,
     requires: PermissionModule.classes,
     feature: SchoolFeature.privateClasses,
     builder: (context, state) =>
@@ -400,6 +421,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/classes/:id/period/:periodId',
+    maxWidth: AppPage.full,
     requires: PermissionModule.classes,
     feature: SchoolFeature.privateClasses,
     builder: (context, state) => ClassAttendanceScreen(
@@ -409,6 +431,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/classes/:id/session/:sessionId',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.classes,
     feature: SchoolFeature.privateClasses,
     builder: (context, state) => ClassAttendanceScreen(
@@ -418,17 +441,20 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/schedule',
+    maxWidth: AppPage.full,
     requires: PermissionModule.groups,
     feature: SchoolFeature.supportGroups,
     builder: (context, state) => const ScheduleScreen(),
   ),
   AppPage(
     path: '/attendance',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.attendance,
     builder: (context, state) => const AttendanceScreen(),
   ),
   AppPage(
     path: '/attendance/:id',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.attendance,
     builder: (context, state) =>
         AdminSessionRoster(sessionId: state.pathParameters['id']!),
@@ -446,6 +472,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/statistics',
+    maxWidth: AppPage.listWidth,
     anyPermissions: {
       PermissionModule.payments: PermissionAction.view,
       PermissionModule.expenses: PermissionAction.view,
@@ -458,6 +485,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/audit',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.audit,
     action: PermissionAction.view,
     builder: (context, state) => const AuditLogScreen(),
@@ -488,6 +516,7 @@ final List<AppPage> adminPages = [
   // بعد `/groups/new` حتى لا يُقرأ «new» معرّفاً لمجموعة.
   AppPage(
     path: '/groups/:id',
+    maxWidth: AppPage.full,
     requires: PermissionModule.groups,
     feature: SchoolFeature.supportGroups,
     builder: (context, state) => GroupDetailsScreen(
@@ -510,11 +539,13 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/contacts',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.students,
     builder: (context, state) => const ContactsScreen(),
   ),
   AppPage(
     path: '/teachers',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.teachers,
     builder: (context, state) => const TeachersScreen(),
   ),
@@ -526,16 +557,19 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/subjects',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.subjects,
     builder: (context, state) => const SubjectsScreen(),
   ),
   AppPage(
     path: '/rooms',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.rooms,
     builder: (context, state) => const RoomsScreen(),
   ),
   AppPage(
     path: '/sms',
+    maxWidth: AppPage.listWidth,
     requires: PermissionModule.sms,
     builder: (context, state) => const SmsCenterScreen(),
   ),
@@ -570,6 +604,7 @@ final List<AppPage> adminPages = [
   ),
   AppPage(
     path: '/settings/printing/:kind',
+    maxWidth: AppPage.full,
     requires: PermissionModule.settings,
     action: PermissionAction.edit,
     builder: (context, state) => PrintLayoutEditorScreen(

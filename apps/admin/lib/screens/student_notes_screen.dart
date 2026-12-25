@@ -45,6 +45,7 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('ملاحظات الأساتذة'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(

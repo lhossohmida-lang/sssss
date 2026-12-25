@@ -247,7 +247,7 @@ class UpdateBanner extends ConsumerWidget {
       builder: (context, state, _) => switch (state) {
         UpdateDownloading(:final release, :final fraction) => _Card(
           floating: floating,
-          icon: Icons.downloading_rounded,
+          icon: Icons.downloading_outlined,
           title: tr('جارٍ تنزيل النسخة الجديدة {0}', [release.tag]),
           progress: fraction,
           detail: tr('{0}٪ · ستُعرض عليك للتثبيت عند اكتمالها', [
@@ -258,7 +258,7 @@ class UpdateBanner extends ConsumerWidget {
         ),
         UpdateReady(:final release) => _Card(
           floating: floating,
-          icon: Icons.system_update_rounded,
+          icon: Icons.system_update_outlined,
           title: tr('نسخة جديدة ({0}) جاهزة للتثبيت', [release.tag]),
           detail: target == TargetPlatform.windows
               ? tr('نُزِّلت. سيُغلق التطبيق ثم يُفتح من جديد بعد التثبيت')
@@ -271,7 +271,7 @@ class UpdateBanner extends ConsumerWidget {
         UpdateAvailable(:final release) when target == TargetPlatform.iOS =>
           _Card(
             floating: floating,
-            icon: Icons.system_update_rounded,
+            icon: Icons.system_update_outlined,
             title: tr('نسخة جديدة ({0}) متاحة', [release.tag]),
             detail: tr(
               'على iPhone تُثبَّت من الحاسوب ببرنامج Sideloadly فوق النسخة الحالية (تبقى بياناتك): نزّل ملف {0} من صفحة الإصدار',
@@ -289,7 +289,7 @@ class UpdateBanner extends ConsumerWidget {
           ),
         UpdateAvailable(:final release) => _Card(
           floating: floating,
-          icon: Icons.cloud_download_rounded,
+          icon: Icons.cloud_download_outlined,
           title: tr('نسخة جديدة ({0}) متاحة', [release.tag]),
           detail: tr('حجمها {0}؛ اضغط «تنزيل» لتنزيلها', [
             _megabytes(release.size),
@@ -301,14 +301,14 @@ class UpdateBanner extends ConsumerWidget {
         ),
         UpdateInstalling() => _Card(
           floating: floating,
-          icon: Icons.install_mobile_rounded,
+          icon: Icons.install_mobile_outlined,
           title: tr('جارٍ بدء التثبيت…'),
           progress: null,
           busy: true,
         ),
         UpdateNotApplied(:final tag, :final log) => _Card(
           floating: floating,
-          icon: Icons.error_outline_rounded,
+          icon: Icons.error_outline_outlined,
           title: tr('لم تُثبَّت النسخة {0}', [tag]),
           detail: tr(
             'ما زالت النسخة {0} تعمل بعد التثبيت. اضغط «تثبيت من جديد»: سيظهر المثبّت هذه المرة لترى أي رسالة منه{1}',
@@ -325,7 +325,7 @@ class UpdateBanner extends ConsumerWidget {
         ),
         UpdateFailed(:final message, release: != null) => _Card(
           floating: floating,
-          icon: Icons.error_outline_rounded,
+          icon: Icons.error_outline_outlined,
           title: message,
           error: true,
           actionLabel: tr('إعادة المحاولة'),
@@ -538,7 +538,7 @@ class UpdateSection extends ConsumerWidget {
               alignment: AlignmentDirectional.centerStart,
               child: ClayButton(
                 label: tr('التحقق من وجود تحديث'),
-                icon: Icons.refresh_rounded,
+                icon: Icons.refresh_outlined,
                 kind: ClayButtonKind.secondary,
                 loading: busy,
                 onPressed: () => unawaited(update.checkNow(manual: true)),

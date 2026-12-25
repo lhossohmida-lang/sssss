@@ -269,6 +269,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
         showBack: true,
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -373,18 +374,18 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
               children: [
                 _RoundAction(
                   icon: allShown
-                      ? Icons.remove_done_rounded
-                      : Icons.done_all_rounded,
+                      ? Icons.remove_done_outlined
+                      : Icons.done_all_outlined,
                   label: allShown ? tr('إلغاء الكل') : tr('تحديد الكل'),
                   onPressed: shown.isEmpty ? null : () => _toggleAll(shown),
                 ),
                 _RoundAction(
-                  icon: Icons.format_list_numbered_rounded,
+                  icon: Icons.format_list_numbered_outlined,
                   label: tr('تحديد عدد'),
                   onPressed: shown.isEmpty ? null : () => _pickCount(shown),
                 ),
                 _RoundAction(
-                  icon: Icons.clear_all_rounded,
+                  icon: Icons.clear_all_outlined,
                   label: tr('مسح التحديد'),
                   onPressed: _selected.isEmpty
                       ? null
@@ -401,7 +402,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
                 ),
                 if (canReset)
                   _RoundAction(
-                    icon: Icons.key_rounded,
+                    icon: Icons.key_outlined,
                     label: tr('بيانات الدخول'),
                     onPressed: count == 0 || _busy
                         ? null
@@ -425,7 +426,7 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
 
   Widget _list(List<BulkPerson> shown) {
     if (shown.isEmpty) return ClayEmptyView(title: tr('لا نتائج'));
-    return ListView.builder(
+    return ClayRows(
       padding: const EdgeInsets.symmetric(
         horizontal: ClaySpacing.screenPadding,
       ),
@@ -507,9 +508,10 @@ class _RoundAction extends StatelessWidget {
               Material(
                 color: background,
                 shape: CircleBorder(
-                  side: BorderSide(color: p.outline.withValues(alpha: 0.5)),
+                  side: BorderSide(
+                    color: enabled ? p.outlineStrong : p.outline,
+                  ),
                 ),
-                elevation: enabled ? 2 : 0,
                 child: SizedBox.square(
                   dimension: 48,
                   child: Center(
@@ -622,7 +624,7 @@ class _CredentialsListDialog extends StatelessWidget {
       actions: [
         ClayButton(
           label: tr('نسخ الكل'),
-          icon: Icons.copy_rounded,
+          icon: Icons.copy_outlined,
           kind: ClayButtonKind.secondary,
           onPressed: () => Clipboard.setData(ClipboardData(text: all)),
         ),

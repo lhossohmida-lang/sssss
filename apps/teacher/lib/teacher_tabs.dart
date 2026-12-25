@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
@@ -31,10 +30,7 @@ final List<AppTab> teacherTabs = [
   // مدرسة خاصة بلا أفواج دعم: «أقسامي» مكان «أفواجي». ومع النوعين تُفتح من الرئيسية.
   AppTab(
     path: '/classes',
-    destination: ClayDestination(
-      label: tr('أقسامي'),
-      icon: Icons.class_outlined,
-    ),
+    destination: ClayDestination(label: tr('أقسامي'), icon: ClayIcons.classes),
     feature: SchoolFeature.privateClasses,
     onlyWhenOff: SchoolFeature.supportGroups,
     builder: (_) => const TeacherClassesScreen(),
@@ -72,6 +68,7 @@ final List<AppPage> teacherPages = [
   ),
   AppPage(
     path: '/groups/:id/files',
+    maxWidth: AppPage.listWidth,
     builder: (context, state) =>
         GroupFilesScreen(groupId: state.pathParameters['id']!),
   ),
@@ -82,6 +79,7 @@ final List<AppPage> teacherPages = [
   ),
   AppPage(
     path: '/groups/:id/grades',
+    maxWidth: AppPage.listWidth,
     builder: (context, state) =>
         GradesScreen(groupId: state.pathParameters['id']!),
   ),
@@ -106,21 +104,25 @@ final List<AppPage> teacherPages = [
   AppPage(path: '/my-qr', builder: (context, state) => const MyQrScreen()),
   AppPage(
     path: '/my-attendance',
+    maxWidth: AppPage.listWidth,
     builder: (context, state) => const MyAttendanceScreen(),
   ),
   AppPage(
     path: '/attendance/:id',
+    maxWidth: AppPage.listWidth,
     builder: (context, state) =>
         TeacherSessionRoster(sessionId: state.pathParameters['id']!),
   ),
   AppPage(
     path: '/classes/:id',
+    maxWidth: AppPage.full,
     feature: SchoolFeature.privateClasses,
     builder: (context, state) =>
         TeacherClassDetailsScreen(classId: state.pathParameters['id']!),
   ),
   AppPage(
     path: '/classes/:id/period/:periodId',
+    maxWidth: AppPage.listWidth,
     feature: SchoolFeature.privateClasses,
     builder: (context, state) => TeacherClassRoster(
       classId: state.pathParameters['id']!,
@@ -130,6 +132,7 @@ final List<AppPage> teacherPages = [
   ),
   AppPage(
     path: '/groups/:id',
+    maxWidth: AppPage.full,
     builder: (context, state) =>
         TeacherGroupDetailsScreen(groupId: state.pathParameters['id']!),
   ),

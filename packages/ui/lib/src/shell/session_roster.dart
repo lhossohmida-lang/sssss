@@ -418,7 +418,7 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
       ClayButton(
         key: const Key('batch-open'),
         label: tr('تسجيل عدة تلاميذ'),
-        icon: Icons.checklist_rounded,
+        icon: Icons.checklist_outlined,
         expand: true,
         onPressed: _busy ? null : () => setState(() => _batch = true),
       ),
@@ -447,14 +447,17 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
     return [
       const SizedBox(height: ClaySpacing.sm),
       LayoutBuilder(
-        builder: (context, box) => box.maxWidth < 480
-            ? Column(children: buttons)
-            : Wrap(
-                children: [
-                  for (final button in buttons)
-                    SizedBox(width: 230, child: button),
-                ],
+        builder: (context, box) => Wrap(
+          spacing: ClaySpacing.sm,
+          runSpacing: ClaySpacing.sm,
+          children: [
+            for (final button in buttons)
+              SizedBox(
+                width: box.maxWidth < 480 ? box.maxWidth : 230,
+                child: button,
               ),
+          ],
+        ),
       ),
     ];
   }
@@ -532,7 +535,7 @@ class _StudentRow extends StatelessWidget {
                     excludeSemantics: true,
                     child: ClayBadge(
                       label: time,
-                      icon: scanned ? ClayIcons.scan : Icons.schedule_rounded,
+                      icon: scanned ? ClayIcons.scan : Icons.schedule_outlined,
                       tone: ClayTone.info,
                     ),
                   )

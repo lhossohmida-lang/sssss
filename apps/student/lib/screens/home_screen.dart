@@ -122,8 +122,12 @@ class _ChildHome extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: ClaySpacing.screenPadding,
                 ),
-                sliver: SliverFixedExtentList(
-                  itemExtent: _SubjectCard.height,
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 520,
+                    mainAxisExtent: _SubjectCard.heightOf(context),
+                    crossAxisSpacing: ClaySpacing.md,
+                  ),
                   delegate: SliverChildBuilderDelegate(
                     (context, i) => _SubjectCard(info: data.enrolments[i]),
                     childCount: data.enrolments.length,
@@ -145,30 +149,25 @@ class _ExploreButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openEventsCountProvider);
-    return Row(
+    return Wrap(
+      spacing: ClaySpacing.sm,
+      runSpacing: ClaySpacing.sm,
       children: [
-        Expanded(
-          child: ClayButton(
-            label: tr('المواد والنشاطات'),
-            icon: ClayIcons.subjects,
-            kind: ClayButtonKind.secondary,
-            expand: true,
-            onPressed: () => context.push('/explore'),
-          ),
+        ClayButton(
+          label: tr('المواد والنشاطات'),
+          icon: ClayIcons.subjects,
+          kind: ClayButtonKind.secondary,
+          onPressed: () => context.push('/explore'),
         ),
-        const SizedBox(width: ClaySpacing.sm),
-        Expanded(
-          child: Badge(
-            isLabelVisible: open > 0,
-            label: Text('$open'),
-            child: ClayButton(
-              key: const ValueKey('home-events'),
-              label: tr('الفعاليات'),
-              icon: Icons.celebration_outlined,
-              kind: ClayButtonKind.secondary,
-              expand: true,
-              onPressed: () => context.push('/events'),
-            ),
+        Badge(
+          isLabelVisible: open > 0,
+          label: Text('$open'),
+          child: ClayButton(
+            key: const ValueKey('home-events'),
+            label: tr('الفعاليات'),
+            icon: Icons.celebration_outlined,
+            kind: ClayButtonKind.secondary,
+            onPressed: () => context.push('/events'),
           ),
         ),
       ],
@@ -261,79 +260,80 @@ class _Summary extends StatelessWidget {
   final StudentProfile profile;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ClayPanel(child: Builder(builder: _content));
+
+  Widget _content(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     final remaining = profile.totalRemaining;
-    return ClayCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            ClayAvatar(
+              name: profile.fullName,
+              image: localPhoto(profile.student.photoLocalPath),
+              size: 56,
+            ),
+            const SizedBox(width: ClaySpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(profile.fullName, style: text.titleLarge),
+                  if (profile.levelName != null)
+                    Text(
+                      profile.levelName!,
+                      style: text.bodyMedium!.copyWith(color: p.textMuted),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: ClaySpacing.md),
+        if (remaining > 0) ...[
+          Text(tr('المتبقي عليه'), style: text.bodyMedium),
+          Text(
+            Money.format(remaining),
+            style: text.headlineSmall!.copyWith(color: p.status.warning),
+          ),
+        ] else
           Row(
             children: [
-              ClayAvatar(
-                name: profile.fullName,
-                image: localPhoto(profile.student.photoLocalPath),
-                size: 56,
-              ),
-              const SizedBox(width: ClaySpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(profile.fullName, style: text.titleLarge),
-                    if (profile.levelName != null)
-                      Text(
-                        profile.levelName!,
-                        style: text.bodyMedium!.copyWith(color: p.textMuted),
-                      ),
-                  ],
-                ),
+              Icon(ClayIcons.check, color: p.status.success, size: 20),
+              const SizedBox(width: ClaySpacing.xs),
+              Text(
+                tr('لا مبالغ متبقية عليه'),
+                style: text.bodyMedium!.copyWith(color: p.status.success),
               ),
             ],
           ),
-          const SizedBox(height: ClaySpacing.md),
-          if (remaining > 0) ...[
-            Text(tr('المتبقي عليه'), style: text.bodyMedium),
-            Text(
-              Money.format(remaining),
-              style: text.headlineSmall!.copyWith(color: p.status.warning),
-            ),
-          ] else
-            Row(
-              children: [
-                Icon(ClayIcons.check, color: p.status.success, size: 20),
-                const SizedBox(width: ClaySpacing.xs),
-                Text(
-                  tr('لا مبالغ متبقية عليه'),
-                  style: text.bodyMedium!.copyWith(color: p.status.success),
+        const SizedBox(height: ClaySpacing.md),
+        ClayButton(
+          label: tr('رمز الدخول QR'),
+          icon: ClayIcons.scan,
+          kind: ClayButtonKind.secondary,
+          expand: true,
+          onPressed: () => context.push('/qr'),
+        ),
+        if (profile.waiting.isNotEmpty) ...[
+          const SizedBox(height: ClaySpacing.sm),
+          Wrap(
+            spacing: ClaySpacing.sm,
+            runSpacing: ClaySpacing.xs,
+            children: [
+              for (final w in profile.waiting)
+                ClayBadge(
+                  label: tr('ينتظر: {0}', [w.subjectName]),
+                  tone: ClayTone.info,
                 ),
-              ],
-            ),
-          const SizedBox(height: ClaySpacing.md),
-          ClayButton(
-            label: tr('رمز الدخول QR'),
-            icon: ClayIcons.scan,
-            kind: ClayButtonKind.secondary,
-            expand: true,
-            onPressed: () => context.push('/qr'),
+            ],
           ),
-          if (profile.waiting.isNotEmpty) ...[
-            const SizedBox(height: ClaySpacing.sm),
-            Wrap(
-              spacing: ClaySpacing.sm,
-              runSpacing: ClaySpacing.xs,
-              children: [
-                for (final w in profile.waiting)
-                  ClayBadge(
-                    label: tr('ينتظر: {0}', [w.subjectName]),
-                    tone: ClayTone.info,
-                  ),
-              ],
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }
@@ -342,8 +342,9 @@ class _Summary extends StatelessWidget {
 class _SubjectCard extends StatelessWidget {
   const _SubjectCard({required this.info});
 
-  /// ارتفاع البطاقة الثابت (قائمة بارتفاع ثابت للأداء).
-  static const double height = 148;
+  /// ارتفاع البطاقة الثابت (قائمة بارتفاع ثابت للأداء)، ويكبر مع خط الجهاز.
+  static double heightOf(BuildContext context) =>
+      50 + MediaQuery.textScalerOf(context).scale(82);
 
   final EnrolmentInfo info;
 

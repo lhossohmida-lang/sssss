@@ -28,16 +28,13 @@ class TeacherPayButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ClaySpacing.md),
-      child: ClayButton(
-        label: tr('دفع الأستاذ'),
-        icon: ClayIcons.payments,
-        kind: ClayButtonKind.secondary,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => TeacherPayDialog(pageContext: context, grid: grid),
-        ),
+    return ClayButton(
+      label: tr('دفع الأستاذ'),
+      icon: ClayIcons.payments,
+      kind: ClayButtonKind.secondary,
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (_) => TeacherPayDialog(pageContext: context, grid: grid),
       ),
     );
   }
@@ -261,7 +258,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                               ))
                             IconButton(
                               tooltip: tr('حذف دفعة الأستاذ نهائياً'),
-                              icon: const Icon(Icons.delete_outline_rounded),
+                              icon: const Icon(Icons.delete_outline_outlined),
                               onPressed: () => unawaited(_delete(payment)),
                             ),
                         ],
@@ -535,16 +532,12 @@ class PrintAttendanceButton extends ConsumerWidget {
   final GroupGrid grid;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-    padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
-    child: ClayButton(
-      label: tr('طباعة الحضور'),
-      icon: ClayIcons.print,
-      kind: ClayButtonKind.secondary,
-      expand: true,
-      onPressed: grid.sessions.isEmpty
-          ? null
-          : () => unawaited(printGroupSheet(context, ref, grid)),
-    ),
+  Widget build(BuildContext context, WidgetRef ref) => ClayButton(
+    label: tr('طباعة الحضور'),
+    icon: ClayIcons.print,
+    kind: ClayButtonKind.secondary,
+    onPressed: grid.sessions.isEmpty
+        ? null
+        : () => unawaited(printGroupSheet(context, ref, grid)),
   );
 }

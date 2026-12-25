@@ -232,7 +232,7 @@ void main() {
     await tester.ensureVisible(open);
     await tester.tap(open);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'تصوير الورقة'));
+    await tester.tap(find.text('تصوير الورقة'));
     await tester.pumpAndSettle();
 
     expect(reader.calls, 1);
@@ -256,7 +256,7 @@ void main() {
     );
 
     // لقب سارة ناقص: لا إدخال قبل تصحيحه.
-    await tester.tap(find.widgetWithText(ClayButton, 'إدخال 2 تلميذ'));
+    await tester.tap(find.text('إدخال 2 تلميذ'));
     await tester.pumpAndSettle();
     expect(find.text('أدخل الاسم واللقب'), findsOneWidget);
     // سبب عدم الإدخال ظاهر قرب الزر لا على البطاقة وحدها.
@@ -272,7 +272,7 @@ void main() {
       matching: find.byType(TextField),
     );
     await tester.enterText(saraLast, 'مراد');
-    await tester.tap(find.widgetWithText(ClayButton, 'إدخال 2 تلميذ'));
+    await tester.tap(find.text('إدخال 2 تلميذ'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('أُضيف 2 تلميذاً'), findsOneWidget);
@@ -312,7 +312,7 @@ void main() {
       next: [SheetReading(dates: const [], students: page(80, 20))],
     );
     final runtime = await _openImport(tester, reader);
-    final take = find.widgetWithText(ClayButton, 'تصوير الورقة');
+    final take = find.text('تصوير الورقة');
     await tester.tap(take);
     await tester.pumpAndSettle();
     // الصورة بلغت أقصى ما يُقرأ منها: يُقال ذلك بدل أن يضيع الباقي بصمت.
@@ -329,13 +329,12 @@ void main() {
           .first,
       'المصحَّح',
     );
-    final add = find.byKey(const ValueKey('sheet-add-page'));
-    await tester.tap(add);
+    await tester.tap(find.text('إضافة ورقة أخرى'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'رجوع'));
+    await tester.tap(find.text('رجوع'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ClayButton, 'إدخال 80 تلميذ'), findsOneWidget);
-    await tester.tap(add);
+    await tester.tap(find.text('إضافة ورقة أخرى'));
     await tester.pumpAndSettle();
     await tester.tap(take);
     await tester.pumpAndSettle();
@@ -347,7 +346,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('sheet-page-previous')).first);
     await tester.pumpAndSettle();
     expect(find.text('التلاميذ 41 إلى 80 من 100'), findsNWidgets(2));
-    final save = find.widgetWithText(ClayButton, 'إدخال 100 تلميذ');
+    final save = find.text('إدخال 100 تلميذ');
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('أدخل الاسم واللقب'), findsOneWidget);

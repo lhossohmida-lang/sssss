@@ -217,7 +217,7 @@ class _PrintLayoutEditorScreenState
         final extras = <(String, IconData, PrintElement)>[
           (
             tr('نص ثابت'),
-            Icons.text_fields_rounded,
+            Icons.text_fields_outlined,
             PrintElement(
               id: layout.nextId(),
               type: PrintElementType.text,
@@ -230,7 +230,7 @@ class _PrintLayoutEditorScreenState
           ),
           (
             tr('خط'),
-            Icons.horizontal_rule_rounded,
+            Icons.horizontal_rule_outlined,
             PrintElement(
               id: layout.nextId(),
               type: PrintElementType.line,
@@ -242,7 +242,7 @@ class _PrintLayoutEditorScreenState
           ),
           (
             tr('إطار'),
-            Icons.crop_square_rounded,
+            Icons.crop_square_outlined,
             PrintElement(
               id: layout.nextId(),
               type: PrintElementType.frame,
@@ -281,12 +281,12 @@ class _PrintLayoutEditorScreenState
   }
 
   static IconData _iconOf(PrintElementType type) => switch (type) {
-    PrintElementType.field => Icons.short_text_rounded,
-    PrintElementType.text => Icons.text_fields_rounded,
+    PrintElementType.field => Icons.short_text_outlined,
+    PrintElementType.text => Icons.text_fields_outlined,
     PrintElementType.logo => Icons.image_outlined,
-    PrintElementType.qr => Icons.qr_code_2_rounded,
-    PrintElementType.line => Icons.horizontal_rule_rounded,
-    PrintElementType.frame => Icons.crop_square_rounded,
+    PrintElementType.qr => Icons.qr_code_2_outlined,
+    PrintElementType.line => Icons.horizontal_rule_outlined,
+    PrintElementType.frame => Icons.crop_square_outlined,
     PrintElementType.block => Icons.table_chart_outlined,
   };
 
@@ -345,7 +345,7 @@ class _PrintLayoutEditorScreenState
             ),
             IconButton(
               tooltip: tr('العودة إلى الشكل الأصلي'),
-              icon: const Icon(Icons.restart_alt_rounded),
+              icon: const Icon(Icons.restart_alt_outlined),
               onPressed: layout == null ? null : () => unawaited(_reset()),
             ),
           ],
@@ -477,7 +477,7 @@ class _PrintLayoutEditorScreenState
             ),
             IconButton(
               tooltip: tr('تطبيق المقاس'),
-              icon: const Icon(Icons.check_rounded),
+              icon: const Icon(Icons.check_outlined),
               onPressed: _applyCustomSize,
             ),
           ],
@@ -505,7 +505,7 @@ class _PrintLayoutEditorScreenState
       const SizedBox(height: ClaySpacing.md),
       ClayButton(
         label: tr('إضافة عنصر'),
-        icon: Icons.add_rounded,
+        icon: Icons.add_outlined,
         kind: ClayButtonKind.secondary,
         expand: true,
         onPressed: _showAddSheet,
@@ -544,7 +544,7 @@ class _PrintLayoutEditorScreenState
           Expanded(child: Text(_nameOf(e), style: text.titleMedium)),
           IconButton(
             tooltip: tr('حذف العنصر'),
-            icon: const Icon(Icons.delete_outline_rounded),
+            icon: const Icon(Icons.delete_outline_outlined),
             onPressed: () => _remove(e.id),
           ),
         ],
@@ -873,7 +873,7 @@ class _ElementBox extends StatelessWidget {
         );
       case PrintElementType.qr:
         return const FittedBox(
-          child: Icon(Icons.qr_code_2_rounded, color: ink),
+          child: Icon(Icons.qr_code_2_outlined, color: ink),
         );
       case PrintElementType.line:
         return Center(

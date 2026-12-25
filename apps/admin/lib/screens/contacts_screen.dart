@@ -126,7 +126,7 @@ class _ContactsTabState extends ConsumerState<_ContactsTab> {
               ClayBadge(label: tr('حصة واحدة'), tone: ClayTone.info),
             IconButton(
               tooltip: tr('نسخ الرقم'),
-              icon: const Icon(Icons.copy_rounded),
+              icon: const Icon(Icons.copy_outlined),
               onPressed: () => Clipboard.setData(ClipboardData(text: c.phone)),
             ),
             if (canEdit)
@@ -186,7 +186,7 @@ class _StudentPhonesTab extends ConsumerWidget {
         trailing: [
           IconButton(
             tooltip: tr('نسخ الرقم'),
-            icon: const Icon(Icons.copy_rounded),
+            icon: const Icon(Icons.copy_outlined),
             onPressed: () => Clipboard.setData(ClipboardData(text: s.phone)),
           ),
         ],
@@ -343,44 +343,40 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
   Widget build(BuildContext context) {
     final canSms = ref.can(PermissionModule.sms, PermissionAction.add);
     final levels = ref.watch(levelsProvider).value ?? const <LevelRow>[];
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-          child: ClayTextField(
-            hint: widget.searchHint,
-            prefixIcon: Icons.search_rounded,
-            onChanged: (value) => setState(() => _query = value.trim()),
+    return ClayListLayout(
+      search: ClayTextField(
+        hint: widget.searchHint,
+        prefixIcon: ClayIcons.search,
+        onChanged: (value) => setState(() => _query = value.trim()),
+      ),
+      actions: [
+        if (widget.onAdd != null &&
+            widget.addLabel != null &&
+            widget.data.hasValue)
+          ClayButton(
+            label: widget.addLabel!,
+            icon: ClayIcons.add,
+            expand: true,
+            onPressed: widget.onAdd,
           ),
-        ),
-        Expanded(
-          child: widget.data.when(
-            loading: () => const ClaySkeletonList(),
-            error: (_, _) => ClayErrorView(
-              message: tr('تعذّرت القراءة'),
-              onRetry: widget.onRetry,
-            ),
-            data: (items) {
-              final shown = _shown(items);
-              final children = <Widget>[
-                if (items.isNotEmpty) _filterBar(items, levels, shown, canSms),
-                Expanded(child: _list(items, shown)),
-                if (widget.onAdd != null && widget.addLabel != null)
-                  Padding(
-                    padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-                    child: ClayButton(
-                      label: widget.addLabel!,
-                      icon: ClayIcons.add,
-                      expand: true,
-                      onPressed: widget.onAdd,
-                    ),
-                  ),
-              ];
-              return Column(children: children);
-            },
-          ),
-        ),
       ],
+      body: widget.data.when(
+        loading: () => const ClaySkeletonList(),
+        error: (_, _) => ClayErrorView(
+          message: tr('تعذّرت القراءة'),
+          onRetry: widget.onRetry,
+        ),
+        data: (items) {
+          final shown = _shown(items);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (items.isNotEmpty) _filterBar(items, levels, shown, canSms),
+              Expanded(child: _list(items, shown)),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -484,7 +480,7 @@ class _PhoneListState<T> extends ConsumerState<_PhoneList<T>> {
         message: searching ? null : widget.emptyMessage,
       );
     }
-    return ListView.builder(
+    return ClayRows(
       padding: const EdgeInsets.symmetric(
         horizontal: ClaySpacing.screenPadding,
       ),

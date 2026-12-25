@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
@@ -276,7 +278,7 @@ class _CycleBar extends StatelessWidget {
           children: [
             IconButton(
               tooltip: tr('الدورة السابقة'),
-              icon: const Icon(Icons.chevron_left_rounded),
+              icon: const Icon(Icons.chevron_left_outlined),
               onPressed: cycle > 1 ? () => onChanged(cycle - 1) : null,
             ),
             Expanded(
@@ -295,7 +297,7 @@ class _CycleBar extends StatelessWidget {
             ),
             IconButton(
               tooltip: tr('الدورة التالية'),
-              icon: const Icon(Icons.chevron_right_rounded),
+              icon: const Icon(Icons.chevron_right_outlined),
               // الأشهر القادمة أيضاً (R5): بمواعيدها المتوقَّعة.
               onPressed: cycle < current + GroupGridQueries.maxAhead
                   ? () => onChanged(cycle + 1)
@@ -435,7 +437,10 @@ class AttendanceGridTable extends StatelessWidget {
   final GridStudentTap? onStudentTap;
 
   static const double nameWidth = 150;
-  static const double cellWidth = 56;
+
+  /// أضيق خانة حصة: يتسع سطر وقتها وتاريخها بخط الجهاز.
+  static double cellWidthOf(BuildContext context) =>
+      math.max(56, MediaQuery.textScalerOf(context).scale(44));
   static const double totalsWidth = 64;
 
   /// ارتفاع الصف: المربع ومسافته، وفوقه سطر وقت الدخول (يكبر مع حجم خط الجهاز).
@@ -444,7 +449,8 @@ class AttendanceGridTable extends StatelessWidget {
 
   /// ارتفاع الرأس: وقت بداية الحصة، ثم رقمها، ثم تاريخها.
   static double headerHeight(BuildContext context) =>
-      64 + _TimeLine.heightOf(context);
+      math.max(64, 14 + MediaQuery.textScalerOf(context).scale(42)) +
+      _TimeLine.heightOf(context);
 
   static String _shortDate(String key) {
     final parts = key.split('-');
@@ -458,6 +464,7 @@ class AttendanceGridTable extends StatelessWidget {
       final shown = grid.sessions.length + grid.reviewSessions.length;
       final sessionCount = shown == 0 ? 1 : shown;
       final spare = box.maxWidth - nameWidth - totalsWidth;
+      final cellWidth = cellWidthOf(context);
       final cell = spare / sessionCount > cellWidth
           ? spare / sessionCount
           : cellWidth;
@@ -899,7 +906,7 @@ class _Cell extends StatelessWidget {
               tr('غائب'),
             ),
             AttendanceStatus.excused => (
-              Icons.remove_circle_outline_rounded,
+              Icons.remove_circle_outline_outlined,
               p.status.excused,
               tr('غائب برخصة'),
             ),

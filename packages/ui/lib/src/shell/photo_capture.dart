@@ -208,7 +208,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                           IconButton(
                             tooltip: tr('تبديل الكاميرا'),
                             icon: Icon(
-                              Icons.cameraswitch_rounded,
+                              Icons.cameraswitch_outlined,
                               color: p.text,
                             ),
                             onPressed: _busy

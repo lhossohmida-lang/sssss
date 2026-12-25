@@ -399,7 +399,7 @@ void main() {
     final presenter = FakePdfPresenter();
     await openDetails(tester, pdfPresenter: presenter);
     await tester.pumpAndSettle();
-    final button = find.widgetWithText(ClayButton, 'طباعة الحضور');
+    final button = find.text('طباعة الحضور');
     await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();

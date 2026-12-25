@@ -8,6 +8,7 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_button.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
+import '../clay/clay_navigation.dart';
 import '../clay/clay_overlays.dart';
 import '../clay/clay_qr.dart';
 import '../theme/clay_theme.dart';
@@ -236,7 +237,7 @@ class _PairingScannerScreenState extends State<PairingScannerScreen> {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('امسح رمز المدرسة'))),
+      appBar: ClayAppBar(title: tr('امسح رمز المدرسة'), showBack: true),
       body: Column(
         children: [
           Expanded(child: widget.source.buildPreview(context)),
@@ -345,14 +346,19 @@ class SchoolConnectionSection extends ConsumerWidget {
       title: connection.pairing == null
           ? tr('ربط بمدرسة')
           : tr('تغيير المدرسة'),
-      message: connection.usesDirectory
-          ? tr(
-              '{0} بيانات المدرسة الحالية تبقى على الجهاز ولا يراها غير حسابات مدرستها، وتعود كما كانت إن دخلت إليها من جديد.',
-              [leaving],
-            )
-          : tr(
-              'سيخرج هذا الجهاز من الحساب ويطلب رمز ربط مدرسة. بيانات المدرسة الحالية تبقى على الجهاز ولا يراها غير حسابات مدرستها، وتعود كما كانت إن ربطته بها من جديد.',
-            ),
+      message: [
+        connection.usesDirectory
+            ? leaving
+            : tr('سيخرج هذا الجهاز من الحساب ويطلب رمز ربط مدرسة.'),
+        // جهاز الإدارة يتناوب عليه عمّال المدرسة فتبقى بياناته؛ وجهاز الأستاذ والتلميذ تُمسح منه عند الخروج.
+        admin
+            ? tr(
+                'بيانات المدرسة الحالية تبقى على الجهاز ولا يراها غير حسابات مدرستها، وتعود كما كانت إن دخلت إليها من جديد.',
+              )
+            : tr(
+                'بيانات حسابك تُمسح من هذا الجهاز عند الخروج، وتعود كلها من المدرسة إن دخلت إليها من جديد.',
+              ),
+      ].join(' '),
       confirmLabel: tr('متابعة'),
       danger: true,
     );

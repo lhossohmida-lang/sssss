@@ -191,8 +191,8 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
                 : tr('إظهار كلمة السر'),
             icon: Icon(
               _showPassword
-                  ? Icons.visibility_off_rounded
-                  : Icons.visibility_rounded,
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
               color: p.textMuted,
             ),
             onPressed: () => setState(() => _showPassword = !_showPassword),

@@ -12,6 +12,7 @@ import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
+import '../clay/clay_layout.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -60,7 +61,7 @@ class _ChatInboxScreenState extends ConsumerState<ChatInboxScreen> {
             ),
             child: ClayTextField(
               hint: tr('ابحث في المحادثات'),
-              prefixIcon: Icons.search_rounded,
+              prefixIcon: Icons.search_outlined,
               onChanged: (value) => setState(() => _query = value.trim()),
             ),
           ),
@@ -102,7 +103,7 @@ class _ChatInboxScreenState extends ConsumerState<ChatInboxScreen> {
                     horizontal: ClaySpacing.screenPadding,
                   ),
                   itemCount: filtered.length,
-                  itemExtent: 88,
+                  itemExtent: ClayRows.scaled(context, 88),
                   itemBuilder: (context, index) => _ChatRoomTile(
                     room: filtered[index],
                     onTap: () => context.push(
@@ -152,7 +153,7 @@ class _ChatRoomTile extends StatelessWidget {
           ),
         const SizedBox(width: ClaySpacing.xs),
         Icon(
-          isGroup ? Icons.groups_rounded : Icons.chevron_left_rounded,
+          isGroup ? Icons.groups_outlined : Icons.chevron_left_outlined,
           color: context.palette.textMuted,
         ),
       ],
@@ -247,7 +248,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
               ),
               child: ClayTextField(
                 hint: tr('ابحث بالاسم'),
-                prefixIcon: Icons.search_rounded,
+                prefixIcon: Icons.search_outlined,
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
             ),
@@ -296,7 +297,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
             horizontal: ClaySpacing.screenPadding,
           ),
           itemCount: items.length,
-          itemExtent: 84,
+          itemExtent: ClayRows.scaled(context, 84),
           itemBuilder: (context, index) {
             final contact = items[index];
             return ClayListTile(
@@ -310,7 +311,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  const Icon(Icons.chevron_left_rounded),
+                  const Icon(Icons.chevron_left_outlined),
               ],
               onTap: _openingId == null ? () => _openPrivate(contact) : null,
             );
@@ -350,7 +351,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
             horizontal: ClaySpacing.screenPadding,
           ),
           itemCount: filtered.length,
-          itemExtent: 88,
+          itemExtent: ClayRows.scaled(context, 88),
           itemBuilder: (context, index) {
             final group = filtered[index];
             return ClayListTile(
@@ -367,7 +368,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  const Icon(Icons.chevron_left_rounded),
+                  const Icon(Icons.chevron_left_outlined),
               ],
               onTap: _openingId == null ? () => _openGroup(group) : null,
             );
@@ -674,7 +675,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   ? Center(child: Text(tr('لا يوجد أعضاء نشطون')))
                   : ListView.builder(
                       itemCount: active.length,
-                      itemExtent: 72,
+                      itemExtent: ClayRows.scaled(context, 72),
                       itemBuilder: (context, index) {
                         final member = active[index];
                         final self = member.userId == session?.accountId;
@@ -682,7 +683,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                             canRemove &&
                             (!self || session?.role == UserRole.owner);
                         return ListTile(
-                          leading: const Icon(Icons.person_outline_rounded),
+                          leading: const Icon(Icons.person_outline_outlined),
                           title: Text(member.displayName),
                           subtitle: Text(member.role.label),
                           trailing: mayRemove
@@ -986,7 +987,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                       dimension: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.history_rounded),
+                  : const Icon(Icons.history_outlined),
               label: Text(_hasMore ? tr('تحميل الأقدم') : tr('بداية المحادثة')),
             ),
           ),
@@ -1028,7 +1029,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.attach_file_rounded),
+                : const Icon(Icons.attach_file_outlined),
           ),
           Expanded(
             child: ClayTextField(
@@ -1052,7 +1053,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.send_rounded),
+                : const Icon(Icons.send_outlined),
           ),
         ],
       ),
@@ -1085,7 +1086,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       return ClayEmptyView(
         title: error.message,
         message: tr('ارجع إلى قائمة المحادثات لتحديث الغرف المتاحة'),
-        icon: Icons.lock_outline_rounded,
+        icon: Icons.lock_outlined,
       );
     }
     return ClayErrorView(
@@ -1211,7 +1212,7 @@ class _ChatMessageBubble extends StatelessWidget {
                               ),
                             ],
                             icon: const Icon(
-                              Icons.more_horiz_rounded,
+                              Icons.more_horiz_outlined,
                               size: 18,
                             ),
                           ),
@@ -1260,7 +1261,7 @@ class _AttachmentTile extends StatelessWidget {
             child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           const SizedBox(width: ClaySpacing.xs),
-          const Icon(Icons.open_in_new_rounded, size: 16),
+          const Icon(Icons.open_in_new_outlined, size: 16),
         ],
       ),
     ),
@@ -1276,7 +1277,7 @@ class _ClosedRoomNotice extends StatelessWidget {
     child: ClayBadge(
       label: tr('أُغلقت هذه المحادثة؛ يمكنك قراءة الرسائل السابقة فقط'),
       tone: ClayTone.warning,
-      icon: Icons.lock_outline_rounded,
+      icon: Icons.lock_outlined,
     ),
   );
 }

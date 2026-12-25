@@ -47,6 +47,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     return Scaffold(
       appBar: ClayAppBar(title: tr('الحضور'), showBack: true),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -56,7 +57,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               children: [
                 IconButton(
                   tooltip: tr('اليوم السابق'),
-                  icon: const Icon(Icons.chevron_left_rounded),
+                  icon: const Icon(Icons.chevron_left_outlined),
                   onPressed: () => _shift(-1),
                 ),
                 Expanded(
@@ -82,7 +83,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 ),
                 IconButton(
                   tooltip: tr('اليوم التالي'),
-                  icon: const Icon(Icons.chevron_right_rounded),
+                  icon: const Icon(Icons.chevron_right_outlined),
                   onPressed: () => _shift(1),
                 ),
                 IconButton(
@@ -116,7 +117,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                     icon: ClayIcons.schedule,
                   );
                 }
-                return ListView.builder(
+                return ClayRows(
                   padding: const EdgeInsets.symmetric(
                     horizontal: ClaySpacing.screenPadding,
                   ),

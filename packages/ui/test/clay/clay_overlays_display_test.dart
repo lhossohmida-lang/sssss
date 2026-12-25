@@ -217,7 +217,8 @@ void main() {
           ),
         ),
       );
-      final bottom = tester.getBottomLeft(find.byType(ClayContainer)).dy;
+      // السطح يمتد خلف لوحة المفاتيح، ومحتواه كله فوقها.
+      final bottom = tester.getBottomLeft(find.text('نموذج')).dy;
       expect(bottom, lessThanOrEqualTo(600 - 300));
     });
   });
@@ -228,7 +229,12 @@ void main() {
         final p = ClayPalette.of(AppIdentity.admin, mode);
         for (final tone in ClayTone.values) {
           expect(
-            contrast(p.onAccent, ClayBadge.colorOf(p, tone)),
+            contrast(
+              ClayBadge.colorOf(p, tone),
+              tone == ClayTone.neutral
+                  ? p.surfacePressed
+                  : p.soft(ClayBadge.colorOf(p, tone)),
+            ),
             greaterThanOrEqualTo(4.5),
             reason: '${mode.name} ${tone.name}',
           );
@@ -242,12 +248,12 @@ void main() {
           const ClayBadge(
             label: 'حاضر',
             tone: ClayTone.success,
-            icon: Icons.check,
+            icon: Icons.check_outlined,
           ),
         ),
       );
       expect(find.text('حاضر'), findsOneWidget);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Icons.check_outlined), findsOneWidget);
     });
 
     testWidgets('اللون يتبع الدلالة', (tester) async {
@@ -256,7 +262,11 @@ void main() {
       );
       final p = ClayPalette.of(AppIdentity.admin, Brightness.light);
       final box = tester.widget<DecoratedBox>(find.byType(DecoratedBox).first);
-      expect((box.decoration as BoxDecoration).color, p.status.danger);
+      expect((box.decoration as BoxDecoration).color, p.soft(p.status.danger));
+      expect(
+        tester.widget<Text>(find.text('غائب')).style!.color,
+        p.status.danger,
+      );
     });
   });
 

@@ -266,7 +266,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
           actions: [
             IconButton(
               tooltip: tr('تحديث'),
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(Icons.refresh_outlined),
               onPressed: _refresh,
             ),
             IconButton(
@@ -276,7 +276,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
             ),
             IconButton(
               tooltip: tr('خروج المطوّر'),
-              icon: const Icon(Icons.logout_rounded),
+              icon: const Icon(Icons.logout_outlined),
               onPressed: _signOut,
             ),
           ],
@@ -781,7 +781,7 @@ class _SchoolCard extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: tr('حذف الدفعة'),
-                    icon: const Icon(Icons.delete_outline_rounded),
+                    icon: const Icon(Icons.delete_outline_outlined),
                     onPressed: () => onDeletePayment(payment),
                   ),
                 ],
@@ -874,7 +874,7 @@ class _RecoveriesList extends StatelessWidget {
                   children: [
                     ClayButton(
                       label: tr('إنشاء كلمة سر مؤقتة'),
-                      icon: Icons.key_rounded,
+                      icon: Icons.key_outlined,
                       onPressed: () => onComplete(r),
                     ),
                     ClayButton(
@@ -1011,12 +1011,12 @@ class _TrialCard extends StatelessWidget {
               if (whatsapp != null)
                 ClayButton(
                   label: tr('واتساب'),
-                  icon: Icons.chat_rounded,
+                  icon: Icons.chat_outlined,
                   onPressed: () => unawaited(open(whatsapp)),
                 ),
               ClayButton(
                 label: tr('اتصال'),
-                icon: Icons.call_rounded,
+                icon: Icons.call_outlined,
                 kind: ClayButtonKind.secondary,
                 onPressed: () =>
                     unawaited(open(Uri(scheme: 'tel', path: lead.phone))),
@@ -1249,12 +1249,12 @@ class _RecoveredDialog extends StatelessWidget {
         if (whatsapp != null)
           ClayButton(
             label: tr('إرسال عبر واتساب'),
-            icon: Icons.chat_rounded,
+            icon: Icons.chat_outlined,
             onPressed: () => unawaited(open(whatsapp)),
           ),
         ClayButton(
           label: tr('نسخ الرسالة'),
-          icon: Icons.copy_rounded,
+          icon: Icons.copy_outlined,
           kind: ClayButtonKind.secondary,
           onPressed: () =>
               Clipboard.setData(ClipboardData(text: account.message)),
@@ -1540,10 +1540,10 @@ class _TrialAccountCard extends StatelessWidget {
   final Future<void> Function(TrialAccount) onMerge;
 
   static IconData _platformIcon(String? platform) => switch (platform) {
-    'android' || 'ios' => Icons.smartphone_rounded,
-    'windows' || 'macos' || 'linux' => Icons.computer_rounded,
-    'web' => Icons.public_rounded,
-    _ => Icons.devices_other_rounded,
+    'android' || 'ios' => Icons.smartphone_outlined,
+    'windows' || 'macos' || 'linux' => Icons.computer_outlined,
+    'web' => Icons.public_outlined,
+    _ => Icons.devices_other_outlined,
   };
 
   @override
@@ -1627,20 +1627,20 @@ class _TrialAccountCard extends StatelessWidget {
               ClayButton(
                 key: ValueKey('trial-convert-${account.id}'),
                 label: convertLabel,
-                icon: Icons.rocket_launch_rounded,
+                icon: Icons.rocket_launch_outlined,
                 onPressed: () => unawaited(onConvert(account)),
               ),
               if (whatsapp != null)
                 ClayButton(
                   label: tr('واتساب'),
-                  icon: Icons.chat_rounded,
+                  icon: Icons.chat_outlined,
                   kind: ClayButtonKind.secondary,
                   onPressed: () => unawaited(open(whatsapp)),
                 ),
               if (account.phone != null)
                 ClayButton(
                   label: tr('اتصال'),
-                  icon: Icons.call_rounded,
+                  icon: Icons.call_outlined,
                   kind: ClayButtonKind.secondary,
                   onPressed: () =>
                       unawaited(open(Uri(scheme: 'tel', path: account.phone))),
@@ -1656,7 +1656,7 @@ class _TrialAccountCard extends StatelessWidget {
                 ClayButton(
                   key: ValueKey('trial-merge-${account.id}'),
                   label: tr('دمج'),
-                  icon: Icons.merge_rounded,
+                  icon: Icons.merge_outlined,
                   kind: ClayButtonKind.secondary,
                   onPressed: () => unawaited(onMerge(account)),
                 ),

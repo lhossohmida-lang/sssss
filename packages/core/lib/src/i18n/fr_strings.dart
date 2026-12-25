@@ -2436,8 +2436,6 @@ const Map<String, String> frenchStrings = {
   'سيخرج هذا الجهاز من الحساب، ثم تدخل من جديد باسمك أو برقم هاتفك.': 'Cet appareil sera déconnecté du compte, puis vous vous reconnectez avec votre nom ou votre numéro de téléphone.',
   'سيخرج هذا الجهاز من الحساب، ثم تختار مدرستك من القائمة وتسجّل الدخول.': 'Cet appareil sera déconnecté du compte, puis vous choisissez votre école dans la liste et vous vous connectez.',
   'ربط بمدرسة': 'Lier à une école',
-  '{0} بيانات المدرسة الحالية تبقى على الجهاز ولا يراها غير حسابات مدرستها، وتعود كما كانت إن دخلت إليها من جديد.': '{0} Les données de l\'école actuelle restent sur l\'appareil, visibles seulement par les comptes de leur école, et reviennent telles quelles si vous vous y reconnectez.',
-  'سيخرج هذا الجهاز من الحساب ويطلب رمز ربط مدرسة. بيانات المدرسة الحالية تبقى على الجهاز ولا يراها غير حسابات مدرستها، وتعود كما كانت إن ربطته بها من جديد.': 'Cet appareil sera déconnecté du compte et demandera un code de liaison d\'école. Les données de l\'école actuelle restent sur l\'appareil, visibles seulement par les comptes de leur école, et reviennent telles quelles si vous le liez à nouveau.',
   'رمز ربط الأجهزة الأخرى': 'Code de liaison des autres appareils',
   'حذف كل البيانات': 'Supprimer toutes les données',
   'ستُحذف مدرستك كلها نهائياً وتعود جديدة، من الخادم ومن كل الأجهزة:\n• التلاميذ والأولياء، والأساتذة والعمال وحسابات دخولهم.\n• الأفواج والجداول والحصص، والحضور، والمدفوعات والوصولات والمصاريف.\n• الرسائل والإشعارات، والصور والملفات، والإعدادات.\n\nيبقى حسابك (صاحب المدرسة) وحده. لا يمكن التراجع عن هذا، فخذ نسخة احتياطية أولاً إن أردت الاحتفاظ بشيء.\n\nأغلق تطبيقات الأساتذة والعمال قبل المتابعة؛ تمسح بياناتها عند أول اتصال لها. وهذا غير «مسح بيانات هذا الجهاز» الذي لا يمسّ الخادم.': 'Toute votre école sera supprimée définitivement et repartira à neuf, du serveur et de tous les appareils :\n• Les élèves et les parents, les enseignants et les employés et leurs comptes de connexion.\n• Les groupes, les emplois du temps et les séances, la présence, les paiements, les reçus et les dépenses.\n• Les messages et notifications, les images et fichiers, et les paramètres.\n\nSeul votre compte (propriétaire de l\'école) reste. Cette action est irréversible, faites d\'abord une sauvegarde si vous voulez conserver quelque chose.\n\nFermez les applications des enseignants et des employés avant de continuer ; leurs données sont effacées à leur première connexion. Ceci est différent de « Effacer les données de cet appareil » qui ne touche pas au serveur.',
@@ -3500,4 +3498,15 @@ const Map<String, String> frenchStrings = {
   'لا حدّ لعدد تلاميذ الفوج ولا القسم. عند إضافة تلاميذ مسجَّلين من قبل: ابحث أو اختر السنة، ثم «تحديد الكل» أو من تريد، ويُضافون دفعة واحدة.': "Aucune limite au nombre d'élèves d'un groupe ou d'une classe. Pour ajouter des élèves déjà inscrits : cherchez ou choisissez l'année, puis « Tout sélectionner » ou ceux que vous voulez, et ils sont ajoutés en une fois.",
   'المحدَّد: {0}، منهم {1} من سنة أخرى':
       "Sélectionnés : {0}, dont {1} d'une autre année",
+  ' من حساب «{0}»': ' (compte « {0} »)',
+  'بديلاً عن {0}': 'en remplacement de {0}',
+  'بقية حصص اليوم': 'Le reste de la journée',
+  'بيانات المدرسة الحالية تبقى على الجهاز ولا يراها غير حسابات مدرستها، وتعود كما كانت إن دخلت إليها من جديد.': 'Les données de l\'école actuelle restent sur l\'appareil, visibles seulement par les comptes de leur école, et reviennent telles quelles si vous vous y reconnectez.',
+  'بيانات حسابك تُمسح من هذا الجهاز عند الخروج، وتعود كلها من المدرسة إن دخلت إليها من جديد.': 'Les données de votre compte sont effacées de cet appareil à la déconnexion et reviennent toutes de l\'école à votre prochaine connexion.',
+  'حاضر {0} · غائب {1} · بلا تسجيل {2}':
+      'Présents {0} · Absents {1} · Non marqués {2}',
+  'سيخرج هذا الجهاز من الحساب ويطلب رمز ربط مدرسة.': 'Cet appareil sera déconnecté du compte et demandera un code de liaison d\'école.',
+  'على هذا الجهاز {0} تغيير لم يصل إلى المدرسة بعد. الأحسن أن تتصل بالإنترنت قبل الخروج حتى يُرسل؛ وإن خرجت الآن يبقى محفوظاً هنا حتى تعود بحسابك.': '{0} modification(s) de cet appareil ne sont pas encore arrivées à l\'école. Connectez-vous à Internet avant de quitter pour les envoyer ; sinon elles restent enregistrées ici jusqu\'à votre retour.',
+  'على هذا الجهاز عمل لم يصل إلى المدرسة بعد{0}. ادخل بذلك الحساب مع الإنترنت حتى يُرسل، أو امسح بيانات الجهاز.': 'Cet appareil contient un travail pas encore arrivé à l\'école{0}. Connectez-vous avec ce compte et Internet pour l\'envoyer, ou effacez les données de l\'appareil.',
+  'يحتاج متابعتك': 'À suivre',
 };

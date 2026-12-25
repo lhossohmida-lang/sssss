@@ -58,7 +58,7 @@ Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
                 label: tr('نسخ الكل'),
-                icon: Icons.copy_rounded,
+                icon: Icons.copy_outlined,
                 kind: ClayButtonKind.secondary,
                 expand: true,
                 onPressed: () => Clipboard.setData(

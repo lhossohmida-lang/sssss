@@ -42,7 +42,13 @@ dev_dependencies:
   http: ^1.6.0
 
 flutter:
+  # خط ملفات PDF وحدها (تشكيل العربية فيها يحتاج أشكال الحروف المعروضة)؛ يُحمَّل عند الطباعة.
+  assets:
+    - assets/fonts/Cairo.ttf
   fonts:
-    - family: Cairo
+    - family: IBMPlexSansArabic
       fonts:
-        - asset: assets/fonts/Cairo.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600

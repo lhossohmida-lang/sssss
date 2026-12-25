@@ -110,13 +110,13 @@ void main() {
       await tester.pumpWidget(
         host(
           const ClayTextField(
-            prefixIcon: Icons.search,
-            suffix: Icon(Icons.clear),
+            prefixIcon: Icons.search_outlined,
+            suffix: Icon(Icons.clear_outlined),
           ),
         ),
       );
-      expect(find.byIcon(Icons.search), findsOneWidget);
-      expect(find.byIcon(Icons.clear), findsOneWidget);
+      expect(find.byIcon(Icons.search_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.clear_outlined), findsOneWidget);
       expect(
         tester.getSize(find.byType(TextField)).height,
         greaterThanOrEqualTo(48),
@@ -300,7 +300,7 @@ void main() {
           expect(find.text(label), findsWidgets, reason: label);
         }
         // المختار بعلامة صح.
-        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.check_outlined), findsOneWidget);
         expect(find.text('رياضيات'), findsOneWidget);
       });
 
@@ -540,13 +540,13 @@ void main() {
       await tester.pumpWidget(
         host(ClayCheckbox(value: false, onChanged: (v) => last = v)),
       );
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      expect(find.byIcon(Icons.check_outlined), findsNothing);
       await tester.tap(find.byType(ClayCheckbox));
       expect(last, isTrue);
       await tester.pumpWidget(
         host(ClayCheckbox(value: true, onChanged: (v) => last = v)),
       );
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.check_outlined), findsOneWidget);
       await tester.tap(find.byType(ClayCheckbox));
       expect(last, isFalse);
     });

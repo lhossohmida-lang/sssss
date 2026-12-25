@@ -276,7 +276,7 @@ void main() {
     await reopenWorker(tester);
     Finder edited() => find.descendant(
       of: dayCell(2),
-      matching: find.byIcon(Icons.edit_rounded),
+      matching: find.byIcon(Icons.edit_outlined),
     );
     expect(edited(), findsOneWidget);
     expect(

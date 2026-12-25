@@ -161,7 +161,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.mic, color: context.palette.status.danger),
+                        Icon(
+                          Icons.mic_outlined,
+                          color: context.palette.status.danger,
+                        ),
                         const SizedBox(width: ClaySpacing.xs),
                         Flexible(
                           child: Text(
@@ -188,7 +191,6 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
         top: ClaySpacing.xs,
       ),
       child: ClayContainer(
-        depth: ClayDepth.pressed,
         padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.xs),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -205,7 +207,11 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: tr('اكتب سؤالك…'),
+                  filled: false,
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
                   counterText: '',
                   contentPadding: const EdgeInsets.all(ClaySpacing.sm),
                 ),
@@ -219,8 +225,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     : () => unawaited(_toggleListening(voice)),
                 icon: Icon(
                   voice.isListening
-                      ? Icons.stop_circle_rounded
-                      : Icons.mic_rounded,
+                      ? Icons.stop_circle_outlined
+                      : Icons.mic_outlined,
                 ),
               ),
             IconButton(
@@ -229,7 +235,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                   _busy || _resolvingAction || _composer.text.trim().isEmpty
                   ? null
                   : () => unawaited(_send()),
-              icon: const Icon(Icons.send_rounded),
+              icon: const Icon(Icons.send_outlined),
             ),
           ],
         ),
@@ -466,7 +472,7 @@ class _AssistantMessageTile extends StatelessWidget {
                           visualDensity: VisualDensity.compact,
                           tooltip: tr('اقرأ الإجابة بصوت'),
                           onPressed: () => unawaited(onSpeak!(voice!, content)),
-                          icon: const Icon(Icons.volume_up_rounded),
+                          icon: const Icon(Icons.volume_up_outlined),
                         ),
                     ],
                   ),
@@ -481,7 +487,7 @@ class _AssistantMessageTile extends StatelessWidget {
                     padding: const EdgeInsets.only(top: ClaySpacing.sm),
                     child: ClayButton(
                       label: tr('أعد السؤال'),
-                      icon: Icons.refresh_rounded,
+                      icon: Icons.refresh_outlined,
                       kind: ClayButtonKind.secondary,
                       onPressed: onRetry,
                     ),
@@ -523,7 +529,7 @@ class _AssistantActionCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: ClaySpacing.sm),
       child: ClayContainer(
-        depth: ClayDepth.pressed,
+        sunken: true,
         padding: const EdgeInsets.all(ClaySpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
