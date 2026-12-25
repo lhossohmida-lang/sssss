@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:school_ui/school_ui.dart';
+import 'package:school_ui/testing.dart';
 
 /// مقارنة صور golden بتسامح يعتمد على المنصة.
 ///
@@ -50,12 +50,5 @@ Future<void> setUpGoldens() async {
           .load();
     }
   }
-  final loader = FontLoader('packages/$clayFontPackage/$clayFontFamily');
-  for (final weight in ['Regular', 'SemiBold']) {
-    final font = File(
-      '../../packages/ui/assets/fonts/IBMPlexSansArabic-$weight.ttf',
-    ).readAsBytesSync();
-    loader.addFont(Future.value(ByteData.sublistView(font)));
-  }
-  await loader.load();
+  await loadUiFont();
 }

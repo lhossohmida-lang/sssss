@@ -68,10 +68,12 @@ class ClayChip extends StatelessWidget {
         builder: (context, state) => ConstrainedBox(
           // مساحة لمس 48 دون تكبير الشكل المرسوم.
           constraints: const BoxConstraints(
+            minWidth: ClaySpacing.minTouchTarget,
             minHeight: ClaySpacing.minTouchTarget,
           ),
           child: Center(
             widthFactor: 1,
+            heightFactor: 1,
             child: chip(
               state.hovered || state.pressed
                   ? tone.withValues(alpha: 0.08)

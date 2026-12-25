@@ -117,13 +117,11 @@ class GroupFilesScreen extends ConsumerWidget {
                               children: [
                                 IconButton(
                                   tooltip: tr('تعديل العنوان'),
-                                  visualDensity: VisualDensity.compact,
                                   icon: const Icon(ClayIcons.edit, size: 20),
                                   onPressed: () => _rename(context, ref, item),
                                 ),
                                 IconButton(
                                   tooltip: tr('حذف الملف'),
-                                  visualDensity: VisualDensity.compact,
                                   icon: Icon(
                                     ClayIcons.delete,
                                     size: 20,

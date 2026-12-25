@@ -431,6 +431,17 @@ void main() {
       expect(taps, 1);
     });
 
+    testWidgets('مساحة ضغطها 48 ولو كان نصها قصيراً', (tester) async {
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: ClayChip(label: 'و', onTap: () {}),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(ClayChip)), const Size(48, 48));
+    });
+
     testWidgets('المحدّدة بلون التطبيق الرئيسي وتُعلن محدّدة', (tester) async {
       await tester.pumpWidget(
         host(ClayChip(label: 'رياضيات', selected: true, onTap: () {})),

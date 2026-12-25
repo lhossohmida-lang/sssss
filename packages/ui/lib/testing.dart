@@ -3,12 +3,14 @@
 library;
 
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
 
@@ -288,4 +290,81 @@ Future<void> openMoreEntry(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(entry);
   await tester.pumpAndSettle();
+}
+
+/// يحمّل خط الواجهة من ملفه؛ دونه تُقاس النصوص بخط الاختبار (أعرض بكثير) فيفيض ما لا يفيض في التطبيق.
+Future<void> loadUiFont() async {
+  final loader = FontLoader('packages/$clayFontPackage/$clayFontFamily');
+  for (final weight in ['Regular', 'SemiBold']) {
+    final font = File(
+      '../../packages/ui/assets/fonts/IBMPlexSansArabic-$weight.ttf',
+    ).readAsBytesSync();
+    loader.addFont(Future.value(ByteData.sublistView(font)));
+  }
+  await loader.load();
+}
+
+/// يفتح كل شاشة من [paths] على هاتف صغير (320) ثم بخط مكبّر 1.6 مرة، ويتحقق أن لا نص يفيض، وأن كل ما يُضغط 48
+/// على الأقل وله اسم يقرؤه قارئ الشاشة. التطبيق مفتوح على تبويباته ([tabs])، والخط محمّل بـ [loadUiFont].
+Future<void> checkScreens(
+  WidgetTester tester, {
+  required List<String> tabs,
+  required List<String> paths,
+}) async {
+  final semantics = tester.ensureSemantics();
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final problems = <String>[];
+  Future<void> settle() async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+  }
+
+  void collect(String where) {
+    for (
+      Object? e = tester.takeException();
+      e != null;
+      e = tester.takeException()
+    ) {
+      problems.add('$where: ${'$e'.split('\n').first}');
+    }
+  }
+
+  for (final (width, scale) in [(320.0, 1.0), (390.0, 1.6)]) {
+    tester.view.physicalSize = Size(width, 700);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    await settle();
+    for (final path in [...tabs, ...paths]) {
+      final where = '$path (عرض $width، خط ×$scale)';
+      final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+      final tab = tabs.contains(path);
+      if (tab) {
+        router.go(path);
+      } else {
+        unawaited(router.push(path));
+      }
+      await settle();
+      collect(where);
+      for (final guideline in [
+        androidTapTargetGuideline,
+        labeledTapTargetGuideline,
+      ]) {
+        final result = await guideline.evaluate(tester);
+        problems.addAll([
+          for (final line in (result.reason ?? '').split('\n'))
+            // رمز QR النصي يُحدَّد وينسخ بالضغط المطوّل، وليس زراً.
+            if (line.startsWith('SemanticsNode') &&
+                !line.contains('isReadOnly'))
+              '$where: $line',
+        ]);
+      }
+      if (!tab) {
+        router.pop();
+        await settle();
+        collect('$where بعد الرجوع');
+      }
+    }
+  }
+  semantics.dispose();
+  expect(problems, isEmpty);
 }

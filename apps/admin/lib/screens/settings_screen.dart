@@ -1045,13 +1045,11 @@ class _LevelChip extends StatelessWidget {
             Text(level.name, style: text.labelMedium),
             IconButton(
               tooltip: tr('تعديل {0}', [level.name]),
-              visualDensity: VisualDensity.compact,
               icon: Icon(ClayIcons.edit, size: 18, color: p.textMuted),
               onPressed: onEdit,
             ),
             IconButton(
               tooltip: tr('حذف {0}', [level.name]),
-              visualDensity: VisualDensity.compact,
               icon: Icon(ClayIcons.close, size: 18, color: p.textMuted),
               onPressed: onRemove,
             ),

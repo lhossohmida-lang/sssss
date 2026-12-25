@@ -130,7 +130,6 @@ class _SubjectAttendance extends ConsumerWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(
                 horizontal: ClaySpacing.screenPadding,
-                vertical: ClaySpacing.xs,
               ),
               itemCount: enrolments.length,
               separatorBuilder: (_, _) => const SizedBox(width: ClaySpacing.sm),

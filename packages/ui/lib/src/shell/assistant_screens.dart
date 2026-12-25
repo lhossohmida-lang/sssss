@@ -469,7 +469,6 @@ class _AssistantMessageTile extends StatelessWidget {
                           onSpeak != null &&
                           content.isNotEmpty)
                         IconButton(
-                          visualDensity: VisualDensity.compact,
                           tooltip: tr('اقرأ الإجابة بصوت'),
                           onPressed: () => unawaited(onSpeak!(voice!, content)),
                           icon: const Icon(Icons.volume_up_outlined),
