@@ -44,9 +44,12 @@ class ChatPrincipal {
 
 /// خطأ صلاحية أو حالة محادثة غير قابلة للعمل.
 class ChatAccessException implements Exception {
-  const ChatAccessException(this.message);
+  const ChatAccessException(this._message);
 
-  final String message;
+  final String _message;
+
+  /// بلغة التطبيق.
+  String get message => tr(_message);
 
   @override
   String toString() => message;

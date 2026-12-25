@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
+import '../i18n/app_language.dart';
 import 'date_key.dart';
 import 'enums.dart';
 
@@ -281,12 +282,12 @@ class MonthlyFinanceReports {
 
   ({int from, int to, String start, String end}) _monthRange(String value) {
     if (!RegExp(r'^\d{4}-\d{2}$').hasMatch(value)) {
-      throw const FormatException('اكتب الشهر بصيغة YYYY-MM');
+      throw FormatException(tr('اكتب الشهر بصيغة YYYY-MM'));
     }
     final year = int.parse(value.substring(0, 4));
     final month = int.parse(value.substring(5, 7));
     if (year < 1 || year > 9998 || month < 1 || month > 12) {
-      throw const FormatException('الشهر غير صالح');
+      throw FormatException(tr('الشهر غير صالح'));
     }
     final startDate = DateTime(year, month);
     final start = DateKey.of(startDate);

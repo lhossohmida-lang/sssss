@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import '../i18n/app_language.dart';
 import 'date_key.dart';
 import 'stable_id.dart';
 
@@ -154,7 +155,7 @@ class ExpenseService {
     String? workerId,
   }) async {
     if (amount <= 0) {
-      throw const FormatException('المبلغ يجب أن يكون أكبر من صفر');
+      throw FormatException(tr('المبلغ يجب أن يكون أكبر من صفر'));
     }
     _validateDate(date);
     _rejectDebtCategory(categoryId);
@@ -208,7 +209,7 @@ class ExpenseService {
     required String note,
   }) async {
     if (amount <= 0) {
-      throw const FormatException('المبلغ يجب أن يكون أكبر من صفر');
+      throw FormatException(tr('المبلغ يجب أن يكون أكبر من صفر'));
     }
     _validateDate(date);
     _rejectDebtCategory(categoryId);
@@ -361,9 +362,9 @@ class ExpenseService {
 
   String _categoryName(String value) {
     final name = value.trim();
-    if (name.isEmpty) throw const FormatException('اكتب اسم نوع المصروف');
+    if (name.isEmpty) throw FormatException(tr('اكتب اسم نوع المصروف'));
     if (name.length > 60) {
-      throw const FormatException('اسم النوع أطول من 60 حرفاً');
+      throw FormatException(tr('اسم النوع أطول من 60 حرفاً'));
     }
     return name;
   }
@@ -371,10 +372,10 @@ class ExpenseService {
   void _validateDate(String value) {
     try {
       if (DateKey.of(DateKey.parse(value)) != value) {
-        throw FormatException('تاريخ غير صالح', value);
+        throw FormatException(tr('تاريخ غير صالح'), value);
       }
     } on FormatException {
-      throw const FormatException('اختر تاريخاً صحيحاً');
+      throw FormatException(tr('اختر تاريخاً صحيحاً'));
     }
   }
 

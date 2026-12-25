@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
+import '../i18n/app_language.dart';
 
 /// وحدات البيانات التي يسمح المستخدم بقراءتها في شاشة الإحصائيات.
 /// لا يستعلم [StatisticsService] عن جدول وحدة غير مسموحة.
@@ -312,7 +313,7 @@ class StatisticsService {
 
   void _validate(int year, StatisticsScope scope) {
     if (year < 1 || year > 9998) {
-      throw const FormatException('السنة غير صالحة');
+      throw FormatException(tr('السنة غير صالحة'));
     }
     if (!scope.hasAny) {
       throw ArgumentError('تحتاج الإحصائيات إلى صلاحية عرض واحدة على الأقل');

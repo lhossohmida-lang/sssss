@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/queries.dart';
 import '../data/local/sync_writer.dart';
+import '../i18n/app_language.dart';
 import 'cycle_service.dart';
 import 'date_key.dart';
 import 'enums.dart';
@@ -22,9 +23,12 @@ class ScheduleConflictException implements Exception {
 
 /// طلب غير صالح (بيانات ناقصة أو حالة لا تسمح).
 class InvalidRequestException implements Exception {
-  const InvalidRequestException(this.message);
+  const InvalidRequestException(this._message);
 
-  final String message;
+  final String _message;
+
+  /// بلغة التطبيق.
+  String get message => tr(_message);
 
   @override
   String toString() => message;

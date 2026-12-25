@@ -3566,4 +3566,78 @@ const Map<String, String> frenchStrings = {
   'تعذّر الاتصال، تحقق من الإنترنت ثم أعد المحاولة.':
       'Connexion impossible, vérifiez Internet puis réessayez.',
   'استلمنا طلبك': 'Demande reçue',
+  'اسمح لهذا التطبيق بتثبيت التطبيقات من إعدادات الهاتف ثم اضغط «تثبيت» من جديد': 'Autorisez cette application à installer des applications dans les réglages du téléphone, puis touchez de nouveau « Installer »',
+  'ملف التحديث لم يعد موجوداً': 'Le fichier de mise à jour n\'existe plus',
+  'تعذّر فتح مثبّت النظام': 'Impossible d\'ouvrir l\'installateur du système',
+  'تعذّر الاتصال بخادم التحديثات':
+      'Impossible de joindre le serveur des mises à jour',
+  'تعذّر قراءة التحديثات ({0})': 'Impossible de lire les mises à jour ({0})',
+  'ردّ خادم التحديثات غير مفهوم':
+      'Réponse incompréhensible du serveur des mises à jour',
+  'تعذّر تنزيل التحديث ({0})': 'Impossible de télécharger la mise à jour ({0})',
+  'الملف المنزَّل تالف: لم تتطابق بصمته':
+      'Le fichier téléchargé est abîmé : son empreinte ne correspond pas',
+  'انقطع تنزيل التحديث': 'Le téléchargement de la mise à jour a été interrompu',
+  'ملف التحديث تغيّر منذ تنزيله: نزّله من جديد': 'Le fichier de mise à jour a changé depuis son téléchargement : téléchargez-le de nouveau',
+  'لا يمكن بدء محادثة مع الحساب نفسه':
+      'Impossible de démarrer une conversation avec soi-même',
+  'لا يوجد فوج نشط مشترك يتيح هذه المحادثة':
+      'Aucun groupe actif en commun ne permet cette conversation',
+  'الفوج غير موجود أو مؤرشف': 'Le groupe n\'existe pas ou est archivé',
+  'إنشاء غرفة هذا الفوج غير مسموح':
+      'Vous ne pouvez pas créer le salon de ce groupe',
+  'تحتاج هذه العملية صلاحية عرض المحادثات':
+      'Il faut l\'autorisation de voir les conversations',
+  'حذف رسالة مستخدم آخر غير مسموح':
+      'Vous ne pouvez pas supprimer le message d\'un autre utilisateur',
+  'لا يمكن للمراقب إزالة نفسه من الغرفة':
+      'Le modérateur ne peut pas se retirer du salon',
+  'الحساب غير موجود أو معطّل': 'Le compte n\'existe pas ou est désactivé',
+  'أنت لست عضواً في هذه الغرفة': 'Vous n\'êtes pas membre de ce salon',
+  'انتهت عضويتك في هذا الفوج': 'Vous ne faites plus partie de ce groupe',
+  'الغرفة مغلقة': 'Le salon est fermé',
+  'الغرفة الخاصة بلا طرف آخر':
+      'Cette conversation privée n\'a plus d\'autre participant',
+  'لم يعد هناك فوج نشط مشترك': 'Il n\'y a plus de groupe actif en commun',
+  'تحتاج هذه العملية صلاحية تعديل المحادثات':
+      'Il faut l\'autorisation de modifier les conversations',
+  'الجلسة الحالية لا تطابق كاتب قاعدة البيانات':
+      'La session ouverte ne correspond pas à ce compte',
+  'هذا الجهاز غير مربوط بمدرسة': 'Cet appareil n\'est lié à aucune école',
+  'لم تُفعِّل المدرسة هذه الصفحة بعد':
+      'L\'école n\'a pas encore activé cette page',
+  'تعذّر تحميل بيانات المدرسة. أعد المحاولة':
+      'Impossible de charger les données de l\'école. Réessayez',
+  'ردّ غير مفهوم من خادم المدرسة':
+      'Réponse incompréhensible du serveur de l\'école',
+  'هذا الفوج ليس من أفواجك': 'Ce groupe n\'est pas à vous',
+  'حدّد التاريخ والوقت الجديدين':
+      'Choisissez la nouvelle date et la nouvelle heure',
+  'تسبيق الحصة يكون إلى موعد قبل موعدها الحالي':
+      'Avancer une séance, c\'est choisir un moment avant son horaire actuel',
+  'اختر الحصة المعنية بالطلب': 'Choisissez la séance concernée',
+  'الحصة ليست من هذا الفوج': 'La séance n\'est pas de ce groupe',
+  'الحصة انعقدت ولا يمكن تغييرها':
+      'La séance a eu lieu, elle ne peut plus être changée',
+  'الطلب رُوجع من قبل': 'La demande a déjà été traitée',
+  'السنة غير صالحة': 'Année non valable',
+  'المبلغ يجب أن يكون أكبر من صفر': 'Le montant doit être supérieur à zéro',
+  'اكتب اسم نوع المصروف': 'Écrivez le nom du type de dépense',
+  'اسم النوع أطول من 60 حرفاً': 'Le nom du type dépasse 60 caractères',
+  'تاريخ غير صالح': 'Date non valable',
+  'اختر تاريخاً صحيحاً': 'Choisissez une date valable',
+  'اكتب الشهر بصيغة YYYY-MM': 'Écrivez le mois sous la forme AAAA-MM',
+  'الشهر غير صالح': 'Mois non valable',
+  'اكتب اسم خط النقل': 'Écrivez le nom de la ligne de transport',
+  'اسم الخط أطول من 60 حرفاً': 'Le nom de la ligne dépasse 60 caractères',
+  'رقم السائق غير صالح': 'Numéro du chauffeur non valable',
+  'رقم الحافلة أطول من 40 حرفاً': 'Le numéro du bus dépasse 40 caractères',
+  'أدخل بريد حساب Google صالحاً، مثل name@gmail.com':
+      'Saisissez une adresse Google valable, comme name@gmail.com',
+  'اختر شهراً صحيحاً': 'Choisissez un mois valable',
+  'الصورة فارغة': 'L\'image est vide',
+  'الملف ليس صورة صالحة': 'Le fichier n\'est pas une image valable',
+  'ملف النسخة الاحتياطية تالف': 'Le fichier de sauvegarde est abîmé',
+  'الملف ليس قاعدة تطبيق المدرسة':
+      'Ce fichier n\'est pas une base de l\'application de l\'école',
 };

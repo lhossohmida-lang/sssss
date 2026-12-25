@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../app/app_config.dart';
+import '../i18n/app_language.dart';
 
 /// مادة كما يراها الزائر والوليّ: اسمها ومستواها وسعرها الشهري (`0` غير محدد).
 class CatalogSubject {
@@ -139,9 +140,12 @@ enum VisitRequestResult { sent, badPhone, badSubject, busy }
 
 /// تعذّر الوصول إلى خادم المدرسة؛ [message] للعرض.
 class CatalogException implements Exception {
-  const CatalogException(this.message);
+  const CatalogException(this._message);
 
-  final String message;
+  final String _message;
+
+  /// بلغة التطبيق.
+  String get message => tr(_message);
 
   @override
   String toString() => message;

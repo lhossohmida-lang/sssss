@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import '../i18n/app_language.dart';
+
 /// ضغط الصور قبل حفظها ورفعها: أطول ضلع 600 بكسل وجودة JPEG 70% (الاقتراح
 /// 65 يحدد 10MB حداً أقصى للملف، وصورة التلميذ بهذا الحجم تبقى نحو 40KB).
 ///
@@ -28,11 +30,11 @@ abstract final class PhotoProcessor {
     int quality = PhotoProcessor.quality,
   }) {
     if (bytes.isEmpty) {
-      return Future.error(const FormatException('الصورة فارغة'));
+      return Future.error(FormatException(tr('الصورة فارغة')));
     }
     if (bytes.length > maxInputBytes) {
       return Future.error(
-        const FormatException('حجم الصورة أكبر من 10 ميغابايت'),
+        FormatException(tr('حجم الصورة أكبر من 10 ميغابايت')),
       );
     }
     return Isolate.run(() => compressSync(bytes, maxSide, quality));
@@ -42,7 +44,7 @@ abstract final class PhotoProcessor {
   static Uint8List compressSync(Uint8List bytes, int maxSide, int quality) {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) {
-      throw const FormatException('الملف ليس صورة صالحة');
+      throw FormatException(tr('الملف ليس صورة صالحة'));
     }
     var image = img.bakeOrientation(decoded);
     final longest = image.width > image.height ? image.width : image.height;

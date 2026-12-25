@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import '../i18n/app_language.dart';
 import 'date_key.dart';
 import 'enums.dart';
 import 'school_settings.dart';
@@ -514,12 +515,12 @@ class WageService {
 
   String _monthStart(String month) {
     if (!RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) {
-      throw FormatException('اختر شهراً صحيحاً', month);
+      throw FormatException(tr('اختر شهراً صحيحاً'), month);
     }
     final first = '$month-01';
     final date = DateKey.parse(first);
     if (date.year < 1 || date.year > 9998 || DateKey.of(date) != first) {
-      throw FormatException('اختر شهراً صحيحاً', month);
+      throw FormatException(tr('اختر شهراً صحيحاً'), month);
     }
     return first;
   }

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import '../i18n/app_language.dart';
+
 /// ينشئ لقطة SQLite متسقة أو يستعيدها مع التحقق من المخطط وسلامة الصفحات.
 ///
 /// يستخدم SQLite Backup API كي يشمل معاملات WAL المكتملة من دون نسخ ملفات
@@ -95,13 +97,13 @@ class DatabaseBackupService {
         .values
         .first;
     if (integrity != 'ok') {
-      throw const FormatException('ملف النسخة الاحتياطية تالف');
+      throw FormatException(tr('ملف النسخة الاحتياطية تالف'));
     }
     final tables = database.select(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'settings'",
     );
     if (tables.isEmpty) {
-      throw const FormatException('الملف ليس قاعدة تطبيق المدرسة');
+      throw FormatException(tr('الملف ليس قاعدة تطبيق المدرسة'));
     }
   }
 

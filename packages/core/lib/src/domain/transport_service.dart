@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import '../i18n/app_language.dart';
 import 'phone.dart';
 import 'stable_id.dart';
 
@@ -330,9 +331,9 @@ class TransportService {
 
   String _lineName(String value) {
     final name = value.trim();
-    if (name.isEmpty) throw const FormatException('اكتب اسم خط النقل');
+    if (name.isEmpty) throw FormatException(tr('اكتب اسم خط النقل'));
     if (name.length > 60) {
-      throw const FormatException('اسم الخط أطول من 60 حرفاً');
+      throw FormatException(tr('اسم الخط أطول من 60 حرفاً'));
     }
     return name;
   }
@@ -341,7 +342,7 @@ class TransportService {
     final phone = value.trim();
     if (phone.isEmpty) return '';
     if (!PhoneNumbers.isValid(phone)) {
-      throw const FormatException('رقم السائق غير صالح');
+      throw FormatException(tr('رقم السائق غير صالح'));
     }
     return PhoneNumbers.normalize(phone);
   }
@@ -349,7 +350,7 @@ class TransportService {
   String _busNumber(String value) {
     final number = value.trim();
     if (number.length > 40) {
-      throw const FormatException('رقم الحافلة أطول من 40 حرفاً');
+      throw FormatException(tr('رقم الحافلة أطول من 40 حرفاً'));
     }
     return number;
   }

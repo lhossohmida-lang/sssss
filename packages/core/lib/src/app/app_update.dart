@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../i18n/app_language.dart';
 import 'release_housekeeping.dart';
 
 /// رقم إصدار منشور: `preview-N` (التجريبية) أو `vX.Y.Z` (المستقرة، وهي أحدث من كل التجريبية).
@@ -98,9 +99,12 @@ class UpdateRelease {
 
 /// فشل في التحقق من التحديث أو تنزيله؛ رسالته عربية تُعرض للمستخدم.
 class UpdateException implements Exception {
-  const UpdateException(this.message);
+  const UpdateException(this._message);
 
-  final String message;
+  final String _message;
+
+  /// بلغة التطبيق.
+  String get message => tr(_message);
 
   @override
   String toString() => message;
@@ -148,7 +152,9 @@ class GitHubUpdateSource implements UpdateSource {
       throw const UpdateException('تعذّر الاتصال بخادم التحديثات');
     }
     if (response.statusCode != 200) {
-      throw UpdateException('تعذّر قراءة التحديثات (${response.statusCode})');
+      throw UpdateException(
+        tr('تعذّر قراءة التحديثات ({0})', [response.statusCode]),
+      );
     }
     return parseReleases(utf8.decode(response.bodyBytes));
   }
@@ -252,7 +258,9 @@ class UpdateDownloader {
           .send(http.Request('GET', release.url))
           .timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) {
-        throw UpdateException('تعذّر تنزيل التحديث (${response.statusCode})');
+        throw UpdateException(
+          tr('تعذّر تنزيل التحديث ({0})', [response.statusCode]),
+        );
       }
       sink = partial.openWrite();
       final digestSink = _DigestSink();

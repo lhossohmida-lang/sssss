@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 import '../data/local/app_database.dart';
+import '../i18n/app_language.dart';
 
 /// تفضيلات هذا الجهاز لمدرسته: قيم نصية صغيرة في جدول `device_info` المحلي.
 ///
@@ -90,8 +91,8 @@ abstract final class GoogleAccountEmail {
     final text = value?.trim().toLowerCase() ?? '';
     if (text.isEmpty) return null;
     if (text.length > 254 || !_shape.hasMatch(text)) {
-      throw const FormatException(
-        'أدخل بريد حساب Google صالحاً، مثل name@gmail.com',
+      throw FormatException(
+        tr('أدخل بريد حساب Google صالحاً، مثل name@gmail.com'),
       );
     }
     return text;
