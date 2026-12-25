@@ -407,6 +407,7 @@ void main() {
     appTest('إيقاف نوع وتفعيله من تبويب الأنواع', (tester) async {
       final runtime = await boot(tester);
       await openMoreEntry(tester, 'الرسائل القصيرة');
+      await tester.ensureVisible(find.text('الأنواع'));
       await tester.tap(find.text('الأنواع'));
       await tester.pumpAndSettle();
       expect(find.textContaining('أوقف أي نوع من الرسائل'), findsOneWidget);
@@ -457,6 +458,7 @@ void main() {
     ) async {
       await boot(tester);
       await openMoreEntry(tester, 'الرسائل القصيرة');
+      await tester.ensureVisible(find.text('الأنواع'));
       await tester.tap(find.text('الأنواع'));
       await tester.pumpAndSettle();
       expect(find.text('اكتمال فوج منتظِر (إلى هاتف المدير)'), findsOneWidget);
