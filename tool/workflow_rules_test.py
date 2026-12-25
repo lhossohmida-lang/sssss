@@ -15,13 +15,7 @@ ACTIONS = sorted(glob.glob(os.path.join(ROOT, "actions", "*", "action.yml")))
 # المهام التي تكتب في المستودع، وما تكتبه.
 WRITERS = {("build.yml", "release"): {"contents": "write"}}
 
-# إجراءات من خارج GitHub بوسومها. تُثبَّت على SHA كامل متى تُحقق منه (الوسم في تعليق)، فتُحذف من هنا.
-TAGGED = {
-    "denoland/setup-deno@v2",
-    "reactivecircus/android-emulator-runner@v2",
-    "softprops/action-gh-release@v2",
-    "subosito/flutter-action@v2",
-}
+# كل إجراء مثبَّت على SHA كامل (وسمه في تعليق): وسمٌ يُنقل إلى كود آخر لا يصل إلى مهمة فيها أسرار.
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 
 
@@ -169,11 +163,11 @@ class WorkflowRulesTest(unittest.TestCase):
         for path in WORKFLOWS + ACTIONS:
             for line in lines_of(path):
                 match = re.match(r"^\s*(?:- )?uses:\s*(\S+)", line)
-                if not match or match.group(1).startswith(("./", "actions/")):
+                if not match or match.group(1).startswith("./"):
                     continue
                 if not PINNED.match(match.group(1)):
                     tagged.add(match.group(1))
-        self.assertEqual(tagged, TAGGED)
+        self.assertEqual(tagged, set())
 
 
 if __name__ == "__main__":

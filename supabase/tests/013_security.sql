@@ -148,6 +148,7 @@ select test.same_list('دوال الزائر',
         'request_password_recovery(text,text,text)',
         'submit_visit_request(text,text,text,text)']);
 --   school_epoch: دورة المدرسة قبل كل مزامنة. login_by_name_ready: هل يدعم الخادم الدخول بالاسم.
+--   login_sms_text (0028): نص رسالة دخول لحساب هاتف الإرسال وحده (017_login_credentials.sql).
 --   register_event_hold وcancel_event_hold وevent_seats_left: التسجيل المؤقت في الفعاليات.
 select test.same_list('دوال الحسابات',
   array(select p.oid::regprocedure::text from pg_proc p
@@ -157,6 +158,7 @@ select test.same_list('دوال الحسابات',
         'complete_password_recovery(uuid,text,text)',
         'event_seats_left(text[])',
         'login_by_name_ready()',
+        'login_sms_text(text)',
         'public_catalog()',
         'register_event_hold(text,text,text)',
         'request_password_recovery(text,text,text)',

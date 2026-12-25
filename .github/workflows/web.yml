@@ -35,10 +35,10 @@ jobs:
     timeout-minutes: 60
     environment: public
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -89,7 +89,7 @@ jobs:
             cp -r "apps/$app/build/web" "site/$app"
             echo "::notice title=web-size-$app::$(du -sh "site/$app" | cut -f1)"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: web-site
           path: site
@@ -99,7 +99,7 @@ jobs:
           python3 -m pip install --quiet playwright
           python3 -m playwright install --with-deps chromium >/dev/null
           python3 tool/web_smoke.py site web-smoke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: web-smoke

@@ -24,7 +24,7 @@ jobs:
     outputs:
       name: ${{ steps.read.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -50,7 +50,7 @@ jobs:
       group: ${{ needs.target.outputs.name == 'directory' && 'directory-deploy' || format('supabase-deploy-{0}', needs.target.outputs.name) }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 

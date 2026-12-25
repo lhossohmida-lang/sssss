@@ -16,12 +16,39 @@ final Provider<DateTime Function()> smsClockProvider =
 final Provider<SmsQueueService> smsQueueServiceProvider =
     Provider<SmsQueueService>((ref) {
       final runtime = ref.watch(runtimeProvider);
+      final read = runtime.loginSmsText;
       return SmsQueueService(
         runtime.db,
         runtime.writer,
+        loginText: read == null
+            ? null
+            : (id) => _readLoginText(ref, runtime, read, id),
         now: ref.watch(smsClockProvider),
       );
     });
+
+/// نص رسالة بيانات الدخول. هاتف الإرسال نفسه قد يتبدّل عليه الحساب ولا يعرف الخادم إلا من عيّنه: من له
+/// الإعدادات يعيد تعيينه مرة ثم يُعاد الطلب.
+Future<LoginSmsText> _readLoginText(
+  Ref ref,
+  AppRuntime runtime,
+  LoginTextReader read,
+  String smsId,
+) async {
+  final answer = await read(smsId);
+  if (answer.status != LoginSmsTextStatus.denied) return answer;
+  final canClaim =
+      runtime.auth.current?.can(
+        PermissionModule.settings,
+        PermissionAction.edit,
+      ) ??
+      false;
+  final sender = ref.read(smsSenderDeviceProvider);
+  if (!canClaim || !await sender.isThisDevice()) return answer;
+  await sender.claim();
+  await runtime.sync?.syncNow();
+  return read(smsId);
+}
 
 /// منصة الإرسال على هذا الجهاز: Android فقط (فيه الشريحة)، وغيره `null`.
 /// تستبدلها الاختبارات بمنصة وهمية.

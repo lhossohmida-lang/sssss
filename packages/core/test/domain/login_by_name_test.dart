@@ -72,6 +72,26 @@ void main() {
     );
   });
 
+  test(
+    'رسالة دخول واحدة لكل حساب: القديمة تُلغى مع كلمة سر جديدة أو تعطيل',
+    () async {
+      Future<List<String?>> waiting() async => [
+        for (final m in await env.db.select(env.db.smsQueue).get())
+          if (m.deletedAt == null && m.status == SmsStatus.pending.code)
+            m.eventKey?.split(':')[1],
+      ];
+      final a = await add('كمال');
+      final b = await add('سعيد');
+      // كما يصل من الخادم بعد 0028: النص ليس في الطابور فلا يُعرف صاحبه منه.
+      await env.db.customStatement("UPDATE sms_queue SET message = ''");
+      expect(await waiting(), [a.account.accountId, b.account.accountId]);
+      await accounts.resetPassword(a.account.accountId);
+      expect(await waiting(), [b.account.accountId, a.account.accountId]);
+      await accounts.disable(b.account.accountId);
+      expect(await waiting(), [a.account.accountId]);
+    },
+  );
+
   test('حذف الأستاذ يحرّر اسمه لغيره', () async {
     final a = await add('كمال');
     await teachers.remove(a.teacher.id);

@@ -33,12 +33,12 @@ jobs:
       matrix:
         app: [admin, teacher, student]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Show Xcode
         run: echo "::notice title=ios-xcode::$(xcodebuild -version | paste -sd ' ' -)"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -173,12 +173,12 @@ jobs:
           cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/dist/school-${{ matrix.app }}.ipa" Payload)
           python3 tool/ipa_check.py "dist/school-${{ matrix.app }}.ipa" "dz.school.${{ matrix.app }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ipa-${{ matrix.app }}
           path: dist/school-${{ matrix.app }}.ipa
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ios-screens-${{ matrix.app }}

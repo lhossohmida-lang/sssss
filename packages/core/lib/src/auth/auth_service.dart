@@ -25,6 +25,9 @@ class AuthService {
     required this.directories,
     required this.writer,
     this.app,
+    this.beforeSignIn,
+    this.beforeSignOut,
+    this.afterSignOut,
   });
 
   final AuthGateway gateway;
@@ -38,6 +41,15 @@ class AuthService {
 
   /// التطبيق الذي يعمل فيه هذا الحساب؛ إن حُدّد مُنع دخول دور لا يخصه.
   final AppIdentity? app;
+
+  /// يهيّئ بيانات الجهاز لحساب قُبل دخوله، قبل أن تبدأ جلسته؛ ما يرميه يُلغي الدخول.
+  final Future<void> Function(AuthSession session)? beforeSignIn;
+
+  /// قبل الخروج والجلسة ما زالت صالحة (لإرسال ما ينتظر).
+  final Future<void> Function()? beforeSignOut;
+
+  /// بعد الخروج (لمسح بيانات من خرج).
+  final Future<void> Function()? afterSignOut;
 
   final StreamController<AuthSession?> _sessions =
       StreamController<AuthSession?>.broadcast();
@@ -115,6 +127,12 @@ class AuthService {
             'حساب ${record.role.label} لا يدخل من تطبيق ${target.displayName}',
       );
     }
+    try {
+      await beforeSignIn?.call(session);
+    } on Object {
+      await gateway.signOut();
+      rethrow;
+    }
     await store.write(session);
     _emit(session);
     return session;
@@ -122,9 +140,12 @@ class AuthService {
 
   /// يخرج ويمحو الجلسة المحفوظة على الجهاز.
   Future<void> signOut() async {
+    final signedIn = _current != null;
+    if (signedIn) await beforeSignOut?.call();
     await gateway.signOut();
     await store.clear();
     _emit(null);
+    if (signedIn) await afterSignOut?.call();
   }
 
   /// يغيّر كلمة السر، ويرفع علامة «يجب تغيير كلمة السر» عند أول دخول.

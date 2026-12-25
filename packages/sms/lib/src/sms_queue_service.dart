@@ -5,6 +5,9 @@ import 'sms_settings.dart';
 
 typedef SmsSender = Future<void> Function(SmsQueueRow message);
 
+/// نص رسالة بيانات دخول من خزنة الخادم ([AppRuntime.loginSmsText]).
+typedef LoginTextReader = Future<LoginSmsText> Function(String smsId);
+
 /// فشل الإرسال مع بيان إن كان يمكن إعادة المحاولة.
 class SmsTransportException implements Exception {
   const SmsTransportException(this.message, {this.retryable = true});
@@ -62,6 +65,7 @@ class SmsQueueService {
     this.db,
     this.writer, {
     SmsSettingsService? settings,
+    this.loginText,
     DateTime Function()? now,
   }) : settings = settings ?? SmsSettingsService(db, writer),
        _now = now ?? DateTime.now;
@@ -85,6 +89,9 @@ class SmsQueueService {
   final AppDatabase db;
   final SyncWriter writer;
   final SmsSettingsService settings;
+
+  /// `null` في الوضع المحلي: النص عندها في الطابور نفسه.
+  final LoginTextReader? loginText;
   final DateTime Function() _now;
   bool _processing = false;
 
@@ -307,7 +314,7 @@ class SmsQueueService {
       if (!claimed) return const SmsProcessResult(SmsProcessKind.empty);
 
       try {
-        await send(row);
+        await send(await _withLoginText(row));
       } catch (error) {
         final retryable = error is! SmsTransportException || error.retryable;
         final message = error.toString();
@@ -363,6 +370,39 @@ class SmsQueueService {
       _processing = false;
     }
   }
+
+  /// رسالة بيانات الدخول بلا نص في الطابور: يُطلب نصها من الخادم لحظة الإرسال ولا يُحفظ على هذا الجهاز.
+  Future<SmsQueueRow> _withLoginText(SmsQueueRow row) async {
+    if (row.message.isNotEmpty || !isLoginKind(row.kind)) return row;
+    final read = loginText;
+    final LoginSmsText answer;
+    try {
+      answer = read == null
+          ? const LoginSmsText(LoginSmsTextStatus.gone)
+          : await read(row.id);
+    } on RemoteException catch (error) {
+      throw SmsTransportException(error.message);
+    }
+    return switch (answer.status) {
+      LoginSmsTextStatus.ok => row.copyWith(message: answer.text),
+      LoginSmsTextStatus.gone => throw const SmsTransportException(
+        loginTextGoneMessage,
+        retryable: false,
+      ),
+      LoginSmsTextStatus.denied => throw const SmsTransportException(
+        loginTextDeniedMessage,
+        retryable: false,
+      ),
+    };
+  }
+
+  /// رسالة فيها اسم الدخول وكلمة سر مؤقتة.
+  static bool isLoginKind(String kind) => _sensitiveKinds.contains(kind);
+
+  static const String loginTextGoneMessage =
+      'انتهت مدة كلمة السر المؤقتة في هذه الرسالة. أنشئ كلمة سر جديدة لصاحبها فتخرج رسالة جديدة.';
+  static const String loginTextDeniedMessage =
+      'رسالة بيانات الدخول يرسلها هاتف الإرسال وحده: ادخل فيه بحساب صاحب المدرسة، أو بحساب له صلاحية الإعدادات.';
 
   /// يعيد رسالة فاشلة إلى الطابور ويبدأ عدّ محاولاتها من جديد.
   Future<bool> retry(String id) async {

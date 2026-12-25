@@ -174,6 +174,73 @@ void main() {
       },
     );
 
+    group('بيانات الدخول من خزنة الخادم', () {
+      Future<SmsQueueRow> hidden(LoginTextReader? read) async {
+        h.queue = SmsQueueService(
+          h.db,
+          h.writer,
+          settings: h.settings,
+          now: () => h.now,
+          loginText: read,
+        );
+        final row = await h.queue.enqueue(
+          phone: '0550123456',
+          message: 'نص يُمحى',
+          kind: SmsTemplateKeys.accountCreated,
+        );
+        // كما يصل من الخادم: النص في الخزنة لا في الطابور.
+        await h.writer.patch(
+          h.db.smsQueue,
+          key: {'id': row.id},
+          values: {'message': ''},
+        );
+        return row;
+      }
+
+      test('يُطلب النص لحظة الإرسال ولا يُكتب على الجهاز', () async {
+        String? asked;
+        final row = await hidden((id) async {
+          asked = id;
+          return const LoginSmsText(LoginSmsTextStatus.ok, 'كلمة السر: 4821');
+        });
+        String? sent;
+        final result = await h.queue.processNext(
+          (message) async => sent = message.message,
+        );
+        expect(result.kind, SmsProcessKind.sent);
+        expect(asked, row.id);
+        expect(sent, 'كلمة السر: 4821');
+        expect((await h.message(row.id)).message, isEmpty);
+        final written = await h.db.select(h.db.outbox).get();
+        expect(written.where((o) => o.payload.contains('4821')), isEmpty);
+      });
+
+      test(
+        'انتهت مدتها أو رُفض الحساب: تفشل بسبب واضح ولا تخرج رسالة فارغة',
+        () async {
+          for (final (status, reason) in [
+            (LoginSmsTextStatus.gone, SmsQueueService.loginTextGoneMessage),
+            (LoginSmsTextStatus.denied, SmsQueueService.loginTextDeniedMessage),
+          ]) {
+            final row = await hidden((_) async => LoginSmsText(status));
+            var calls = 0;
+            final result = await h.queue.processNext((_) async => calls++);
+            expect(result.kind, SmsProcessKind.failed);
+            expect(calls, 0);
+            expect((await h.message(row.id)).lastError, reason);
+          }
+        },
+      );
+
+      test('انقطاع الإنترنت: تُعاد لاحقاً', () async {
+        await hidden(
+          (_) async => throw const RemoteException('انقطع', permanent: false),
+        );
+        final result = await h.queue.processNext((_) async {});
+        expect(result.kind, SmsProcessKind.retryScheduled);
+      });
+    });
+
     test('counts only sent messages in the current calendar month', () async {
       await h.settings.saveMonthlyLimit(1);
       await h.insertSent(DateTime(2026, 10, 31, 23));
@@ -726,7 +793,7 @@ class _Harness {
   final AppDatabase db;
   late final SyncWriter writer;
   late final SmsSettingsService settings;
-  late final SmsQueueService queue;
+  late SmsQueueService queue;
   DateTime now;
   int _ids = 0;
 

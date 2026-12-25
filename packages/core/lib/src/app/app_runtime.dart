@@ -18,10 +18,12 @@ import '../auth/password_hasher.dart';
 import '../auth/session_store.dart';
 import '../auth/supabase_auth_gateway.dart';
 import '../data/local/app_database.dart';
+import '../data/local/device_account.dart';
 import '../data/local/open_database.dart';
 import '../data/local/school_data_reset.dart';
 import '../data/local/sync_writer.dart';
 import '../data/remote/file_store.dart';
+import '../data/remote/login_sms_text.dart';
 import '../data/remote/push_installation_store.dart';
 import '../data/remote/supabase_backend.dart';
 import '../data/remote/sync_coordinator.dart';
@@ -37,6 +39,7 @@ import '../domain/schedule_service.dart';
 import '../domain/settings_service.dart';
 import 'app_config.dart';
 import 'defaults_seeder.dart';
+import 'device_data.dart';
 import 'local_state.dart';
 import 'private_text.dart';
 import 'school_pairing.dart';
@@ -63,12 +66,21 @@ class SyncLifecycle {
   /// المنسّق الحالي، أو `null` دون جلسة.
   SyncCoordinator? get coordinator => _coordinator;
 
+  /// اكتمال توقّف آخر مزامنة: لا يُكتب بعدها في القاعدة شيء من الخادم.
+  Future<void> stopped() async {
+    // خبر الخروج يصل عبر البث بعد هذه الدورة، فيُنتظر حتى يبدأ التوقّف.
+    await Future<void>.delayed(Duration.zero);
+    await _stopped;
+  }
+
+  Future<void> _stopped = Future<void>.value();
+
   void _onSession(AuthSession? session) {
     if (session?.accountId == _accountId) return;
     final old = _coordinator;
     _coordinator = null;
     _accountId = session?.accountId;
-    if (old != null) unawaited(old.stop());
+    if (old != null) _stopped = old.stop();
     // لا مزامنة قبل تغيير كلمة السر الأول: الجهاز ما زال في مرحلة الإعداد.
     if (session == null) return;
     _coordinator = _factory(session)..start();
@@ -102,6 +114,7 @@ class AppRuntime {
     required this.schoolReset,
     required this.photosDirectory,
     required this.fileStore,
+    required this.loginSmsText,
     required SyncLifecycle? syncLifecycle,
     required this._seeder,
     required this._ownsSupabase,
@@ -126,6 +139,9 @@ class AppRuntime {
 
   /// مخزن ملفات الخادم (لجلب شعار رفعه جهاز آخر)؛ `null` دون خادم.
   final FileStore? fileStore;
+
+  /// نص رسالة بيانات الدخول من خزنة الخادم لهاتف الإرسال؛ `null` دون خادم.
+  final Future<LoginSmsText> Function(String smsId)? loginSmsText;
 
   /// ينشئ حسابات الدخول (تطبيق الإدارة فقط)؛ `null` في غيره.
   final AccountProvisioner? provisioner;
@@ -217,6 +233,16 @@ class AppRuntime {
       chosen = const UnconfiguredAuthGateway();
     }
 
+    final photos = photosDirectory ?? await _photosDirectory(app, settings);
+    // بيانات الجهاز لصاحب الجلسة وحده؛ الوضع المحلي (بلا خادم) قاعدة واحدة لحساباته كلها.
+    final deviceAccount = local != null
+        ? null
+        : DeviceAccount(
+            db,
+            keepData: app == AppIdentity.admin,
+            onWiped: () => clearPhotosIn(photos),
+          );
+    SyncLifecycle? lifecycle;
     late final AuthService auth;
     final writer = SyncWriter(
       db,
@@ -237,9 +263,18 @@ class AppRuntime {
       ],
       writer: () => writer,
       app: app,
+      beforeSignIn: (session) async => deviceAccount?.claim(session.accountId),
+      beforeSignOut: () => _flush(db, deviceAccount, lifecycle?.coordinator),
+      afterSignOut: () async =>
+          deviceAccount?.release(() async => lifecycle?.stopped()),
     );
     mark('server');
-    await auth.restore();
+    final restored = await auth.restore();
+    if (restored != null) {
+      await deviceAccount?.adopt(restored.accountId);
+    } else {
+      await deviceAccount?.resume();
+    }
     mark('session');
 
     final AccountProvisioner? resolvedProvisioner =
@@ -272,7 +307,7 @@ class AppRuntime {
                     () => pendingAccounts.processPending(),
                 ],
               ));
-    final lifecycle = factory == null ? null : SyncLifecycle(auth, factory);
+    if (factory != null) lifecycle = SyncLifecycle(auth, factory);
     mark('ready');
     if (kIsWeb) debugPrint('school-start-ms ${marks.join(' ')}');
     return AppRuntime._(
@@ -283,8 +318,11 @@ class AppRuntime {
       auth: auth,
       writer: writer,
       localGateway: local,
-      photosDirectory: photosDirectory ?? await _photosDirectory(app, settings),
+      photosDirectory: photos,
       fileStore: client == null ? null : SupabaseFileStore(client),
+      loginSmsText: client == null
+          ? null
+          : (id) => readLoginSmsText(client!, id),
       provisioner: resolvedProvisioner,
       pushInstallationStore:
           pushInstallationStore ??
@@ -337,18 +375,32 @@ class AppRuntime {
       await wipeSchoolData(db);
       await preferences.write(DevicePreferences.schoolEpochKey, result.epoch);
     }
-    _clearPhotos();
+    clearPhotosIn(photosDirectory);
     coordinator?.requestSync();
     return result;
   }
 
+  /// يرسل ما ينتظر قبل الخروج، فلا يبقى على الجهاز بلا صاحب. دون إنترنت لا ينتظر طويلاً ويبقى العمل محفوظاً.
+  static Future<void> _flush(
+    AppDatabase db,
+    DeviceAccount? device,
+    SyncCoordinator? sync,
+  ) async {
+    if (sync == null || await countUnsyncedChanges(db) == 0) return;
+    await device?.retryNow();
+    await sync
+        .syncNow()
+        .timeout(const Duration(seconds: 8), onTimeout: () {})
+        .catchError((Object _) {});
+  }
+
   /// يفرّغ مجلد الصور المحلي (صور تلاميذ المدرسة السابقة). متزامن: مجلد صغير وعملية نادرة، فلا
   /// يمتد مسح المدرسة على انتظار إدخال/إخراج غير متزامن.
-  void _clearPhotos() {
+  static void clearPhotosIn(Directory directory) {
     if (kIsWeb) return;
     try {
-      if (!photosDirectory.existsSync()) return;
-      for (final entry in photosDirectory.listSync()) {
+      if (!directory.existsSync()) return;
+      for (final entry in directory.listSync()) {
         entry.deleteSync(recursive: true);
       }
     } on FileSystemException {

@@ -52,8 +52,10 @@ class SmsSenderDevice {
   /// الشريحة المختارة تخص الهاتف السابق (خانة غير موجودة أو شريحة أخرى هنا)، فتُمسح عند
   /// انتقال الإرسال إلى هذا الجهاز ويُسأل المدير عن شريحته إن كان فيه أكثر من واحدة.
   Future<void> claim() async {
-    if (await isThisDevice()) return;
+    // يُكتب ولو كان هو المعيَّن: يعرف به الخادم حساب هاتف الإرسال بعد أن يتبدّل عليه الحساب.
+    final already = await isThisDevice();
     await _save(deviceId());
+    if (already) return;
     await writer.save(
       db.settings,
       SettingsCompanion.insert(

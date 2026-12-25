@@ -212,6 +212,7 @@ class AccountService {
         key: {'id': accountId},
       );
       smsQueued = await _queueSms(
+        accountId,
         phone,
         message,
         SmsTemplateKeys.accountCreated,
@@ -254,7 +255,7 @@ class AccountService {
     String name,
     String phone,
   ) async {
-    // رسالة المحاولة السابقة التي لم تُرسل بعد تحمل كلمة سر لن تصلح: تُلغى.
+    // رسالة قديمة بلا مفتاح حساب: تُعرف باسمه في نصها.
     final stale =
         await (db.select(db.smsQueue)..where(
               (t) =>
@@ -268,6 +269,7 @@ class AccountService {
     for (final message in stale) {
       await writer.softDelete(db.smsQueue, key: {'id': message.id});
     }
+    await _dropLoginSms(existing.id);
     final waiting = await _pendingCreate(existing.email);
     if (waiting != null) {
       await (db.update(db.pendingAccounts)
@@ -292,6 +294,7 @@ class AccountService {
     // صاحب الحساب لم يُكتب بعد، فلا يُعرف هاتفه من جدوله.
     if (!reset.pending && !smsQueued) {
       smsQueued = await _queueSms(
+        existing.id,
         phone,
         await _message(
           SmsTemplateKeys.accountCreated,
@@ -393,6 +396,7 @@ class AccountService {
       );
       if (phone != null) {
         smsQueued = await _queueSms(
+          accountId,
           phone,
           message,
           SmsTemplateKeys.passwordReset,
@@ -512,7 +516,7 @@ class AccountService {
       }
       final phone = await _phoneFor(row.role, row.entityId);
       if (phone != null) {
-        await _queueSms(phone, message, SmsTemplateKeys.accountCreated);
+        await _queueSms(row.id, phone, message, SmsTemplateKeys.accountCreated);
       }
       await (db.delete(
         db.pendingAccounts,
@@ -533,7 +537,7 @@ class AccountService {
     await db.transaction(() async {
       final phone = await _phoneFor(row.role, row.entityId);
       if (phone != null) {
-        await _queueSms(phone, message, SmsTemplateKeys.passwordReset);
+        await _queueSms(row.id, phone, message, SmsTemplateKeys.passwordReset);
       }
       await (db.delete(
         db.pendingAccounts,
@@ -554,6 +558,7 @@ class AccountService {
         values: {'email': 'x-$accountId@${LoginCredentials.disabledDomain}'},
       );
     }
+    await _dropLoginSms(accountId);
     return writer.softDelete(db.userAccounts, key: {'id': accountId});
   }
 
@@ -832,7 +837,13 @@ class AccountService {
   }
 
   /// يضع الرسالة في الطابور، ويعيد `false` إن أوقف المدير هذا النوع فلم توضع.
-  Future<bool> _queueSms(String phone, String message, String kind) async {
+  Future<bool> _queueSms(
+    String accountId,
+    String phone,
+    String message,
+    String kind,
+  ) async {
+    await _dropLoginSms(accountId);
     if (!await SmsKindPolicy(db, writer).isEnabled(kind)) return false;
     final stamp = writer.now();
     final id = writer.newId();
@@ -847,9 +858,30 @@ class AccountService {
         status: Value(SmsStatus.pending.code),
         kind: Value(kind),
         createdBy: Value(writer.actor().userId),
+        eventKey: Value('$_loginSmsPrefix$accountId:$id'),
       ),
       key: {'id': id},
     );
     return true;
+  }
+
+  static const String _loginSmsPrefix = 'login:';
+
+  /// ما لم يُرسل من رسائل دخول هذا الحساب يحمل كلمة سر لم تعد تصلح: يُلغى قبل الجديدة.
+  Future<void> _dropLoginSms(String accountId) async {
+    final stale =
+        await (db.select(db.smsQueue)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.status.isIn([
+                    SmsStatus.pending.code,
+                    SmsStatus.failed.code,
+                  ]) &
+                  t.eventKey.like('$_loginSmsPrefix$accountId:%'),
+            ))
+            .get();
+    for (final message in stale) {
+      await writer.softDelete(db.smsQueue, key: {'id': message.id});
+    }
   }
 }

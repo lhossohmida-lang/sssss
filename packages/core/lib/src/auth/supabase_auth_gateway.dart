@@ -150,7 +150,8 @@ class SupabaseAuthGateway implements AuthGateway {
     if (code == 'weak_password') {
       return const AuthFailureException(AuthFailure.weakPassword);
     }
-    if (code == 'invalid_credentials') {
+    // حساب معطَّل (0028): لا يُقال أكثر من جواب كلمة السر الخاطئة.
+    if (code == 'invalid_credentials' || code == 'user_banned') {
       return const AuthFailureException(AuthFailure.invalidCredentials);
     }
     // 401: رفض الخادم المفتاح العام المحفوظ على الجهاز (قديم أو مُلغى) لا كلمة السر.

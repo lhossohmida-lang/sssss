@@ -993,6 +993,7 @@ const Map<String, String> frenchStrings = {
   'ستظهر هنا الرسائل الآلية والجماعية عند تجهيزها':
       'Les messages automatiques et groupés apparaîtront ici une fois préparés',
   'تحميل رسائل أقدم': 'Charger des messages plus anciens',
+  'بيانات دخول: لا يقرأ نصها إلا هاتف الإرسال': 'Identifiants de connexion : seul le téléphone expéditeur peut en lire le texte',
   'محتوى حساس أُخفي بعد نجاح الإرسال':
       'Contenu sensible masqué après l\'envoi réussi',
   'أُضيفت {0}': 'Ajouté {0}',

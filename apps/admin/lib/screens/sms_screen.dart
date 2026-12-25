@@ -224,7 +224,9 @@ class _SmsQueueTile extends StatelessWidget {
               const SizedBox(height: ClaySpacing.xs),
               Text(
                 row.message.isEmpty
-                    ? tr('محتوى حساس أُخفي بعد نجاح الإرسال')
+                    ? row.status == SmsStatus.sent.code
+                          ? tr('محتوى حساس أُخفي بعد نجاح الإرسال')
+                          : tr('بيانات دخول: لا يقرأ نصها إلا هاتف الإرسال')
                     : row.message,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
