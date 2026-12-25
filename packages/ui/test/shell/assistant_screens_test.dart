@@ -42,7 +42,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('متى موعد الحصة؟'), findsOneWidget);
-      expect(find.textContaining('المساعد غير متاح دون اتصال'), findsOneWidget);
+      expect(
+        find.textContaining('المساعد ما يخدمش بلا إنترنت'),
+        findsOneWidget,
+      );
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -74,7 +77,7 @@ void main() {
 
     expect(tool.writes, 1);
     expect(find.text('تم التأكيد'), findsOneWidget);
-    expect(find.text('تم تنفيذ الإجراء بعد تأكيدك.'), findsOneWidget);
+    expect(find.text('تمّت كيما أكّدت.'), findsOneWidget);
   });
 
   appTest('Android voice fills the draft and sends only after tapping send', (
@@ -169,7 +172,7 @@ void main() {
     expect(find.byType(ClayChip), findsNWidgets(3));
     await tester.tap(find.widgetWithText(ClayChip, 'كم تلميذاً عندنا؟'));
     await tester.pumpAndSettle();
-    expect(find.text('عدد التلاميذ المسجَّلين: 0.'), findsOneWidget);
+    expect(find.text('ما عندك حتى تلميذ مسجّل.'), findsOneWidget);
     expect(find.byType(ClayChip), findsNothing);
     expect(model.calls, 0);
   });

@@ -446,10 +446,15 @@ void main() {
     setUp(() => policy = SmsKindPolicy(env.db, env.writer));
 
     test(
-      'الأصل أن كل شيء يُرسل (إلا تأخر القسم)، والإيقاف والتفعيل يُحفظان',
+      'الأصل أن كل شيء يُرسل (إلا الدخول والتأخر)، والإيقاف والتفعيل يُحفظان',
       () async {
-        // تأخر تلميذ القسم معطّل حتى يفعّله المدير (§4.14).
-        expect(await policy.disabled(), SmsKindPolicy.offByDefault);
+        // دخول التلميذ وتأخره معطّلان حتى يفعّلهما المدير (§4.14).
+        const entries = {
+          SmsTemplateKeys.attendancePresent,
+          SmsTemplateKeys.attendanceLate,
+          SmsTemplateKeys.classLate,
+        };
+        expect(await policy.disabled(), entries);
         expect(await policy.isEnabled(SmsTemplateKeys.paymentReceipt), isTrue);
         await policy.setEnabled(SmsTemplateKeys.paymentReceipt, enabled: false);
         await policy.setEnabled(
@@ -459,11 +464,13 @@ void main() {
         expect(await policy.disabled(), {
           SmsTemplateKeys.paymentReceipt,
           SmsTemplateKeys.attendanceAbsent,
-          SmsTemplateKeys.classLate,
+          ...entries,
         });
         expect(await policy.isEnabled(SmsTemplateKeys.paymentReceipt), isFalse);
         await policy.setEnabled(SmsTemplateKeys.paymentReceipt, enabled: true);
-        await policy.setEnabled(SmsTemplateKeys.classLate, enabled: true);
+        for (final kind in entries) {
+          await policy.setEnabled(kind, enabled: true);
+        }
         expect(await policy.disabled(), {SmsTemplateKeys.attendanceAbsent});
         expect(await policy.watchDisabled().first, {
           SmsTemplateKeys.attendanceAbsent,

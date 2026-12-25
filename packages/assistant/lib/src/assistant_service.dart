@@ -333,7 +333,7 @@ class AssistantService {
         ),
       );
       _trimHistory();
-      return const AssistantReply(text: 'أُلغي الإجراء دون تغيير.');
+      return const AssistantReply(text: 'حبستها، وما تبدّل والو.');
     }
     try {
       final result = await pending.action.confirm();
@@ -345,7 +345,7 @@ class AssistantService {
         ),
       );
       _trimHistory();
-      return const AssistantReply(text: 'تم تنفيذ الإجراء بعد تأكيدك.');
+      return const AssistantReply(text: 'تمّت كيما أكّدت.');
     } on Object {
       _history.add(
         AssistantMessage(
@@ -356,9 +356,7 @@ class AssistantService {
         ),
       );
       _trimHistory();
-      return const AssistantReply(
-        text: 'تعذر تنفيذ الإجراء؛ لم يكتمل التغيير.',
-      );
+      return const AssistantReply(text: 'ما قدرتش نديرها، والتغيير ما كملش.');
     }
   }
 

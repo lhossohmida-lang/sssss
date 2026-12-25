@@ -257,6 +257,18 @@ Deno.test("the system prompt names the account role", () => {
   assert(systemPrompt("owner").includes("صاحب المدرسة"), "Role label missing");
 });
 
+Deno.test("every role is answered in Algerian Darija, with the figures untouched", () => {
+  for (const role of ["owner", "worker", "teacher", "parent"]) {
+    const prompt = systemPrompt(role);
+    assert(prompt.includes("بالدارجة الجزائرية"), `The ${role} prompt omits Darija`);
+    assert(!prompt.includes("أجب بالعربية الواضحة"), `The ${role} prompt still asks for standard Arabic`);
+    // الدارجة أسلوب لا أرقام: المبلغ بالدينار كما هو، فلا «مليون» بالسنتيم، والأسماء كما كُتبت.
+    for (const rule of ["كما أعادتها الأداة", "دج", "السنتيم", "الأسماء"]) {
+      assert(prompt.includes(rule), `The ${role} prompt omits the rule about ${rule}`);
+    }
+  }
+});
+
 Deno.test("only staff are told about the data tools", () => {
   for (const role of ["owner", "worker"]) {
     const prompt = systemPrompt(role);

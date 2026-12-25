@@ -32,6 +32,16 @@ abstract final class SmsTemplateCatalog {
       variables: {'school', 'name', 'subject', 'date'},
     ),
     SmsTemplateDefinition(
+      key: SmsTemplateKeys.attendancePresent,
+      title: 'دخول التلميذ ببطاقته (رسالة لكل دخول)',
+      variables: {'school', 'name', 'subject', 'time', 'date'},
+    ),
+    SmsTemplateDefinition(
+      key: SmsTemplateKeys.attendanceLate,
+      title: 'تأخر التلميذ عن حصة الفوج',
+      variables: {'school', 'name', 'subject', 'date', 'minutes', 'time'},
+    ),
+    SmsTemplateDefinition(
       key: SmsTemplateKeys.waitingThreshold,
       title: 'بلوغ حد قائمة الانتظار',
       variables: {'school', 'name', 'subject', 'count'},

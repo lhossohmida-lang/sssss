@@ -8,6 +8,12 @@ abstract final class SmsTemplateKeys {
   static const String accountCreated = 'account_created';
   static const String passwordReset = 'password_reset';
   static const String attendanceAbsent = 'attendance_absent';
+
+  /// دخول التلميذ إلى حصته ببطاقته (معطّل افتراضياً: رسالة لكل دخول تستهلك الشريحة).
+  static const String attendancePresent = 'attendance_present';
+
+  /// تأخر تلميذ عن حصة فوجه (معطّل افتراضياً).
+  static const String attendanceLate = 'attendance_late';
   static const String waitingThreshold = 'waiting_threshold';
   static const String groupCreated = 'group_created';
   static const String groupReady = 'group_ready';
@@ -42,6 +48,10 @@ abstract final class SmsTemplateKeys {
         'كلمة السر: {password}\n'
         'غيّرها عند الدخول.',
     attendanceAbsent: '{school}: لم يحضر {name} حصة {subject} يوم {date}.',
+    // قصيرة عمداً: النص العربي يتسع منه 70 حرفاً في الرسالة الواحدة، وتاريخها يوم وصولها.
+    attendancePresent: '{school}: دخل {name} إلى حصة {subject} على {time}.',
+    attendanceLate:
+        '{school}: تأخر {name} عن حصة {subject} يوم {date} بـ {minutes} دقيقة.',
     waitingThreshold: '{school}: وصل {name} إلى حد الانتظار في {subject}. سنخبركم عند توفر مكان.',
     groupCreated: '{school}: أُنشئ فوج {subject} لـ {name}. موعده: {schedule}.',
     groupReady:

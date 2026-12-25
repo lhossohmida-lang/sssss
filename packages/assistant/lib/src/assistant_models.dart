@@ -99,7 +99,7 @@ class AssistantReply {
 /// تعذّر الاتصال بدالة المساعد أو لم تُجهّز إعداداتها.
 class AssistantUnavailableException implements Exception {
   const AssistantUnavailableException([
-    this.message = 'المساعد غير متاح دون اتصال بالإنترنت.',
+    this.message = 'المساعد ما يخدمش بلا إنترنت.',
   ]);
 
   final String message;

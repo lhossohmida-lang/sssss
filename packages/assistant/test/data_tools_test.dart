@@ -632,7 +632,7 @@ void main() {
       );
 
       final draft = before.action!;
-      expect(draft.title, 'تغيير اسم المدرسة');
+      expect(draft.title, 'نبدّلو اسم المدرسة؟');
       expect(draft.summary, contains('مدرسة النجاح'));
       expect(draft.summary, contains('مدرسة الأمل'));
       expect(

@@ -252,44 +252,38 @@ class QuickAnswers {
     bool can(PermissionModule module) =>
         session.can(module, PermissionAction.view);
     return switch (asked.topic) {
-      QuickTopic.students when can(PermissionModule.students) => tr(
-        'عدد التلاميذ المسجَّلين: {0}.',
-        [
-          await _count(
-            context,
-            // ضيف الحصة الواحدة لا يُعدّ من تلاميذ المدرسة، كما في الرئيسية.
-            'SELECT COUNT(*) AS c FROM students '
-            'WHERE deleted_at IS NULL AND single_use = 0',
-          ),
-        ],
+      // ضيف الحصة الواحدة لا يُعدّ من تلاميذ المدرسة، كما في الرئيسية.
+      QuickTopic.students when can(PermissionModule.students) => _enrolled(
+        await _count(
+          context,
+          'SELECT COUNT(*) AS c FROM students '
+          'WHERE deleted_at IS NULL AND single_use = 0',
+        ),
+        _students,
+        none: tr('ما عندك حتى تلميذ مسجّل.'),
       ),
-      QuickTopic.teachers when can(PermissionModule.teachers) => tr(
-        'عدد الأساتذة المسجَّلين: {0}.',
-        [
-          await _count(
-            context,
-            'SELECT COUNT(*) AS c FROM teachers WHERE deleted_at IS NULL',
-          ),
-        ],
+      QuickTopic.teachers when can(PermissionModule.teachers) => _enrolled(
+        await _count(
+          context,
+          'SELECT COUNT(*) AS c FROM teachers WHERE deleted_at IS NULL',
+        ),
+        _teachers,
+        none: tr('ما عندك حتى أستاذ مسجّل.'),
       ),
-      QuickTopic.workers when can(PermissionModule.workers) => tr(
-        'عدد العمال المسجَّلين: {0}.',
-        [
-          await _count(
-            context,
-            'SELECT COUNT(*) AS c FROM workers WHERE deleted_at IS NULL',
-          ),
-        ],
+      QuickTopic.workers when can(PermissionModule.workers) => _enrolled(
+        await _count(
+          context,
+          'SELECT COUNT(*) AS c FROM workers WHERE deleted_at IS NULL',
+        ),
+        _workers,
+        none: tr('ما عندك حتى عامل مسجّل.'),
       ),
-      QuickTopic.groups when can(PermissionModule.groups) => tr(
-        'عدد الأفواج النشطة: {0}.',
-        [
-          await _count(
-            context,
-            'SELECT COUNT(*) AS c FROM groups '
-            'WHERE deleted_at IS NULL AND archived_at IS NULL',
-          ),
-        ],
+      QuickTopic.groups when can(PermissionModule.groups) => _activeGroups(
+        await _count(
+          context,
+          'SELECT COUNT(*) AS c FROM groups '
+          'WHERE deleted_at IS NULL AND archived_at IS NULL',
+        ),
       ),
       QuickTopic.sessions when can(PermissionModule.attendance) =>
         await _sessions(context),
@@ -313,6 +307,77 @@ class QuickAnswers {
       _ => null,
     };
   }
+
+  // الأجوبة بالدارجة الجزائرية، والمعدود كما يُنطق فيها: «تلميذ واحد»، «زوج تلاميذ»، «5 تلاميذ»، «60 تلميذ».
+
+  static String _counted(
+    int n, {
+    required String one,
+    required String two,
+    required String few,
+    required String many,
+  }) {
+    if (n == 1) return one;
+    if (n == 2) return two;
+    final tail = n % 100;
+    return tail >= 3 && tail <= 10 ? few : many;
+  }
+
+  static String _students(int n) => _counted(
+    n,
+    one: tr('تلميذ واحد'),
+    two: tr('زوج تلاميذ'),
+    few: tr('{0} تلاميذ', [n]),
+    many: tr('{0} تلميذ', [n]),
+  );
+
+  static String _teachers(int n) => _counted(
+    n,
+    one: tr('أستاذ واحد'),
+    two: tr('زوج أساتذة'),
+    few: tr('{0} أساتذة', [n]),
+    many: tr('{0} أستاذ', [n]),
+  );
+
+  static String _workers(int n) => _counted(
+    n,
+    one: tr('عامل واحد'),
+    two: tr('زوج عمال'),
+    few: tr('{0} عمال', [n]),
+    many: tr('{0} عامل', [n]),
+  );
+
+  static String _groups(int n) => _counted(
+    n,
+    one: tr('فوج واحد'),
+    two: tr('زوج أفواج'),
+    few: tr('{0} أفواج', [n]),
+    many: tr('{0} فوج', [n]),
+  );
+
+  static String _sessionCount(int n) => _counted(
+    n,
+    one: tr('حصة وحدة'),
+    two: tr('زوج حصص'),
+    few: tr('{0} حصص', [n]),
+    many: tr('{0} حصة', [n]),
+  );
+
+  static String _enrolled(
+    int n,
+    String Function(int n) counted, {
+    required String none,
+  }) => switch (n) {
+    0 => none,
+    1 => tr('عندك {0} مسجّل في المدرسة.', [counted(n)]),
+    _ => tr('عندك {0} مسجّلين في المدرسة.', [counted(n)]),
+  };
+
+  static String _activeGroups(int n) => switch (n) {
+    0 => tr('ما عندك حتى فوج يخدم دوك.'),
+    1 => tr('عندك {0} يخدم دوك.', [_groups(n)]),
+    _ => tr('عندك {0} يخدمو دوك.', [_groups(n)]),
+  };
 
   Future<int> _count(
     AssistantContext context,
@@ -341,7 +406,9 @@ class QuickAnswers {
       "AND se.status <> 'cancelled'",
       [DateKey.of(context.now)],
     );
-    return tr('حصص اليوم: {0} (دون الملغاة).', [count]);
+    return count == 0
+        ? tr('اليوم ما كاين حتى حصة. الملغية ما حسبتهاش.')
+        : tr('اليوم كاين {0}. الملغية ما حسبتهاش.', [_sessionCount(count)]);
   }
 
   Future<String?> _marked(
@@ -383,15 +450,15 @@ class QuickAnswers {
         .get();
     if (rows.isEmpty) {
       return absent
-          ? tr('لا غياب مسجَّل اليوم حتى الآن.')
-          : tr('لا حضور مسجَّل اليوم حتى الآن.');
+          ? tr('حتى لدوك ما تسجّل حتى غياب اليوم.')
+          : tr('حتى لدوك ما تسجّل حتى حضور اليوم.');
     }
     if (absent) return _absences(rows, names: asked.names);
     final times = rows.fold<int>(0, (sum, r) => sum + r.read<int>('times'));
-    return tr('الحاضرون اليوم: {0} تلميذ، في {1} تسجيل حضور.', [
-      rows.length,
-      times,
-    ]);
+    final who = _students(rows.length);
+    return rows.length == 1
+        ? tr('حضر اليوم {0}. مرات الحضور المسجّلة: {1}.', [who, times])
+        : tr('حضرو اليوم {0}. مرات الحضور المسجّلة: {1}.', [who, times]);
   }
 
   /// الغائبون: بلا رخصة أولاً، ثم من غيابه برخصة وحدها معلَّماً بها.
@@ -410,19 +477,22 @@ class QuickAnswers {
       for (final row in excused)
         '• ${tr('{0} (برخصة)', [row.read<String>('name')])}',
     ];
+    final who = _students(absent.length);
     return [
       if (absent.isEmpty)
-        tr('لا غائب بلا رخصة اليوم حتى الآن.')
+        tr('حتى لدوك ما غاب حتى واحد بلا رخصة اليوم.')
+      else if (absent.length == 1)
+        tr('غاب اليوم {0}. مرات الغياب المسجّلة: {1}.', [who, times])
       else
-        tr('الغائبون اليوم: {0} تلميذ، في {1} تسجيل غياب.', [
-          absent.length,
-          times,
-        ]),
-      if (excused.isNotEmpty) tr('وغائب برخصة: {0}.', [excused.length]),
+        tr('غابو اليوم {0}. مرات الغياب المسجّلة: {1}.', [who, times]),
+      if (excused.isNotEmpty)
+        tr('واللي غابو برخصة: {0}.', [_students(excused.length)]),
       if (names) ...[
         ...listed.take(maxNames),
         if (listed.length > maxNames)
-          tr('و{0} آخرون في شاشة الحضور.', [listed.length - maxNames]),
+          tr('وكاين {0} أخرين تلقاهم في شاشة الحضور.', [
+            listed.length - maxNames,
+          ]),
       ],
     ].join('\n');
   }
@@ -441,10 +511,10 @@ class QuickAnswers {
       DateTime(now.year, now.month + 1),
     );
     final wanted = switch (period) {
-      null => [(tr('اليوم'), today), (tr('هذا الشهر'), month)],
+      null => [(tr('اليوم'), today), (tr('هاد الشهر'), month)],
       QuickPeriod.today => [(tr('اليوم'), today)],
-      QuickPeriod.yesterday => [(tr('أمس'), (day(-1), day(0)))],
-      QuickPeriod.month => [(tr('هذا الشهر'), month)],
+      QuickPeriod.yesterday => [(tr('البارح'), (day(-1), day(0)))],
+      QuickPeriod.month => [(tr('هاد الشهر'), month)],
     };
     final lines = <String>[];
     for (final (label, (from, to)) in wanted) {
@@ -466,13 +536,13 @@ class QuickAnswers {
       }
       if (classFees == 0 && eventFees == 0) {
         lines.add(
-          tr('مقبوضات الأفواج {0}: {1}.', [label, Money.format(groups)]),
+          tr('{0} قبضنا من الأفواج {1}.', [label, Money.format(groups)]),
         );
         continue;
       }
       lines
         ..add(
-          tr('المقبوضات {0}: {1}.', [
+          tr('{0} قبضنا بالمجموع {1}.', [
             label,
             Money.format(groups + classFees + eventFees),
           ]),
@@ -501,10 +571,19 @@ class QuickAnswers {
       context.db,
       context.writer,
     ).cycleDues(unpaidOnly: true);
-    if (dues.isEmpty) return tr('لا مستحقات على التلاميذ الآن.');
-    return tr('المستحقات على التلاميذ الآن: {0}، على {1} تلميذ.', [
-      Money.format(dues.fold<int>(0, (sum, d) => sum + d.remaining)),
-      {for (final d in dues) d.studentId}.length,
-    ]);
+    if (dues.isEmpty) return tr('دوك ما كاين حتى تلميذ باقي عليه دراهم.');
+    final owing = {for (final d in dues) d.studentId}.length;
+    final total = Money.format(
+      dues.fold<int>(0, (sum, d) => sum + d.remaining),
+    );
+    return owing == 1
+        ? tr('مازال {0} ما خلّصش كلش، والباقي عليه {1}.', [
+            _students(owing),
+            total,
+          ])
+        : tr('مازال {0} ما خلّصوش كلش، والباقي عليهم {1}.', [
+            _students(owing),
+            total,
+          ]);
   }
 }

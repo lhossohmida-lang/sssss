@@ -136,6 +136,125 @@ void main() {
       expect(again.kind, SmsProcessKind.empty);
     });
 
+    group('entry messages', () {
+      setUp(() async {
+        // معطّلان حتى يفعّلهما المدير: فعّلهما في الصباح، قبل الرسائل كلها.
+        final now = h.now;
+        h.now = DateTime(2026, 11, 13, 7);
+        final policy = SmsKindPolicy(h.db, h.writer);
+        await policy.setEnabled(
+          SmsTemplateKeys.attendancePresent,
+          enabled: true,
+        );
+        await policy.setEnabled(SmsTemplateKeys.attendanceLate, enabled: true);
+        h.now = now;
+      });
+
+      Future<SmsQueueRow> entry({
+        required DateTime queuedAt,
+        String kind = SmsTemplateKeys.attendancePresent,
+        String eventKey = 'student_entry:se1:s1',
+      }) async {
+        final now = h.now;
+        h.now = queuedAt;
+        final row = await h.queue.enqueue(
+          phone: '0550123456',
+          message: 'دخل سمير',
+          kind: kind,
+        );
+        await h.writer.patch(
+          h.db.smsQueue,
+          key: {'id': row.id},
+          values: {'event_key': eventKey},
+        );
+        h.now = now;
+        return row;
+      }
+
+      Future<void> purgeAttendance() async {
+        final target = StableId.attendance('se1', 's1');
+        await h.db
+            .into(h.db.deletedRecords)
+            .insert(
+              DeletedRecordsCompanion.insert(
+                id: StableId.deletedRecord('attendance', target),
+                createdAt: 1,
+                updatedAt: 1,
+                entity: 'attendance',
+                targetId: target,
+                deletedBy: 'owner',
+              ),
+            );
+      }
+
+      test('a fresh one is sent', () async {
+        final row = await entry(queuedAt: DateTime(2026, 11, 13, 9, 59));
+        final result = await h.queue.processNext((_) async {});
+        expect(result.kind, SmsProcessKind.sent);
+        expect((await h.message(row.id)).status, SmsStatus.sent.code);
+      });
+
+      test('one older than two hours is cancelled, the next is sent', () async {
+        final old = await entry(queuedAt: DateTime(2026, 11, 13, 7, 30));
+        final other = await h.queue.enqueue(
+          phone: '0550123457',
+          message: 'وصل الدفع',
+        );
+        final sent = <String>[];
+        final result = await h.queue.processNext((m) async => sent.add(m.id));
+        expect(result.kind, SmsProcessKind.sent);
+        expect(sent, [other.id]);
+        final cancelled = await h.message(old.id);
+        expect(cancelled.status, SmsStatus.cancelled.code);
+        expect(cancelled.lastError, SmsEventService.expiredEntryMessage);
+        expect(cancelled.attempts, 0);
+      });
+
+      test(
+        'a removed attendance cancels it and leaves nothing to send',
+        () async {
+          final row = await entry(queuedAt: DateTime(2026, 11, 13, 9, 59));
+          await purgeAttendance();
+          final result = await h.queue.processNext(
+            (_) async => fail('no send'),
+          );
+          expect(result.kind, SmsProcessKind.empty);
+          expect(
+            (await h.message(row.id)).lastError,
+            SmsEventService.correctedEntryMessage,
+          );
+        },
+      );
+
+      test('an evening one held by quiet hours is not sent at 07:00', () async {
+        h.now = DateTime(2026, 11, 13, 20, 59);
+        final row = await entry(queuedAt: h.now);
+        h.now = DateTime(2026, 11, 13, 21, 1);
+        expect(
+          (await h.queue.processNext((_) async => fail('quiet'))).kind,
+          SmsProcessKind.deferred,
+        );
+        h.now = DateTime(2026, 11, 14, 7, 1);
+        expect(
+          (await h.queue.processNext((_) async => fail('stale'))).kind,
+          SmsProcessKind.empty,
+        );
+        expect(
+          (await h.message(row.id)).lastError,
+          SmsEventService.expiredEntryMessage,
+        );
+      });
+
+      test('a late message does not expire', () async {
+        await entry(
+          queuedAt: DateTime(2026, 11, 13, 7, 30),
+          kind: SmsTemplateKeys.attendanceLate,
+        );
+        final result = await h.queue.processNext((_) async {});
+        expect(result.kind, SmsProcessKind.sent);
+      });
+    });
+
     test('clears account credentials after successful delivery', () async {
       final row = await h.queue.enqueue(
         phone: '0550123456',

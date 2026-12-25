@@ -2464,7 +2464,7 @@ const Map<String, String> frenchStrings = {
   'اكتب رقم هاتفك (مثل 0550123456)':
       'Saisissez votre numéro de téléphone (ex. 0550123456)',
   'اكتب اسمك كما سجّلته المدرسة ورقم هاتفك. إن طابقا حسابك يصل طلبك إلى المطوّر فيرسل لك كلمة سر مؤقتة تدخل بها ثم تختار كلمة جديدة.': 'Saisissez votre nom tel qu\'enregistré par l\'école et votre numéro de téléphone. S\'ils correspondent à votre compte, votre demande parvient au développeur qui vous envoie un mot de passe temporaire pour vous connecter et en choisir un nouveau.',
-  'مرحباً، أنا مساعد المدرسة. اكتب سؤالك وسأجيب من البيانات التي يسمح بها حسابك.': 'Bonjour, je suis l\'assistant de l\'école. Écrivez votre question et je répondrai à partir des données autorisées pour votre compte.',
+  'مرحبا، أنا مساعد المدرسة. اكتب سؤالك ونجاوبك من البيانات اللي يسمح بيها حسابك.': 'Bonjour, je suis l\'assistant de l\'école. Écrivez votre question et je répondrai à partir des données autorisées pour votre compte.',
   'مساعد المدرسة': 'Assistant de l\'école',
   'المساعد يحتاج إلى الإنترنت. ستظهر الإجابة هنا بعد إرسال سؤالك.': 'L\'assistant a besoin d\'internet. La réponse apparaîtra ici après l\'envoi de votre question.',
   'عند استخدام الميكروفون قد تستعمل خدمة Android الشبكة للتعرّف على الكلام. راجع النص؛ لن يُرسل للمساعد إلا بعد ضغط «إرسال».': 'En utilisant le micro, le service Android peut utiliser le réseau pour reconnaître la parole. Relisez le texte ; il n\'est envoyé à l\'assistant qu\'après avoir appuyé sur « Envoyer ».',
@@ -2475,10 +2475,10 @@ const Map<String, String> frenchStrings = {
   'تحدث': 'Parler',
   'تحقق من إذن الميكروفون وتوفر خدمة الصوت في الهاتف.': 'Vérifiez l\'autorisation du micro et la disponibilité du service vocal du téléphone.',
   'السؤال أطول من الحد المسموح.': 'La question dépasse la longueur autorisée.',
-  'المساعد غير متاح دون اتصال بالإنترنت أو قبل إعداد الخادم.': 'L\'assistant n\'est pas disponible sans connexion internet ou avant la configuration du serveur.',
-  'تعذّر الاتصال بالمساعد. تحقق من الإنترنت ثم أعد المحاولة.':
+  'المساعد ما يخدمش بلا إنترنت، ولا قبل ما يتركّب الخادم.': 'L\'assistant n\'est pas disponible sans connexion internet ou avant la configuration du serveur.',
+  'ما قدرتش نتصل. شوف الإنترنت وعاود جرّب.':
       'Impossible de joindre l\'assistant. Vérifiez internet puis réessayez.',
-  'تعذّر معالجة التأكيد؛ أعد فتح المحادثة.':
+  'ما قدرتش نكمّل التأكيد. عاود افتح المحادثة.':
       'Impossible de traiter la confirmation ; rouvrez la conversation.',
   'اقرأ الإجابة بصوت': 'Lire la réponse à voix haute',
   'تم التأكيد': 'Confirmé',
@@ -2628,7 +2628,7 @@ const Map<String, String> frenchStrings = {
   'مركز الرسائل': 'Centre des messages',
   'من «المزيد ← الرسائل القصيرة» ترى حالة الإرسال والطابور، وزر «أرسل الآن»، والرسالة الجماعية لجمهور تختاره، وتعدّل نصوص القوالب.': 'Depuis « Plus ← SMS », vous voyez l\'état de l\'envoi et la file, le bouton « Envoyer maintenant », le message groupé pour un public choisi, et vous modifiez les textes des modèles.',
   'إيقاف نوع من الرسائل': 'Arrêter un type de message',
-  'من تبويب «الأنواع» في مركز الرسائل أوقف أي نوع لا تريد إرساله (كالغياب أو الوصولات): لا توضع رسائله في الطابور ولا تُرسل، وتعيده متى شئت.': 'Depuis l\'onglet « Types » du centre des messages, arrêtez tout type que vous ne voulez pas envoyer (comme les absences ou les reçus) : ses messages ne sont ni mis en file ni envoyés, et vous le réactivez quand vous voulez.',
+  'من تبويب «الأنواع» في مركز الرسائل أوقف أي نوع لا تريد إرساله (كالغياب أو الوصولات): لا توضع رسائله في الطابور ولا تُرسل، وتعيده متى شئت. ورسائل دخول التلميذ وتأخره موقوفة حتى تشغّلها من هناك.': 'Depuis l\'onglet « Types » du centre des messages, arrêtez tout type que vous ne voulez pas envoyer (comme les absences ou les reçus) : ses messages ne sont ni mis en file ni envoyés, et vous le réactivez quand vous voulez. Les messages d\'entrée et de retard de l\'élève restent arrêtés jusqu\'à ce que vous les activiez là.',
   'الأساتذة وحساباتهم': 'Les enseignants et leurs comptes',
   'إضافة أستاذ وإعطاؤه حساباً': 'Ajouter un enseignant et lui donner un compte',
   'أضف أستاذاً': 'Ajoutez un enseignant',
@@ -3457,42 +3457,75 @@ const Map<String, String> frenchStrings = {
   'كل التلاميذ المسجَّلين في هذه الحصة أصلاً':
       'Tous les élèves sont déjà dans cette séance',
   'كل التلاميذ المسجَّلين مشاركون أصلاً': 'Tous les élèves participent déjà',
-  'عدد التلاميذ المسجَّلين: {0}.': "Nombre d'élèves inscrits : {0}.",
-  'عدد الأساتذة المسجَّلين: {0}.': "Nombre d'enseignants inscrits : {0}.",
-  'عدد العمال المسجَّلين: {0}.': "Nombre d'employés inscrits : {0}.",
-  'عدد الأفواج النشطة: {0}.': 'Nombre de groupes actifs : {0}.',
-  'حصص اليوم: {0} (دون الملغاة).': "Séances aujourd'hui : {0} (hors annulées).",
-  'لا غياب مسجَّل اليوم حتى الآن.':
+  'تلميذ واحد': 'un élève',
+  'زوج تلاميذ': '2 élèves',
+  '{0} تلاميذ': '{0} élèves',
+  'أستاذ واحد': 'un enseignant',
+  'زوج أساتذة': '2 enseignants',
+  '{0} أساتذة': '{0} enseignants',
+  '{0} أستاذ': '{0} enseignants',
+  'عامل واحد': 'un employé',
+  'زوج عمال': '2 employés',
+  '{0} عمال': '{0} employés',
+  '{0} عامل': '{0} employés',
+  'فوج واحد': 'un groupe',
+  'زوج أفواج': '2 groupes',
+  '{0} أفواج': '{0} groupes',
+  '{0} فوج': '{0} groupes',
+  'حصة وحدة': 'une séance',
+  'زوج حصص': '2 séances',
+  '{0} حصص': '{0} séances',
+  '{0} حصة': '{0} séances',
+  'ما عندك حتى تلميذ مسجّل.': "Vous n'avez aucun élève inscrit.",
+  'ما عندك حتى أستاذ مسجّل.': "Vous n'avez aucun enseignant inscrit.",
+  'ما عندك حتى عامل مسجّل.': "Vous n'avez aucun employé inscrit.",
+  'عندك {0} مسجّل في المدرسة.': "Vous avez {0} inscrit à l'école.",
+  'عندك {0} مسجّلين في المدرسة.': "Vous avez {0} inscrits à l'école.",
+  'ما عندك حتى فوج يخدم دوك.': "Vous n'avez aucun groupe actif.",
+  'عندك {0} يخدم دوك.': 'Vous avez {0} actif.',
+  'عندك {0} يخدمو دوك.': 'Vous avez {0} actifs.',
+  'اليوم ما كاين حتى حصة. الملغية ما حسبتهاش.':
+      "Aucune séance aujourd'hui (hors annulées).",
+  'اليوم كاين {0}. الملغية ما حسبتهاش.': "Aujourd'hui : {0} (hors annulées).",
+  'حتى لدوك ما تسجّل حتى غياب اليوم.':
       "Aucune absence enregistrée aujourd'hui pour l'instant.",
-  'لا غائب بلا رخصة اليوم حتى الآن.':
+  'حتى لدوك ما غاب حتى واحد بلا رخصة اليوم.':
       "Aucune absence non autorisée aujourd'hui pour l'instant.",
-  'وغائب برخصة: {0}.': 'Et absents avec autorisation : {0}.',
+  'واللي غابو برخصة: {0}.': 'Et absents avec autorisation : {0}.',
   '{0} (برخصة)': '{0} (avec autorisation)',
-  'لا حضور مسجَّل اليوم حتى الآن.':
+  'حتى لدوك ما تسجّل حتى حضور اليوم.':
       "Aucune présence enregistrée aujourd'hui pour l'instant.",
-  'الغائبون اليوم: {0} تلميذ، في {1} تسجيل غياب.':
-      "Absents aujourd'hui : {0} élève(s), {1} absence(s) enregistrée(s).",
-  'الحاضرون اليوم: {0} تلميذ، في {1} تسجيل حضور.':
-      "Présents aujourd'hui : {0} élève(s), {1} présence(s) enregistrée(s).",
-  'و{0} آخرون في شاشة الحضور.': "et {0} autres dans l'écran des présences.",
-  'مقبوضات الأفواج {0}: {1}.': 'Encaissements des groupes ({0}) : {1}.',
-  'المقبوضات {0}: {1}.': 'Encaissements ({0}) : {1}.',
-  'هذا الشهر': 'ce mois-ci',
-  'لا مستحقات على التلاميذ الآن.': 'Aucun impayé des élèves actuellement.',
-  'المستحقات على التلاميذ الآن: {0}، على {1} تلميذ.':
-      'Impayés des élèves actuellement : {0}, pour {1} élève(s).',
+  'غاب اليوم {0}. مرات الغياب المسجّلة: {1}.':
+      "Absent aujourd'hui : {0}. Absences enregistrées : {1}.",
+  'غابو اليوم {0}. مرات الغياب المسجّلة: {1}.':
+      "Absents aujourd'hui : {0}. Absences enregistrées : {1}.",
+  'حضر اليوم {0}. مرات الحضور المسجّلة: {1}.':
+      "Présent aujourd'hui : {0}. Présences enregistrées : {1}.",
+  'حضرو اليوم {0}. مرات الحضور المسجّلة: {1}.':
+      "Présents aujourd'hui : {0}. Présences enregistrées : {1}.",
+  'وكاين {0} أخرين تلقاهم في شاشة الحضور.':
+      "Et {0} autres dans l'écran des présences.",
+  '{0} قبضنا من الأفواج {1}.': 'Encaissements des groupes ({0}) : {1}.',
+  '{0} قبضنا بالمجموع {1}.': 'Encaissements ({0}) : {1}.',
+  'هاد الشهر': 'ce mois-ci',
+  'البارح': 'hier',
+  'دوك ما كاين حتى تلميذ باقي عليه دراهم.':
+      'Aucun impayé des élèves actuellement.',
+  'مازال {0} ما خلّصش كلش، والباقي عليه {1}.':
+      "{0} n'a pas tout payé, il reste {1}.",
+  'مازال {0} ما خلّصوش كلش، والباقي عليهم {1}.':
+      "{0} n'ont pas tout payé, il reste {1}.",
   'كم تلميذاً عندنا؟': "Combien d'élèves ?",
   'كم قبضنا اليوم؟': "Combien encaissé aujourd'hui ?",
   'من غاب اليوم؟': "Qui est absent aujourd'hui ?",
   'أعد السؤال': 'Reposer la question',
-  'تأخّر النموذج في الرد. حاول مرة أخرى.':
-      'Le modèle a tardé à répondre. Réessayez.',
-  'انقطع الاتصال قبل وصول الجواب. تحقق من الإنترنت ثم أعد السؤال.': "La connexion a été coupée avant l'arrivée de la réponse. Vérifiez Internet puis reposez la question.",
-  'انتهت الأسئلة المجانية لهذا اليوم، ويعود المساعد غداً. عدد التلاميذ والمقبوضات والغيابات يجيب عنها التطبيق دائماً.': "Les questions gratuites d'aujourd'hui sont épuisées, l'assistant revient demain. L'application répond toujours au nombre d'élèves, aux encaissements et aux absences.",
-  'تجاوز المساعد حدّ الطلبات المسموح به مؤقتاً. حاول بعد دقيقة.': "L'assistant a dépassé temporairement la limite de requêtes. Réessayez dans une minute.",
-  'المساعد غير مهيّأ في هذه المدرسة بعد.':
+  'الجواب طوّل بزاف. عاود جرّب.': 'Le modèle a tardé à répondre. Réessayez.',
+  'تقطع الاتصال قبل ما يوصل الجواب. شوف الإنترنت وعاود السؤال.': "La connexion a été coupée avant l'arrivée de la réponse. Vérifiez Internet puis reposez la question.",
+  'كملو الأسئلة المجانية تاع اليوم، ونرجع غدوة. عدد التلاميذ والدراهم اللي قبضتوهم والغيابات نجاوبك عليهم ديما.': "Les questions gratuites d'aujourd'hui sont épuisées, l'assistant revient demain. L'application répond toujours au nombre d'élèves, aux encaissements et aux absences.",
+  'كاين بزاف أسئلة في وقت واحد. عاود جرّب بعد دقيقة.': "L'assistant a dépassé temporairement la limite de requêtes. Réessayez dans une minute.",
+  'المساعد مازال ما تركّبش في هاد المدرسة.':
       "L'assistant n'est pas encore configuré dans cette école.",
-  'المساعد غير متاح الآن. حاول لاحقاً.':
+  'ما نقدرش نجاوبك دوك. عاود جرّب من بعد.':
       "L'assistant n'est pas disponible maintenant. Réessayez plus tard.",
   'عدد كبير من التلاميذ': "Un grand nombre d'élèves",
   'لا حدّ لعدد تلاميذ الفوج ولا القسم. عند إضافة تلاميذ مسجَّلين من قبل: ابحث أو اختر السنة، ثم «تحديد الكل» أو من تريد، ويُضافون دفعة واحدة.': "Aucune limite au nombre d'élèves d'un groupe ou d'une classe. Pour ajouter des élèves déjà inscrits : cherchez ou choisissez l'année, puis « Tout sélectionner » ou ceux que vous voulez, et ils sont ajoutés en une fois.",

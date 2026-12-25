@@ -753,6 +753,7 @@ String _sampleVariable(String key) => switch (key) {
   'schedule' || 'summary' => tr('الأحد 09:00'),
   'date' => '15/11/2026',
   'time' => '09:00',
+  'minutes' => '12',
   'room' => '1',
   'receipt' => 'AAA-000001',
   'amount' => '2000',

@@ -66,7 +66,7 @@ void main() {
         reply.actions.single.id,
         confirmed: false,
       );
-      expect(cancelled.text, contains('أُلغي'));
+      expect(cancelled.text, contains('ما تبدّل والو'));
       expect(tool.writes, 0);
       await expectLater(
         assistant.confirmAction(reply.actions.single.id, confirmed: true),
@@ -222,7 +222,7 @@ void main() {
 
       expect(
         (await assistant.ask('شحال من تلميذ عندنا')).text,
-        'عدد التلاميذ المسجَّلين: 0.',
+        'ما عندك حتى تلميذ مسجّل.',
       );
       expect(model.requests, 0);
 
@@ -230,10 +230,7 @@ void main() {
       expect(model.requests, 1);
       expect(
         model.lastMessages.map((m) => m.content),
-        containsAllInOrder([
-          'شحال من تلميذ عندنا',
-          'عدد التلاميذ المسجَّلين: 0.',
-        ]),
+        containsAllInOrder(['شحال من تلميذ عندنا', 'ما عندك حتى تلميذ مسجّل.']),
       );
     });
 

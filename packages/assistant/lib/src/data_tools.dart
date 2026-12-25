@@ -463,13 +463,13 @@ class _ProposeSchoolNameChangeTool implements AssistantTool {
       });
     }
     final old = current.schoolName.isEmpty
-        ? 'غير محدد'
+        ? 'بلا اسم'
         : '«${current.schoolName}»';
     return AssistantToolResult.action(
       AssistantActionDraft(
-        title: 'تغيير اسم المدرسة',
+        title: 'نبدّلو اسم المدرسة؟',
         summary:
-            'تغيير اسم المدرسة من $old إلى «$name». يظهر الاسم الجديد في التطبيقات '
+            'نبدّلو اسم المدرسة من $old لـ «$name». الاسم الجديد يبان في التطبيقات '
             'والوصولات والمطبوعات.',
         confirm: () async {
           // ما غيّره جهاز آخر أثناء انتظار التأكيد لا يُكتب فوقه.

@@ -169,22 +169,61 @@ void main() {
 
     test('الأعداد كما في لوحة التحكم', () async {
       final stats = await DashboardQueries(db, writer).load(now: now);
+      expect(stats.students, 60);
       expect(
         await ask('شحال من تلميذ عندنا'),
-        'عدد التلاميذ المسجَّلين: ${stats.students}.',
+        'عندك 60 تلميذ مسجّلين في المدرسة.',
       );
-      expect(stats.students, 60);
-      expect(await ask('كم أستاذاً عندنا؟'), 'عدد الأساتذة المسجَّلين: 3.');
       expect(
-        await ask('كم فوجاً عندنا؟'),
-        'عدد الأفواج النشطة: ${stats.activeGroups}.',
+        await ask('كم أستاذاً عندنا؟'),
+        'عندك 3 أساتذة مسجّلين في المدرسة.',
       );
+      expect(stats.activeGroups, 4);
+      expect(await ask('كم فوجاً عندنا؟'), 'عندك 4 أفواج يخدمو دوك.');
+      expect(stats.duesStudents, 6);
       expect(
         await ask('كم الديون؟'),
-        stats.duesStudents == 0
-            ? 'لا مستحقات على التلاميذ الآن.'
-            : 'المستحقات على التلاميذ الآن: ${Money.format(stats.duesTotal)}، '
-                  'على ${stats.duesStudents} تلميذ.',
+        'مازال 6 تلاميذ ما خلّصوش كلش، '
+        'والباقي عليهم ${Money.format(stats.duesTotal)}.',
+      );
+    });
+
+    test('المعدود كما يُنطق بالدارجة، والعدد نفسه', () async {
+      Future<String?> withTeachers(int count) async {
+        await db.customStatement('UPDATE teachers SET deleted_at = 1');
+        for (var i = 0; i < count; i++) {
+          await db.customStatement(
+            'INSERT OR REPLACE INTO teachers '
+            '(id, created_at, updated_at, name, phone, email, qr_code) '
+            "VALUES (?, 1, 1, 'أستاذ', '0660000000', ?, ?)",
+            ['new-$i', 'new-$i@school.local', 'T-new-$i'],
+          );
+        }
+        return ask('شحال من استاذ عندنا');
+      }
+
+      expect(await withTeachers(0), 'ما عندك حتى أستاذ مسجّل.');
+      expect(await withTeachers(1), 'عندك أستاذ واحد مسجّل في المدرسة.');
+      expect(await withTeachers(2), 'عندك زوج أساتذة مسجّلين في المدرسة.');
+      expect(await withTeachers(10), 'عندك 10 أساتذة مسجّلين في المدرسة.');
+      expect(await withTeachers(11), 'عندك 11 أستاذ مسجّلين في المدرسة.');
+      expect(await withTeachers(103), 'عندك 103 أساتذة مسجّلين في المدرسة.');
+    });
+
+    test('حصص اليوم: الملغية لا تُحسب وتُقال', () async {
+      await db.customStatement('DELETE FROM sessions WHERE date = ?', [today]);
+      expect(
+        await ask('شحال من حصة اليوم'),
+        'اليوم ما كاين حتى حصة. الملغية ما حسبتهاش.',
+      );
+      await db.customStatement(
+        'UPDATE sessions SET date = ? WHERE id IN '
+        '(SELECT MIN(id) FROM sessions GROUP BY group_id LIMIT 3)',
+        [today],
+      );
+      expect(
+        await ask('شحال من حصة اليوم'),
+        'اليوم كاين 3 حصص. الملغية ما حسبتهاش.',
       );
     });
 
@@ -195,7 +234,10 @@ void main() {
       );
       final stats = await DashboardQueries(db, writer).load(now: now);
       expect(stats.students, 53);
-      expect(await ask('كم تلميذاً عندنا؟'), 'عدد التلاميذ المسجَّلين: 53.');
+      expect(
+        await ask('كم تلميذاً عندنا؟'),
+        'عندك 53 تلميذ مسجّلين في المدرسة.',
+      );
     });
 
     test('الغائب برخصة يُذكر وحده ولا يُحسب مع الغائبين', () async {
@@ -219,8 +261,11 @@ void main() {
       );
       if (names.length > 1) {
         final reply = (await ask('من غاب اليوم؟'))!.split('\n');
-        expect(reply[0], startsWith('الغائبون اليوم: ${names.length - 1} '));
-        expect(reply[1], 'وغائب برخصة: 1.');
+        expect(
+          reply[0],
+          contains('مرات الغياب المسجّلة: ${names.length - 1}.'),
+        );
+        expect(reply[1], 'واللي غابو برخصة: تلميذ واحد.');
         expect(reply.last, '• ${names.first.$2} (برخصة)');
       }
       await db.customStatement(
@@ -230,7 +275,9 @@ void main() {
       );
       expect(
         await ask('شحال غايب اليوم'),
-        'لا غائب بلا رخصة اليوم حتى الآن.\nوغائب برخصة: ${names.length}.',
+        startsWith(
+          'حتى لدوك ما غاب حتى واحد بلا رخصة اليوم.\nواللي غابو برخصة: ',
+        ),
       );
     });
 
@@ -256,21 +303,22 @@ void main() {
       expect((stats.receivedToday, stats.receivedMonth), (2500, 3500));
       expect(
         await ask('شحال قبضنا اليوم'),
-        'مقبوضات الأفواج اليوم: ${Money.format(2500)}.',
+        'اليوم قبضنا من الأفواج ${Money.format(2500)}.',
       );
       expect(
         await ask('شحال قبضنا البارح'),
-        'مقبوضات الأفواج أمس: ${Money.format(1000)}.',
+        'البارح قبضنا من الأفواج ${Money.format(1000)}.',
       );
       expect(
         await ask('شحال قبضنا'),
-        'مقبوضات الأفواج اليوم: ${Money.format(2500)}.\n'
-        'مقبوضات الأفواج هذا الشهر: ${Money.format(3500)}.',
+        'اليوم قبضنا من الأفواج ${Money.format(2500)}.\n'
+        'هاد الشهر قبضنا من الأفواج ${Money.format(3500)}.',
       );
     });
 
     test('من غاب اليوم: الأسماء والعدد، ومن له غيابان تلميذ واحد', () async {
-      expect(await ask('من غاب اليوم؟'), 'لا غياب مسجَّل اليوم حتى الآن.');
+      expect(await ask('من غاب اليوم؟'), 'حتى لدوك ما تسجّل حتى غياب اليوم.');
+      expect(await ask('شحال حضرو اليوم'), 'حتى لدوك ما تسجّل حتى حضور اليوم.');
       final id = await sessionToday();
       final absent = await db
           .customSelect(
@@ -283,11 +331,9 @@ void main() {
           .get();
       final reply = await ask('شكون غايب اليوم');
       final lines = reply!.split('\n');
-      expect(
-        lines.first,
-        'الغائبون اليوم: ${absent.length} تلميذ، '
-        'في ${absent.length} تسجيل غياب.',
-      );
+      expect(lines.first, startsWith(absent.length == 1 ? 'غاب ' : 'غابو '));
+      expect(lines.first, endsWith(' مرات الغياب المسجّلة: ${absent.length}.'));
+      if (absent.length > 2) expect(lines.first, contains('${absent.length} '));
       expect(lines.skip(1).toSet(), {
         for (final row in absent) '• ${row.read<String>('name')}',
       });
@@ -362,7 +408,7 @@ void main() {
 
       expect(
         await ask('شحال قبضنا اليوم'),
-        'المقبوضات اليوم: ${Money.format(4000)}.\n'
+        'اليوم قبضنا بالمجموع ${Money.format(4000)}.\n'
         '• الأفواج: ${Money.format(0)}\n'
         '• الأقسام: ${Money.format(4000)}',
       );

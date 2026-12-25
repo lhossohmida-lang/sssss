@@ -95,6 +95,35 @@ void main() {
     );
   });
 
+  appTest('رسالتا الدخول والتأخر موقوفتان، ويشغّلهما المدير من «الأنواع»', (
+    tester,
+  ) async {
+    final runtime = await openGroups(tester);
+    await openMoreEntry(tester, 'الرسائل القصيرة');
+    await tester.ensureVisible(find.text('الأنواع'));
+    await tester.tap(find.text('الأنواع'));
+    await tester.pumpAndSettle();
+    final policy = SmsKindPolicy(runtime.db, runtime.writer);
+    for (final kind in [
+      SmsTemplateKeys.attendancePresent,
+      SmsTemplateKeys.attendanceLate,
+    ]) {
+      final title = SmsTemplateCatalog.find(kind)!.title;
+      expect(await runDb(tester, () => policy.isEnabled(kind)), isFalse);
+      final tile = find.widgetWithText(ClayListTile, title);
+      await tester.scrollUntilVisible(
+        tile,
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(
+        find.descendant(of: tile, matching: find.byType(ClayToggle)),
+      );
+      await tester.pumpAndSettle();
+      expect(await runDb(tester, () => policy.isEnabled(kind)), isTrue);
+    }
+  });
+
   appTest('عامل العرض يرى الطابور فقط ولا تظهر له أدوات الإرسال', (
     tester,
   ) async {
