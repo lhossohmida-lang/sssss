@@ -592,13 +592,18 @@ void main() {
     test('ما حذفه المدير من الطابور لا يعود مع الجولة التالية', () async {
       await teacherScan(s1, at(9, 55));
       expect(await sms.studentEntriesDue(at(9, 57)), 1);
-      await env.writer.softDelete(
+      final key = {'id': (await onlyMessage()).id};
+      await env.writer.patch(
         env.db.smsQueue,
-        key: {'id': (await onlyMessage()).id},
+        key: key,
+        values: {'status': SmsStatus.cancelled.code},
       );
+      await env.writer.softDelete(env.db.smsQueue, key: key);
       expect(await sms.studentEntriesDue(at(9, 58)), 0);
       expect(await scan(s1, at(9, 59)), isNotNull);
-      expect((await onlyMessage()).deletedAt, isNotNull);
+      final message = await onlyMessage();
+      expect(message.deletedAt, isNotNull);
+      expect(message.status, SmsStatus.cancelled.code);
     });
 
     test('تأخر القسم الذي تركه المدير لا يُعرض عليه كل دقيقة', () async {

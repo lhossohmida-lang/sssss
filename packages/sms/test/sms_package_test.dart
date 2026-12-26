@@ -166,6 +166,11 @@ void main() {
         await h.queue.processNext((m) async => sent.add(m.id));
         await h.queue.processNext((m) async => sent.add(m.id));
         expect(sent, [kept.id]);
+        // هاتف لم يُحدَّث لا يعرف الحذف، ويقرأ الحالة: يجب ألا يجدها منتظرة.
+        final row = await (h.db.select(
+          h.db.smsQueue,
+        )..where((m) => m.id.equals(gone.id))).getSingle();
+        expect(row.status, SmsStatus.cancelled.code);
       });
 
       test('all pending go at once; sending, sent and failed stay', () async {

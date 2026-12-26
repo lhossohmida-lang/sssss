@@ -1384,8 +1384,11 @@ class SmsEventService {
     final existing = await (db.select(
       db.smsQueue,
     )..where((row) => row.eventKey.equals(eventKey))).getSingleOrNull();
+    // ما حذفه المدير لا يعود.
     if (existing != null &&
-        !(repeatable && existing.status == SmsStatus.cancelled.code)) {
+        !(repeatable &&
+            existing.status == SmsStatus.cancelled.code &&
+            existing.deletedAt == null)) {
       return false;
     }
     final school =

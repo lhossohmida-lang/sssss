@@ -100,6 +100,7 @@ class SmsQueueService {
   /// يقرر المدير في أمرها ([sendHeld] أو [cancelHeld]).
   static const Duration staleAfter = Duration(hours: 48);
   static const String cancelledStaleMessage = 'رسالة قديمة ألغاها المدير.';
+  static const String deletedMessage = 'حذفها المدير قبل إرسالها.';
   static const String interruptedSendMessage =
       'انقطع التطبيق قبل تأكيد الإرسال؛ تحقّق من وصول الرسالة قبل إعادة المحاولة.';
 
@@ -327,7 +328,7 @@ class SmsQueueService {
               ..where((item) => item.id.equals(id) & item.deletedAt.isNull()))
             .getSingleOrNull();
     if (row == null || row.status == SmsStatus.sending.code) return false;
-    return writer.softDelete(db.smsQueue, key: {'id': id});
+    return _remove(row);
   });
 
   /// يحذف كل رسائل الحالة [status] (المنتظرة أو الفاشلة) ويعيد عددها.
@@ -335,10 +336,25 @@ class SmsQueueService {
     if (status == SmsStatus.sending) return 0;
     final rows = await _live(status).get();
     for (final row in rows) {
-      await writer.softDelete(db.smsQueue, key: {'id': row.id});
+      await _remove(row);
     }
     return rows.length;
   });
+
+  /// «ملغاة» قبل الحذف: هاتف إرسال لم يُحدَّث بعد يقرأ الحالة وحدها، فلا يرسل ما حُذف من جهاز آخر.
+  Future<bool> _remove(SmsQueueRow row) async {
+    if (row.status == SmsStatus.pending.code) {
+      await _patchAll(
+        [row],
+        {
+          'status': SmsStatus.cancelled.code,
+          'last_error': deletedMessage,
+          'not_before': null,
+        },
+      );
+    }
+    return writer.softDelete(db.smsQueue, key: {'id': row.id});
+  }
 
   Future<int> pendingCount() async {
     final row = await db
