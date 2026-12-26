@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:school_core/school_core.dart';
 
+import 'sms_permission.dart';
 import 'sms_queue_service.dart';
 
 /// شريحة SIM ظاهرة للجهاز.
@@ -27,7 +28,21 @@ class SmsSimCard {
 
 /// عمليات Android المطلوبة لإرسال الرسائل وعرض حالة الإرسال للمستخدم.
 abstract interface class SmsDispatchPlatform {
+  /// هل مُنح إذنا الرسائل والهاتف؟ فحص بلا نافذة.
+  Future<bool> hasPermissions();
+
+  /// حالة الأذونات كما يعرفها النظام الآن.
+  Future<SmsPermissionStatus> permissionStatus();
+
+  /// يطلب الأذونات الناقصة كلها بنوافذ النظام، ويعيد هل مُنح إذنا الرسائل والهاتف.
   Future<bool> requestPermissions();
+
+  /// يطلب إذناً واحداً ويكتمل بعد أن يغلق المستخدم نافذته.
+  Future<void> requestPermission(SmsPermission permission);
+
+  /// يفتح صفحة «معلومات التطبيق». مع [floating] تبقى نافذة صغيرة من التطبيق فوقها؛ وإن لم يدعمها الهاتف لا
+  /// تُفتح الصفحة ويعيد `false`.
+  Future<bool> openAppSettings({required bool floating});
 
   Future<List<SmsSimCard>> availableSimCards();
 
@@ -45,6 +60,40 @@ class AndroidSmsPlatform implements SmsDispatchPlatform {
 
   static const String channelName = 'dz.school.admin/sms';
   final MethodChannel _channel;
+
+  @override
+  Future<bool> hasPermissions() async => (await permissionStatus()).canSend;
+
+  @override
+  Future<SmsPermissionStatus> permissionStatus() async {
+    try {
+      final map = await _channel.invokeMapMethod<String, Object?>(
+        'permissionStatus',
+      );
+      return SmsPermissionStatus.fromMap(map!);
+    } on PlatformException catch (error) {
+      throw _asTransportException(error);
+    }
+  }
+
+  @override
+  Future<void> requestPermission(SmsPermission permission) async {
+    try {
+      await _channel.invokeMethod<void>('requestPermission', permission.name);
+    } on PlatformException catch (error) {
+      throw _asTransportException(error);
+    }
+  }
+
+  @override
+  Future<bool> openAppSettings({required bool floating}) async {
+    try {
+      return await _channel.invokeMethod<bool>('openAppSettings', floating) ??
+          false;
+    } on PlatformException catch (error) {
+      throw _asTransportException(error);
+    }
+  }
 
   @override
   Future<bool> requestPermissions() async {
@@ -114,6 +163,7 @@ class AndroidSmsPlatform implements SmsDispatchPlatform {
     return SmsTransportException(
       error.message ?? error.code,
       retryable: !permanentCodes.contains(error.code),
+      needsPermission: error.code == 'permission_denied',
     );
   }
 }

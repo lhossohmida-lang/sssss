@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_sms/school_sms.dart';
+import 'package:school_sms/testing.dart';
 
 void main() {
   late _Harness h;
@@ -455,7 +456,7 @@ void main() {
         expect(saved.status, SmsStatus.pending.code);
         expect(saved.attempts, 0);
         expect(saved.lastError, isNull);
-        expect(saved.notBefore, isNull);
+        expect(saved.notBefore, _epoch(h.now), reason: 'لا تُعدّ قديمة');
         expect(saved.message, 'إشعار');
         expect(await h.queue.retry('missing'), isFalse);
       },
@@ -939,7 +940,7 @@ class _Harness {
   Future<void> close() => db.close();
 }
 
-class _FakeSmsPlatform implements SmsDispatchPlatform {
+class _FakeSmsPlatform with GrantedSmsPermissions {
   _FakeSmsPlatform({
     this.sims = const [
       SmsSimCard(

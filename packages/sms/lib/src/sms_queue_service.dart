@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 import 'package:school_core/school_core.dart';
 
@@ -10,10 +12,17 @@ typedef LoginTextReader = Future<LoginSmsText> Function(String smsId);
 
 /// فشل الإرسال مع بيان إن كان يمكن إعادة المحاولة.
 class SmsTransportException implements Exception {
-  const SmsTransportException(this.message, {this.retryable = true});
+  const SmsTransportException(
+    this.message, {
+    this.retryable = true,
+    this.needsPermission = false,
+  });
 
   final String message;
   final bool retryable;
+
+  /// السبب إذن لم يُمنح على هذا الهاتف: يحله المدير بالمرشد لا بإعادة المحاولة.
+  final bool needsPermission;
 
   @override
   String toString() => message;
@@ -78,6 +87,11 @@ class SmsQueueService {
     Duration(minutes: 60),
   ];
   static const Duration interruptedSendAge = Duration(minutes: 2);
+
+  /// رسالة انتظرت أكثر من هذا لا تخرج وحدها: هاتف صار مرسلاً اليوم لا يفاجئ الأولياء بأخبار الأسبوع الماضي.
+  /// يقرر المدير في أمرها ([sendHeld] أو [cancelHeld]).
+  static const Duration staleAfter = Duration(hours: 48);
+  static const String cancelledStaleMessage = 'رسالة قديمة ألغاها المدير.';
   static const String interruptedSendMessage =
       'انقطع التطبيق قبل تأكيد الإرسال؛ تحقّق من وصول الرسالة قبل إعادة المحاولة.';
 
@@ -197,6 +211,56 @@ class SmsQueueService {
         .get();
   }
 
+  /// هل في الطابور ما يخرج دون قرار المدير (الآن أو في موعده)؟ تُلغى أولاً رسائل الأنواع الموقوفة.
+  Future<bool> hasSendable() async =>
+      (await _dropDisabledKinds(await _pending())).any((row) => !_isHeld(row));
+
+  Future<List<SmsQueueRow>> _pending() =>
+      (db.select(db.smsQueue)
+            ..where((row) => row.status.equals(SmsStatus.pending.code))
+            ..orderBy([
+              (row) => OrderingTerm.asc(row.createdAt),
+              (row) => OrderingTerm.asc(row.id),
+            ]))
+          .get();
+
+  /// موعدها إن كان لها موعد (ساعات الهدوء، إعادة محاولة، قرار المدير)، وإلا وقت كتابتها.
+  bool _isHeld(SmsQueueRow row) {
+    final since = max(row.createdAt, row.notBefore ?? 0);
+    return since < _epoch(_localNow().subtract(staleAfter));
+  }
+
+  /// الرسائل القديمة التي تنتظر قرار المدير.
+  Stream<List<SmsQueueRow>> watchHeld() =>
+      (db.select(db.smsQueue)
+            ..where((row) => row.status.equals(SmsStatus.pending.code))
+            ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+          .watch()
+          .map((rows) => rows.where(_isHeld).toList());
+
+  /// قرر المدير إرسال الرسائل القديمة: تصير جاهزة الآن وتخرج كغيرها.
+  Future<int> sendHeld() => _decideHeld({'not_before': _epoch(_localNow())});
+
+  Future<int> cancelHeld() => _decideHeld({
+    'status': SmsStatus.cancelled.code,
+    'last_error': cancelledStaleMessage,
+    'not_before': null,
+  });
+
+  Future<int> _decideHeld(Map<String, Object?> values) async {
+    var changed = 0;
+    for (final row in (await _pending()).where(_isHeld)) {
+      if (await writer.patch(
+        db.smsQueue,
+        key: {'id': row.id},
+        values: values,
+      )) {
+        changed++;
+      }
+    }
+    return changed;
+  }
+
   Future<int> pendingCount() async {
     final row = await db
         .customSelect(
@@ -250,15 +314,7 @@ class SmsQueueService {
     try {
       final now = _localNow();
       final nowStamp = _epoch(now);
-      final queued =
-          await (db.select(db.smsQueue)
-                ..where((row) => row.status.equals(SmsStatus.pending.code))
-                ..orderBy([
-                  (row) => OrderingTerm.asc(row.createdAt),
-                  (row) => OrderingTerm.asc(row.id),
-                ]))
-              .get();
-      final pending = await _dropDisabledKinds(queued);
+      final pending = await _dropDisabledKinds(await _pending());
       if (pending.isEmpty) return const SmsProcessResult(SmsProcessKind.empty);
 
       SmsQueueRow? row;
@@ -269,6 +325,7 @@ class SmsQueueService {
           if (nextStamp == null || notBefore < nextStamp) nextStamp = notBefore;
           continue;
         }
+        if (_isHeld(candidate)) continue;
         if (await _cancelObsoleteEntry(candidate, now)) continue;
         row = candidate;
         break;
@@ -422,7 +479,8 @@ class SmsQueueService {
         'status': SmsStatus.pending.code,
         'attempts': 0,
         'last_error': null,
-        'not_before': null,
+        // طلبها المدير الآن: لا تُعدّ قديمة ولو كُتبت منذ أيام.
+        'not_before': _epoch(_localNow()),
       },
     );
   }

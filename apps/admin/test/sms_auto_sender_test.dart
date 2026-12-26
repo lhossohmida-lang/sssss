@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_core/testing.dart';
 import 'package:school_sms/school_sms.dart';
+import 'package:school_sms/testing.dart';
 import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
@@ -31,7 +32,7 @@ const smsViewOnly = TestAccount(
 );
 
 /// منصة إرسال وهمية: تحفظ ما أُرسل وتتحكم في منح الإذن.
-class _FakeSmsPlatform implements SmsDispatchPlatform {
+class _FakeSmsPlatform with GrantedSmsPermissions {
   bool granted = true;
   int permissionRequests = 0;
   final List<String> sent = [];

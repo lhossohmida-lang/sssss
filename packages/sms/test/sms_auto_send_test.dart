@@ -4,11 +4,15 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_sms/school_sms.dart';
+import 'package:school_sms/testing.dart';
 
-class _Platform implements SmsDispatchPlatform {
+class _Platform with GrantedSmsPermissions {
   final List<SmsQueueRow> sent = [];
   bool granted = true;
   int permissionRequests = 0;
+
+  @override
+  Future<bool> hasPermissions() async => granted;
 
   @override
   Future<bool> requestPermissions() async {
@@ -289,6 +293,14 @@ void main() {
       await device.queue.enqueue(phone: '0550123456', message: 'رسالة');
       await waitFor(() => dispatcher.status.state == SmsAutoState.blocked);
       expect(dispatcher.status.message, contains('السماح بإرسال الرسائل'));
+      expect(dispatcher.status.needsPermission, isTrue);
+
+      // الرجوع إلى التطبيق مراراً لا يفتح نافذة إذن: يطلبه المدير من المرشد.
+      for (var i = 0; i < 5; i++) {
+        dispatcher.kick();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(platform.permissionRequests, 0);
       expect(await device.queue.pendingCount(), 1);
 
       // يمنح المستخدم الإذن ويعود إلى التطبيق.
@@ -296,6 +308,109 @@ void main() {
       dispatcher.kick();
       await waitFor(() => platform.sent.length == 1);
       expect(await device.queue.pendingCount(), 0);
+    });
+  });
+
+  group('رسائل قديمة', () {
+    late DateTime now;
+    late _Device device;
+    late _Platform platform;
+
+    setUp(() {
+      now = DateTime(2026, 12, 21, 10);
+      device = _Device(() => now);
+      platform = _Platform();
+    });
+    tearDown(() => device.close());
+
+    Future<void> fill(int count, {String kind = 'payment_receipt'}) async {
+      for (var i = 0; i < count; i++) {
+        await device.queue.enqueue(
+          phone: '05501234${10 + i}',
+          message: 'رسالة $i',
+          kind: kind,
+        );
+      }
+    }
+
+    Future<SmsDispatchReport> send() => SmsDispatchWorker(
+      queue: device.queue,
+      settings: SmsSettingsService(device.db, device.writer),
+      platform: platform,
+      now: () => now,
+      delay: (_) async {},
+      sendInterval: Duration.zero,
+      maxScheduledWait: Duration.zero,
+    ).start();
+
+    Future<int> count(SmsStatus status) async =>
+        (await device.db.select(device.db.smsQueue).get())
+            .where((row) => row.status == status.code)
+            .length;
+
+    test('لا تخرج وحدها من هاتف صار مرسلاً بعد أيام، والجديدة تخرج', () async {
+      await fill(43);
+      now = DateTime(2026, 12, 26, 10);
+      expect(await device.queue.hasSendable(), isFalse);
+      await send();
+      expect(platform.sent, isEmpty);
+      expect(await device.queue.watchHeld().first, hasLength(43));
+
+      await device.queue.enqueue(phone: '0550123499', message: 'رسالة اليوم');
+      await send();
+      expect(platform.sent.map((row) => row.message), ['رسالة اليوم']);
+      expect(await count(SmsStatus.pending), 43);
+    });
+
+    test('المدير يرسلها: تخرج كلها مرة واحدة', () async {
+      await fill(5);
+      now = DateTime(2026, 12, 26, 10);
+      expect(await device.queue.sendHeld(), 5);
+      expect(await device.queue.watchHeld().first, isEmpty);
+      await send();
+      expect(platform.sent, hasLength(5));
+      expect(await count(SmsStatus.sent), 5);
+    });
+
+    test('المدير يلغيها: لا يخرج منها شيء ويبقى سجلها', () async {
+      await fill(5);
+      now = DateTime(2026, 12, 26, 10);
+      expect(await device.queue.cancelHeld(), 5);
+      await send();
+      expect(platform.sent, isEmpty);
+      expect(await count(SmsStatus.cancelled), 5);
+    });
+
+    test('مؤجلة ليلاً أو معادة بيد المدير ليست قديمة', () async {
+      now = DateTime(2026, 12, 21, 22);
+      await fill(1);
+      expect((await send()).deferredUntil, DateTime(2026, 12, 22, 7));
+      now = DateTime(2026, 12, 23, 9);
+      await send();
+      expect(platform.sent, hasLength(1), reason: 'أقل من يومين من موعدها');
+
+      final row = platform.sent.single;
+      await device.writer.patch(
+        device.db.smsQueue,
+        key: {'id': row.id},
+        values: {'status': SmsStatus.failed.code},
+      );
+      now = DateTime(2026, 12, 30, 10);
+      expect(await device.queue.retry(row.id), isTrue);
+      await send();
+      expect(platform.sent, hasLength(2));
+    });
+
+    test('نوع أوقفه المدير تُلغى رسائله القديمة ولا تنتظر قراره', () async {
+      await fill(3);
+      now = DateTime(2026, 12, 26, 10);
+      await SmsKindPolicy(
+        device.db,
+        device.writer,
+      ).setEnabled('payment_receipt', enabled: false);
+      await send();
+      expect(platform.sent, isEmpty);
+      expect(await device.queue.watchHeld().first, isEmpty);
     });
   });
 

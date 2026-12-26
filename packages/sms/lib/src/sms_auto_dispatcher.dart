@@ -25,21 +25,30 @@ enum SmsAutoState {
 }
 
 class SmsAutoStatus {
-  const SmsAutoStatus(this.state, {this.until, this.message});
+  const SmsAutoStatus(
+    this.state, {
+    this.until,
+    this.message,
+    this.needsPermission = false,
+  });
 
   final SmsAutoState state;
   final DateTime? until;
   final String? message;
+
+  /// سبب التوقف ([SmsAutoState.blocked]) إذن ناقص على هذا الهاتف.
+  final bool needsPermission;
 
   @override
   bool operator ==(Object other) =>
       other is SmsAutoStatus &&
       other.state == state &&
       other.until == until &&
-      other.message == message;
+      other.message == message &&
+      other.needsPermission == needsPermission;
 
   @override
-  int get hashCode => Object.hash(state, until, message);
+  int get hashCode => Object.hash(state, until, message, needsPermission);
 
   @override
   String toString() => 'SmsAutoStatus($state, $until, $message)';
@@ -136,7 +145,13 @@ class SmsAutoDispatcher {
         _emit(const SmsAutoStatus(SmsAutoState.idle));
       }
     } on SmsTransportException catch (error) {
-      _emit(SmsAutoStatus(SmsAutoState.blocked, message: error.message));
+      _emit(
+        SmsAutoStatus(
+          SmsAutoState.blocked,
+          message: error.message,
+          needsPermission: error.needsPermission,
+        ),
+      );
       // نقص الإذن أو الشريحة يحتاج المستخدم: لا نكرّر طلب الإذن بمؤقّت.
       if (error.retryable) _wakeAfter(blockedRetry);
     } on Object catch (error) {

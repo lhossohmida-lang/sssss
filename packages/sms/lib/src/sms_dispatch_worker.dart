@@ -87,11 +87,13 @@ class SmsDispatchWorker {
     var stopped = false;
     try {
       await queue.recoverInterruptedSends();
-      if (await queue.pendingCount() == 0) return const SmsDispatchReport();
-      if (!await platform.requestPermissions()) {
+      if (!await queue.hasSendable()) return const SmsDispatchReport();
+      // فحص بلا نافذة: طلب الإذن هنا يوقف الشاشة ويعيدها فيُطلب من جديد بلا نهاية.
+      if (!await platform.hasPermissions()) {
         throw const SmsTransportException(
           'يلزم السماح بإرسال الرسائل وقراءة شرائح SIM',
           retryable: false,
+          needsPermission: true,
         );
       }
       final sims = await platform.availableSimCards();
@@ -155,7 +157,7 @@ class SmsDispatchWorker {
             stopped) {
           break;
         }
-        if (await queue.pendingCount() == 0) break;
+        if (!await queue.hasSendable()) break;
         await _waitOrStop(sendInterval);
       }
       return SmsDispatchReport(

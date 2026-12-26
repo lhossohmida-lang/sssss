@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_sms/school_sms.dart';
+import 'package:school_sms/testing.dart';
 
 /// رحلة كاملة عبر الخدمات الحقيقية: الأستاذ يطلب تغيير موعد حصة ← الإدارة
 /// توافق (أو ترفض) فيُحدَّث الجدول ← رسائل SMS في الطابور (رسالة واحدة لكل
@@ -356,7 +357,7 @@ void main() {
   );
 }
 
-class _FakePlatform implements SmsDispatchPlatform {
+class _FakePlatform with GrantedSmsPermissions {
   _FakePlatform({this.failuresRemaining = 0});
 
   int failuresRemaining;
@@ -380,9 +381,6 @@ class _FakePlatform implements SmsDispatchPlatform {
       carrierName: 'Carrier',
     ),
   ];
-
-  @override
-  Future<bool> requestPermissions() async => true;
 
   @override
   Future<void> send(SmsQueueRow message, {required int simSlotIndex}) async {
