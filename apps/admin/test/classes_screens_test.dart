@@ -397,6 +397,44 @@ void main() {
     expect(presenter.shown.last.title, startsWith('كشف حساب'));
   });
 
+  appTest('دفعة رسوم خاطئة تُحذف بكلمة السر، ثم تُحذف الرسوم نفسها', (
+    tester,
+  ) async {
+    final runtime = await boot(tester, preset: classesOnly);
+    await seedClass(tester, runtime);
+    await runDb(tester, () async {
+      final fee = await runtime.db
+          .select(runtime.db.classFeePeriods)
+          .getSingle();
+      await ClassFeeService(runtime.db, runtime.writer).pay(fee.id, 500);
+    });
+    await openStudents(tester);
+    await tester.tap(find.textContaining('أمين'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('حذف الرسوم'), findsNothing, reason: 'دُفع منها');
+    await tester.tap(find.textContaining('دُفع ${Money.format(500)}'));
+    await settle(
+      tester,
+      () => find.byTooltip('حذف الدفعة').evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حذف الدفعة'));
+    await tester.pumpAndSettle();
+    await confirmPassword(tester, owner.password);
+    expect(
+      (await runDb(
+        tester,
+        () => runtime.db.select(runtime.db.classFeePayments).getSingle(),
+      )).deletedAt,
+      isNotNull,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('حذف الرسوم'));
+    await tester.pumpAndSettle();
+    await confirmPassword(tester, owner.password);
+    expect(find.text('لا رسوم مسجلة بعد'), findsOneWidget);
+  });
+
   appTest('توليد رسوم القسم: معاينة ثم حفظ الفترات', (tester) async {
     final runtime = await boot(tester, preset: classesOnly);
     final id = await seedClass(tester, runtime);
@@ -606,6 +644,11 @@ void main() {
     expect(paid.dueBefore, 3000);
     await tester.pumpAndSettle();
     expect(find.text('الباقي له ${Money.format(1000)}'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('حذف الدفعة'));
+    await tester.tap(find.byTooltip('حذف الدفعة'));
+    await tester.pumpAndSettle();
+    await confirmPassword(tester, owner.password);
+    expect(find.text('الباقي له ${Money.format(3000)}'), findsOneWidget);
   });
 
   appTest('قاعدة أجر من ملف الأستاذ: التحقق ثم الحفظ', (tester) async {
@@ -670,5 +713,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('مخفية'), findsWidgets);
     expect(find.widgetWithText(TextButton, 'إظهار'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'حذف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف'));
+    await tester.pumpAndSettle();
+    expect(find.text('مشاركة ممتازة اليوم'), findsNothing);
   });
 }

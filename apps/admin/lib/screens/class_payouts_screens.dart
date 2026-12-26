@@ -292,7 +292,7 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                           tooltip: tr('حذف الدفعة'),
                           icon: const ClayIcon(ClayIcons.delete),
                           onPressed: () async {
-                            final ok = await showClayConfirm(
+                            final ok = await confirmWithPassword(
                               context,
                               title: tr('حذف الدفعة'),
                               message: tr(
@@ -303,7 +303,6 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                                 ],
                               ),
                               confirmLabel: tr('حذف'),
-                              danger: true,
                             );
                             if (ok) {
                               await ref

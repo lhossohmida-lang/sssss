@@ -36,9 +36,14 @@ void main() {
     return kind == null ? rows : rows.where((r) => r.kind == kind).toList();
   }
 
-  Future<SmsQueueRow> onlyMessage() async => (await queue()).single;
+  /// ما يخرج وحده؛ رسائل التأخر تنتظر اختيار المدير وتُقرأ بـ[lateOnes].
+  Future<SmsQueueRow> onlyMessage() async =>
+      (await queue()).where((r) => r.status != SmsStatus.review.code).single;
 
-  Future<void> enable(String kind) => policy.setEnabled(kind, enabled: true);
+  Future<List<SmsQueueRow>> lateOnes() async =>
+      (await queue()).where((r) => r.status == SmsStatus.review.code).toList();
+
+  Future<void> disable(String kind) => policy.setEnabled(kind, enabled: false);
 
   Future<void> setQr(String id, String qr) => env.db.customUpdate(
     'UPDATE students SET qr_code = ? WHERE id = ?',
@@ -143,20 +148,21 @@ void main() {
   tearDown(() => env.close());
 
   group('الدخول إلى حصة فوج', () {
-    test('معطّلة حتى يفعّلها المدير: المسح لا يضع شيئاً', () async {
-      expect(
-        await policy.isEnabled(SmsTemplateKeys.attendancePresent),
-        isFalse,
-      );
-      expect(await policy.isEnabled(SmsTemplateKeys.attendanceLate), isFalse);
-      expect(await policy.isEnabled(SmsTemplateKeys.attendanceAbsent), isTrue);
+    test('أوقفها المدير: المسح لا يضع شيئاً', () async {
+      for (final kind in [
+        SmsTemplateKeys.attendancePresent,
+        SmsTemplateKeys.attendanceLate,
+        SmsTemplateKeys.attendanceAbsent,
+      ]) {
+        expect(await policy.isEnabled(kind), isTrue, reason: 'تعمل وحدها');
+      }
+      await disable(SmsTemplateKeys.attendancePresent);
       final result = await scan(s1, at(9, 50));
       expect(result.outcome, ScanOutcome.studentOk);
       expect(await queue(), isEmpty);
     });
 
     test('المسح يضع رسالة للوليّ باسم التلميذ والمادة والساعة', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 50));
       final message = await onlyMessage();
       expect(message.kind, SmsTemplateKeys.attendancePresent);
@@ -184,7 +190,6 @@ void main() {
     });
 
     test('بطاقة تُمسح مرتين: رسالة واحدة', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 50));
       await scan(s1, at(9, 50, second: 5));
       await scan(s1, at(10, 20));
@@ -192,7 +197,6 @@ void main() {
     });
 
     test('حصتان في اليوم نفسه: رسالة لكل دخول', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 50));
       await scan(s1, at(13, 55));
       final messages = [for (final m in await queue()) m.message];
@@ -202,7 +206,6 @@ void main() {
     });
 
     test('سُجّل حاضراً قبل مجيئه ثم مسح بطاقته: الرسالة عند المسح', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       final sessions = CycleService(env.db, env.writer);
       at(8, 0);
       final session = await sessions.addSession(
@@ -223,7 +226,6 @@ void main() {
     });
 
     test('وليّ بلا رقم صالح: يُسجَّل الحضور ولا رسالة', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await setPhone('s1', '');
       final result = await scan(s1, at(9, 50));
       expect(result.outcome, ScanOutcome.studentOk);
@@ -232,8 +234,6 @@ void main() {
     });
 
     test('من يحضر مع فوج آخر لمادته: وليّه يُخبَر بدخوله اليوم', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
-      await enable(SmsTemplateKeys.attendanceLate);
       // s3 في فوج الثلاثاء، ودخل الأحد مع g1.
       await env.group(id: 'g3', number: 3, teacherId: 't1');
       await env.slot(id: 'sl3', groupId: 'g3', weekday: DateTime.tuesday);
@@ -250,51 +250,43 @@ void main() {
   });
 
   group('التأخر عن حصة فوج', () {
-    test('بعد مهلة السماح: رسالة تأخر بالدقائق، دون رسالة دخول معها', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
-      await enable(SmsTemplateKeys.attendanceLate);
+    test('بعد مهلة السماح: «دخل» تخرج وحدها، و«تأخر» تنتظر المدير', () async {
       await scan(s1, at(10, 12));
-      final message = await onlyMessage();
-      expect(message.kind, SmsTemplateKeys.attendanceLate);
+      final entry = await onlyMessage();
+      expect(entry.kind, SmsTemplateKeys.attendancePresent);
+      expect(entry.message, contains('10:12'));
+      final late = (await lateOnes()).single;
+      expect(late.kind, SmsTemplateKeys.attendanceLate);
       expect(
-        message.message,
+        late.message,
         'مدرسة النجاح: تأخر تلميذ s1 عن حصة رياضيات يوم 2026-11-15 بـ 12 دقيقة.',
       );
     });
 
     test('داخل المهلة: دخول عادي', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
-      await enable(SmsTemplateKeys.attendanceLate);
       await scan(s1, at(10, 4));
       expect((await onlyMessage()).kind, SmsTemplateKeys.attendancePresent);
+      expect(await lateOnes(), isEmpty);
     });
 
-    test('رسالة التأخر وحدها مفعّلة: من جاء في وقته لا رسالة له', () async {
-      await enable(SmsTemplateKeys.attendanceLate);
+    test('أوقف المدير رسالة التأخر: لا شيء ينتظر اختياره', () async {
+      await disable(SmsTemplateKeys.attendanceLate);
+      await scan(s1, at(10, 12));
+      expect(await queue(), hasLength(1));
+      expect(await lateOnes(), isEmpty);
+    });
+
+    test('أوقف رسالة الدخول وحدها: المتأخر ما زال يُعرض عليه', () async {
+      await disable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 55));
       expect(await queue(), isEmpty);
       await scan(s1, at(14, 30));
-      expect((await onlyMessage()).message, contains('30 دقيقة'));
-    });
-
-    test('رسالة الدخول وحدها مفعّلة: المتأخر يُخبَر وليّه بدخوله', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
-      await scan(s1, at(10, 12));
-      final message = await onlyMessage();
-      expect(message.kind, SmsTemplateKeys.attendancePresent);
-      expect(message.message, contains('10:12'));
-    });
-
-    test('تفعيل تأخر الأقسام لا يفعّل تأخر الأفواج', () async {
-      await enable(SmsTemplateKeys.classLate);
-      await scan(s1, at(10, 12));
-      expect(await queue(), isEmpty);
+      expect((await lateOnes()).single.message, contains('30 دقيقة'));
     });
   });
 
   group('أقسام المدرسة الخاصة', () {
     test('أول دخول في اليوم وحده: لا رسالة لكل حصة', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await scan(s2, at(7, 55));
       await scan(s2, at(9, 2));
       final message = await onlyMessage();
@@ -302,18 +294,16 @@ void main() {
       expect(message.message, contains('07:55'));
     });
 
-    test('متأخر: رسالة التأخر كما كانت، ولا رسالة دخول معها', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
-      await enable(SmsTemplateKeys.classLate);
+    test('متأخر: «دخل» مرة في اليوم، والتأخر ينتظر المدير', () async {
       await scan(s2, at(8, 12));
       await scan(s2, at(9, 1));
-      final message = await onlyMessage();
-      expect(message.kind, SmsTemplateKeys.classLate);
-      expect(message.message, contains('12 دقيقة'));
+      expect((await onlyMessage()).message, contains('08:12'));
+      final late = (await lateOnes()).single;
+      expect(late.kind, SmsTemplateKeys.classLate);
+      expect(late.message, contains('12 دقيقة'));
     });
 
     test('سجّله أستاذ الحصة الأولى ثم مسح في الثانية: هو في المدرسة', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       at(8, 5);
       final periods = await env.db.select(env.db.classPeriods).get();
       final first = periods.firstWhere((p) => p.startMinutes == 480);
@@ -326,7 +316,6 @@ void main() {
 
   group('الغياب بجانب الدخول', () {
     test('من دخل لا رسالة غياب له، ومن لم يأتِ تصل وليّه رسالته', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await env.student(id: 's4');
       await env.enroll(id: 'gs4', studentId: 's4');
       await scan(s1, at(9, 50));
@@ -338,7 +327,6 @@ void main() {
     });
 
     test('مسح بعد أن أُغلقت الحصة عليه غائباً: تُلغى رسالة غيابه', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       final sessions = CycleService(env.db, env.writer);
       await sessions.addSession(
         groupId: 'g1',
@@ -363,10 +351,9 @@ void main() {
 
   group('هل بقيت الرسالة صحيحة؟', () {
     Future<String?> obsolete(DateTime now) async =>
-        sms.entryObsolete(await onlyMessage(), now);
+        sms.obsolete(await onlyMessage(), now);
 
     test('حضوره كما هو: نعم، حتى تمضي ساعتان على دخوله', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 50));
       expect(await obsolete(at(9, 51)), isNull);
       expect(await obsolete(at(11, 50)), isNull);
@@ -374,7 +361,6 @@ void main() {
     });
 
     test('مُسح حضوره أو صُحّح إلى غائب: لا', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       final result = await scan(s1, at(9, 50));
       at(9, 52);
       await attendance.mark(
@@ -389,7 +375,6 @@ void main() {
     });
 
     test('تراجع المدير عن المسح: لا', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 50));
       // المسح يكتب الحضور آخراً، فالتراجع الأخير يردّه.
       final undo = UndoService(env.db, env.writer);
@@ -402,15 +387,16 @@ void main() {
     });
 
     test('رسالة وصلت قبل حضورها (المزامنة لم تكتمل): تُرسل', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 50));
       await env.db.delete(env.db.attendance).go();
       expect(await obsolete(at(9, 51)), isNull);
     });
 
     test('التأخر: لا تنتهي مدته، ويُلغى إن صُحّح', () async {
-      await enable(SmsTemplateKeys.attendanceLate);
+      await disable(SmsTemplateKeys.attendancePresent);
       final result = await scan(s1, at(10, 12));
+      Future<String?> obsolete(DateTime now) async =>
+          sms.obsolete((await lateOnes()).single, now);
       expect(await obsolete(at(18, 0)), isNull);
       await attendance.mark(
         sessionId: result.sessionId!,
@@ -421,7 +407,6 @@ void main() {
     });
 
     test('القسم: دخول اليوم يبقى صحيحاً ما دام حاضراً في حصة منه', () async {
-      await enable(SmsTemplateKeys.attendancePresent);
       final result = await scan(s2, at(7, 55));
       expect(await obsolete(at(7, 56)), isNull);
       await classAttendance.mark(
@@ -433,8 +418,9 @@ void main() {
     });
 
     test('تأخر القسم يُلغى أيضاً إن صُحّح', () async {
-      await enable(SmsTemplateKeys.classLate);
       final result = await scan(s2, at(8, 12));
+      Future<String?> obsolete(DateTime now) async =>
+          sms.obsolete((await lateOnes()).single, now);
       expect(await obsolete(at(8, 13)), isNull);
       await classAttendance.clear(result.sessionId!, 's2');
       expect(await obsolete(at(8, 14)), SmsEventService.correctedEntryMessage);
@@ -452,12 +438,11 @@ void main() {
       );
       await attendance.closeDueSessions(at(16, 1));
       final absent = (await queue(SmsTemplateKeys.attendanceAbsent)).single;
-      expect(await sms.entryObsolete(absent, at(23, 0)), isNull);
+      expect(await sms.obsolete(absent, at(23, 0)), isNull);
     });
   });
 
   test('مُسح خطأً ثم جاء فعلاً: رسالته الملغاة تعود بوقت دخوله', () async {
-    await enable(SmsTemplateKeys.attendancePresent);
     final wrong = await scan(s1, at(9, 40));
     at(9, 41);
     await attendance.clear(sessionId: wrong.sessionId!, studentId: 's1');
@@ -475,11 +460,10 @@ void main() {
     expect(again.status, SmsStatus.pending.code);
     expect(again.message, contains('09:58'));
     expect(again.lastError, isNull);
-    expect(await sms.entryObsolete(again, at(11, 50)), isNull);
+    expect(await sms.obsolete(again, at(11, 50)), isNull);
   });
 
   test('رسالة أُرسلت لا تعود', () async {
-    await enable(SmsTemplateKeys.attendancePresent);
     final first = await scan(s1, at(9, 40));
     final message = await onlyMessage();
     await env.writer.patch(
@@ -494,7 +478,6 @@ void main() {
   });
 
   test('جهازان يضعان رسالة الدخول نفسها: معرّف واحد فلا تتكرر', () async {
-    await enable(SmsTemplateKeys.attendancePresent);
     final result = await scan(s1, at(9, 50));
     final message = await onlyMessage();
     expect(
@@ -525,7 +508,6 @@ void main() {
 
     setUp(() async {
       await becomeSender();
-      await enable(SmsTemplateKeys.attendancePresent);
     });
 
     test('المسح من ورقة الحصة لا يكتب رسالة على جهاز صاحبه', () async {
@@ -543,7 +525,6 @@ void main() {
     });
 
     test('مسح الأستاذ بعد بداية الحصة لا يعني أن التلميذ تأخر', () async {
-      await enable(SmsTemplateKeys.attendanceLate);
       await teacherScan(s1, at(10, 25));
       expect(await sms.studentEntriesDue(at(10, 27)), 1);
       expect((await onlyMessage()).kind, SmsTemplateKeys.attendancePresent);
@@ -577,7 +558,7 @@ void main() {
       await teacherScan(s1, at(9, 55));
       expect(await sms.studentEntriesDue(at(9, 57)), 0);
       at(10, 0);
-      await enable(SmsTemplateKeys.attendancePresent);
+      await policy.setEnabled(SmsTemplateKeys.attendancePresent, enabled: true);
       expect(await sms.studentEntriesDue(at(10, 2)), 0);
       expect(await queue(), isEmpty);
     });
@@ -602,11 +583,49 @@ void main() {
     });
 
     test('الماسح وضع رسالته من قبل: لا تتكرر', () async {
-      await enable(SmsTemplateKeys.attendanceLate);
       await scan(s1, at(10, 12));
-      expect(await queue(), hasLength(1));
       expect(await sms.studentEntriesDue(at(10, 14)), 0);
-      expect((await onlyMessage()).kind, SmsTemplateKeys.attendanceLate);
+      await onlyMessage();
+      expect(await lateOnes(), hasLength(1));
+    });
+
+    test('ما حذفه المدير من الطابور لا يعود مع الجولة التالية', () async {
+      await teacherScan(s1, at(9, 55));
+      expect(await sms.studentEntriesDue(at(9, 57)), 1);
+      await env.writer.softDelete(
+        env.db.smsQueue,
+        key: {'id': (await onlyMessage()).id},
+      );
+      expect(await sms.studentEntriesDue(at(9, 58)), 0);
+      expect(await scan(s1, at(9, 59)), isNotNull);
+      expect((await onlyMessage()).deletedAt, isNotNull);
+    });
+
+    test('تأخر القسم الذي تركه المدير لا يُعرض عليه كل دقيقة', () async {
+      final periods = await env.db.select(env.db.classPeriods).get()
+        ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+      // سجّله أستاذ الحصة الأولى يدوياً، فلا رسالة دخول له اليوم؛ ثم تأخر عن الثانية.
+      at(8, 5);
+      final first = await classAttendance.sessionFor(periods.first.id, sunday);
+      await classAttendance.mark(first, 's2', AttendanceStatus.present);
+      at(9, 20);
+      final second = await classAttendance.sessionFor(periods.last.id, sunday);
+      await classAttendance.scanCard(second, s2);
+      await env.writer.patch(
+        env.db.classAttendance,
+        key: {'id': StableId.classAttendance(second, 's2')},
+        values: {'late_minutes': 20},
+      );
+      await sms.studentEntriesDue(at(9, 22));
+      final late = (await lateOnes()).single;
+      at(9, 23);
+      await env.writer.patch(
+        env.db.smsQueue,
+        key: {'id': late.id},
+        values: {'status': SmsStatus.cancelled.code},
+      );
+      await sms.studentEntriesDue(at(9, 24));
+      expect(await lateOnes(), isEmpty);
     });
 
     test('أستاذ القسم يمسح بطاقات قسمه: رسالة لأول دخول في اليوم', () async {

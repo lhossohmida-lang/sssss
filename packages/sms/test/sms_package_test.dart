@@ -137,20 +137,110 @@ void main() {
       expect(again.kind, SmsProcessKind.empty);
     });
 
-    group('entry messages', () {
-      setUp(() async {
-        // معطّلان حتى يفعّلهما المدير: فعّلهما في الصباح، قبل الرسائل كلها.
-        final now = h.now;
-        h.now = DateTime(2026, 11, 13, 7);
-        final policy = SmsKindPolicy(h.db, h.writer);
-        await policy.setEnabled(
-          SmsTemplateKeys.attendancePresent,
-          enabled: true,
-        );
-        await policy.setEnabled(SmsTemplateKeys.attendanceLate, enabled: true);
-        h.now = now;
+    group('deleting', () {
+      Future<SmsQueueRow> add(String phone, [SmsStatus? status]) async {
+        final row = await h.queue.enqueue(phone: phone, message: 'رسالة');
+        if (status != null) {
+          await h.writer.patch(
+            h.db.smsQueue,
+            key: {'id': row.id},
+            values: {'status': status.code},
+          );
+        }
+        return row;
+      }
+
+      test('a deleted message is neither listed, counted nor sent', () async {
+        final gone = await add('0550123456');
+        final kept = await add('0550123457');
+        expect(await h.queue.delete(gone.id), isTrue);
+        expect(await h.queue.delete(gone.id), isFalse);
+        expect((await h.queue.loadQueue()).map((m) => m.id), [kept.id]);
+        expect((await h.queue.watchQueue().first).single.id, kept.id);
+        expect(await h.queue.watchStatusCounts().first, {
+          SmsStatus.pending.code: 1,
+        });
+        expect(await h.queue.pendingCount(), 1);
+        expect(await h.queue.watchPendingCount().first, 1);
+        final sent = <String>[];
+        await h.queue.processNext((m) async => sent.add(m.id));
+        await h.queue.processNext((m) async => sent.add(m.id));
+        expect(sent, [kept.id]);
       });
 
+      test('all pending go at once; sending, sent and failed stay', () async {
+        await add('0550123456');
+        await add('0550123457');
+        final sending = await add('0550123458', SmsStatus.sending);
+        await add('0550123459', SmsStatus.sent);
+        final failed = await add('0550123450', SmsStatus.failed);
+        expect(await h.queue.deleteAll(SmsStatus.pending), 2);
+        expect(await h.queue.deleteAll(SmsStatus.sending), 0);
+        expect(await h.queue.delete(sending.id), isFalse);
+        expect(await h.queue.watchStatusCounts().first, {
+          SmsStatus.sending.code: 1,
+          SmsStatus.sent.code: 1,
+          SmsStatus.failed.code: 1,
+        });
+        expect(await h.queue.deleteAll(SmsStatus.failed), 1);
+        expect(await h.queue.retry(failed.id), isFalse);
+      });
+    });
+
+    group('late students', () {
+      Future<String> late(String student, {DateTime? at}) async {
+        final now = h.now;
+        h.now = at ?? now;
+        final row = await h.queue.enqueue(
+          phone: '0550123456',
+          message: 'تأخر $student',
+          kind: SmsTemplateKeys.attendanceLate,
+        );
+        await h.writer.patch(
+          h.db.smsQueue,
+          key: {'id': row.id},
+          values: {
+            'event_key': 'student_late:se1:$student',
+            'status': SmsStatus.review.code,
+          },
+        );
+        h.now = now;
+        return row.id;
+      }
+
+      test('nothing goes out until the manager chooses', () async {
+        await late('s1');
+        final result = await h.queue.processNext((_) async => fail('no send'));
+        expect(result.kind, SmsProcessKind.empty);
+        expect(await h.queue.pendingCount(), 0);
+      });
+
+      test('only today is asked about', () async {
+        await late('s1', at: h.now.subtract(const Duration(days: 1)));
+        final today = await late('s2');
+        final asked = await h.queue.watchLate().first;
+        expect(asked.single.message.id, today);
+        expect(asked.single.student, '+213550123456', reason: 'تلميذ محذوف');
+      });
+
+      test('chosen ones are sent, the others never', () async {
+        final a = await late('s1');
+        final b = await late('s2');
+        expect(await h.queue.decideLate(send: {a}, dismiss: {b}), 1);
+        expect(await h.queue.watchLate().first, isEmpty);
+        final sent = <String>[];
+        await h.queue.processNext((m) async => sent.add(m.id));
+        await h.queue.processNext((m) async => sent.add(m.id));
+        expect(sent, [a]);
+        final left = await h.message(b);
+        expect(left.status, SmsStatus.cancelled.code);
+        expect(left.lastError, SmsQueueService.dismissedLateMessage);
+        // قرار جهاز آخر سبق: لا يُعاد.
+        expect(await h.queue.decideLate(send: {b}), 0);
+      });
+    });
+
+    group('entry messages', () {
       Future<SmsQueueRow> entry({
         required DateTime queuedAt,
         String kind = SmsTemplateKeys.attendancePresent,

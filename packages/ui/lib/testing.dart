@@ -118,6 +118,17 @@ Future<void> loginWith(
   await tester.pumpAndSettle();
 }
 
+/// يكتب كلمة السر في نافذة [confirmWithPassword] ويضغط [confirm].
+Future<void> confirmPassword(
+  WidgetTester tester,
+  String password, {
+  String confirm = 'حذف',
+}) async {
+  await tester.enterText(find.byKey(const Key('confirm-password')), password);
+  await tester.tap(find.widgetWithText(ClayButton, confirm).last);
+  await tester.pumpAndSettle();
+}
+
 /// ينفّذ عملية على القاعدة (بذر بيانات أو قراءة) داخل اختبار واجهة.
 ///
 /// تُنفَّذ في منطقة الاختبار الوهمية نفسها (لا `runAsync`)، لأن استعلامات

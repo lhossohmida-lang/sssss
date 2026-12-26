@@ -4,6 +4,7 @@ import 'package:school_core/school_core.dart';
 
 import '../clay/clay_icons.dart';
 import '../clay/clay_overlays.dart';
+import 'password_confirm.dart';
 import 'providers.dart';
 
 class UndoToolbarAction extends ConsumerWidget {
@@ -39,13 +40,22 @@ class UndoToolbarAction extends ConsumerWidget {
     final changes = operation.changeCount == 1
         ? tr('تتضمن تغييراً واحداً.')
         : tr('تتضمن {0} تغييرات.', [operation.changeCount]);
-    final confirmed = await showClayConfirm(
-      context,
-      title: tr('تراجع عن العملية الأخيرة؟'),
-      message: tr('سيتم عكس «{0}». {1}', [operation.label, changes]),
-      confirmLabel: tr('تراجع'),
-      danger: true,
-    );
+    final title = tr('تراجع عن العملية الأخيرة؟');
+    final message = tr('سيتم عكس «{0}». {1}', [operation.label, changes]);
+    final confirmed = operation.removesMoney
+        ? await confirmWithPassword(
+            context,
+            title: title,
+            message: message,
+            confirmLabel: tr('تراجع'),
+          )
+        : await showClayConfirm(
+            context,
+            title: title,
+            message: message,
+            confirmLabel: tr('تراجع'),
+            danger: true,
+          );
     if (!confirmed || !context.mounted) return;
     ref.read(undoInProgressProvider.notifier).setBusy(true);
     try {

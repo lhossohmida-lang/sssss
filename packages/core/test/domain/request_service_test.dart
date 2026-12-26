@@ -443,6 +443,15 @@ void main() {
       expect(await requests.pendingCount(), 0);
     });
 
+    test('الطلب المراجَع يُحذف من القائمة، والمعلّق لا يُحذف', () async {
+      final request = await reschedule();
+      expect(await requests.remove(request.id), isFalse);
+      await requests.reject(request.id, reviewerId: 'acc-owner', note: 'لا');
+      expect(await requests.remove(request.id), isTrue);
+      expect(await requests.all(), isEmpty);
+      expect(await requests.mine('t1'), isEmpty);
+    });
+
     test('الطلب المراجَع لا يُراجَع مرتين', () async {
       final request = await reschedule();
       await requests.reject(request.id, reviewerId: 'acc-owner', note: 'لا');

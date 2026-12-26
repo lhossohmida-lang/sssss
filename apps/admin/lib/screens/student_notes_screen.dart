@@ -37,11 +37,29 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
     if (ok) await service.hide(note.id);
   }
 
+  Future<void> _delete(StudentNoteItem note) async {
+    final ok = await showClayConfirm(
+      context,
+      title: tr('حذف الملاحظة'),
+      message: tr(
+        'حذف ملاحظة {0} عن {1}؟ تختفي عند الأستاذ والوليّ والإدارة.',
+        [note.teacherName, note.studentName],
+      ),
+      confirmLabel: tr('حذف'),
+      danger: true,
+    );
+    if (ok) await ref.read(studentNoteServiceProvider).remove(note.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     final canHide = ref.can(PermissionModule.students, PermissionAction.edit);
+    final canDelete = ref.can(
+      PermissionModule.students,
+      PermissionAction.delete,
+    );
     return Scaffold(
       appBar: ClayAppBar(title: tr('ملاحظات الأساتذة'), showBack: true),
       body: Column(
@@ -145,16 +163,27 @@ class _StudentNotesScreenState extends ConsumerState<StudentNotesScreen> {
                                     color: p.textMuted,
                                   ),
                                 ),
-                                if (canHide)
-                                  Align(
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    child: TextButton(
-                                      key: Key('note-toggle-${note.id}'),
-                                      onPressed: () => _toggle(note),
-                                      child: Text(
-                                        note.hidden ? tr('إظهار') : tr('إخفاء'),
-                                      ),
-                                    ),
+                                if (canHide || canDelete)
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    children: [
+                                      if (canDelete)
+                                        TextButton(
+                                          key: Key('note-delete-${note.id}'),
+                                          onPressed: () => _delete(note),
+                                          child: Text(tr('حذف')),
+                                        ),
+                                      if (canHide)
+                                        TextButton(
+                                          key: Key('note-toggle-${note.id}'),
+                                          onPressed: () => _toggle(note),
+                                          child: Text(
+                                            note.hidden
+                                                ? tr('إظهار')
+                                                : tr('إخفاء'),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                               ],
                             ),

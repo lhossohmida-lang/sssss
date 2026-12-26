@@ -95,41 +95,86 @@ void main() {
     );
   });
 
-  appTest('رسالتا الدخول والتأخر موقوفتان، ويشغّلهما المدير من «الأنواع»', (
-    tester,
-  ) async {
+  appTest('كل الأنواع تعمل، ويوقف المدير ما يريد من «الأنواع»', (tester) async {
     final runtime = await openGroups(tester);
     await openMoreEntry(tester, 'الرسائل القصيرة');
     await tester.ensureVisible(find.text('الأنواع'));
     await tester.tap(find.text('الأنواع'));
     await tester.pumpAndSettle();
     final policy = SmsKindPolicy(runtime.db, runtime.writer);
-    for (final kind in [
-      SmsTemplateKeys.attendancePresent,
-      SmsTemplateKeys.attendanceLate,
+    for (final (kind, how) in [
+      (SmsTemplateKeys.attendancePresent, 'يُرسل وحده'),
+      (
+        SmsTemplateKeys.attendanceLate,
+        'تختار لمن تُرسل من النافذة أعلى التطبيق',
+      ),
     ]) {
       final title = SmsTemplateCatalog.find(kind)!.title;
-      expect(await runDb(tester, () => policy.isEnabled(kind)), isFalse);
+      expect(await runDb(tester, () => policy.isEnabled(kind)), isTrue);
       final tile = find.widgetWithText(ClayListTile, title);
       await tester.scrollUntilVisible(
         tile,
         120,
         scrollable: find.byType(Scrollable).last,
       );
+      expect(find.descendant(of: tile, matching: find.text(how)), findsOne);
       await tester.tap(
         find.descendant(of: tile, matching: find.byType(ClayToggle)),
       );
       await tester.pumpAndSettle();
-      expect(await runDb(tester, () => policy.isEnabled(kind)), isTrue);
+      expect(await runDb(tester, () => policy.isEnabled(kind)), isFalse);
     }
+  });
+
+  appTest('حذف رسالة من الطابور، ثم كل المنتظرة بضغطة', (tester) async {
+    final runtime = await openGroups(tester);
+    await runDb(tester, () async {
+      final queue = SmsQueueService(runtime.db, runtime.writer);
+      for (final text in ['الأولى', 'الثانية', 'الثالثة']) {
+        await queue.enqueue(phone: '0550123457', message: text);
+      }
+    });
+    await openMoreEntry(tester, 'الرسائل القصيرة');
+    await tester.tap(find.byTooltip('حذف الرسالة').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'إلغاء'));
+    await tester.pumpAndSettle();
+    expect(find.text('حذف المنتظرة (3)'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('حذف الرسالة').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف'));
+    await tester.pumpAndSettle();
+    expect(find.text('حُذفت الرسالة'), findsOneWidget);
+
+    await tester.tap(find.text('حذف المنتظرة (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف الكل'));
+    await tester.pumpAndSettle();
+    expect(find.text('الطابور فارغ'), findsOneWidget);
+    expect(find.textContaining('حذف المنتظرة'), findsNothing);
+    final rows = await runDb(
+      tester,
+      () => runtime.db.select(runtime.db.smsQueue).get(),
+    );
+    expect(rows, hasLength(3));
+    expect(rows.every((row) => row.deletedAt != null), isTrue);
   });
 
   appTest('عامل العرض يرى الطابور فقط ولا تظهر له أدوات الإرسال', (
     tester,
   ) async {
-    await openGroups(tester, account: smsViewer);
+    final runtime = await openGroups(tester, account: smsViewer);
+    await runDb(
+      tester,
+      () => SmsQueueService(
+        runtime.db,
+        runtime.writer,
+      ).enqueue(phone: '0550123457', message: 'تنبيه'),
+    );
     await openMoreEntry(tester, 'الرسائل القصيرة');
     expect(find.text('الطابور'), findsOneWidget);
+    expect(find.byTooltip('حذف الرسالة'), findsNothing);
     expect(find.text('رسالة جماعية'), findsNothing);
     expect(find.text('القوالب'), findsNothing);
   });

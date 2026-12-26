@@ -368,6 +368,9 @@ void main() {
       throwsA(isA<ValidationException>()),
     );
     final first = await payouts.pay(teacherId: 't1', amount: 500);
+    final sms = await env.db.select(env.db.smsQueue).getSingle();
+    expect(sms.kind, SmsTemplateKeys.teacherPaid);
+    expect(sms.message, contains('استلمت 500 دج عن حصص الأقسام، وصل '));
     expect(first.receiptNumber, endsWith('-K00001'));
     expect(first.dueBefore, 2000);
     expect(first.details, contains('lines'));

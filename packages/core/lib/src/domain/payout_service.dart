@@ -11,6 +11,7 @@ import 'enums.dart';
 import 'group_sql.dart';
 import 'money.dart';
 import 'pricing.dart';
+import 'sms_event_service.dart';
 import 'stable_id.dart';
 import 'teacher_statement.dart';
 
@@ -453,6 +454,14 @@ class PayoutService {
         action: 'pay_teacher',
       );
       await allocateTeacherPayments(groupId);
+      await SmsEventService(db, writer).groupTeacherPaid(
+        event: 'teacher_payment',
+        id: row.id,
+        teacherId: row.teacherId,
+        groupId: groupId,
+        amount: amount,
+        receipt: row.receiptNumber,
+      );
       return row;
     });
   }
@@ -1005,6 +1014,13 @@ class PayoutService {
         payout.copyWith(paidAt: Value(writer.now()), paidBy: Value(paidBy)),
         key: {'id': payout.id},
         action: 'pay_teacher',
+      );
+      await SmsEventService(db, writer).groupTeacherPaid(
+        event: 'teacher_payout',
+        id: payout.id,
+        teacherId: payout.teacherId,
+        groupId: payout.groupId,
+        amount: payout.amount,
       );
       return true;
     });

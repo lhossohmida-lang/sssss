@@ -50,9 +50,6 @@ abstract final class SettingKeys {
   /// من نوع معطَّل لا تُوضع في الطابور أصلاً.
   static const String smsDisabledKinds = 'sms_disabled_kinds';
 
-  /// أنواع رسائل معطّلة افتراضياً فعّلها المدير (JSON قائمة)، مثل تأخر تلميذ القسم.
-  static const String smsEnabledKinds = 'sms_enabled_kinds';
-
   /// أنواع الدراسة في المدرسة: أفواج الدعم (افتراضياً مفعّلة) وأقسام المدرسة الخاصة (افتراضياً معطّلة).
   /// غياب المفتاح يعني القيمة الافتراضية، فمدرسة قائمة تبقى أفواج دعم فقط.
   static const String featureSupportGroups = 'feature_support_groups';

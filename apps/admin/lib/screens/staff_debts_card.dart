@@ -41,7 +41,7 @@ class StaffDebtsCard extends ConsumerWidget {
     StaffDebtRow entry,
   ) async {
     final isPayment = entry.kind == StaffDebtKind.payment.code;
-    final ok = await showClayConfirm(
+    final ok = await confirmWithPassword(
       context,
       title: isPayment ? tr('حذف التسديد') : tr('حذف الدين'),
       message: isPayment
@@ -53,7 +53,6 @@ class StaffDebtsCard extends ConsumerWidget {
               Money.format(entry.amount),
             ]),
       confirmLabel: tr('حذف'),
-      danger: true,
     );
     if (!ok || !context.mounted) return;
     try {

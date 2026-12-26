@@ -215,21 +215,27 @@ class GroupDetailsScreen extends ConsumerWidget {
     );
     if (choice == null || choice == current || !context.mounted) return;
     if (choice == clearThis || choice == unpayThis) {
-      final sure = await confirmPermanentDelete(
-        context,
-        title: choice == clearThis ? tr('حذف الحضور') : tr('إلغاء دفع الحصة'),
-        message: choice == clearThis
-            ? tr('حضور {0} في حصة {1}.', [student.name, session.date])
-            : credit
-            ? tr(
-                'رصيد {0} من الشهر السابق ينقص ثمن حصة: تعود آخر حصة منه مستحقةً عليه.',
-                [student.name],
-              )
-            : tr('دفع {0} لحصة {1}: تعود مستحقةً عليه.', [
-                student.name,
-                session.date,
-              ]),
-      );
+      // إلغاء الدفع يمحو مالاً فيُطلب له كلمة السر؛ والحضور يكفيه التأكيد.
+      final sure =
+          await (choice == unpayThis
+              ? confirmPaymentDelete
+              : confirmPermanentDelete)(
+            context,
+            title: choice == clearThis
+                ? tr('حذف الحضور')
+                : tr('إلغاء دفع الحصة'),
+            message: choice == clearThis
+                ? tr('حضور {0} في حصة {1}.', [student.name, session.date])
+                : credit
+                ? tr(
+                    'رصيد {0} من الشهر السابق ينقص ثمن حصة: تعود آخر حصة منه مستحقةً عليه.',
+                    [student.name],
+                  )
+                : tr('دفع {0} لحصة {1}: تعود مستحقةً عليه.', [
+                    student.name,
+                    session.date,
+                  ]),
+          );
       if (!sure || !context.mounted) return;
     }
     DateTime? enteredNow;

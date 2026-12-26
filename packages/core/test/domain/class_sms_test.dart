@@ -100,26 +100,24 @@ void main() {
     expect(await queue(), isEmpty);
   });
 
-  test('رسالة التأخر معطلة حتى يفعّلها المدير', () async {
+  test('رسالة التأخر تنتظر اختيار المدير، ولا توضع إن أوقفها', () async {
     final policy = SmsKindPolicy(env.db, env.writer);
-    expect(await policy.isEnabled(SmsTemplateKeys.classLate), isFalse);
     final session = await attendance.sessionFor(periodId, sunday);
+    await policy.setEnabled(SmsTemplateKeys.classLate, enabled: false);
     expect(
       await sms.classLate(sessionId: session, studentId: 's1', minutes: 12),
       isFalse,
     );
-    await policy.setEnabled(SmsTemplateKeys.classLate, enabled: true);
-    expect(await policy.isEnabled(SmsTemplateKeys.classLate), isTrue);
-    // تفعيله لا يمس الأنواع الأخرى.
+    // إيقافه لا يمس الأنواع الأخرى.
     expect(await policy.isEnabled(SmsTemplateKeys.attendanceAbsent), isTrue);
+    await policy.setEnabled(SmsTemplateKeys.classLate, enabled: true);
     expect(
       await sms.classLate(sessionId: session, studentId: 's1', minutes: 12),
       isTrue,
     );
     final late = (await queue(SmsTemplateKeys.classLate)).single;
     expect(late.message, contains('12 دقيقة'));
-    await policy.setEnabled(SmsTemplateKeys.classLate, enabled: false);
-    expect(await policy.isEnabled(SmsTemplateKeys.classLate), isFalse);
+    expect(late.status, SmsStatus.review.code);
   });
 
   test('وصل دفع رسوم القسم يُرسل للولي مرة واحدة', () async {

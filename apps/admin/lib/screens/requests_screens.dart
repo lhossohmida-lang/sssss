@@ -264,6 +264,23 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
     }
   }
 
+  Future<void> _delete(RequestItem item) async {
+    final ok = await showClayConfirm(
+      context,
+      title: tr('حذف الطلب'),
+      message: tr(
+        'يختفي من قائمتك ومن طلبات {0}، وما تغيّر في الجدول يبقى كما هو.',
+        [item.teacherName],
+      ),
+      confirmLabel: tr('حذف'),
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    final navigator = Navigator.of(context);
+    await ref.read(requestServiceProvider).remove(item.id);
+    if (navigator.canPop()) navigator.pop();
+  }
+
   Future<void> _reject(RequestItem item) async {
     final note = _note.text.trim();
     if (note.isEmpty) {
@@ -479,6 +496,15 @@ class _RequestDetailsScreenState extends ConsumerState<RequestDetailsScreen> {
                   kind: ClayButtonKind.danger,
                   expand: true,
                   onPressed: _saving ? null : () => _reject(item),
+                ),
+              ],
+              if (canDecide && item.status != SessionRequestStatus.pending) ...[
+                const SizedBox(height: ClaySpacing.lg),
+                ClayButton(
+                  label: tr('حذف الطلب'),
+                  icon: ClayIcons.delete,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () => _delete(item),
                 ),
               ],
             ],

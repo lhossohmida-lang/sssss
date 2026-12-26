@@ -141,24 +141,22 @@ class SmsEventService {
   static const String expiredEntryMessage =
       'مضى على الدخول أكثر من ساعتين فلم تُرسل رسالته.';
 
+  static const String deletedPaymentMessage = 'حُذفت الدفعة قبل إرسال رسالتها.';
+
   static const String _entryEvent = 'student_entry';
+  static const String _lateEvent = 'student_late';
   static const String _classEntryEvent = 'class_entry';
   static const String _classLateEvent = 'class_late';
 
-  /// دخل التلميذ ببطاقته إلى حصة فوج: رسالة واحدة لكل حصة، «تأخر» إن تأخر وكان هذا النوع مفعّلاً،
-  /// وإلا «دخل». [lateMinutes] يعرفها ماسح المدخل وحده؛ من مسح من ورقة الحصة لا يعرف متى دخلوا.
+  /// دخل التلميذ ببطاقته إلى حصة فوج: رسالة «دخل» واحدة لكل حصة، تخرج وحدها. وإن تأخر توضع معها رسالة
+  /// «تأخر» تنتظر اختيار المدير. [lateMinutes] يعرفها ماسح المدخل وحده؛ من مسح من ورقة الحصة لا يعرف متى
+  /// دخلوا.
   Future<bool> studentEntered({
     required String sessionId,
     required String studentId,
     required DateTime at,
     int lateMinutes = 0,
   }) async {
-    final disabled = await SmsKindPolicy(db, writer).disabled();
-    final late =
-        lateMinutes > 0 && !disabled.contains(SmsTemplateKeys.attendanceLate);
-    if (!late && disabled.contains(SmsTemplateKeys.attendancePresent)) {
-      return false;
-    }
     final session = await db
         .customSelect(
           'SELECT sub.name AS subject FROM sessions se '
@@ -170,39 +168,44 @@ class SmsEventService {
         .getSingleOrNull();
     final student = await _studentContact(studentId);
     if (session == null || student == null) return false;
+    final values = _entryValues(
+      student,
+      session.read<String>('subject'),
+      at,
+      lateMinutes,
+    );
+    if (lateMinutes > 0) {
+      await _enqueueTemplate(
+        phone: student.phone,
+        key: SmsTemplateKeys.attendanceLate,
+        eventKey: '$_lateEvent:$sessionId:$studentId',
+        values: values,
+        repeatable: true,
+        status: SmsStatus.review,
+      );
+    }
     return _enqueueTemplate(
       phone: student.phone,
-      key: late
-          ? SmsTemplateKeys.attendanceLate
-          : SmsTemplateKeys.attendancePresent,
+      key: SmsTemplateKeys.attendancePresent,
       eventKey: '$_entryEvent:$sessionId:$studentId',
-      values: _entryValues(
-        student,
-        session.read<String>('subject'),
-        at,
-        lateMinutes,
-      ),
+      values: values,
       repeatable: true,
     );
   }
 
-  /// دخل التلميذ ببطاقته إلى حصة قسمه. يوم القسم متصل، فلا رسالة لكل حصة: التأخر كما هو (قالب تأخر
-  /// القسم)، و«دخل» لأول حضور له في اليوم وحده.
+  /// دخل التلميذ ببطاقته إلى حصة قسمه. يوم القسم متصل، فلا رسالة لكل حصة: «دخل» لأول حضور له في اليوم
+  /// وحده، والتأخر عن أي حصة ينتظر اختيار المدير.
   Future<bool> studentEnteredClass({
     required String sessionId,
     required String studentId,
     required DateTime at,
     int lateMinutes = 0,
   }) async {
-    final disabled = await SmsKindPolicy(db, writer).disabled();
-    if (lateMinutes > 0 && !disabled.contains(SmsTemplateKeys.classLate)) {
-      return classLate(
-        sessionId: sessionId,
-        studentId: studentId,
-        minutes: lateMinutes,
-      );
-    }
-    if (disabled.contains(SmsTemplateKeys.attendancePresent)) return false;
+    await classLate(
+      sessionId: sessionId,
+      studentId: studentId,
+      minutes: lateMinutes,
+    );
     final session = await _classSession(sessionId);
     final student = await _studentContact(studentId);
     if (session == null || student == null) return false;
@@ -269,6 +272,10 @@ class SmsEventService {
       "'$_classEntryEvent:' || se.date || ':' || a.student_id",
       scannedAt: 'a.updated_at',
     );
+    final noClassLate = without(
+      "'$_classLateEvent:' || a.session_id || ':' || a.student_id",
+      scannedAt: 'a.updated_at',
+    );
     final span = [Variable<int>(since), Variable<int>(until)];
     final groups = await db
         .customSelect(
@@ -284,8 +291,9 @@ class SmsEventService {
     // حضور الأقسام بلا وقت دخول: وقت كتابته هو وقت المسح.
     final classes = await db
         .customSelect(
-          'SELECT a.session_id, a.student_id, a.updated_at, a.late_minutes '
-          'FROM class_attendance a '
+          'SELECT a.session_id, a.student_id, a.updated_at, '
+          'CASE WHEN $noClassLate THEN a.late_minutes ELSE 0 END '
+          'AS late_minutes FROM class_attendance a '
           'JOIN class_sessions se ON se.id = a.session_id '
           "WHERE a.method = 'qr' AND a.status = 'present' "
           'AND a.deleted_at IS NULL AND se.deleted_at IS NULL '
@@ -331,7 +339,7 @@ class SmsEventService {
         await (db.select(db.settings)..where(
               (s) =>
                   s.key.isIn(const [
-                    SettingKeys.smsEnabledKinds,
+                    SettingKeys.smsDisabledKinds,
                     SettingKeys.smsSenderDevice,
                   ]) &
                   s.deletedAt.isNull(),
@@ -343,20 +351,21 @@ class SmsEventService {
     if (sender.isEmpty || sender != await DevicePreferences(db).deviceId()) {
       return null;
     }
-    final enabledAt = setting(SettingKeys.smsEnabledKinds)?.updatedAt ?? 0;
+    final enabledAt = setting(SettingKeys.smsDisabledKinds)?.updatedAt ?? 0;
     final oldest = now.subtract(entryLifetime).millisecondsSinceEpoch;
     return enabledAt > oldest ? enabledAt : oldest;
   }
 
-  /// لماذا لا تُرسل رسالة الدخول أو التأخر [message] الآن؟ `null` إن بقيت صحيحة، أو لم تكن منهما.
+  /// لماذا لا تُرسل رسالة الدخول أو التأخر أو الدفع [message] الآن؟ `null` إن بقيت صحيحة، أو لم تكن منها.
   ///
-  /// تُسأل قبيل الإرسال، فيكفي سؤال واحد عن كل طريق يتغيّر به الحضور (تصحيح، حذف، تراجع، جهاز آخر).
-  Future<String?> entryObsolete(SmsQueueRow message, DateTime now) async {
+  /// تُسأل قبيل الإرسال، فيكفي سؤال واحد عن كل طريق يتغيّر به السجل (تصحيح، حذف، تراجع، جهاز آخر).
+  Future<String?> obsolete(SmsQueueRow message, DateTime now) async {
     final parts = (message.eventKey ?? '').split(':');
+    if (parts.length == 2) return _paymentObsolete(parts.first, parts.last);
     if (parts.length != 3) return null;
     final [event, scope, studentId] = parts;
     final query = switch (event) {
-      _entryEvent =>
+      _entryEvent || _lateEvent =>
         'SELECT a.status, a.deleted_at, '
             'COALESCE(a.scanned_at, a.updated_at) AS at FROM attendance a '
             'WHERE a.session_id = ? AND a.student_id = ?',
@@ -389,8 +398,11 @@ class SmsEventService {
       // لا سجل ولا أثر حذف: الرسالة وصلت بالمزامنة قبل حضورها.
       final corrected =
           rows.isNotEmpty ||
-          (event == _entryEvent &&
-              await _attendancePurged(StableId.attendance(scope, studentId)));
+          ((event == _entryEvent || event == _lateEvent) &&
+              await _purged(
+                'attendance',
+                StableId.attendance(scope, studentId),
+              ));
       if (corrected) return correctedEntryMessage;
       entered.add(message.createdAt);
     }
@@ -400,12 +412,38 @@ class SmsEventService {
     return age > entryLifetime.inMilliseconds ? expiredEntryMessage : null;
   }
 
-  Future<bool> _attendancePurged(String attendanceId) async =>
+  /// حدث رسالة الدفع ← جدول سجلها.
+  static const Map<String, String> _paymentTables = {
+    'payment_receipt': 'payments',
+    'class_payment': 'class_fee_payments',
+    'event_payment': 'event_payments',
+    'teacher_payment': 'teacher_payments',
+    'class_teacher_payment': 'class_teacher_payments',
+    'staff_debt_payment': 'staff_debts',
+  };
+
+  Future<String?> _paymentObsolete(String event, String id) async {
+    final table = _paymentTables[event];
+    if (table == null) return null;
+    final row = await db
+        .customSelect(
+          'SELECT deleted_at FROM $table WHERE id = ?',
+          variables: [Variable<String>(id)],
+        )
+        .getSingleOrNull();
+    // لا سجل ولا أثر حذف: الرسالة وصلت بالمزامنة قبل دفعتها.
+    final deleted = row == null
+        ? await _purged(table, id)
+        : row.read<int?>('deleted_at') != null;
+    return deleted ? deletedPaymentMessage : null;
+  }
+
+  Future<bool> _purged(String table, String id) async =>
       await db
           .customSelect(
-            "SELECT 1 FROM deleted_records WHERE entity = 'attendance' "
+            'SELECT 1 FROM deleted_records WHERE entity = ? '
             'AND target_id = ? AND deleted_at IS NULL LIMIT 1',
-            variables: [Variable<String>(attendanceId)],
+            variables: [Variable<String>(table), Variable<String>(id)],
             readsFrom: {db.deletedRecords},
           )
           .getSingleOrNull() !=
@@ -793,6 +831,85 @@ class SmsEventService {
     );
   }
 
+  /// وصل دفع حقوق فعالية لوليّ التلميذ (قالب وصل الدفع).
+  Future<bool> eventPaymentReceipt(EventPaymentRow payment) async {
+    final student = await _studentContact(payment.studentId);
+    if (student == null) return false;
+    final event = await (db.select(
+      db.schoolEvents,
+    )..where((e) => e.id.equals(payment.eventId))).getSingleOrNull();
+    final title = event?.title ?? '';
+    return _enqueueTemplate(
+      phone: student.phone,
+      key: SmsTemplateKeys.paymentReceipt,
+      eventKey: 'event_payment:${payment.id}',
+      values: {
+        'name': student.name,
+        'receipt': payment.receiptNumber,
+        'amount': Money.format(payment.amount),
+        'item': 'فعالية $title',
+        'subject': title,
+      },
+    );
+  }
+
+  /// استلم الأستاذ [amount] عن [item]: رسالة إلى هاتفه. [event] و[id] سجل الدفع ([_paymentTables]).
+  Future<bool> teacherPaid({
+    required String event,
+    required String id,
+    required String teacherId,
+    required int amount,
+    required String item,
+  }) async {
+    final teacher =
+        await (db.select(db.teachers)
+              ..where((t) => t.id.equals(teacherId) & t.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (teacher == null) return false;
+    return _enqueueTemplate(
+      phone: teacher.phone,
+      key: SmsTemplateKeys.teacherPaid,
+      eventKey: '$event:$id',
+      values: {
+        'name': teacher.name,
+        'amount': Money.format(amount),
+        'item': item,
+      },
+    );
+  }
+
+  /// استلم أستاذ الفوج [groupId] ماله عن حصصه.
+  Future<bool> groupTeacherPaid({
+    required String event,
+    required String id,
+    required String teacherId,
+    required String groupId,
+    required int amount,
+    String receipt = '',
+  }) async {
+    final group = await db
+        .customSelect(
+          'SELECT g.number, ${GroupSql.subjectLabel} AS subject '
+          'FROM groups g LEFT JOIN subjects sub ON sub.id = g.subject_id '
+          'WHERE g.id = ?',
+          variables: [Variable<String>(groupId)],
+          readsFrom: {db.groups, db.subjects},
+        )
+        .getSingleOrNull();
+    return teacherPaid(
+      event: event,
+      id: id,
+      teacherId: teacherId,
+      amount: amount,
+      item: [
+        if (group != null)
+          '${group.read<String?>('subject') ?? ''} '
+              '(الفوج ${group.read<int>('number')})',
+        if (receipt.isNotEmpty) 'وصل $receipt',
+      ].join('، '),
+    );
+  }
+
   /// يرسل قرار الموافقة لوليّ كل مجموعة، برسالة واحدة لكل رقم هاتف.
   Future<int> requestApproved({
     required String requestId,
@@ -988,7 +1105,7 @@ class SmsEventService {
     return row != null && await cancelQueued(row);
   }
 
-  /// تأخر تلميذ عن حصة قسم (يُرسل فقط إن فعّل المدير هذا النوع).
+  /// تأخر تلميذ عن حصة قسم: تنتظر اختيار المدير.
   Future<bool> classLate({
     required String sessionId,
     required String studentId,
@@ -1009,6 +1126,7 @@ class SmsEventService {
         'minutes': '$minutes',
       },
       repeatable: true,
+      status: SmsStatus.review,
     );
   }
 
@@ -1258,6 +1376,7 @@ class SmsEventService {
     required Map<String, String> values,
     DateTime? notBeforeAt,
     bool repeatable = false,
+    SmsStatus status = SmsStatus.pending,
   }) async {
     if (!PhoneNumbers.isValid(phone)) return false;
     // نوع أوقفه المدير: لا رسالة ولا أثر في الطابور.
@@ -1296,7 +1415,7 @@ class SmsEventService {
         message: message.trim(),
         attempts: const Value(0),
         lastError: const Value(null),
-        status: Value(SmsStatus.pending.code),
+        status: Value(status.code),
         kind: Value(key),
         notBefore: Value(
           notBeforeAt != null && notBeforeAt.millisecondsSinceEpoch > stamp

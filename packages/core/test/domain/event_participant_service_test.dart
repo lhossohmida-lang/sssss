@@ -165,6 +165,11 @@ void main() {
     expect(after.status, 'confirmed');
     expect(after.expiresAt, isNull);
     expect(after.confirmedAt, isNotNull);
+    final sms = await env.db.select(env.db.smsQueue).getSingle();
+    expect(sms.kind, SmsTemplateKeys.paymentReceipt);
+    expect(sms.phone, '+213550123456');
+    expect(sms.message, contains('500 دج للتلميذ'));
+    expect(sms.message, contains('فعالية رحلة'));
     final second = await participants.recordPayment(p, 1500);
     expect(second, endsWith('-E000002'));
     await expectLater(

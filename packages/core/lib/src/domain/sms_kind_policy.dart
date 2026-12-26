@@ -5,7 +5,6 @@ import 'package:drift/drift.dart';
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'setting_keys.dart';
-import 'sms_templates.dart';
 
 /// أنواع رسائل SMS التي أوقفها المدير.
 ///
@@ -18,51 +17,19 @@ class SmsKindPolicy {
   final AppDatabase db;
   final SyncWriter writer;
 
-  /// أنواع معطّلة حتى يفعّلها المدير: دخول التلميذ وتأخره عن فوجه أو قسمه. رسالة لكل دخول تستهلك
-  /// الشريحة، فلا تبدأ مدرسة قائمة بإرسالها من تحديث.
-  static const Set<String> offByDefault = {
-    SmsTemplateKeys.attendancePresent,
-    SmsTemplateKeys.attendanceLate,
-    SmsTemplateKeys.classLate,
-  };
+  SimpleSelectStatement<$SettingsTable, SettingRow> _setting() =>
+      db.select(db.settings)..where(
+        (s) =>
+            s.key.equals(SettingKeys.smsDisabledKinds) & s.deletedAt.isNull(),
+      );
 
   /// الأنواع المعطَّلة الآن.
-  Future<Set<String>> disabled() async {
-    final rows =
-        await (db.select(db.settings)..where(
-              (s) =>
-                  s.key.isIn(const [
-                    SettingKeys.smsDisabledKinds,
-                    SettingKeys.smsEnabledKinds,
-                  ]) &
-                  s.deletedAt.isNull(),
-            ))
-            .get();
-    return _combine(rows);
-  }
+  Future<Set<String>> disabled() async =>
+      parse((await _setting().getSingleOrNull())?.value);
 
   /// الأنواع المعطَّلة، وتتحدث عند تغييرها من أي جهاز.
   Stream<Set<String>> watchDisabled() =>
-      (db.select(db.settings)..where(
-            (s) =>
-                s.key.isIn(const [
-                  SettingKeys.smsDisabledKinds,
-                  SettingKeys.smsEnabledKinds,
-                ]) &
-                s.deletedAt.isNull(),
-          ))
-          .watch()
-          .map(_combine);
-
-  static Set<String> _combine(List<SettingRow> rows) {
-    String? value(String key) =>
-        rows.where((r) => r.key == key).firstOrNull?.value;
-    final enabled = parse(value(SettingKeys.smsEnabledKinds));
-    return {
-      ...parse(value(SettingKeys.smsDisabledKinds)),
-      ...offByDefault.difference(enabled),
-    };
-  }
+      _setting().watchSingleOrNull().map((row) => parse(row?.value));
 
   /// هل تُرسل رسائل النوع [kind]؟
   Future<bool> isEnabled(String kind) async =>
@@ -70,49 +37,23 @@ class SmsKindPolicy {
 
   /// يفعّل النوع [kind] أو يوقفه.
   Future<void> setEnabled(String kind, {required bool enabled}) async {
-    if (offByDefault.contains(kind)) {
-      final row =
-          await (db.select(db.settings)..where(
-                (s) =>
-                    s.key.equals(SettingKeys.smsEnabledKinds) &
-                    s.deletedAt.isNull(),
-              ))
-              .getSingleOrNull();
-      final current = {...parse(row?.value)};
-      if (enabled) {
-        current.add(kind);
-      } else {
-        current.remove(kind);
-      }
-      await _write(SettingKeys.smsEnabledKinds, current);
-      return;
-    }
-    final row =
-        await (db.select(db.settings)..where(
-              (s) =>
-                  s.key.equals(SettingKeys.smsDisabledKinds) &
-                  s.deletedAt.isNull(),
-            ))
-            .getSingleOrNull();
-    final current = {...parse(row?.value)};
+    final current = {...await disabled()};
     if (enabled) {
       current.remove(kind);
     } else {
       current.add(kind);
     }
-    await _write(SettingKeys.smsDisabledKinds, current);
+    await writer.save(
+      db.settings,
+      SettingsCompanion.insert(
+        key: SettingKeys.smsDisabledKinds,
+        value: jsonEncode(current.toList()..sort()),
+        updatedAt: writer.now(),
+        deletedAt: const Value(null),
+      ),
+      key: {'key': SettingKeys.smsDisabledKinds},
+    );
   }
-
-  Future<void> _write(String key, Set<String> kinds) => writer.save(
-    db.settings,
-    SettingsCompanion.insert(
-      key: key,
-      value: jsonEncode(kinds.toList()..sort()),
-      updatedAt: writer.now(),
-      deletedAt: const Value(null),
-    ),
-    key: {'key': key},
-  );
 
   /// يقرأ القائمة من نص الإعداد؛ التالف أو الفارغ يعني «لا شيء معطَّل».
   static Set<String> parse(String? raw) {

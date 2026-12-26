@@ -9,6 +9,7 @@ import 'class_service.dart';
 import 'date_key.dart';
 import 'money.dart';
 import 'payment_service.dart';
+import 'sms_event_service.dart';
 
 /// نماذج أجر أستاذ القسم (§4.11.1).
 enum TeacherPayModel {
@@ -919,6 +920,13 @@ class ClassPayoutService {
     );
     await writer.runUndoGroup('دفع أستاذ القسم', () async {
       await writer.save(db.classTeacherPayments, row, key: {'id': row.id});
+      await SmsEventService(db, writer).teacherPaid(
+        event: 'class_teacher_payment',
+        id: row.id,
+        teacherId: teacherId,
+        amount: amount,
+        item: 'حصص الأقسام، وصل $receipt',
+      );
     });
     return row;
   }

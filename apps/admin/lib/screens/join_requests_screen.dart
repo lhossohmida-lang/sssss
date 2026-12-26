@@ -130,6 +130,24 @@ class _RequestCard extends ConsumerWidget {
     );
   }
 
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final ok = await showClayConfirm(
+      context,
+      title: tr('حذف الطلب'),
+      message: tr('يختفي طلب «{0}» من القائمة، ويبقى التلميذ حيث وُضع.', [
+        item.subjectName,
+      ]),
+      confirmLabel: tr('حذف'),
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
+    await _run(
+      context,
+      () => ref.read(joinRequestServiceProvider).remove(item.id),
+      tr('حُذف الطلب'),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
@@ -195,6 +213,15 @@ class _RequestCard extends ConsumerWidget {
               ),
             if (request.note.isNotEmpty)
               Text(tr('ملاحظة: {0}', [request.note]), style: text.bodyMedium),
+            if (!item.isPending && canEdit)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: () => _delete(context, ref),
+                  icon: const ClayIcon(ClayIcons.delete),
+                  label: Text(tr('حذف')),
+                ),
+              ),
             if (item.isPending && canEdit) ...[
               const SizedBox(height: ClaySpacing.md),
               Wrap(

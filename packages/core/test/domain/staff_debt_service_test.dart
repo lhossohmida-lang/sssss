@@ -182,6 +182,27 @@ void main() {
       expect(category.isWages, isFalse);
     });
 
+    test('الأستاذ يُخبَر بما استلمه، ولا رسالة بعد حذف التسديد', () async {
+      await teacherDebt();
+      final id = await debts.pay(
+        kind: StaffKind.teacher,
+        staffId: 't1',
+        amount: 20000,
+        date: '2026-11-18',
+      );
+      final message = await env.db.select(env.db.smsQueue).getSingle();
+      expect(message.kind, SmsTemplateKeys.teacherPaid);
+      expect(message.message, contains('دين سابق، يوم 2026-11-18'));
+      await debts.remove(id);
+      expect(
+        await SmsEventService(
+          env.db,
+          env.writer,
+        ).obsolete(message, DateTime.fromMillisecondsSinceEpoch(env.time)),
+        SmsEventService.deletedPaymentMessage,
+      );
+    });
+
     test('تسديد عامل يربط المصروف بالعامل لا بنوع الأجور', () async {
       await debts.addDebt(
         kind: StaffKind.worker,
@@ -199,6 +220,7 @@ void main() {
       expect(expense.workerId, 'w1');
       expect(expense.categoryId, StaffDebtService.categoryId);
       expect((await debts.summary(StaffKind.worker, 'w1')).balance, 0);
+      expect(await env.db.select(env.db.smsQueue).get(), isEmpty);
       // مسدَّد بالكامل: لا يظهر في قائمة المتبقّين.
       expect(await debts.outstanding(), isEmpty);
     });

@@ -8,6 +8,7 @@ import 'developer/developer_screen.dart';
 import 'screens/drive_screen.dart';
 import 'screens/events/event_expiry_lifecycle.dart';
 import 'screens/global_scan_host.dart';
+import 'screens/late_students_window.dart';
 import 'screens/sms_auto_sender.dart';
 import 'trial_device.dart';
 
@@ -26,8 +27,12 @@ Future<void> main() async {
       pages: adminPages,
       // مسح الكاميرا على Android وiPhone؛ وقارئ الباركود في كل الشاشات (R15).
       cameraFactory: cameraScanningSupported ? MobileScannerSource.new : null,
-      // قارئ الباركود (USB أو Bluetooth) يعمل في كل الشاشات، وبطاقة المسح فوق الشاشة الحالية.
-      appOverlay: const GlobalScanHost(),
+      // قارئ الباركود (USB أو Bluetooth) يعمل في كل الشاشات، وبطاقة المسح فوق الشاشة الحالية. وتحتها نافذة
+      // التلاميذ المتأخرين.
+      appOverlay: const Stack(
+        fit: StackFit.expand,
+        children: [LateStudentsWindow(), GlobalScanHost()],
+      ),
       // النسخ الاحتياطي لـDrive، وإرسال الرسائل القصيرة تلقائياً من هاتف Android، وكنس مهل الفعاليات.
       wrapApp: (app) => DriveBackupLifecycle(
         child: SmsAutoSenderLifecycle(

@@ -1092,7 +1092,7 @@ class _PaymentsTab extends ConsumerWidget {
     EventPaymentRow payment,
     String studentName,
   ) async {
-    final ok = await showClayConfirm(
+    final ok = await confirmWithPassword(
       context,
       title: tr('حذف الدفعة'),
       message: tr('حذف دفعة {0} ({1}، وصل {2})؟ يبقى رقم الوصل محجوزاً.', [
@@ -1101,7 +1101,6 @@ class _PaymentsTab extends ConsumerWidget {
         payment.receiptNumber,
       ]),
       confirmLabel: tr('حذف'),
-      danger: true,
     );
     if (ok && context.mounted) {
       await _run(
@@ -1191,7 +1190,7 @@ class _ExpensesTab extends ConsumerWidget {
     WidgetRef ref,
     EventExpenseRow expense,
   ) async {
-    final ok = await showClayConfirm(
+    final ok = await confirmWithPassword(
       context,
       title: tr('حذف المصروف'),
       message: tr('حذف «{0}» ({1})؟', [
@@ -1199,7 +1198,6 @@ class _ExpensesTab extends ConsumerWidget {
         Money.format(expense.amount),
       ]),
       confirmLabel: tr('حذف'),
-      danger: true,
     );
     if (ok && context.mounted) {
       await _run(

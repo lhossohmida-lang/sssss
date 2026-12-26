@@ -264,6 +264,14 @@ class StudentNoteService {
     await SmsEventService(db, writer).cancelTeacherNote(noteId);
   }
 
+  /// الإدارة تحذف ملاحظة: لا يراها أستاذها ولا الوليّ، وتُلغى رسالتها إن لم تُرسل بعد.
+  Future<void> remove(String noteId) async {
+    await writer.runUndoGroup('حذف ملاحظة أستاذ', () async {
+      await writer.softDelete(db.studentNotes, key: {'id': noteId});
+    });
+    await SmsEventService(db, writer).cancelTeacherNote(noteId);
+  }
+
   /// الإدارة تُظهر ملاحظة أخفتها خطأً.
   Future<void> unhide(String noteId) =>
       writer.runUndoGroup('إظهار ملاحظة أستاذ', () async {

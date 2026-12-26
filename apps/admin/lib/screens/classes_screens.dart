@@ -2102,10 +2102,59 @@ class _StudentAccount extends ConsumerWidget {
                     payments: payments,
                   ),
                 ),
+                if (ref.can(PermissionModule.classes, PermissionAction.delete))
+                  IconButton(
+                    tooltip: tr('حذف الدفعة'),
+                    icon: const ClayIcon(ClayIcons.delete),
+                    onPressed: () => _deletePayment(sheetContext, ref, payment),
+                  ),
               ],
             ),
         ],
       ),
+    );
+  }
+
+  Future<void> _deletePayment(
+    BuildContext sheet,
+    WidgetRef ref,
+    ClassFeePaymentRow payment,
+  ) async {
+    final ok = await confirmWithPassword(
+      sheet,
+      title: tr('حذف الدفعة'),
+      message: tr('حذف دفعة {0} ({1}، وصل {2})؟ يبقى رقم الوصل محجوزاً.', [
+        student.name,
+        Money.format(payment.amount),
+        payment.receiptNumber,
+      ]),
+      confirmLabel: tr('حذف'),
+    );
+    if (!ok) return;
+    await ref.read(classFeeServiceProvider).deletePayment(payment.id);
+    if (sheet.mounted) Navigator.of(sheet).pop();
+  }
+
+  Future<void> _deleteFee(
+    BuildContext context,
+    WidgetRef ref,
+    ClassFeeItem fee,
+  ) async {
+    final ok = await confirmWithPassword(
+      context,
+      title: tr('حذف الرسوم'),
+      message: tr('رسوم {0} من {1} إلى {2}: {3}. لا يبقى منها شيء عليه.', [
+        student.name,
+        fee.fee.fromDate,
+        fee.fee.toDate,
+        Money.format(fee.due),
+      ]),
+      confirmLabel: tr('حذف'),
+    );
+    if (!ok || !context.mounted) return;
+    await _run(
+      context,
+      () => ref.read(classFeeServiceProvider).deleteFeePeriod(fee.fee.id),
     );
   }
 
@@ -2133,6 +2182,10 @@ class _StudentAccount extends ConsumerWidget {
     final p = context.palette;
     final canAdd = ref.can(PermissionModule.classes, PermissionAction.add);
     final canEdit = ref.can(PermissionModule.classes, PermissionAction.edit);
+    final canDelete = ref.can(
+      PermissionModule.classes,
+      PermissionAction.delete,
+    );
     final grace = ref.watch(classFeeGraceDaysProvider);
     final today = ref.read(classFeeServiceProvider).today;
     final fees = ref.watch(_accountProvider(_key)).value ?? const [];
@@ -2167,6 +2220,13 @@ class _StudentAccount extends ConsumerWidget {
                   tooltip: tr('دفع'),
                   icon: const ClayIcon(ClayIcons.payments),
                   onPressed: () => _pay(context, ref, fee),
+                ),
+              // ما دُفع منه تُحذف دفعاته أولاً من وصولاته.
+              if (canDelete && fee.paid == 0)
+                IconButton(
+                  tooltip: tr('حذف الرسوم'),
+                  icon: const ClayIcon(ClayIcons.delete),
+                  onPressed: () => _deleteFee(context, ref, fee),
                 ),
             ],
           ),

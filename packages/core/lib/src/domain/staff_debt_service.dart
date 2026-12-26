@@ -4,6 +4,7 @@ import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
 import 'catalog_service.dart';
 import 'date_key.dart';
+import 'sms_event_service.dart';
 import 'stable_id.dart';
 
 /// من له الدين على صاحب المدرسة: أستاذ أو عامل (السائق عامل).
@@ -228,6 +229,15 @@ class StaffDebtService {
         note,
         expenseId: expenseId,
       );
+      if (kind == StaffKind.teacher) {
+        await SmsEventService(db, writer).teacherPaid(
+          event: 'staff_debt_payment',
+          id: id,
+          teacherId: staffId,
+          amount: amount,
+          item: 'دين سابق، يوم $date',
+        );
+      }
       return id;
     });
   }

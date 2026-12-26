@@ -476,7 +476,9 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
     // (عامل الخدمة)، فتحل محلها بطاقة التثبيت على الشاشة الرئيسية.
     final layers = <Widget>[
       if (!kIsWeb) const UpdateOverlay(),
-      if (widget.appOverlay != null) widget.appOverlay!,
+      // فوق المتصفّح (Navigator)، فيُعطى الموجّه ليعرف الصفحة المفتوحة.
+      if (widget.appOverlay != null)
+        InheritedGoRouter(goRouter: _router, child: widget.appOverlay!),
       CoachMarkLayer(router: _router),
     ];
     return ClayApp(

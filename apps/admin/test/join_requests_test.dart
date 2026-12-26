@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
+import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
 import 'groups_screens_test.dart' hide main;
@@ -76,5 +77,20 @@ void main() {
       () => runtime.db.select(runtime.db.joinRequests).get(),
     );
     expect(statuses!.map((r) => r.status), everyElement(JoinStatus.accepted));
+
+    // ما بُتّ فيه يُحذف من القائمة.
+    await tester.scrollUntilVisible(
+      find.text('حذف').first,
+      -200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('حذف').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف'));
+    await tester.pumpAndSettle();
+    final left = await tester.runAsync(
+      () => runtime.db.select(runtime.db.joinRequests).get(),
+    );
+    expect(left!.where((r) => r.deletedAt != null), hasLength(1));
   });
 }

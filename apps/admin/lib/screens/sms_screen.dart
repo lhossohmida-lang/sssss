@@ -113,61 +113,128 @@ class _SmsQueueTabState extends ConsumerState<_SmsQueueTab> {
     }
   }
 
+  Future<void> _delete(SmsQueueRow row) async {
+    final sent = row.status == SmsStatus.sent.code;
+    final confirmed = await showClayConfirm(
+      context,
+      title: tr('حذف الرسالة'),
+      message: sent
+          ? tr('تختفي من القائمة. وصلت صاحبها من قبل فلا تُسترجع منه.')
+          : tr('لن تُرسل إلى {0}، ولا يمكن التراجع.', [row.phone]),
+      confirmLabel: tr('حذف'),
+      danger: true,
+    );
+    if (!confirmed) return;
+    final deleted = await ref.read(smsQueueServiceProvider).delete(row.id);
+    if (mounted) {
+      _notify(
+        context,
+        deleted ? tr('حُذفت الرسالة') : tr('بدأ إرسالها فلم تُحذف'),
+      );
+    }
+  }
+
+  Future<void> _deleteAll(SmsStatus status, int count) async {
+    final confirmed = await showClayConfirm(
+      context,
+      title: status == SmsStatus.pending
+          ? tr('حذف كل الرسائل المنتظرة؟')
+          : tr('حذف كل الرسائل الفاشلة؟'),
+      message: tr('عددها {0}. لن تُرسل إلى أحد، ولا يمكن التراجع.', [count]),
+      confirmLabel: tr('حذف الكل'),
+      danger: true,
+    );
+    if (!confirmed) return;
+    final deleted = await ref.read(smsQueueServiceProvider).deleteAll(status);
+    if (mounted) _notify(context, tr('الرسائل المحذوفة: {0}', [deleted]));
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = ref.watch(smsQueueRowsProvider(_limit));
     final counts = ref.watch(smsQueueCountsProvider).value ?? const {};
     final canRetry = ref.can(PermissionModule.sms, PermissionAction.edit);
+    // الخادم يقبل تغيير الطابور ممن له «استعمال» أو «تعديل» الرسائل.
+    final canDelete =
+        ref.can(PermissionModule.sms, PermissionAction.delete) &&
+        (canRetry || ref.can(PermissionModule.sms, PermissionAction.use));
+    final pending = counts[SmsStatus.pending.code] ?? 0;
+    final failed = counts[SmsStatus.failed.code] ?? 0;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: ClaySpacing.sm,
-                runSpacing: ClaySpacing.sm,
-                children: [
-                  for (final status in SmsStatus.values)
-                    ClayBadge(
-                      label: '${status.label}: ${counts[status.code] ?? 0}',
-                      tone: _tone(status),
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: ClaySpacing.sm,
+                  runSpacing: ClaySpacing.sm,
+                  children: [
+                    for (final status in SmsStatus.values)
+                      ClayBadge(
+                        label: '${status.label}: ${counts[status.code] ?? 0}',
+                        tone: _tone(status),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: ClaySpacing.md),
+                const SmsHeldCard(),
+                const SmsAutoStatusCard(),
+                if (canDelete && pending + failed > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: ClaySpacing.sm),
+                    child: Wrap(
+                      spacing: ClaySpacing.sm,
+                      children: [
+                        for (final (status, count, label) in [
+                          (SmsStatus.pending, pending, tr('حذف المنتظرة')),
+                          (SmsStatus.failed, failed, tr('حذف الفاشلة')),
+                        ])
+                          if (count > 0)
+                            TextButton.icon(
+                              onPressed: () => _deleteAll(status, count),
+                              icon: const ClayIcon(ClayIcons.delete),
+                              label: Text('$label ($count)'),
+                            ),
+                      ],
                     ),
-                ],
-              ),
-              const SizedBox(height: ClaySpacing.md),
-              const SmsHeldCard(),
-              const SmsAutoStatusCard(),
-            ],
+                  ),
+              ],
+            ),
           ),
         ),
-        Expanded(
-          child: rows.when(
-            loading: () => const ClaySkeletonList(),
-            error: (_, _) => ClayErrorView(
+        rows.when(
+          loading: () => const SliverFillRemaining(child: ClaySkeletonList()),
+          error: (_, _) => SliverFillRemaining(
+            hasScrollBody: false,
+            child: ClayErrorView(
               message: tr('تعذّر تحميل طابور الرسائل'),
               onRetry: () => ref.invalidate(smsQueueRowsProvider),
             ),
-            data: (items) {
-              if (items.isEmpty) {
-                return ClayEmptyView(
+          ),
+          data: (items) {
+            if (items.isEmpty) {
+              return SliverFillRemaining(
+                hasScrollBody: false,
+                child: ClayEmptyView(
                   title: tr('الطابور فارغ'),
                   message: tr('ستظهر هنا الرسائل الآلية والجماعية عند تجهيزها'),
-                );
-              }
-              final canLoadMore = items.length == _limit;
-              return ListView.builder(
-                padding: const EdgeInsets.fromLTRB(
-                  ClaySpacing.screenPadding,
-                  0,
-                  ClaySpacing.screenPadding,
-                  ClaySpacing.screenPadding,
                 ),
+              );
+            }
+            final canLoadMore = items.length == _limit;
+            return SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                ClaySpacing.screenPadding,
+                0,
+                ClaySpacing.screenPadding,
+                ClaySpacing.screenPadding,
+              ),
+              sliver: SliverList.builder(
                 itemCount: items.length + (canLoadMore ? 1 : 0),
-                itemExtentBuilder: (index, _) =>
-                    index == items.length ? 60 : 174,
                 itemBuilder: (context, index) {
                   if (index == items.length) {
                     return Center(
@@ -177,15 +244,19 @@ class _SmsQueueTabState extends ConsumerState<_SmsQueueTab> {
                       ),
                     );
                   }
+                  final row = items[index];
                   return _SmsQueueTile(
-                    row: items[index],
+                    row: row,
                     canRetry: canRetry,
-                    onRetry: () => _retry(items[index]),
+                    onRetry: () => _retry(row),
+                    onDelete: canDelete && row.status != SmsStatus.sending.code
+                        ? () => _delete(row)
+                        : null,
                   );
                 },
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -197,11 +268,15 @@ class _SmsQueueTile extends StatelessWidget {
     required this.row,
     required this.canRetry,
     required this.onRetry,
+    required this.onDelete,
   });
 
   final SmsQueueRow row;
   final bool canRetry;
   final VoidCallback onRetry;
+
+  /// `null` لمن لا يحذف، ولرسالة يجري إرسالها.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -268,6 +343,12 @@ class _SmsQueueTile extends StatelessWidget {
                       onPressed: onRetry,
                       icon: const ClayIcon(Icons.refresh_outlined),
                       label: Text(tr('إعادة المحاولة')),
+                    ),
+                  if (onDelete != null)
+                    IconButton(
+                      tooltip: tr('حذف الرسالة'),
+                      icon: const ClayIcon(ClayIcons.delete),
+                      onPressed: onDelete,
                     ),
                 ],
               ),
@@ -514,7 +595,9 @@ class _SmsKindsTab extends ConsumerWidget {
               title: definition.title,
               subtitle: disabled.contains(definition.key)
                   ? tr('موقوف: لا تُرسل رسائل هذا النوع')
-                  : tr('يُرسل'),
+                  : _askedFirst.contains(definition.key)
+                  ? tr('تختار لمن تُرسل من النافذة أعلى التطبيق')
+                  : tr('يُرسل وحده'),
               trailing: [
                 ClayToggle(
                   value: !disabled.contains(definition.key),
@@ -743,6 +826,12 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
   }
 }
 
+/// أنواع لا تخرج رسائلها حتى يختار المدير أصحابها.
+const Set<String> _askedFirst = {
+  SmsTemplateKeys.attendanceLate,
+  SmsTemplateKeys.classLate,
+};
+
 String _sampleVariable(String key) => switch (key) {
   'school' => tr('مدرسة النجاح'),
   'name' => tr('سمير بن علي'),
@@ -769,6 +858,7 @@ String _sampleVariable(String key) => switch (key) {
 
 ClayTone _tone(SmsStatus status) => switch (status) {
   SmsStatus.pending => ClayTone.info,
+  SmsStatus.review => ClayTone.warning,
   SmsStatus.sending => ClayTone.warning,
   SmsStatus.sent => ClayTone.success,
   SmsStatus.failed => ClayTone.danger,

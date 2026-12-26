@@ -180,6 +180,32 @@ class AuthService {
     return updated;
   }
 
+  /// يتحقق أن [password] كلمة سر صاحب الجلسة، بإعادة الدخول بها. الجلسة تبقى كما هي.
+  ///
+  /// يرمي [AuthFailureException]: `invalidCredentials` إن أخطأ، و`network` عند انقطاع الاتصال،
+  /// و`notSignedIn` إن لم يُسجَّل الدخول.
+  Future<void> verifyPassword(String password) async {
+    final session = _current;
+    if (session == null) {
+      throw const AuthFailureException(AuthFailure.notSignedIn);
+    }
+    if (password.isEmpty) {
+      throw const AuthFailureException(
+        AuthFailure.invalidCredentials,
+        message: 'أدخل كلمة السر الحالية',
+      );
+    }
+    try {
+      await gateway.signIn(email: session.email, password: password);
+    } on AuthFailureException catch (e) {
+      if (e.failure != AuthFailure.invalidCredentials) rethrow;
+      throw const AuthFailureException(
+        AuthFailure.invalidCredentials,
+        message: 'كلمة السر الحالية غير صحيحة',
+      );
+    }
+  }
+
   /// تغيير كلمة السر باختيار المستخدم من «حسابي»: يتحقق من كلمة السر
   /// الحالية أولاً (بإعادة الدخول بها) ثم يغيّرها.
   ///
@@ -210,15 +236,7 @@ class AuthService {
         message: 'كلمة السر الجديدة يجب أن تختلف عن الحالية',
       );
     }
-    try {
-      await gateway.signIn(email: session.email, password: currentPassword);
-    } on AuthFailureException catch (e) {
-      if (e.failure != AuthFailure.invalidCredentials) rethrow;
-      throw const AuthFailureException(
-        AuthFailure.invalidCredentials,
-        message: 'كلمة السر الحالية غير صحيحة',
-      );
-    }
+    await verifyPassword(currentPassword);
     return changePassword(newPassword: newPassword);
   }
 

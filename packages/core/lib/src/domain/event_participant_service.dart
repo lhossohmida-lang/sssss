@@ -9,6 +9,7 @@ import 'catalog_service.dart';
 import 'event_models.dart';
 import 'event_service.dart';
 import 'payment_service.dart';
+import 'sms_event_service.dart';
 import 'stable_id.dart';
 
 /// مشاركو الفعالية ودفعاتهم (NEXT_PLAN §2.4): الإضافة من الإدارة، والدفع بوصل، والتأكيد والتمديد
@@ -277,6 +278,10 @@ ORDER BY y.paid_at DESC, y.id
         key: {'id': id},
       );
       if (confirm) await _confirm(participant);
+      final payment = await (db.select(
+        db.eventPayments,
+      )..where((p) => p.id.equals(id))).getSingle();
+      await SmsEventService(db, writer).eventPaymentReceipt(payment);
     });
     return receipt;
   }

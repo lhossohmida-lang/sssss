@@ -1018,7 +1018,6 @@ const Map<String, String> frenchStrings = {
   'أوقف أي نوع من الرسائل لا تريد إرساله: لا تُوضع رسائله في الطابور ولا تُرسل، ويسري الإيقاف على كل أجهزة الإدارة. أعد تشغيله متى شئت.': 'Arrêtez tout type de message que vous ne voulez pas envoyer : ses messages ne sont ni mis en file ni envoyés, et l\'arrêt s\'applique à tous les appareils de l\'administration. Réactivez-le quand vous voulez.',
   'موقوف: لا تُرسل رسائل هذا النوع':
       'Arrêté : les messages de ce type ne sont pas envoyés',
-  'يُرسل': 'Envoyé',
   'إرسال رسائل {0}': 'Envoyer les messages {0}',
   'تم حفظ القالب ومزامنته': 'Modèle enregistré et synchronisé',
   'تعذّر حفظ القالب: {0}': 'Impossible d\'enregistrer le modèle : {0}',
@@ -2620,7 +2619,6 @@ const Map<String, String> frenchStrings = {
   'ما الذي يُرسل تلقائياً وما المطلوب منك':
       'Ce qui est envoyé automatiquement et ce qu\'on attend de vous',
   'كل شيء تلقائي': 'Tout est automatique',
-  'بيانات الحسابات الجديدة، والغياب، والوصولات، وتذكير المستحقات، واكتمال الدورة، وتغيير الجدول، وقرارات طلبات الأساتذة، تُرسل كلها دون أن تضغط شيئاً.': 'Les identifiants des nouveaux comptes, les absences, les reçus, le rappel des sommes dues, la fin de cycle, les changements d\'emploi du temps et les décisions sur les demandes des enseignants partent tous sans que vous appuyiez sur rien.',
   'من أي هاتف؟': 'Depuis quel téléphone ?',
   'من هاتف Android الذي فيه شريحة المدرسة: أول هاتف إدارة يفتح التطبيق يصير هو المرسل تلقائياً، ويسمح لك بإرسال الرسائل مرة واحدة. حاسوب Windows لا يرسل، لكن رسائله تُرسل من الهاتف.': 'Depuis le téléphone Android avec la carte SIM de l\'école : le premier téléphone de l\'administration qui ouvre l\'application devient automatiquement l\'expéditeur, et vous autorise une seule fois à envoyer des messages. L\'ordinateur Windows n\'envoie pas, mais ses messages partent du téléphone.',
   'ليبقى الإرسال يعمل': 'Pour que l\'envoi continue',
@@ -2628,7 +2626,6 @@ const Map<String, String> frenchStrings = {
   'مركز الرسائل': 'Centre des messages',
   'من «المزيد ← الرسائل القصيرة» ترى حالة الإرسال والطابور، وزر «أرسل الآن»، والرسالة الجماعية لجمهور تختاره، وتعدّل نصوص القوالب.': 'Depuis « Plus ← SMS », vous voyez l\'état de l\'envoi et la file, le bouton « Envoyer maintenant », le message groupé pour un public choisi, et vous modifiez les textes des modèles.',
   'إيقاف نوع من الرسائل': 'Arrêter un type de message',
-  'من تبويب «الأنواع» في مركز الرسائل أوقف أي نوع لا تريد إرساله (كالغياب أو الوصولات): لا توضع رسائله في الطابور ولا تُرسل، وتعيده متى شئت. ورسائل دخول التلميذ وتأخره موقوفة حتى تشغّلها من هناك.': 'Depuis l\'onglet « Types » du centre des messages, arrêtez tout type que vous ne voulez pas envoyer (comme les absences ou les reçus) : ses messages ne sont ni mis en file ni envoyés, et vous le réactivez quand vous voulez. Les messages d\'entrée et de retard de l\'élève restent arrêtés jusqu\'à ce que vous les activiez là.',
   'الأساتذة وحساباتهم': 'Les enseignants et leurs comptes',
   'إضافة أستاذ وإعطاؤه حساباً': 'Ajouter un enseignant et lui donner un compte',
   'أضف أستاذاً': 'Ajoutez un enseignant',
@@ -3764,4 +3761,57 @@ const Map<String, String> frenchStrings = {
   'سيخرج هذا الجهاز من الحساب، ثم تدخل من جديد باسمك وكلمة سرك.': 'Cet appareil sera déconnecté, puis vous vous reconnecterez avec votre nom et votre mot de passe.',
   'أدخل اسمك وكلمة السر اللذين وصلاك برسالة قصيرة.':
       'Saisissez le nom et le mot de passe reçus par SMS.',
+  'يلزم الإنترنت للتحقق من كلمة السر':
+      'Internet est nécessaire pour vérifier le mot de passe',
+  'تعذّر التحقق من كلمة السر، أعد المحاولة':
+      'Vérification du mot de passe impossible, réessayez',
+  'كلمة سرّك': 'Votre mot de passe',
+  'حذف الطلب': 'Supprimer la demande',
+  'يختفي من قائمتك ومن طلبات {0}، وما تغيّر في الجدول يبقى كما هو.': 'Elle disparaît de votre liste et des demandes de {0} ; ce qui a changé dans l\'emploi du temps reste.',
+  'يختفي طلب «{0}» من القائمة، ويبقى التلميذ حيث وُضع.': 'La demande « {0} » disparaît de la liste ; l\'élève reste là où il a été placé.',
+  'حُذف الطلب': 'Demande supprimée',
+  'تختفي من القائمة. وصلت صاحبها من قبل فلا تُسترجع منه.': 'Il disparaît de la liste. Il a déjà été reçu, on ne peut pas le reprendre.',
+  'لن تُرسل إلى {0}، ولا يمكن التراجع.':
+      'Il ne sera pas envoyé au {0}. Action irréversible.',
+  'حُذفت الرسالة': 'SMS supprimé',
+  'بدأ إرسالها فلم تُحذف': 'Son envoi a commencé : non supprimé',
+  'حذف كل الرسائل المنتظرة؟': 'Supprimer tous les SMS en attente ?',
+  'حذف كل الرسائل الفاشلة؟': 'Supprimer tous les SMS échoués ?',
+  'عددها {0}. لن تُرسل إلى أحد، ولا يمكن التراجع.':
+      'Nombre : {0}. Aucun ne sera envoyé. Action irréversible.',
+  'الرسائل المحذوفة: {0}': 'SMS supprimés : {0}',
+  'حذف المنتظرة': 'Supprimer ceux en attente',
+  'حذف الفاشلة': 'Supprimer les échoués',
+  'تنتظر اختيارك': 'À votre choix',
+  'تختار لمن تُرسل من النافذة أعلى التطبيق':
+      'Vous choisissez les destinataires dans la fenêtre en haut',
+  'يُرسل وحده': 'Envoi automatique',
+  'حذف الملاحظة': 'Supprimer la remarque',
+  'حذف ملاحظة {0} عن {1}؟ تختفي عند الأستاذ والوليّ والإدارة.': 'Supprimer la remarque de {0} sur {1} ? Elle disparaît chez l\'enseignant, le parent et la direction.',
+  'لن تُرسل رسالة تأخر إلى أحد': 'Aucun SMS de retard ne sera envoyé',
+  'رسائل التأخر الخارجة إلى الأولياء: {0}':
+      'SMS de retard envoyés aux parents : {0}',
+  'التلاميذ المتأخرون: {0}': 'Élèves en retard : {0}',
+  'التلاميذ المتأخرون': 'Élèves en retard',
+  'إرسال للكل': 'Envoyer à tous',
+  'إرسال للمحدّدين ({0})': 'Envoyer aux choisis ({0})',
+  'لا ترسل لأحد': 'N\'envoyer à personne',
+  'اختر': 'Choisir',
+  'حذف الرسوم': 'Supprimer les frais',
+  'رسوم {0} من {1} إلى {2}: {3}. لا يبقى منها شيء عليه.':
+      'Frais de {0} du {1} au {2} : {3}. Il n\'en devra plus rien.',
+  'حذف رسائل لم تخرج': 'Supprimer des SMS non envoyés',
+  'بيانات الحسابات الجديدة، والدخول والغياب، ووصل الدفع للوليّ، وما يستلمه الأستاذ من مال، وتذكير المستحقات، واكتمال الدورة، وتغيير الجدول، وقرارات طلبات الأساتذة، تُرسل كلها دون أن تضغط شيئاً.': 'Comptes créés, entrées et absences, reçus de paiement au parent, argent reçu par l\'enseignant, rappels de dues, fin de cycle, changements d\'emploi du temps et réponses aux demandes des enseignants partent sans aucune action.',
+  'حين يدخل تلميذ متأخراً تظهر نافذة صغيرة أعلى التطبيق باسمه. اضغط «إرسال للكل»، أو «اختر» وحدّد لمن تُرسل، أو «لا ترسل لأحد».': 'Quand un élève entre en retard, une petite fenêtre s\'affiche en haut avec son nom. Appuyez sur « Envoyer à tous », ou sur « Choisir » pour cocher les destinataires, ou sur « N\'envoyer à personne ».',
+  'من مركز الرسائل احذف رسالة بأيقونة الحذف فيها، أو كل ما ينتظر بزر «حذف المنتظرة».': 'Dans le centre des messages, supprimez un SMS avec son icône, ou tous ceux qui attendent avec « Supprimer ceux en attente ».',
+  'من تبويب «الأنواع» في مركز الرسائل أوقف أي نوع لا تريد إرساله (كالغياب أو الوصولات): لا توضع رسائله في الطابور ولا تُرسل، وتعيده متى شئت.': 'Depuis l\'onglet « Types » du centre des messages, arrêtez tout type que vous ne voulez pas envoyer (comme les absences ou les reçus) : ses messages ne sont ni mis en file ni envoyés, et vous le réactivez quand vous voulez.',
+  'تأخر التلميذ عن حصة الفوج (تختار لمن تُرسل)':
+      'Retard à la séance du groupe (vous choisissez)',
+  'تأخر تلميذ القسم (تختار لمن تُرسل)': 'Retard en classe (vous choisissez)',
+  'استلام الأستاذ لماله (إلى هاتفه)':
+      'Paiement reçu par l\'enseignant (sur son téléphone)',
+  'حُذفت الدفعة قبل إرسال رسالتها.': 'Paiement supprimé avant l\'envoi du SMS.',
+  'اختار المدير ألا تُرسل.': 'La direction a choisi de ne pas l\'envoyer.',
+  'حذف دفعة خاطئة': 'Supprimer un paiement erroné',
+  'افتح وصلها واضغط الحذف. حذف الأموال (دفعات ومصاريف وديون) والتراجع عنها يطلب كلمة سرّك، وبقية الحذف يكفيه التأكيد.': 'Ouvrez son reçu et appuyez sur supprimer. Supprimer de l\'argent (paiements, dépenses, dettes) ou l\'annuler demande votre mot de passe ; le reste ne demande qu\'une confirmation.',
 };

@@ -166,7 +166,7 @@ void main() {
 
     await tester.tap(find.byTooltip('حذف الدين'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'حذف'));
+    await confirmPassword(tester, owner.password);
     await settle(tester);
     expect(find.text('لا دين'), findsOneWidget);
   });

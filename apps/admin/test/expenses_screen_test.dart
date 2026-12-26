@@ -84,6 +84,36 @@ void main() {
     expect(rows.single.createdBy, 'u-owner');
   });
 
+  appTest('حذف مصروف: لا يُحذف إلا بكلمة السر', (tester) async {
+    final runtime = await openSection(tester, owner, 'المصاريف');
+    Future<int> live() async => (await runDb(
+      tester,
+      () => runtime.db.select(runtime.db.expenses).get(),
+    )).where((e) => e.deletedAt == null).length;
+    await runDb(tester, () async {
+      final service = ExpenseService(runtime.db, runtime.writer);
+      await service.addExpense(
+        categoryId: await service.addCategory('صيانة'),
+        amount: 4200,
+        date: DateKey.of(DateTime.now()),
+      );
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('إجراءات المصروف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف'));
+    await tester.pumpAndSettle();
+    expect(find.text('حذف المصروف؟'), findsOneWidget);
+    await confirmPassword(tester, '');
+    expect(find.text('أدخل كلمة السر الحالية'), findsOneWidget);
+    await confirmPassword(tester, 'خطأ');
+    expect(find.text('كلمة السر الحالية غير صحيحة'), findsOneWidget);
+    expect(await live(), 1);
+    await confirmPassword(tester, owner.password);
+    expect(find.text('حُذف المصروف'), findsOneWidget);
+    expect(await live(), 0);
+  });
+
   appTest('صلاحية الإضافة وحدها لا تكشف السجل أو مجموع المصاريف', (
     tester,
   ) async {

@@ -546,6 +546,16 @@ class RequestService {
     });
   }
 
+  /// يحذف من القائمة طلباً بُتّ فيه؛ ما غيّره في الجدول يبقى. المعلّق يُقبل أو يُرفض أولاً فيعلم أستاذه.
+  Future<bool> remove(String id) => db.transaction(() async {
+    final request = (await find(id))?.request;
+    if (request == null ||
+        request.status == SessionRequestStatus.pending.code) {
+      return false;
+    }
+    return writer.softDelete(db.sessionRequests, key: {'id': id});
+  });
+
   // ---------------------------------------------------------------------------
 
   /// يضع SMS لكل وليّ (رقم واحد مهما كان عدد أبنائه) وإشعاراً لحسابه.

@@ -92,7 +92,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
 
   Future<void> _delete(PaymentRow payment) async {
     final service = ref.read(paymentServiceProvider);
-    final sure = await confirmPermanentDelete(
+    final sure = await confirmPaymentDelete(
       context,
       title: tr('حذف الدفعة'),
       message: tr('دفعة {0}: {1} (وصل {2}). تعود مستحقةً عليه.', [

@@ -9,10 +9,10 @@ abstract final class SmsTemplateKeys {
   static const String passwordReset = 'password_reset';
   static const String attendanceAbsent = 'attendance_absent';
 
-  /// دخول التلميذ إلى حصته ببطاقته (معطّل افتراضياً: رسالة لكل دخول تستهلك الشريحة).
+  /// دخول التلميذ إلى حصته ببطاقته: رسالة لكل دخول، متأخراً كان أو لا.
   static const String attendancePresent = 'attendance_present';
 
-  /// تأخر تلميذ عن حصة فوجه (معطّل افتراضياً).
+  /// تأخر تلميذ عن حصة فوجه: لا تُرسل حتى يختاره المدير ([SmsStatus.review]).
   static const String attendanceLate = 'attendance_late';
   static const String waitingThreshold = 'waiting_threshold';
   static const String groupCreated = 'group_created';
@@ -24,9 +24,12 @@ abstract final class SmsTemplateKeys {
   static const String requestRejected = 'request_rejected';
   static const String paymentReceipt = 'payment_receipt';
   static const String paymentReminder = 'payment_reminder';
+
+  /// استلام الأستاذ لماله (إلى هاتف الأستاذ).
+  static const String teacherPaid = 'teacher_paid';
   static const String broadcast = 'broadcast';
 
-  /// تأخر تلميذ عن حصة قسم (معطّل افتراضياً).
+  /// تأخر تلميذ عن حصة قسم: لا تُرسل حتى يختاره المدير ([SmsStatus.review]).
   static const String classLate = 'class_late';
 
   /// إلغاء حصة قسم ليوم.
@@ -71,6 +74,7 @@ abstract final class SmsTemplateKeys {
         'ملاحظة الإدارة: {note}.',
     paymentReceipt:
         '{school}: وصل {receipt} بقيمة {amount} للتلميذ {name} عن {item}.',
+    teacherPaid: '{school}: {name}، استلمت {amount} عن {item}.',
     paymentReminder:
         '{school}: يرجى تسديد مستحقات {name} في {subject}: {amount} دج.',
     broadcast: '{school}: رسالة إلى {name}.',

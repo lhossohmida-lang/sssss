@@ -6,6 +6,7 @@ import 'package:school_ui/school_ui.dart';
 import 'package:school_ui/testing.dart';
 
 import 'group_details_screen_test.dart' hide main;
+import 'groups_screens_test.dart' show owner;
 
 void main() {
   appTest('المدير يغيّر حضور تلميذ في حصة مضت من الشبكة، ولو كانت مغلقة', (
@@ -284,8 +285,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'إلغاء دفع هذه الحصة'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ClayButton, 'حذف نهائي'));
-    await tester.pumpAndSettle();
+    await confirmPassword(tester, owner.password, confirm: 'حذف نهائي');
     expect(paidNow(), isFalse);
   });
 
@@ -344,13 +344,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'إلغاء دفع هذه الحصة'));
     await tester.pumpAndSettle();
-    // لا يُحذف شيء قبل التأكيد.
+    // لا يُحذف شيء قبل كلمة السر الصحيحة.
+    await confirmPassword(tester, 'خطأ', confirm: 'حذف نهائي');
+    expect(find.text('كلمة السر الحالية غير صحيحة'), findsOneWidget);
     expect(
       await runDb(tester, () => db.select(db.payments).get()),
       hasLength(1),
     );
-    await tester.tap(find.widgetWithText(ClayButton, 'حذف نهائي'));
-    await tester.pumpAndSettle();
+    await confirmPassword(tester, owner.password, confirm: 'حذف نهائي');
     final paid = await runDb(tester, () => db.select(db.payments).get());
     // محوٌ نهائي لا إخفاء.
     expect(paid, isEmpty);

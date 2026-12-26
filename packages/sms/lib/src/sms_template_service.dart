@@ -38,7 +38,7 @@ abstract final class SmsTemplateCatalog {
     ),
     SmsTemplateDefinition(
       key: SmsTemplateKeys.attendanceLate,
-      title: 'تأخر التلميذ عن حصة الفوج',
+      title: 'تأخر التلميذ عن حصة الفوج (تختار لمن تُرسل)',
       variables: {'school', 'name', 'subject', 'date', 'minutes', 'time'},
     ),
     SmsTemplateDefinition(
@@ -87,6 +87,11 @@ abstract final class SmsTemplateCatalog {
       variables: {'school', 'receipt', 'amount', 'name', 'item', 'subject'},
     ),
     SmsTemplateDefinition(
+      key: SmsTemplateKeys.teacherPaid,
+      title: 'استلام الأستاذ لماله (إلى هاتفه)',
+      variables: {'school', 'name', 'amount', 'item'},
+    ),
+    SmsTemplateDefinition(
       key: SmsTemplateKeys.paymentReminder,
       title: 'تذكير بالمستحقات',
       variables: {'school', 'name', 'subject', 'cycle', 'amount'},
@@ -98,7 +103,7 @@ abstract final class SmsTemplateCatalog {
     ),
     SmsTemplateDefinition(
       key: SmsTemplateKeys.classLate,
-      title: 'تأخر تلميذ القسم (معطّل حتى تفعّله)',
+      title: 'تأخر تلميذ القسم (تختار لمن تُرسل)',
       variables: {'school', 'name', 'subject', 'date', 'minutes'},
     ),
     SmsTemplateDefinition(

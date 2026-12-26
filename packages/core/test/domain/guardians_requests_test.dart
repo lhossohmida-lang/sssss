@@ -124,6 +124,7 @@ void main() {
     expect(item.phone, '0550123456');
     final groups = await requests.groups('sub');
     expect(groups.single.isWaiting, isFalse);
+    expect(await requests.remove(item.id), isFalse, reason: 'ينتظر قراراً');
 
     await requests.placeInGroup(item.id, 'g1');
     item = (await requests.watch(parentId: dad).first).single;
@@ -137,6 +138,8 @@ void main() {
       requests.reject(item.id),
       throwsA(isA<ValidationException>()),
     );
+    expect(await requests.remove(item.id), isTrue);
+    expect(await requests.watch().first, isEmpty);
   });
 
   test('طلب بلا فوج مناسب يذهب إلى قائمة الانتظار', () async {

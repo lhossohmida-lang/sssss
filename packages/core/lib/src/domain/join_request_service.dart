@@ -274,4 +274,13 @@ class JoinRequestService {
     await _pending(requestId);
     await _close(requestId, JoinStatus.rejected);
   });
+
+  /// يحذف من القائمة طلباً بُتّ فيه. المعلّق يُقبل أو يُرفض أولاً فلا يضيع على صاحبه.
+  Future<bool> remove(String requestId) => db.transaction(() async {
+    final request = await (db.select(
+      db.joinRequests,
+    )..where((r) => r.id.equals(requestId))).getSingleOrNull();
+    if (request == null || request.status == JoinStatus.pending) return false;
+    return writer.softDelete(db.joinRequests, key: {'id': requestId});
+  });
 }

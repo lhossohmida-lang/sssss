@@ -9,12 +9,16 @@ class UndoOperation {
     required this.label,
     required this.createdAt,
     required this.changeCount,
+    this.removesMoney = false,
   });
 
   final String id;
   final String label;
   final int createdAt;
   final int changeCount;
+
+  /// التراجع عنها يمحو دفعاً أو مصروفاً أو يغيّره: يُطلب له كلمة السر كحذفه.
+  final bool removesMoney;
 }
 
 class UndoResult {
@@ -34,6 +38,11 @@ class UndoService {
   final AppDatabase db;
   final SyncWriter writer;
 
+  static const String _money =
+      "'payments', 'teacher_payments', 'class_fee_payments', "
+      "'class_teacher_payments', 'event_payments', 'event_expenses', "
+      "'expenses', 'staff_debts'";
+
   /// آخر عملية قابلة للتراجع وعدد تغييراتها.
   ///
   /// يُعرض زر التراجع في شريط كل شاشة، فيُعاد هذا الاستعلام بعد كل كتابة.
@@ -49,7 +58,13 @@ class UndoService {
           '(SELECT COUNT(*) FROM undo_entries same '
           'WHERE same.operation_id = latest.operation_id '
           'AND same.user_id = latest.user_id '
-          'AND same.undone_at IS NULL AND same.blocked_at IS NULL) AS changes '
+          'AND same.undone_at IS NULL AND same.blocked_at IS NULL) AS changes, '
+          'EXISTS (SELECT 1 FROM undo_entries same '
+          'WHERE same.operation_id = latest.operation_id '
+          'AND same.user_id = latest.user_id '
+          'AND same.undone_at IS NULL AND same.blocked_at IS NULL '
+          "AND ((same.entity IN ($_money) AND same.action NOT IN ('delete', 'purge')) "
+          "OR same.action = 'pay_teacher')) AS money "
           'FROM (SELECT operation_id, label, created_at, user_id '
           'FROM undo_entries WHERE user_id = ? AND undone_at IS NULL '
           'AND blocked_at IS NULL ORDER BY created_at DESC, seq DESC LIMIT 1) '
@@ -66,6 +81,7 @@ class UndoService {
             label: row.read<String>('label'),
             createdAt: row.read<int>('created_at'),
             changeCount: row.read<int>('changes'),
+            removesMoney: row.read<bool>('money'),
           );
         });
   }

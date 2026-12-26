@@ -119,26 +119,13 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 
   Future<void> _deleteExpense(ExpenseItem expense) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('حذف المصروف؟')),
-        content: Text(
-          '${expense.categoryName} · ${Money.format(expense.amount)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('إلغاء')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('حذف')),
-          ),
-        ],
-      ),
+    final confirmed = await confirmWithPassword(
+      context,
+      title: tr('حذف المصروف؟'),
+      message: '${expense.categoryName} · ${Money.format(expense.amount)}',
+      confirmLabel: tr('حذف'),
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     try {
       await ref.read(expenseServiceProvider).deleteExpense(expense.id);
       _message(tr('حُذف المصروف'));

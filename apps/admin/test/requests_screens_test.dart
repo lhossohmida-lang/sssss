@@ -188,6 +188,19 @@ void main() {
       () => o.runtime.db.select(o.runtime.db.sessionRequests).get(),
     );
     expect(requests.single.status, 'rejected');
+
+    // بعد البتّ يمكن حذفه من القائمة.
+    await tester.ensureVisible(find.widgetWithText(ClayButton, 'حذف الطلب'));
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف الطلب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حذف'));
+    await tester.pumpAndSettle();
+    expect(find.text('لا طلبات معلّقة'), findsOneWidget);
+    final left = await runDb(
+      tester,
+      () => o.runtime.db.select(o.runtime.db.sessionRequests).get(),
+    );
+    expect(left.single.deletedAt, isNotNull);
   });
 
   appTest('صلاحية العرض فقط: لا موافقة ولا رفض', (tester) async {

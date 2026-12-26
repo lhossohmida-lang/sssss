@@ -48,6 +48,7 @@ export 'src/shell/list_page.dart';
 export 'src/shell/mobile_scanner_source.dart';
 export 'src/shell/notifications_screen.dart';
 export 'src/shell/pairing_screens.dart';
+export 'src/shell/password_confirm.dart';
 export 'src/shell/password_recovery_dialog.dart';
 export 'src/shell/pdf_viewer.dart';
 export 'src/shell/photo_capture.dart';

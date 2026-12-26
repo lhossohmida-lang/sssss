@@ -76,7 +76,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
 
   Future<void> _delete(TeacherPaymentRow payment) async {
     final service = ref.read(payoutServiceProvider);
-    final sure = await confirmPermanentDelete(
+    final sure = await confirmPaymentDelete(
       context,
       title: tr('حذف دفعة الأستاذ'),
       message: tr('دفعة {0} (وصل {1}). يعود المبلغ مستحقاً للأستاذ.', [

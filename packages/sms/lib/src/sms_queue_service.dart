@@ -44,6 +44,14 @@ class SmsProcessResult {
   final String? error;
 }
 
+/// رسالة تأخر تنتظر اختيار المدير واسم تلميذها.
+class LateSms {
+  const LateSms({required this.message, required this.student});
+
+  final SmsQueueRow message;
+  final String student;
+}
+
 /// ساعات الهدوء المحلية: تؤجَّل الرسائل من 21:00 حتى 07:00.
 abstract final class SmsQuietHours {
   static const int startsAtMinute = 21 * 60;
@@ -165,6 +173,7 @@ class SmsQueueService {
       throw ArgumentError.value(limit, 'limit', 'يجب أن يكون موجباً');
     }
     return (db.select(db.smsQueue)
+          ..where((row) => row.deletedAt.isNull())
           ..orderBy([
             (row) => OrderingTerm.desc(row.createdAt),
             (row) => OrderingTerm.desc(row.id),
@@ -176,7 +185,8 @@ class SmsQueueService {
   /// أعداد الحالات الدقيقة لكل الطابور، دون تحميل الرسائل إلى الذاكرة.
   Stream<Map<String, int>> watchStatusCounts() => db
       .customSelect(
-        'SELECT status, COUNT(*) AS count FROM sms_queue GROUP BY status',
+        'SELECT status, COUNT(*) AS count FROM sms_queue '
+        'WHERE deleted_at IS NULL GROUP BY status',
         readsFrom: {db.smsQueue},
       )
       .watch()
@@ -190,7 +200,8 @@ class SmsQueueService {
   /// عدد الرسائل المنتظرة للإرسال، ويتحدث عند تغيّره (لا مع كل تعديل في الطابور).
   Stream<int> watchPendingCount() => db
       .customSelect(
-        'SELECT COUNT(*) AS count FROM sms_queue WHERE status = ?',
+        'SELECT COUNT(*) AS count FROM sms_queue '
+        'WHERE status = ? AND deleted_at IS NULL',
         variables: [Variable<String>(SmsStatus.pending.code)],
         readsFrom: {db.smsQueue},
       )
@@ -203,6 +214,7 @@ class SmsQueueService {
       throw ArgumentError.value(limit, 'limit', 'يجب أن يكون موجباً');
     }
     return (db.select(db.smsQueue)
+          ..where((row) => row.deletedAt.isNull())
           ..orderBy([
             (row) => OrderingTerm.desc(row.createdAt),
             (row) => OrderingTerm.desc(row.id),
@@ -215,14 +227,18 @@ class SmsQueueService {
   Future<bool> hasSendable() async =>
       (await _dropDisabledKinds(await _pending())).any((row) => !_isHeld(row));
 
-  Future<List<SmsQueueRow>> _pending() =>
-      (db.select(db.smsQueue)
-            ..where((row) => row.status.equals(SmsStatus.pending.code))
-            ..orderBy([
-              (row) => OrderingTerm.asc(row.createdAt),
-              (row) => OrderingTerm.asc(row.id),
-            ]))
-          .get();
+  /// ما بقي في الطابور على حالة [status]، الأقدم أولاً.
+  SimpleSelectStatement<$SmsQueueTable, SmsQueueRow> _live(SmsStatus status) =>
+      db.select(db.smsQueue)
+        ..where(
+          (row) => row.status.equals(status.code) & row.deletedAt.isNull(),
+        )
+        ..orderBy([
+          (row) => OrderingTerm.asc(row.createdAt),
+          (row) => OrderingTerm.asc(row.id),
+        ]);
+
+  Future<List<SmsQueueRow>> _pending() => _live(SmsStatus.pending).get();
 
   /// موعدها إن كان لها موعد (ساعات الهدوء، إعادة محاولة، قرار المدير)، وإلا وقت كتابتها.
   bool _isHeld(SmsQueueRow row) {
@@ -232,9 +248,7 @@ class SmsQueueService {
 
   /// الرسائل القديمة التي تنتظر قرار المدير.
   Stream<List<SmsQueueRow>> watchHeld() =>
-      (db.select(db.smsQueue)
-            ..where((row) => row.status.equals(SmsStatus.pending.code))
-            ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+      _live(SmsStatus.pending)
           .watch()
           .map((rows) => rows.where(_isHeld).toList());
 
@@ -247,9 +261,15 @@ class SmsQueueService {
     'not_before': null,
   });
 
-  Future<int> _decideHeld(Map<String, Object?> values) async {
+  Future<int> _decideHeld(Map<String, Object?> values) async =>
+      _patchAll((await _pending()).where(_isHeld), values);
+
+  Future<int> _patchAll(
+    Iterable<SmsQueueRow> rows,
+    Map<String, Object?> values,
+  ) async {
     var changed = 0;
-    for (final row in (await _pending()).where(_isHeld)) {
+    for (final row in rows) {
       if (await writer.patch(
         db.smsQueue,
         key: {'id': row.id},
@@ -261,10 +281,70 @@ class SmsQueueService {
     return changed;
   }
 
+  static const String dismissedLateMessage = 'اختار المدير ألا تُرسل.';
+
+  /// رسائل تأخر اليوم التي تنتظر اختيار المدير، ومع كل واحدة اسم تلميذها.
+  Stream<List<LateSms>> watchLate() =>
+      _live(SmsStatus.review).watch().asyncMap((rows) async {
+        final now = _localNow();
+        final today = _epoch(DateTime(now.year, now.month, now.day));
+        final due = rows.where((row) => row.createdAt >= today).toList();
+        final students = await (db.select(
+          db.students,
+        )..where((s) => s.id.isIn(due.map(_studentOf)))).get();
+        final names = {
+          for (final s in students) s.id: '${s.firstName} ${s.lastName}',
+        };
+        return [
+          for (final row in due)
+            LateSms(message: row, student: names[_studentOf(row)] ?? row.phone),
+        ];
+      });
+
+  /// مفتاح حدث التأخر: نوعه وحصته وتلميذها.
+  static String _studentOf(SmsQueueRow row) =>
+      (row.eventKey ?? '').split(':').last;
+
+  /// اختار المدير من نافذة المتأخرين: تُرسل رسائل [send]، ولا تُرسل رسائل [dismiss].
+  Future<int> decideLate({
+    Set<String> send = const {},
+    Set<String> dismiss = const {},
+  }) => db.transaction(() async {
+    final waiting = await _live(SmsStatus.review).get();
+    await _patchAll(waiting.where((row) => dismiss.contains(row.id)), {
+      'status': SmsStatus.cancelled.code,
+      'last_error': dismissedLateMessage,
+    });
+    return _patchAll(waiting.where((row) => send.contains(row.id)), {
+      'status': SmsStatus.pending.code,
+    });
+  });
+
+  /// يحذف رسالة لم يبدأ إرسالها. لا تعود ولو أُعيدت معالجة حدثها.
+  Future<bool> delete(String id) => db.transaction(() async {
+    final row =
+        await (db.select(db.smsQueue)
+              ..where((item) => item.id.equals(id) & item.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (row == null || row.status == SmsStatus.sending.code) return false;
+    return writer.softDelete(db.smsQueue, key: {'id': id});
+  });
+
+  /// يحذف كل رسائل الحالة [status] (المنتظرة أو الفاشلة) ويعيد عددها.
+  Future<int> deleteAll(SmsStatus status) => db.transaction(() async {
+    if (status == SmsStatus.sending) return 0;
+    final rows = await _live(status).get();
+    for (final row in rows) {
+      await writer.softDelete(db.smsQueue, key: {'id': row.id});
+    }
+    return rows.length;
+  });
+
   Future<int> pendingCount() async {
     final row = await db
         .customSelect(
-          'SELECT COUNT(*) AS count FROM sms_queue WHERE status = ?',
+          'SELECT COUNT(*) AS count FROM sms_queue '
+          'WHERE status = ? AND deleted_at IS NULL',
           variables: [Variable<String>(SmsStatus.pending.code)],
           readsFrom: {db.smsQueue},
         )
@@ -360,6 +440,14 @@ class SmsQueueService {
           messageId: row.id,
           scheduledAt: nextMonthAllowed,
         );
+      }
+
+      // حُذفت أثناء فحصها: لا تُرسل.
+      final live = await (db.select(
+        db.smsQueue,
+      )..where((r) => r.id.equals(row!.id))).getSingle();
+      if (live.deletedAt != null || live.status != SmsStatus.pending.code) {
+        return const SmsProcessResult(SmsProcessKind.empty);
       }
 
       final attempt = row.attempts + 1;
@@ -471,7 +559,11 @@ class SmsQueueService {
     final row = await (db.select(
       db.smsQueue,
     )..where((item) => item.id.equals(id))).getSingleOrNull();
-    if (row == null || row.status != SmsStatus.failed.code) return false;
+    if (row == null ||
+        row.deletedAt != null ||
+        row.status != SmsStatus.failed.code) {
+      return false;
+    }
     return writer.patch(
       db.smsQueue,
       key: {'id': id},
@@ -513,7 +605,7 @@ class SmsQueueService {
 
   /// يلغي رسالة دخول أو تأخر لم تعد صحيحة (صُحّح الحضور، أو فات وقتها). يعيد هل أُلغيت.
   Future<bool> _cancelObsoleteEntry(SmsQueueRow row, DateTime now) async {
-    final reason = await SmsEventService(db, writer).entryObsolete(row, now);
+    final reason = await SmsEventService(db, writer).obsolete(row, now);
     if (reason == null) return false;
     await writer.patch(
       db.smsQueue,

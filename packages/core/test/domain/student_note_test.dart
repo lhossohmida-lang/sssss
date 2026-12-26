@@ -159,6 +159,10 @@ void main() {
     expect(await notes.markAllRead('s1'), 1);
     expect(await notes.watchUnread('s1').first, 0);
     expect((await notes.watchForStudent('s1').first).single.read, isTrue);
+
+    await notes.remove(id);
+    expect(await notes.watchAll().first, isEmpty);
+    expect(await notes.watchForStudent('s1').first, isEmpty);
   });
 
   test('الملاحظة القديمة (أكثر من 48 ساعة) والمخفية لا تُرسل', () async {

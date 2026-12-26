@@ -118,6 +118,43 @@ void main() {
   );
 
   test(
+    'الأستاذ يُخبَر برسالة حين يستلم ماله، وتُلغى إن حُذفت الدفعة',
+    () async {
+      final payment = await payouts.payTeacher(
+        groupId: 'g1',
+        amount: 400,
+        receiptPrefix: 'ABC',
+      );
+      final message = await env.db.select(env.db.smsQueue).getSingle();
+      expect(message.kind, SmsTemplateKeys.teacherPaid);
+      expect(message.phone, '+213770000000');
+      expect(message.status, SmsStatus.pending.code);
+      expect(
+        message.message,
+        'المدرسة: الأستاذ t1، استلمت 400 دج عن رياضيات (الفوج 1)، وصل ABC-T00001.',
+      );
+      final sms = SmsEventService(env.db, env.writer);
+      final now = DateTime.fromMillisecondsSinceEpoch(env.time);
+      expect(await sms.obsolete(message, now), isNull);
+      await payouts.deleteTeacherPayment(payment.id);
+      expect(
+        await sms.obsolete(message, now),
+        SmsEventService.deletedPaymentMessage,
+      );
+    },
+  );
+
+  test('تسليم الخلاص من صفحة الخلاصات يُخبَر به الأستاذ مرة واحدة', () async {
+    final payout = await payouts.createCyclePayout('g1', 1);
+    expect(await payouts.markPaid(payout.id, paidBy: 'u'), isTrue);
+    expect(await payouts.markPaid(payout.id, paidBy: 'u'), isFalse);
+    final message = await env.db.select(env.db.smsQueue).getSingle();
+    expect(message.kind, SmsTemplateKeys.teacherPaid);
+    expect(message.message, contains('1'));
+    expect(message.eventKey, 'teacher_payout:${payout.id}');
+  });
+
+  test(
     'خلاصة الدورة تُعلَّم مسلَّمة متى غطّتها الدفعات، دون أن تُحسب مرتين',
     () async {
       final payout = await payouts.createCyclePayout('g1', 1);
