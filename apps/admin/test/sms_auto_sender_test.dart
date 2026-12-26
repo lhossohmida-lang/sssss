@@ -38,6 +38,9 @@ class _FakeSmsPlatform with GrantedSmsPermissions {
   final List<String> sent = [];
 
   @override
+  Future<bool> hasPermissions() async => granted;
+
+  @override
   Future<bool> requestPermissions() async {
     permissionRequests++;
     return granted;
@@ -191,9 +194,7 @@ void main() {
     expect(platform.sent, ['رسالة']);
   });
 
-  appTest('نقص إذن الرسائل: بطاقة تشرح السبب وزر يعيد المحاولة', (
-    tester,
-  ) async {
+  appTest('نقص إذن الرسائل: بطاقة تشرح السبب وزر يفتح المرشد', (tester) async {
     final platform = _FakeSmsPlatform()..granted = false;
     final runtime = await bootWithSms(
       tester,
@@ -210,7 +211,10 @@ void main() {
     expect(find.textContaining('السماح بإرسال الرسائل'), findsWidgets);
 
     platform.granted = true;
-    await tester.tap(find.widgetWithText(ClayButton, 'إعادة المحاولة'));
+    expect(find.widgetWithText(ClayButton, 'إعادة المحاولة'), findsNothing);
+    await tester.tap(find.widgetWithText(ClayButton, 'فعّل إرسال الرسائل'));
+    await letItSend(tester);
+    await tester.tap(find.widgetWithText(ClayButton, 'إنهاء'));
     await letItSend(tester);
     expect(platform.sent, ['رسالة']);
     expect(find.text('الإرسال التلقائي يعمل'), findsOneWidget);

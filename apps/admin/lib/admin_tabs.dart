@@ -33,6 +33,7 @@ import 'screens/requests_screens.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/sms_permission_guide.dart';
 import 'screens/sms_screen.dart';
 import 'screens/staff_debts_card.dart';
 import 'screens/statistics_screen.dart';
@@ -572,6 +573,12 @@ final List<AppPage> adminPages = [
     maxWidth: AppPage.listWidth,
     requires: PermissionModule.sms,
     builder: (context, state) => const SmsCenterScreen(),
+  ),
+  AppPage(
+    path: '/sms/permission',
+    requires: PermissionModule.sms,
+    action: PermissionAction.use,
+    builder: (context, state) => const SmsPermissionGuide(),
   ),
   AppPage(
     path: '/chat',

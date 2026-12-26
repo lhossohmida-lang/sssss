@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_sms/school_sms.dart';
 import 'package:school_ui/school_ui.dart';
@@ -113,10 +114,13 @@ final Provider<SmsAutoDispatcher?> smsAutoDispatcherProvider =
         if (!mine && canClaim) mine = await sender.claimIfUnassigned();
         if (mine &&
             await preferences.read(DevicePreferences.smsPermissionAskedKey) ==
-                null) {
+                null &&
+            // حيث قد يمنعه أندرويد يتولاه المرشد: الطلب بلا شرح يستهلك نافذة المنع الوحيدة.
+            !(await platform.permissionStatus()).mayBeRestricted) {
           // مرة واحدة في وقت هادئ بدل أن تظهر نافذة الإذن أثناء عمل المدير.
           await preferences.write(DevicePreferences.smsPermissionAskedKey, '1');
           await platform.requestPermissions();
+          ref.invalidate(smsPermissionStatusProvider);
         }
         return mine;
       }
@@ -131,6 +135,31 @@ final Provider<SmsAutoDispatcher?> smsAutoDispatcherProvider =
       ref.onDispose(dispatcher.dispose);
       return dispatcher;
     });
+
+/// أذونات الإرسال كما يعرفها النظام الآن، أو `null` حيث لا إرسال. تُقرأ من جديد عند كل رجوع إلى التطبيق
+/// ولا تُحفظ.
+final smsPermissionStatusProvider =
+    FutureProvider.autoDispose<SmsPermissionStatus?>(
+      (ref) async => ref.watch(smsPlatformProvider)?.permissionStatus(),
+    );
+
+/// هاتف الإرسال ينقصه إذن الرسائل أو الهاتف، ومستعمله يملك صلاحية الإرسال.
+final smsNeedsPermissionProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(smsAutoDispatcherProvider) == null) return false;
+  if (!(ref.watch(smsIsSenderDeviceProvider).value ?? false)) return false;
+  final status = ref.watch(smsPermissionStatusProvider).value;
+  return status != null && !status.canSend;
+});
+
+/// عدد كل ما في الطابور لم يُرسل بعد، ومنه [smsHeldProvider].
+final smsPendingCountProvider = StreamProvider.autoDispose<int>(
+  (ref) => ref.watch(smsQueueServiceProvider).watchPendingCount(),
+);
+
+/// رسائل انتظرت أكثر من يومين وتنتظر قرار المدير.
+final smsHeldProvider = StreamProvider.autoDispose<List<SmsQueueRow>>(
+  (ref) => ref.watch(smsQueueServiceProvider).watchHeld(),
+);
 
 /// حالة الإرسال التلقائي لشاشة الرسائل.
 final smsAutoStatusProvider = StreamProvider.autoDispose<SmsAutoStatus>((
@@ -173,6 +202,9 @@ class _SmsAutoSenderLifecycleState extends ConsumerState<SmsAutoSenderLifecycle>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      ref
+        ..invalidate(smsPermissionStatusProvider)
+        ..invalidate(smsSimCardsProvider);
       ref.read(smsAutoDispatcherProvider)?.kick();
     }
   }
@@ -233,7 +265,15 @@ class SmsAutoStatusCard extends ConsumerWidget {
               const SizedBox(height: ClaySpacing.md),
               SmsSimChooser(platform: platform),
             ],
-            if (dispatcher != null && isSender) ...[
+            if (dispatcher != null && isSender && status.needsPermission) ...[
+              const SizedBox(height: ClaySpacing.md),
+              ClayButton(
+                label: tr('فعّل إرسال الرسائل'),
+                icon: ClayIcons.sms,
+                expand: true,
+                onPressed: () => context.push('/sms/permission'),
+              ),
+            ] else if (dispatcher != null && isSender) ...[
               const SizedBox(height: ClaySpacing.md),
               ClayButton(
                 label: status.state == SmsAutoState.blocked
@@ -347,7 +387,7 @@ final smsSimCardsProvider = FutureProvider.autoDispose<List<SmsSimCard>>((
 ) async {
   final platform = ref.watch(smsPlatformProvider);
   if (platform == null) return const [];
-  if (!await platform.requestPermissions()) return const [];
+  if (!await platform.hasPermissions()) return const [];
   return platform.availableSimCards();
 });
 
@@ -421,5 +461,138 @@ class SmsSimChooser extends ConsumerWidget {
     return name.isEmpty
         ? tr('الشريحة {0}', [sim.slotIndex + 1])
         : tr('الشريحة {0} · {1}', [sim.slotIndex + 1, name]);
+  }
+}
+
+/// بطاقة الرسائل القديمة المحبوسة: كم هي ومن أي يوم وعن ماذا، وقرار المدير فيها. لا تظهر حيث لا رسالة قديمة.
+class SmsHeldCard extends ConsumerWidget {
+  const SmsHeldCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final held = ref.watch(smsHeldProvider).value ?? const <SmsQueueRow>[];
+    if (held.isEmpty || !ref.can(PermissionModule.sms, PermissionAction.edit)) {
+      return const SizedBox.shrink();
+    }
+    final text = Theme.of(context).textTheme;
+    final since = DateTime.fromMillisecondsSinceEpoch(held.first.createdAt);
+    final kinds = {for (final row in held) row.kind};
+    final titles = [
+      for (final definition in SmsTemplateCatalog.definitions)
+        if (kinds.contains(definition.key)) tr(definition.title),
+    ];
+    final queue = ref.read(smsQueueServiceProvider);
+
+    Future<void> decide({required bool send}) async {
+      final confirmed = await showClayConfirm(
+        context,
+        title: send
+            ? tr('إرسال {0} رسالة قديمة؟', [held.length])
+            : tr('إلغاء {0} رسالة قديمة؟', [held.length]),
+        message: send
+            ? tr(
+                'تصل إلى الأولياء اليوم أخبار من {0}، وتُحسب من رصيد الشريحة. لا يمكن استرجاعها بعد الإرسال.',
+                [DateKey.of(since)],
+              )
+            : tr('لن تُرسل إلى أحد، وتبقى في السجل ملغاة.'),
+        confirmLabel: send ? tr('أرسلها') : tr('ألغها'),
+        cancelLabel: tr('رجوع'),
+        danger: !send,
+      );
+      if (!confirmed) return;
+      await (send ? queue.sendHeld() : queue.cancelHeld());
+      ref.read(smsAutoDispatcherProvider)?.kick();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ClaySpacing.lg),
+      child: ClayCard(
+        flat: true,
+        child: Padding(
+          padding: const EdgeInsets.all(ClaySpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('{0} رسالة قديمة تنتظر قرارك', [held.length]),
+                style: text.titleSmall,
+              ),
+              const SizedBox(height: ClaySpacing.xs),
+              Text(
+                [
+                  tr('منذ {0}.', [DateKey.of(since)]),
+                  if (titles.isNotEmpty) '${titles.join(tr('، '))}.',
+                  tr('لا تُرسل وحدها لأنها تأخرت أكثر من يومين.'),
+                ].join(' '),
+                style: text.bodySmall,
+              ),
+              const SizedBox(height: ClaySpacing.md),
+              Wrap(
+                spacing: ClaySpacing.sm,
+                runSpacing: ClaySpacing.sm,
+                children: [
+                  ClayButton(
+                    label: tr('ألغها'),
+                    kind: ClayButtonKind.secondary,
+                    onPressed: () => decide(send: false),
+                  ),
+                  ClayButton(
+                    label: tr('أرسلها'),
+                    kind: ClayButtonKind.secondary,
+                    onPressed: () => decide(send: true),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// أعلى الرئيسية على هاتف الإرسال: ما يوقف رسائل الأولياء ويحله المدير بضغطة.
+class SmsSenderPrompts extends ConsumerWidget {
+  const SmsSenderPrompts({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isSender =
+        ref.watch(smsAutoDispatcherProvider) != null &&
+        (ref.watch(smsIsSenderDeviceProvider).value ?? false);
+    if (!isSender) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ref.watch(smsNeedsPermissionProvider))
+          Padding(
+            padding: const EdgeInsets.only(bottom: ClaySpacing.lg),
+            child: ClayCard(
+              flat: true,
+              child: Padding(
+                padding: const EdgeInsets.all(ClaySpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tr('رسائل الأولياء متوقفة. فعّلها في دقيقة'),
+                      style: text.titleSmall,
+                    ),
+                    const SizedBox(height: ClaySpacing.md),
+                    ClayButton(
+                      label: tr('ابدأ'),
+                      icon: ClayIcons.sms,
+                      expand: true,
+                      onPressed: () => context.push('/sms/permission'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SmsHeldCard(),
+      ],
+    );
   }
 }

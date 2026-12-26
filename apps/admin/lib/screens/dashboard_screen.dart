@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import 'sms_auto_sender.dart';
+
 /// رقم في لوحة التحكم.
 class _Kpi {
   const _Kpi({
@@ -253,10 +255,16 @@ class DashboardScreen extends ConsumerWidget {
           waitingKpis.isEmpty &&
           schoolKpis.isEmpty &&
           quick.isEmpty) {
-        return ClayEmptyView(
-          title: tr('لا توجد بيانات متاحة'),
-          message: tr('اطلب من الإدارة تفعيل الصلاحيات لحسابك'),
-          icon: ClayIcons.settings,
+        return ListView(
+          padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+          children: [
+            const SmsSenderPrompts(),
+            ClayEmptyView(
+              title: tr('لا توجد بيانات متاحة'),
+              message: tr('اطلب من الإدارة تفعيل الصلاحيات لحسابك'),
+              icon: ClayIcons.settings,
+            ),
+          ],
         );
       }
       final quickActions = Wrap(
@@ -291,6 +299,7 @@ class DashboardScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(ClaySpacing.screenPadding),
             children: [
               header,
+              const SmsSenderPrompts(),
               if (use(PermissionModule.settings, PermissionAction.edit))
                 const _SchoolKindPrompt(),
               if (canShowClasses(session)) const _HiddenClassesCard(),

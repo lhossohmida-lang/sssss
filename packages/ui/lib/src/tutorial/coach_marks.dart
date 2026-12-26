@@ -354,12 +354,12 @@ class _CoachMarkLayerState extends ConsumerState<CoachMarkLayer>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _HoleBarrier(
+          CoachHoleBarrier(
             hole: hole,
             child: AnimatedBuilder(
               animation: _pulse,
               builder: (context, _) => CustomPaint(
-                painter: _ScrimPainter(
+                painter: CoachScrimPainter(
                   hole: _targetRect() ?? hole,
                   pulse: _pulse.value,
                   ring: p.accent,
@@ -416,9 +416,9 @@ class _CoachMarkLayerState extends ConsumerState<CoachMarkLayer>
   }
 }
 
-/// يمنع اللمس في كل الشاشة إلا داخل [hole]، فيمر اللمس هناك إلى العنصر تحته.
-class _HoleBarrier extends SingleChildRenderObjectWidget {
-  const _HoleBarrier({required this.hole, super.child});
+/// يمنع اللمس في كل مساحته إلا داخل [hole]، فيمر اللمس هناك إلى العنصر تحته.
+class CoachHoleBarrier extends SingleChildRenderObjectWidget {
+  const CoachHoleBarrier({required this.hole, super.child, super.key});
 
   final Rect hole;
 
@@ -446,36 +446,45 @@ class _RenderHoleBarrier extends RenderProxyBox {
   }
 }
 
-class _ScrimPainter extends CustomPainter {
-  const _ScrimPainter({
+/// تظليل كل المساحة إلا [hole]، وحلقة حوله تتسع مع [pulse] (0 إلى 1).
+class CoachScrimPainter extends CustomPainter {
+  const CoachScrimPainter({
     required this.hole,
     required this.pulse,
     required this.ring,
+    this.scrim = const Color(0xA6000000),
+    this.ringWidth = 3,
   });
 
   final Rect hole;
   final double pulse;
   final Color ring;
+  final Color scrim;
+  final double ringWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     final radius = Radius.circular(ClayRadius.lg);
-    final scrim = Path()
+    final shade = Path()
       ..fillType = PathFillType.evenOdd
       ..addRect(Offset.zero & size)
       ..addRRect(RRect.fromRectAndRadius(hole, radius));
-    canvas.drawPath(scrim, Paint()..color = const Color(0xA6000000));
+    canvas.drawPath(shade, Paint()..color = scrim);
     final grow = 4 + 8 * pulse;
     canvas.drawRRect(
       RRect.fromRectAndRadius(hole.inflate(grow), radius),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = ringWidth
         ..color = ring.withValues(alpha: 1 - pulse * 0.6),
     );
   }
 
   @override
-  bool shouldRepaint(_ScrimPainter old) =>
-      old.hole != hole || old.pulse != pulse || old.ring != ring;
+  bool shouldRepaint(CoachScrimPainter old) =>
+      old.hole != hole ||
+      old.pulse != pulse ||
+      old.ring != ring ||
+      old.scrim != scrim ||
+      old.ringWidth != ringWidth;
 }

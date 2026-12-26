@@ -3,15 +3,19 @@ package dz.school.admin
 import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.media.MediaDrm
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import android.speech.tts.TextToSpeech
+import android.util.Rational
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -35,6 +39,9 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "requestPermissions" -> requestSmsPermissions(result)
+                    "permissionStatus" -> result.success(permissionStatus())
+                    "requestPermission" -> requestOnePermission(call.arguments as String, result)
+                    "openAppSettings" -> openAppSettings(call.arguments as Boolean, result)
                     "availableSimCards" -> listActiveSimCards(result)
                     "startForegroundService" -> startSmsService(result)
                     "stopForegroundService" -> stopSmsService(result)
@@ -210,9 +217,88 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val missing = permissions.filter {
-            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        requestMissing(permissions, result)
+    }
+
+    /** ما يعرفه النظام الآن، بلا نافذة. القرار كله في Dart (sms_permission.dart). */
+    private fun permissionStatus(): Map<String, Any> = mapOf(
+        "sms" to hasPermission(Manifest.permission.SEND_SMS),
+        "phone" to hasPermission(Manifest.permission.READ_PHONE_STATE),
+        "notifications" to (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                hasPermission(Manifest.permission.POST_NOTIFICATIONS)
+            ),
+        "smsRationale" to shouldShowRequestPermissionRationale(Manifest.permission.SEND_SMS),
+        "phoneRationale" to
+            shouldShowRequestPermissionRationale(Manifest.permission.READ_PHONE_STATE),
+        "sdk" to Build.VERSION.SDK_INT,
+        "fromStore" to installedFromStore(),
+    )
+
+    /** المنع يشمل ما لم يثبّته متجر. قبل أندرويد 13 لا يُعرف المصدر، ولا منع هناك أصلاً. */
+    private fun installedFromStore(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            packageManager.getInstallSourceInfo(packageName).packageSource ==
+            PackageInstaller.PACKAGE_SOURCE_STORE
+
+    /** إذن واحد في كل نافذة: الزبون يتبع المرشد خطوة خطوة. */
+    private fun requestOnePermission(name: String, result: MethodChannel.Result) {
+        val permission = when (name) {
+            "sms" -> Manifest.permission.SEND_SMS
+            "phone" -> Manifest.permission.READ_PHONE_STATE
+            "notifications" -> Manifest.permission.POST_NOTIFICATIONS
+            else -> {
+                result.error("invalid_request", "إذن غير معروف", null)
+                return
+            }
         }
+        if (permissionResult != null) {
+            result.error("permission_request_in_progress", "طلب الصلاحيات جارٍ", null)
+            return
+        }
+        requestMissing(listOf(permission), result)
+    }
+
+    /**
+     * يفتح «معلومات التطبيق». مع floating يصير التطبيق أولاً نافذة عائمة (Picture-in-Picture) تبقى فوق
+     * الإعدادات وتري الزبون أين يضغط؛ وإن لم يدعمها الهاتف يعيد false ولا يفتح شيئاً.
+     */
+    private fun openAppSettings(floating: Boolean, result: MethodChannel.Result) {
+        try {
+            if (floating && !enterFloatingGuide()) {
+                result.success(false)
+                return
+            }
+            // CLEAR_TASK: صفحة مفتوحة من قبل لا تعرض الخيار الذي ظهر بعدها.
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            result.success(true)
+        } catch (error: RuntimeException) {
+            result.error("settings_unavailable", "تعذّر فتح إعدادات الهاتف", error.message)
+        }
+    }
+
+    private fun enterFloatingGuide(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            return false
+        }
+        return try {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder().setAspectRatio(Rational(3, 4)).build(),
+            )
+        } catch (error: IllegalStateException) {
+            false
+        }
+    }
+
+    private fun requestMissing(permissions: List<String>, result: MethodChannel.Result) {
+        val missing = permissions.filter { !hasPermission(it) }
         if (missing.isEmpty()) {
             result.success(true)
             return

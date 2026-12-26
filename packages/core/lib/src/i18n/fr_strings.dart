@@ -3677,4 +3677,77 @@ const Map<String, String> frenchStrings = {
   'ارجع إلى الشكل المعروف': 'Revenir au style habituel',
   'تعذّر تبديل الشكل. تأكد من الإنترنت ثم أعد.':
       'Impossible de changer de style. Vérifiez Internet puis réessayez.',
+  'ضغطت «{0}». لا بأس، نعيدها.':
+      'Vous avez appuyé sur « {0} ». Ce n\'est rien, on recommence.',
+  'اضغط على النقاط الثلاث.': 'Appuyez sur les trois points.',
+  'أدخل رمز القفل أو البصمة إن طُلب منك.':
+      'Saisissez votre code ou votre empreinte si on vous le demande.',
+  'اضغط على «{0}».': 'Appuyez sur « {0} ».',
+  'اضغط على «{0}»{1}.': 'Appuyez sur « {0} »{1}.',
+  'اضغط على «SMS» (أو الرسائل).': 'Appuyez sur « SMS » (ou Messages).',
+  'تفعيل رسائل الأولياء': 'Activer les SMS aux parents',
+  'لم أجد النقاط الثلاث': 'Je ne trouve pas les trois points',
+  'هذا الجهاز لا يرسل الرسائل': 'Cet appareil n\'envoie pas les SMS',
+  'افتح هذه الصفحة على هاتف الإدارة المعيَّن للإرسال.':
+      'Ouvrez cette page sur le téléphone choisi pour l\'envoi.',
+  'هاتفك يمنع التطبيق من إرسال الرسائل. سنحلها معاً: اتبع الإصبع فقط.': 'Votre téléphone bloque l\'envoi des SMS. On règle ça ensemble : suivez simplement le doigt.',
+  'ابدأ': 'Commencer',
+  'قد تظهر لك نافذة كهذه من أندرويد. هذا عادي، اضغط «{0}».': 'Android peut afficher une fenêtre comme celle-ci. C\'est normal, appuyez sur « {0} ».',
+  'قد يطلب هاتفك رمز القفل أو البصمة. أدخله كما تفتح هاتفك كل يوم.': 'Votre téléphone peut demander le code ou l\'empreinte. Faites comme pour le déverrouiller chaque jour.',
+  'فهمت': 'Compris',
+  'أحسنت! الآن نفس الشيء في الإعدادات الحقيقية. ستبقى معك نافذة صغيرة تريك أين تضغط.': 'Bravo ! Faites maintenant la même chose dans les vrais paramètres. Une petite fenêtre reste avec vous et montre où appuyer.',
+  'بقيت ضغطة واحدة: اضغط «{0}».': 'Encore un appui : « {0} ».',
+  'يكتب أندرويد «إرسال وعرض» معاً، لكن تطبيقنا لا يطلب إذن قراءة رسائلك.': 'Android écrit « envoyer et afficher » ensemble, mais notre application ne demande pas à lire vos messages.',
+  'اضغط «{0}»: نحتاجه لمعرفة شريحة الإرسال فقط.': 'Appuyez sur « {0} » : cela sert seulement à connaître la carte SIM d\'envoi.',
+  'يكتب أندرويد «المكالمات»، لكن التطبيق لا يتصل بأحد.':
+      'Android parle d\'appels, mais l\'application n\'appelle personne.',
+  'اضغط «{0}» لترى أن الإرسال يعمل.':
+      'Appuyez sur « {0} » pour voir que l\'envoi fonctionne.',
+  'لم تكتمل الخطوة بعد': 'L\'étape n\'est pas encore terminée',
+  'نعيدها معاً: يحدث هذا كثيراً في المرة الأولى.':
+      'On recommence ensemble : cela arrive souvent la première fois.',
+  'أعد المحاولة': 'Réessayer',
+  'سنسمح من صفحة الأذونات. اضغط على «{0}».':
+      'On autorise depuis la page des autorisations. Appuyez sur « {0} ».',
+  'اقرأ الضغطات ثم افتح الإعدادات':
+      'Lisez les étapes puis ouvrez les paramètres',
+  'افتح الإعدادات': 'Ouvrir les paramètres',
+  'تم! الرسائل تُرسل الآن وحدها.':
+      'C\'est fait ! Les SMS partent maintenant tout seuls.',
+  '{0} رسالة تنتظر دورها.': '{0} SMS attendent leur tour.',
+  'إنهاء': 'Terminer',
+  'ارجع إلى التطبيق من أيقونته.': 'Revenez à l\'application par son icône.',
+  'انزل إلى آخر الصفحة نفسها، قد تجد السطر هناك.':
+      'Descendez tout en bas de la même page, la ligne s\'y trouve peut-être.',
+  'من الصفحة نفسها اضغط «{0}»، ثم «SMS»، ثم «{1}». ستظهر نافذة المنع: اضغط «{2}» وارجع إلى الصفحة الأولى، فتظهر النقاط الثلاث.': 'Sur la même page, appuyez sur « {0} », puis « SMS », puis « {1} ». La fenêtre de blocage s\'affiche : appuyez sur « {2} » et revenez à la première page, les trois points y seront.',
+  'انسخ طراز هاتفك وأرسله إلى من باعك التطبيق ليساعدك.': 'Copiez le modèle de votre téléphone et envoyez-le à la personne qui vous a vendu l\'application.',
+  'انسخ طراز الهاتف': 'Copier le modèle du téléphone',
+  'نُسخ: {0}': 'Copié : {0}',
+  'تعذّر النسخ': 'Copie impossible',
+  'لم ينفع، حل آخر': 'Ça n\'a pas marché, autre solution',
+  'تم، ارجع إلى التطبيق': 'C\'est fait, revenez à l\'application',
+  'أكملت؟ ارجع إلى التطبيق': 'Terminé ? Revenez à l\'application',
+  'اضغط هذه النافذة ثم علامة التكبير، أو افتح التطبيق من أيقونته.': 'Appuyez sur cette fenêtre puis sur l\'agrandissement, ou ouvrez l\'application par son icône.',
+  'إن غطّت النافذة ما تبحث عنه فاسحبها بإصبعك.':
+      'Si la fenêtre cache ce que vous cherchez, déplacez-la avec le doigt.',
+  'فعّل إرسال الرسائل': 'Activer l\'envoi des SMS',
+  'إرسال {0} رسالة قديمة؟': 'Envoyer {0} anciens SMS ?',
+  'إلغاء {0} رسالة قديمة؟': 'Annuler {0} anciens SMS ?',
+  'تصل إلى الأولياء اليوم أخبار من {0}، وتُحسب من رصيد الشريحة. لا يمكن استرجاعها بعد الإرسال.': 'Les parents recevront aujourd\'hui des nouvelles du {0}, au tarif de la carte SIM. Impossible de les rappeler ensuite.',
+  'لن تُرسل إلى أحد، وتبقى في السجل ملغاة.': 'Ils ne seront envoyés à personne et resteront annulés dans l\'historique.',
+  'أرسلها': 'Les envoyer',
+  'ألغها': 'Les annuler',
+  '{0} رسالة قديمة تنتظر قرارك': '{0} anciens SMS attendent votre décision',
+  'منذ {0}.': 'Depuis le {0}.',
+  'لا تُرسل وحدها لأنها تأخرت أكثر من يومين.':
+      'Ils ne partent pas seuls car ils ont plus de deux jours de retard.',
+  'رسائل الأولياء متوقفة. فعّلها في دقيقة':
+      'Les SMS aux parents sont arrêtés. Activez-les en une minute',
+  'إن منع هاتفك الإرسال': 'Si votre téléphone bloque l\'envoi',
+  'في بعض الهواتف الجديدة يمنع أندرويد التطبيق من إرسال الرسائل. تظهر في الرئيسية بطاقة «رسائل الأولياء متوقفة»: اضغط «ابدأ» واتبع الإصبع خطوة خطوة حتى تعمل.': 'Sur certains téléphones récents, Android empêche l\'application d\'envoyer des SMS. Une carte « Les SMS aux parents sont arrêtés » apparaît à l\'accueil : appuyez sur « Commencer » et suivez le doigt étape par étape.',
+  'رسائل قديمة لم تخرج': 'Anciens SMS non envoyés',
+  'رسالة تأخرت أكثر من يومين لا تخرج وحدها. تظهر بطاقة بعددها، فتختار «أرسلها» أو «ألغها».': 'Un SMS en retard de plus de deux jours ne part pas seul. Une carte indique leur nombre et vous choisissez « Les envoyer » ou « Les annuler ».',
+  'يلزم السماح بإرسال الرسائل وقراءة شرائح SIM':
+      'Il faut autoriser l\'envoi de SMS et la lecture des cartes SIM',
+  'رسالة قديمة ألغاها المدير.': 'Ancien SMS annulé par la direction.',
 };

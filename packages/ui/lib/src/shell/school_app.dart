@@ -483,7 +483,12 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
           ? null
           : layers.length == 1
           ? layers.single
-          : Stack(fit: StackFit.expand, children: layers),
+          : LayoutBuilder(
+              // نافذة عائمة صغيرة (مرشد إذن الرسائل): لا بطاقة فوق ما تعرضه.
+              builder: (context, box) => box.biggest.shortestSide < 240
+                  ? const SizedBox.shrink()
+                  : Stack(fit: StackFit.expand, children: layers),
+            ),
       footer: kIsWeb ? const PwaInstallOverlay() : null,
     );
   }

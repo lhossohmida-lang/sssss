@@ -138,6 +138,7 @@ class _SmsQueueTabState extends ConsumerState<_SmsQueueTab> {
                 ],
               ),
               const SizedBox(height: ClaySpacing.md),
+              const SmsHeldCard(),
               const SmsAutoStatusCard(),
             ],
           ),
