@@ -54,7 +54,11 @@ class ClayTable<T> extends StatelessWidget {
           _sized(
             column,
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.palette.classic
+                    ? ClaySpacing.sm
+                    : ClaySpacing.md,
+              ),
               child: Align(
                 alignment: column.numeric
                     ? AlignmentDirectional.centerEnd
@@ -88,6 +92,7 @@ class ClayTable<T> extends StatelessWidget {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     return ClayContainer(
+      padding: p.classic ? const EdgeInsets.all(ClaySpacing.xs) : null,
       child: Column(
         children: [
           SizedBox(
@@ -95,9 +100,11 @@ class ClayTable<T> extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: p.surfacePressed,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(ClayRadius.lg - 1),
-                ),
+                borderRadius: p.classic
+                    ? BorderRadius.circular(ClayRadius.md)
+                    : BorderRadius.vertical(
+                        top: Radius.circular(ClayRadius.lg - 1),
+                      ),
               ),
               child: Semantics(
                 header: true,
@@ -120,7 +127,13 @@ class ClayTable<T> extends StatelessWidget {
                       Widget content(Color? color) => DecoratedBox(
                         decoration: BoxDecoration(
                           color: color,
-                          border: Border(bottom: BorderSide(color: p.outline)),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: p.classic
+                                  ? p.outline.withValues(alpha: 0.4)
+                                  : p.outline,
+                            ),
+                          ),
                         ),
                         child: _cells(context, row, style: null),
                       );

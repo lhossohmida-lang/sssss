@@ -152,7 +152,7 @@ class _WorkerSheetViewState extends ConsumerState<WorkerSheetView> {
                           onPressed: m.total <= 0 || w.wageExpenseIsCurrent
                               ? null
                               : () => _recordAsExpense(w),
-                          icon: Icon(
+                          icon: ClayIcon(
                             w.wageExpenseId == null
                                 ? Icons.add_card_outlined
                                 : needsUpdate
@@ -506,7 +506,11 @@ class _DayCell extends StatelessWidget {
                       Text('$dayNumber', style: text.titleSmall),
                       const Spacer(),
                       if (day.overridden)
-                        Icon(Icons.edit_outlined, size: 12, color: p.textMuted),
+                        ClayIcon(
+                          Icons.edit_outlined,
+                          size: 12,
+                          color: p.textMuted,
+                        ),
                     ],
                   ),
                   if (!future || day.present)

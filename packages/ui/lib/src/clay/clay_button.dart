@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../shell/undo_action_scope.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import 'clay_classic.dart';
+import 'clay_icons.dart';
 import 'clay_pressable.dart';
 
 /// نوع الزر.
@@ -19,7 +21,8 @@ enum ClayButtonKind {
   danger,
 }
 
-/// زر: لون واحد ممتلئ للإجراء الأساسي، وحدّ رقيق للثانوي. يغمق قليلاً تحت الإصبع أو الفأرة.
+/// زر: لون واحد ممتلئ للإجراء الأساسي. في الشكل المعروف حبّة بارزة تنضغط تحت الإصبع، وفي الجديد يغمق قليلاً
+/// وللثانوي حدّ رقيق.
 ///
 /// الحجم الأدنى 48 بكسلاً (مساحة لمس مريحة)، ويأخذ التركيز بلوحة المفاتيح. أثناء [loading] يُعطَّل النقر
 /// ويظهر مؤشر دوّار، فلا يُرسل المستخدم العملية مرتين. دون [onPressed] يكون الزر معطّلاً وباهتاً.
@@ -59,10 +62,39 @@ class ClayButton extends StatelessWidget {
     await scope.run(label, callback);
   }
 
+  static Widget _classic(Color fill, Widget row, {required bool pressed}) =>
+      AnimatedScale(
+        scale: pressed ? 0.97 : 1,
+        duration: ClayDuration.press,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: ClaySpacing.minTouchTarget,
+            minWidth: ClaySpacing.minTouchTarget,
+          ),
+          child: ClassicSurface(
+            radius: ClayRadius.pill,
+            depth: pressed ? ClayDepth.pressed : ClayDepth.raised,
+            color: fill,
+            elevation: pressed ? 3 : 5,
+            padding: const EdgeInsets.symmetric(
+              horizontal: ClaySpacing.xl,
+              vertical: ClaySpacing.md,
+            ),
+            alignment: Alignment.center,
+            child: row,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final (Color fill, Color content, Color? border) = switch (kind) {
+      ClayButtonKind.secondary when p.classic => (
+        p.surface,
+        enabled ? p.text : p.textMuted,
+        null,
+      ),
       _ when !enabled => (p.surfacePressed, p.textMuted, null),
       ClayButtonKind.primary => (p.accent, p.onAccent, null),
       ClayButtonKind.secondary => (p.surface, p.text, p.outlineStrong),
@@ -76,7 +108,7 @@ class ClayButton extends StatelessWidget {
           )
         : icon == null
         ? null
-        : Icon(icon, size: 20, color: content);
+        : ClayIcon(icon, size: 20, color: content);
     final row = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -105,36 +137,39 @@ class ClayButton extends StatelessWidget {
       onTap: enabled ? () => unawaited(_press(context)) : null,
       child: ClayPressable(
         onTap: enabled ? () => unawaited(_press(context)) : null,
-        builder: (context, state) => AnimatedContainer(
-          duration: ClayDuration.of(context, ClayDuration.press),
-          constraints: const BoxConstraints(
-            minHeight: ClaySpacing.minTouchTarget,
-            minWidth: ClaySpacing.minTouchTarget,
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: ClaySpacing.lg,
-            vertical: ClaySpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            // يغمق نحو لون النص: يصلح للممتلئ والمحدود في الوضعين.
-            color: Color.alphaBlend(
-              (border == null ? p.panel : p.accent).withValues(
-                alpha: state.pressed
-                    ? 0.24
-                    : state.hovered
-                    ? 0.10
-                    : 0,
+        radius: p.classic ? ClayRadius.pill : null,
+        builder: (context, state) => p.classic
+            ? _classic(fill, row, pressed: state.pressed)
+            : AnimatedContainer(
+                duration: ClayDuration.of(context, ClayDuration.press),
+                constraints: const BoxConstraints(
+                  minHeight: ClaySpacing.minTouchTarget,
+                  minWidth: ClaySpacing.minTouchTarget,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ClaySpacing.lg,
+                  vertical: ClaySpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  // يغمق نحو لون النص: يصلح للممتلئ والمحدود في الوضعين.
+                  color: Color.alphaBlend(
+                    (border == null ? p.panel : p.accent).withValues(
+                      alpha: state.pressed
+                          ? 0.24
+                          : state.hovered
+                          ? 0.10
+                          : 0,
+                    ),
+                    fill,
+                  ),
+                  borderRadius: BorderRadius.circular(ClayRadius.md),
+                  border: Border.all(color: border ?? Colors.transparent),
+                ),
+                child: Center(widthFactor: 1, heightFactor: 1, child: row),
               ),
-              fill,
-            ),
-            borderRadius: BorderRadius.circular(ClayRadius.md),
-            border: Border.all(color: border ?? Colors.transparent),
-          ),
-          child: Center(widthFactor: 1, heightFactor: 1, child: row),
-        ),
       ),
     );
-    if (!expand) return button;
+    if (!expand || p.classic) return button;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       heightFactor: 1,

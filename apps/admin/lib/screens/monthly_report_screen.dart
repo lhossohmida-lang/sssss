@@ -54,7 +54,7 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.picture_as_pdf_outlined),
+                : const ClayIcon(Icons.picture_as_pdf_outlined),
           ),
         ],
       ),
@@ -158,7 +158,7 @@ class _MonthPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('الشهر السابق'),
             onPressed: onPrevious,
-            icon: const Icon(Icons.chevron_right_outlined),
+            icon: const ClayIcon(Icons.chevron_right_outlined),
           ),
           Expanded(
             child: Text(
@@ -170,7 +170,7 @@ class _MonthPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('الشهر التالي'),
             onPressed: onNext,
-            icon: const Icon(Icons.chevron_left_outlined),
+            icon: const ClayIcon(Icons.chevron_left_outlined),
           ),
         ],
       ),
@@ -335,7 +335,7 @@ class _SummaryTile extends StatelessWidget {
     flat: true,
     child: Row(
       children: [
-        Icon(icon, color: context.palette.accent),
+        ClayIcon(icon, color: context.palette.accent),
         const SizedBox(width: ClaySpacing.md),
         Expanded(
           child: Column(

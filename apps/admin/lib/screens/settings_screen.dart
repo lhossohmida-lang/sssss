@@ -330,34 +330,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     // رقم الدخول وكلمة السر يغيّرهما صاحبهما من «حسابي».
                     ClayListTile(
-                      leading: Icon(
+                      leading: ClayIcon(
                         Icons.account_circle_outlined,
                         color: p.accent,
                       ),
                       title: tr('حسابي'),
                       subtitle: tr('رقم الدخول وكلمة السر والخروج'),
                       onTap: () => context.push(AppRoutes.account),
-                      trailing: const [Icon(Icons.chevron_left_outlined)],
+                      trailing: const [ClayIcon(Icons.chevron_left_outlined)],
                     ),
                     const SizedBox(height: ClaySpacing.sm),
                     ClayListTile(
                       key: const ValueKey('print-settings'),
-                      leading: Icon(Icons.print_outlined, color: p.accent),
+                      leading: ClayIcon(Icons.print_outlined, color: p.accent),
                       title: tr('إعدادات الطباعة'),
                       subtitle: tr('طابعة لكل ورقة، ومقاسها، وتصميمها بالسحب'),
                       onTap: () => context.push('/settings/printing'),
-                      trailing: const [Icon(Icons.chevron_left_outlined)],
+                      trailing: const [ClayIcon(Icons.chevron_left_outlined)],
                     ),
                     if (ref.watch(sessionProvider).value?.role ==
                         UserRole.owner) ...[
                       const SizedBox(height: ClaySpacing.sm),
                       ClayListTile(
-                        leading: Icon(Icons.badge_outlined, color: p.accent),
+                        leading: ClayIcon(
+                          Icons.badge_outlined,
+                          color: p.accent,
+                        ),
                         title: tr('الدخول بالاسم'),
                         subtitle: tr('تحويل الحسابات القائمة (مرة واحدة)'),
                         onTap: () =>
                             unawaited(convertToNameLogin(context, ref)),
-                        trailing: const [Icon(Icons.chevron_left_outlined)],
+                        trailing: const [ClayIcon(Icons.chevron_left_outlined)],
                       ),
                     ],
                     const SizedBox(height: ClaySpacing.lg),
@@ -385,7 +388,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           if (_logo != null && canEdit)
                             IconButton(
                               tooltip: tr('إزالة الشعار'),
-                              icon: const Icon(ClayIcons.delete),
+                              icon: const ClayIcon(ClayIcons.delete),
                               onPressed: _removeLogo,
                             ),
                         ],
@@ -1006,12 +1009,12 @@ class _SemesterRow extends StatelessWidget {
           ),
           IconButton(
             tooltip: tr('تعديل {0}', [semester.name]),
-            icon: const Icon(ClayIcons.edit),
+            icon: const ClayIcon(ClayIcons.edit),
             onPressed: onEdit,
           ),
           IconButton(
             tooltip: tr('حذف {0}', [semester.name]),
-            icon: const Icon(ClayIcons.delete),
+            icon: const ClayIcon(ClayIcons.delete),
             onPressed: onRemove,
           ),
         ],
@@ -1045,12 +1048,12 @@ class _LevelChip extends StatelessWidget {
             Text(level.name, style: text.labelMedium),
             IconButton(
               tooltip: tr('تعديل {0}', [level.name]),
-              icon: Icon(ClayIcons.edit, size: 18, color: p.textMuted),
+              icon: ClayIcon(ClayIcons.edit, size: 18, color: p.textMuted),
               onPressed: onEdit,
             ),
             IconButton(
               tooltip: tr('حذف {0}', [level.name]),
-              icon: Icon(ClayIcons.close, size: 18, color: p.textMuted),
+              icon: ClayIcon(ClayIcons.close, size: 18, color: p.textMuted),
               onPressed: onRemove,
             ),
           ],

@@ -63,7 +63,7 @@ class _TeacherSheetScreenState extends ConsumerState<TeacherSheetScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(ClayIcons.close, color: p.status.danger),
+                        ClayIcon(ClayIcons.close, color: p.status.danger),
                         const SizedBox(width: ClaySpacing.sm),
                         Expanded(
                           child: Text(

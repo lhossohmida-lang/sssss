@@ -6,6 +6,7 @@ import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
 import 'clay_display.dart';
+import 'clay_icons.dart';
 
 /// حساب شبكة الشهر: الأسبوع يبدأ يوم السبت (المواصفات 37).
 abstract final class ClayCalendarMath {
@@ -118,7 +119,7 @@ class ClayCalendar extends StatelessWidget {
               IconButton(
                 tooltip: tr('الشهر السابق'),
                 // السهمان ينعكسان تلقائياً في RTL: السابق على اليمين يشير يميناً.
-                icon: const Icon(Icons.chevron_left_outlined),
+                icon: const ClayIcon(Icons.chevron_left_outlined),
                 onPressed: () => _shift(-1),
               ),
               Expanded(
@@ -133,7 +134,7 @@ class ClayCalendar extends StatelessWidget {
               ),
               IconButton(
                 tooltip: tr('الشهر التالي'),
-                icon: const Icon(Icons.chevron_right_outlined),
+                icon: const ClayIcon(Icons.chevron_right_outlined),
                 onPressed: () => _shift(1),
               ),
             ],

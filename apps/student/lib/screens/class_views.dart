@@ -416,7 +416,7 @@ class NotesEntry extends ConsumerWidget {
         onTap: () => context.push('/notes'),
         trailing: [
           if (unread > 0) ClayBadge(label: '$unread', tone: ClayTone.danger),
-          const Icon(Icons.chevron_left_outlined),
+          const ClayIcon(Icons.chevron_left_outlined),
         ],
       ),
     );

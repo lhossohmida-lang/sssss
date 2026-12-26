@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
+import '../clay/clay_icons.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'providers.dart';
@@ -395,7 +396,7 @@ class _Card extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  Icon(icon, color: error ? p.status.danger : p.accent),
+                  ClayIcon(icon, color: error ? p.status.danger : p.accent),
                 const SizedBox(width: ClaySpacing.md),
                 Expanded(
                   child: Column(

@@ -375,14 +375,14 @@ class MorePage extends ConsumerWidget {
     bool padded = true,
   }) {
     final tile = ClayListTile(
-      leading: Icon(
+      leading: ClayIcon(
         Icons.account_circle_outlined,
         color: context.palette.accent,
       ),
       title: tr('حسابي'),
       subtitle: row.name.isEmpty ? row.role : '${row.name} · ${row.role}',
       onTap: () => context.push(AppRoutes.account),
-      trailing: const [Icon(Icons.chevron_left_outlined)],
+      trailing: const [ClayIcon(Icons.chevron_left_outlined)],
     );
     return padded
         ? Padding(
@@ -398,16 +398,19 @@ class MorePage extends ConsumerWidget {
   }
 
   static Widget _helpTile(BuildContext context) => ClayListTile(
-    leading: Icon(ClayIcons.help, color: context.palette.accent),
+    leading: ClayIcon(ClayIcons.help, color: context.palette.accent),
     title: tr('دليل الاستخدام'),
     subtitle: tr('دروس قصيرة تعلّمك استعمال التطبيق'),
     onTap: () => context.push(HelpRoutes.list),
-    trailing: const [Icon(Icons.chevron_left_outlined)],
+    trailing: const [ClayIcon(Icons.chevron_left_outlined)],
   );
 
   static Widget _classesOffTile(BuildContext context, WidgetRef ref) =>
       ClayListTile(
-        leading: Icon(Icons.class_outlined, color: context.palette.textMuted),
+        leading: ClayIcon(
+          Icons.class_outlined,
+          color: context.palette.textMuted,
+        ),
         title: tr('الأقسام (غير مفعّلة)'),
         subtitle: tr('اضغط لتظهر خانتها في التطبيق'),
         onTap: () async {
@@ -421,7 +424,7 @@ class MorePage extends ConsumerWidget {
           );
           if (ok && context.mounted) await showClasses(context, ref);
         },
-        trailing: const [Icon(Icons.chevron_left_outlined)],
+        trailing: const [ClayIcon(Icons.chevron_left_outlined)],
       );
 
   @override
@@ -603,7 +606,7 @@ class _EntryTile extends StatelessWidget {
     ),
     child: Row(
       children: [
-        Icon(entry.icon, color: context.palette.accent),
+        ClayIcon(entry.icon, color: context.palette.accent),
         const SizedBox(width: ClaySpacing.md),
         Expanded(
           child: Column(

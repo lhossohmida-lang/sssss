@@ -270,7 +270,7 @@ class _ScanToast extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(card.presentation.icon, color: p.onAccent, size: 28),
+                  ClayIcon(card.presentation.icon, color: p.onAccent, size: 28),
                 ],
               ),
             ),

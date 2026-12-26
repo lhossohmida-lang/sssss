@@ -248,7 +248,7 @@ class _AssessmentFormScreenState extends ConsumerState<AssessmentFormScreen> {
           if (_editing)
             IconButton(
               tooltip: tr('حذف الاختبار'),
-              icon: const Icon(ClayIcons.delete),
+              icon: const ClayIcon(ClayIcons.delete),
               onPressed: _delete,
             ),
         ],

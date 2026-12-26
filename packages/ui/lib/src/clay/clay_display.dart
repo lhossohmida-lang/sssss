@@ -6,12 +6,13 @@ import '../theme/clay_colors.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_button.dart';
+import 'clay_icons.dart';
 
 /// دلالة لون الشارة.
 enum ClayTone { neutral, success, danger, warning, info, excused }
 
-/// شارة صغيرة: حالة حضور، دفع، طلب... النص بلون الحالة على خلفية خفيفة منه ([ClayPalette.soft])، فلا تزاحم
-/// الشارات عنوان الصف ولا الإجراء الأساسي.
+/// شارة صغيرة: حالة حضور، دفع، طلب... في الشكل المعروف ممتلئة بلون الحالة، وفي الجديد النص بلون الحالة على
+/// خلفية خفيفة منه ([ClayPalette.soft]). التباين 4.5 على الأقل في الاثنين.
 class ClayBadge extends StatelessWidget {
   const ClayBadge({
     required this.label,
@@ -37,24 +38,31 @@ class ClayBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final color = colorOf(p, tone);
+    final fill = colorOf(p, tone);
+    final color = p.classic ? p.onAccent : fill;
     final style = Theme.of(context).textTheme.labelMedium!
         .copyWith(color: color);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tone == ClayTone.neutral ? p.surfacePressed : p.soft(color),
-        borderRadius: BorderRadius.circular(ClayRadius.sm),
+        color: p.classic
+            ? fill
+            : tone == ClayTone.neutral
+            ? p.surfacePressed
+            : p.soft(fill),
+        borderRadius: BorderRadius.circular(
+          p.classic ? ClayRadius.pill : ClayRadius.sm,
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ClaySpacing.sm,
+        padding: EdgeInsets.symmetric(
+          horizontal: p.classic ? ClaySpacing.md : ClaySpacing.sm,
           vertical: ClaySpacing.xxs + 1,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 14, color: color),
+              ClayIcon(icon, size: 14, color: color),
               const SizedBox(width: ClaySpacing.xs),
             ],
             // يلتف النص الطويل بدل أن يفيض عرض الشارة عن مكانها.
@@ -99,6 +107,9 @@ class ClayAvatar extends StatelessWidget {
             .copyWith(color: p.accent, fontSize: size * 0.34),
       ),
     );
+    final background = p.classic
+        ? p.accent.withValues(alpha: 0.16)
+        : p.soft(p.accent);
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
     return Semantics(
       image: true,
@@ -110,14 +121,14 @@ class ClayAvatar extends StatelessWidget {
         child: image == null
             ? DecoratedBox(
                 decoration: BoxDecoration(
-                  color: p.soft(p.accent),
+                  color: background,
                   shape: BoxShape.circle,
                 ),
                 child: fallback,
               )
             : ClipOval(
                 child: ColoredBox(
-                  color: p.soft(p.accent),
+                  color: background,
                   child: Image(
                     image: ResizeImage(
                       image!,
@@ -140,13 +151,13 @@ class ClayAvatar extends StatelessWidget {
 class ClayProgress extends StatelessWidget {
   const ClayProgress({
     required this.value,
-    this.height = 8,
+    this.height,
     this.semanticLabel,
     super.key,
   });
 
   final double value;
-  final double height;
+  final double? height;
   final String? semanticLabel;
 
   @override
@@ -159,7 +170,7 @@ class ClayProgress extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(ClayRadius.pill),
         child: SizedBox(
-          height: height,
+          height: height ?? (p.classic ? 12 : 8),
           child: Stack(
             children: [
               Positioned.fill(child: ColoredBox(color: p.surfacePressed)),
@@ -233,30 +244,26 @@ class _PulseScope extends InheritedWidget {
 
 /// مستطيل رمادي يحجز مكان محتوى قيد التحميل.
 class ClaySkeleton extends StatelessWidget {
-  const ClaySkeleton({
-    this.width,
-    this.height = 16,
-    this.radius = ClayRadius.sm,
-    super.key,
-  });
+  const ClaySkeleton({this.width, this.height = 16, super.key})
+    : _radius = null;
 
   /// دائرة بقطر [size] (مكان صورة).
   const ClaySkeleton.circle({required double size, super.key})
     : width = size,
       height = size,
-      radius = ClayRadius.pill;
+      _radius = ClayRadius.pill;
 
   final double? width;
   final double height;
-  final double radius;
+  final double? _radius;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final box = DecoratedBox(
       decoration: BoxDecoration(
-        color: p.outline,
-        borderRadius: BorderRadius.circular(radius),
+        color: p.classic ? p.outline.withValues(alpha: 0.55) : p.outline,
+        borderRadius: BorderRadius.circular(_radius ?? ClayRadius.sm),
       ),
       child: SizedBox(width: width, height: height),
     );
@@ -372,7 +379,11 @@ class _MessageView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 40, color: iconColor),
+            ClayIcon(
+              icon,
+              size: context.palette.classic ? 56 : 40,
+              color: iconColor,
+            ),
             const SizedBox(height: ClaySpacing.lg),
             Text(title, style: text.titleMedium, textAlign: TextAlign.center),
             if (message != null) ...[

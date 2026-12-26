@@ -32,6 +32,7 @@ dependencies:
     path: ../chat
   school_assistant:
     path: ../assistant
+  shared_preferences: ^2.5.6
   speech_to_text: ^7.5.0
   url_launcher: ^6.3.3
   web: ^1.1.1
@@ -42,13 +43,11 @@ dev_dependencies:
   http: ^1.6.0
 
 flutter:
-  # خط ملفات PDF وحدها (تشكيل العربية فيها يحتاج أشكال الحروف المعروضة)؛ يُحمَّل عند الطباعة.
+  # خط الشكل الجديد: يُحمَّل حين يُختار (`AppLook.loadModernFont`)، فلا ينزّله الموقع لغيره.
   assets:
-    - assets/fonts/Cairo.ttf
+    - assets/fonts/IBMPlexSansArabic-Regular.ttf
+    - assets/fonts/IBMPlexSansArabic-SemiBold.ttf
   fonts:
-    - family: IBMPlexSansArabic
+    - family: Cairo
       fonts:
-        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
-          weight: 600
+        - asset: assets/fonts/Cairo.ttf

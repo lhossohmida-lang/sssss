@@ -248,7 +248,7 @@ class ShellPage extends ConsumerWidget {
               icon: Badge(
                 isLabelVisible: chatUnread > 0,
                 label: Text(chatUnread > 99 ? '99+' : '$chatUnread'),
-                child: Icon(ClayIcons.chat, color: p.text),
+                child: ClayIcon(ClayIcons.chat, color: p.text),
               ),
               onPressed: () => context.push('/chat'),
             ),
@@ -259,14 +259,14 @@ class ShellPage extends ConsumerWidget {
             icon: Badge(
               isLabelVisible: unread > 0,
               label: Text(unread > 99 ? '99+' : '$unread'),
-              child: Icon(ClayIcons.notifications, color: p.text),
+              child: ClayIcon(ClayIcons.notifications, color: p.text),
             ),
             onPressed: () => context.push(AppRoutes.notifications),
           ),
           if (assistantOn)
             IconButton(
               tooltip: tr('المساعد'),
-              icon: Icon(ClayIcons.assistant, color: p.text),
+              icon: ClayIcon(ClayIcons.assistant, color: p.text),
               onPressed: () => context.push(AppRoutes.assistant),
             ),
           HelpButton(tabPath: tab.path),
@@ -302,7 +302,7 @@ class ShellPage extends ConsumerWidget {
               ),
               IconButton(
                 tooltip: tr('خروج'),
-                icon: Icon(ClayIcons.logout, color: context.palette.text),
+                icon: ClayIcon(ClayIcons.logout, color: context.palette.text),
                 onPressed: () => confirmSignOut(context, ref),
               ),
             ],

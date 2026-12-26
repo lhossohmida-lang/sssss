@@ -23,7 +23,7 @@ class ExploreScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: tr('تحديث'),
-            icon: const Icon(Icons.refresh_outlined),
+            icon: const ClayIcon(Icons.refresh_outlined),
             onPressed: () => ref.invalidate(publicCatalogProvider),
           ),
         ],

@@ -82,7 +82,7 @@ class HelpScreen extends ConsumerWidget {
                 ClayListTile(
                   title: lesson.title,
                   subtitle: lesson.summary,
-                  leading: Icon(lesson.icon, color: p.accent),
+                  leading: ClayIcon(lesson.icon, color: p.accent),
                   trailing: [
                     if (state.isDone(lesson.id))
                       ClayBadge(label: tr('تم'), tone: ClayTone.success),
@@ -173,7 +173,7 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(lesson.icon, color: p.accent),
+                              ClayIcon(lesson.icon, color: p.accent),
                               const SizedBox(width: ClaySpacing.sm),
                               Expanded(
                                 child: Semantics(
@@ -265,7 +265,7 @@ class TutorialWelcomeBanner extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(ClayIcons.help, color: p.accent),
+                ClayIcon(ClayIcons.help, color: p.accent),
                 const SizedBox(width: ClaySpacing.md),
                 Expanded(
                   child: Column(
@@ -328,7 +328,7 @@ class HelpButton extends ConsumerWidget {
     final p = context.palette;
     return IconButton(
       tooltip: tr('شرح هذه الشاشة'),
-      icon: Icon(ClayIcons.help, color: p.text),
+      icon: ClayIcon(ClayIcons.help, color: p.text),
       onPressed: () {
         final lesson = TutorialCatalog.forTab(ref.read(_appProvider), tabPath);
         context.push(

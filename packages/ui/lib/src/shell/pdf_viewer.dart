@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
-
 import 'package:school_core/school_core.dart'
     show PrinterChoice, safeFileName, tr;
 
 import '../clay/clay_button.dart';
+import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
 import '../theme/clay_tokens.dart';
 
@@ -81,7 +81,7 @@ class PrintingPdfPresenter implements PdfPresenter {
                 Builder(
                   builder: (context) => IconButton(
                     tooltip: tr('طباعة على {0}', [printer.name]),
-                    icon: const Icon(Icons.print_outlined),
+                    icon: const ClayIcon(Icons.print_outlined),
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
                       final done = await directPrint(
@@ -107,7 +107,7 @@ class PrintingPdfPresenter implements PdfPresenter {
               if (kIsWeb)
                 IconButton(
                   tooltip: tr('فتح الملف'),
-                  icon: const Icon(Icons.open_in_new_outlined),
+                  icon: const ClayIcon(Icons.open_in_new_outlined),
                   onPressed: () => unawaited(open()),
                 ),
             ],

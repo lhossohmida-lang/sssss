@@ -170,7 +170,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
         title: Text(tr('التقاط صورة'), style: text.titleLarge),
         leading: IconButton(
           tooltip: tr('إغلاق'),
-          icon: const Icon(ClayIcons.close),
+          icon: const ClayIcon(ClayIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -207,7 +207,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                         if (_cameras.length > 1)
                           IconButton(
                             tooltip: tr('تبديل الكاميرا'),
-                            icon: Icon(
+                            icon: ClayIcon(
                               Icons.cameraswitch_outlined,
                               color: p.text,
                             ),

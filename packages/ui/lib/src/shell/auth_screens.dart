@@ -7,6 +7,7 @@ import 'package:school_core/school_core.dart';
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
 import '../clay/clay_display.dart';
+import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -17,7 +18,7 @@ import 'password_recovery_dialog.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
 
-/// شاشة البداية: اسم التطبيق واسم المدرسة على حبر التطبيق. لا انتظار مصطنع فيها: تنتقل حالما تُرسم.
+/// شاشة البداية: اسم التطبيق واسم المدرسة. لا انتظار مصطنع فيها: تنتقل حالما تُرسم.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({
     required this.app,
@@ -49,9 +50,49 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     super.dispose();
   }
 
+  Widget _classic(BuildContext context, String school) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    return Scaffold(
+      body: Center(
+        child: Semantics(
+          label: widget.app.displayName,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClayContainer(
+                radius: ClayRadius.xl,
+                padding: const EdgeInsets.all(ClaySpacing.xl),
+                child: ClayIcon(ClayIcons.students, size: 56, color: p.accent),
+              ),
+              const SizedBox(height: ClaySpacing.xl),
+              Text(widget.app.displayName, style: text.displaySmall),
+              if (school.isNotEmpty) ...[
+                const SizedBox(height: ClaySpacing.sm),
+                Text(
+                  school,
+                  style: text.titleMedium!.copyWith(color: p.textMuted),
+                ),
+              ],
+              const SizedBox(height: ClaySpacing.xl),
+              SizedBox.square(
+                dimension: 28,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: p.accent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final school = ref.watch(schoolNameProvider).value ?? '';
+    if (context.palette.classic) return _classic(context, school);
     return Scaffold(
       body: SizedBox.expand(
         child: ClayInk(
@@ -187,7 +228,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final visibility = IconButton(
       tooltip: _showPassword ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
-      icon: Icon(
+      icon: ClayIcon(
         _showPassword
             ? Icons.visibility_off_outlined
             : Icons.visibility_outlined,
@@ -413,7 +454,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             tooltip: _showPassword
                 ? tr('إخفاء كلمة السر')
                 : tr('إظهار كلمة السر'),
-            icon: Icon(
+            icon: ClayIcon(
               _showPassword
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,

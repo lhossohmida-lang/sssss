@@ -292,13 +292,15 @@ Future<void> openMoreEntry(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// يحمّل خط الواجهة من ملفه؛ دونه تُقاس النصوص بخط الاختبار (أعرض بكثير) فيفيض ما لا يفيض في التطبيق.
+/// يحمّل خط الشكل الحالي من ملفه؛ دونه تُقاس النصوص بخط الاختبار (أعرض بكثير) فيفيض ما لا يفيض في التطبيق.
 Future<void> loadUiFont() async {
   final loader = FontLoader('packages/$clayFontPackage/$clayFontFamily');
-  for (final weight in ['Regular', 'SemiBold']) {
-    final font = File(
-      '../../packages/ui/assets/fonts/IBMPlexSansArabic-$weight.ttf',
-    ).readAsBytesSync();
+  for (final name
+      in AppLook.isClassic
+          ? ['Cairo']
+          : ['IBMPlexSansArabic-Regular', 'IBMPlexSansArabic-SemiBold']) {
+    final font = File('../../packages/ui/assets/fonts/$name.ttf')
+        .readAsBytesSync();
     loader.addFont(Future.value(ByteData.sublistView(font)));
   }
   await loader.load();

@@ -30,7 +30,7 @@ class MonthBar extends StatelessWidget {
       children: [
         IconButton(
           tooltip: tr('الشهر السابق'),
-          icon: const Icon(Icons.chevron_left_outlined),
+          icon: const ClayIcon(Icons.chevron_left_outlined),
           onPressed: () => onChanged(DateKey.shiftMonth(month, -1)),
         ),
         Expanded(
@@ -45,7 +45,7 @@ class MonthBar extends StatelessWidget {
         ),
         IconButton(
           tooltip: tr('الشهر التالي'),
-          icon: const Icon(Icons.chevron_right_outlined),
+          icon: const ClayIcon(Icons.chevron_right_outlined),
           onPressed: () => onChanged(DateKey.shiftMonth(month, 1)),
         ),
       ],
@@ -211,7 +211,7 @@ class _TeacherMonthScreenState extends ConsumerState<TeacherMonthScreen> {
                                 badge,
                                 if (canEdit &&
                                     s.status == TeacherSessionStatus.absent)
-                                  Icon(
+                                  ClayIcon(
                                     ClayIcons.check,
                                     color: p.textMuted,
                                     semanticLabel: tr('تسجيل الحضور يدوياً'),

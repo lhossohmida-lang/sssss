@@ -238,7 +238,7 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                         trailing: [
                           IconButton(
                             tooltip: tr('طباعة الوصل'),
-                            icon: const Icon(Icons.print_outlined),
+                            icon: const ClayIcon(Icons.print_outlined),
                             onPressed: () => unawaited(
                               printTeacherReceipt(
                                 context,
@@ -258,7 +258,9 @@ class _TeacherPayDialogState extends ConsumerState<TeacherPayDialog> {
                               ))
                             IconButton(
                               tooltip: tr('حذف دفعة الأستاذ نهائياً'),
-                              icon: const Icon(Icons.delete_outline_outlined),
+                              icon: const ClayIcon(
+                                Icons.delete_outline_outlined,
+                              ),
                               onPressed: () => unawaited(_delete(payment)),
                             ),
                         ],

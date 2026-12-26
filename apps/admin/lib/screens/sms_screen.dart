@@ -265,7 +265,7 @@ class _SmsQueueTile extends StatelessWidget {
                   if (status == SmsStatus.failed && canRetry)
                     TextButton.icon(
                       onPressed: onRetry,
-                      icon: const Icon(Icons.refresh_outlined),
+                      icon: const ClayIcon(Icons.refresh_outlined),
                       label: Text(tr('إعادة المحاولة')),
                     ),
                 ],

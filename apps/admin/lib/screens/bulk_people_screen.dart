@@ -523,7 +523,7 @@ class _RoundAction extends StatelessWidget {
                               color: foreground,
                             ),
                           )
-                        : Icon(icon, color: foreground, size: 22),
+                        : ClayIcon(icon, color: foreground, size: 22),
                   ),
                 ),
               ),

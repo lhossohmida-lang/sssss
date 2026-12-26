@@ -13,13 +13,13 @@ List<Widget> _rowActions({
   if (onEdit != null)
     IconButton(
       tooltip: tr('تعديل {0}', [name]),
-      icon: const Icon(ClayIcons.edit),
+      icon: const ClayIcon(ClayIcons.edit),
       onPressed: onEdit,
     ),
   if (onDelete != null)
     IconButton(
       tooltip: tr('حذف {0}', [name]),
-      icon: const Icon(ClayIcons.delete),
+      icon: const ClayIcon(ClayIcons.delete),
       onPressed: onDelete,
     ),
 ];

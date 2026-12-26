@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_look.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
@@ -35,7 +36,7 @@ class ClayChip extends StatelessWidget {
     final filled = selected && color == null;
     final foreground = filled ? p.onAccent : (color ?? p.text);
     Widget chip(Color? tint) => ClayContainer.flat(
-      radius: ClayRadius.md,
+      radius: p.classic ? ClayRadius.pill : ClayRadius.md,
       color: filled ? p.accent : null,
       tint: tint,
       padding: const EdgeInsets.symmetric(
@@ -43,12 +44,12 @@ class ClayChip extends StatelessWidget {
         vertical: ClaySpacing.xs,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 28),
+        constraints: BoxConstraints(minHeight: p.classic ? 32 : 28),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 16, color: selected ? foreground : tone),
+              ClayIcon(icon, size: 16, color: selected ? foreground : tone),
               const SizedBox(width: ClaySpacing.xs),
             ],
             Text(label, style: text.labelMedium!.copyWith(color: foreground)),
@@ -132,9 +133,15 @@ class ClayToggle extends StatelessWidget {
                       duration: ClayDuration.of(context, ClayDuration.fast),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(height),
-                        color: value && enabled ? p.accent : p.surfacePressed,
+                        color: !(value && enabled)
+                            ? p.surfacePressed
+                            : p.classic
+                            ? p.accent.withValues(alpha: 0.35)
+                            : p.accent,
                         border: Border.all(
-                          color: value && enabled
+                          color: p.classic
+                              ? p.outline.withValues(alpha: 0.6)
+                              : value && enabled
                               ? p.accent
                               : enabled
                               ? p.outlineStrong
@@ -151,17 +158,30 @@ class ClayToggle extends StatelessWidget {
                         ? AlignmentDirectional.centerEnd
                         : AlignmentDirectional.centerStart,
                     child: Padding(
-                      padding: const EdgeInsets.all(4),
+                      padding: EdgeInsets.all(p.classic ? 3 : 4),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: !enabled
                               ? p.outline
+                              : p.classic
+                              ? (value ? p.accent : p.surface)
                               : value
                               ? p.onAccent
                               : p.outlineStrong,
+                          boxShadow: p.classic
+                              ? [
+                                  BoxShadow(
+                                    color: p.shadowDark.withValues(alpha: 0.6),
+                                    blurRadius: 3,
+                                    offset: const Offset(1, 1),
+                                  ),
+                                ]
+                              : null,
                         ),
-                        child: const SizedBox.square(dimension: height - 8),
+                        child: SizedBox.square(
+                          dimension: height - (p.classic ? 6 : 8),
+                        ),
                       ),
                     ),
                   ),
@@ -188,7 +208,7 @@ class ClayCheckbox extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
 
-  static const double size = 24;
+  static double get size => AppLook.isClassic ? 28 : 24;
 
   @override
   Widget build(BuildContext context) {
@@ -210,23 +230,29 @@ class ClayCheckbox extends StatelessWidget {
               width: size,
               height: size,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(ClayRadius.sm),
+                borderRadius: BorderRadius.circular(
+                  p.classic ? ClayRadius.sm / 1.5 : ClayRadius.sm,
+                ),
                 color: value
                     ? (enabled ? p.accent : p.outline)
-                    : enabled
+                    : enabled && !p.classic
                     ? p.surface
                     : p.surfacePressed,
                 border: Border.all(
                   color: value
                       ? Colors.transparent
-                      : enabled
+                      : enabled && !p.classic
                       ? p.outlineStrong
                       : p.outline,
                   width: 1.5,
                 ),
               ),
               child: value
-                  ? Icon(ClayIcons.check, size: 18, color: p.onAccent)
+                  ? ClayIcon(
+                      ClayIcons.check,
+                      size: p.classic ? 20 : 18,
+                      color: p.onAccent,
+                    )
                   : null,
             ),
           ),

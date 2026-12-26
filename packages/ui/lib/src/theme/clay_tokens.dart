@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-// اسم «Clay» في الرموز والمكوّنات اسم تاريخي من الشكل الأول؛ الشكل الحالي سطوح مسطّحة بحدود رقيقة.
+import 'app_look.dart';
+
+// كل رمز يختلف بين الشكلين ([AppLook]) يُقرأ من هنا، فلا تعرف الشاشات أيّ شكل مختار.
 
 /// المسافات بالبكسل المنطقي (شبكة 4).
 abstract final class ClaySpacing {
@@ -20,19 +22,19 @@ abstract final class ClaySpacing {
   static const double minTouchTarget = 48;
 }
 
-/// أنصاف أقطار الزوايا: كلما كبر العنصر كبرت زاويته، ولا شيء بشكل حبّة إلا العدّادات والمؤشرات.
+/// أنصاف أقطار الزوايا: كلما كبر العنصر كبرت زاويته.
 abstract final class ClayRadius {
   /// الشارات والخانات الصغيرة.
-  static const double sm = 6;
+  static double get sm => AppLook.isClassic ? 12 : 6;
 
   /// الأزرار والحقول والصفوف.
-  static const double md = 10;
+  static double get md => AppLook.isClassic ? 18 : 10;
 
   /// البطاقات والجداول.
-  static const double lg = 14;
+  static double get lg => AppLook.isClassic ? 24 : 14;
 
   /// النوافذ والأوراق السفلية.
-  static const double xl = 18;
+  static double get xl => AppLook.isClassic ? 32 : 18;
 
   /// العدّادات والمؤشرات المستديرة.
   static const double pill = 999;
@@ -45,13 +47,15 @@ abstract final class ClayFontSize {
   static const double bodyLarge = 16;
   static const double title = 18;
   static const double headline = 22;
-  static const double display = 30;
+  static double get display => AppLook.isClassic ? 28 : 30;
 }
 
-/// أوزان الخط. الملفان المضمَّنان: عادي (400) ونصف عريض (600)، وما فوقه يأخذ نصف العريض.
+/// أوزان الخط. Cairo متغيّر المحور `wght` فيُحدَّد الوزن بدقة؛ وIBM Plex بملفين: عادي (400) ونصف عريض (600).
 abstract final class ClayFontWeight {
   static const double regular = 400;
+  static const double medium = 500;
   static const double semiBold = 600;
+  static const double bold = 700;
 
   /// الوزن كقيمة [FontWeight].
   static FontWeight asFontWeight(double weight) =>
@@ -69,9 +73,8 @@ abstract final class ClayDuration {
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }
 
-/// اسم عائلة خط الواجهة المضمَّن في الحزمة. فيه الحروف المستعملة في الجزائر (ڨ پ ڤ) والفرنسية كاملة، وأرقامه
-/// متساوية العرض فتصطف في الجداول.
-const String clayFontFamily = 'IBMPlexSansArabic';
+/// عائلة خط الواجهة المضمَّنة في الحزمة. في الاثنين الحروف المستعملة في الجزائر (ڨ پ ڤ) والفرنسية كاملة.
+String get clayFontFamily => AppLook.isClassic ? 'Cairo' : 'IBMPlexSansArabic';
 
 /// اسم الحزمة التي تضم الخط، ليجده أي تطبيق يستعمل `school_ui`.
 const String clayFontPackage = 'school_ui';

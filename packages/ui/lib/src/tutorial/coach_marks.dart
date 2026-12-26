@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 
+import '../clay/clay_icons.dart';
 import '../shell/providers.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -389,7 +390,7 @@ class _CoachMarkLayerState extends ConsumerState<CoachMarkLayer>
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.touch_app_outlined, color: p.accent),
+                        ClayIcon(Icons.touch_app_outlined, color: p.accent),
                         const SizedBox(width: ClaySpacing.sm),
                         Expanded(
                           child: Text(step.message, style: text.bodyMedium),
@@ -458,7 +459,7 @@ class _ScrimPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const radius = Radius.circular(ClayRadius.lg);
+    final radius = Radius.circular(ClayRadius.lg);
     final scrim = Path()
       ..fillType = PathFillType.evenOdd
       ..addRect(Offset.zero & size)

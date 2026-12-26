@@ -6,6 +6,7 @@ import 'package:school_core/school_core.dart';
 
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
+import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
 import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
@@ -278,7 +279,11 @@ class _TrialLinkCodeDialogState extends State<TrialLinkCodeDialog> {
     final List<Widget> body;
     if (_linked) {
       body = [
-        Icon(Icons.check_circle_outline_outlined, color: p.accent, size: 48),
+        ClayIcon(
+          Icons.check_circle_outline_outlined,
+          color: p.accent,
+          size: 48,
+        ),
         const SizedBox(height: ClaySpacing.md),
         Text(
           tr(
@@ -564,7 +569,7 @@ class TrialLinkEntry extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: ClaySpacing.sm),
       child: TextButton.icon(
-        icon: const Icon(Icons.devices_outlined),
+        icon: const ClayIcon(Icons.devices_outlined),
         label: Text(tr('ربط تجربة الجهاز')),
         onPressed: () => open(context, c),
       ),
@@ -659,7 +664,7 @@ class TrialConvertedCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.verified_outlined, color: p.accent),
+              ClayIcon(Icons.verified_outlined, color: p.accent),
               const SizedBox(width: ClaySpacing.sm),
               Expanded(
                 child: Text(

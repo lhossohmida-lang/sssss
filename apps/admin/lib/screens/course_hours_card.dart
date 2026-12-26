@@ -267,7 +267,7 @@ class _SessionLine extends StatelessWidget {
                 ),
                 if (onTap != null) ...[
                   const SizedBox(width: ClaySpacing.sm),
-                  Icon(ClayIcons.edit, size: 18, color: p.textMuted),
+                  ClayIcon(ClayIcons.edit, size: 18, color: p.textMuted),
                 ],
               ],
             ),

@@ -260,7 +260,7 @@ class _PrintLayoutEditorScreenState
               for (final def in fields)
                 if (!used.contains(def.key))
                   ListTile(
-                    leading: Icon(_iconOf(def.type)),
+                    leading: ClayIcon(_iconOf(def.type)),
                     title: Text(tr(def.label)),
                     subtitle: def.sample.isEmpty ? null : Text(def.sample),
                     onTap: () => Navigator.of(sheet).pop(at(def)),
@@ -268,7 +268,7 @@ class _PrintLayoutEditorScreenState
               const Divider(),
               for (final extra in extras)
                 ListTile(
-                  leading: Icon(extra.$2),
+                  leading: ClayIcon(extra.$2),
                   title: Text(extra.$1),
                   onTap: () => Navigator.of(sheet).pop(extra.$3),
                 ),
@@ -340,12 +340,12 @@ class _PrintLayoutEditorScreenState
           actions: [
             IconButton(
               tooltip: tr('معاينة PDF'),
-              icon: const Icon(Icons.visibility_outlined),
+              icon: const ClayIcon(Icons.visibility_outlined),
               onPressed: layout == null ? null : () => unawaited(_preview()),
             ),
             IconButton(
               tooltip: tr('العودة إلى الشكل الأصلي'),
-              icon: const Icon(Icons.restart_alt_outlined),
+              icon: const ClayIcon(Icons.restart_alt_outlined),
               onPressed: layout == null ? null : () => unawaited(_reset()),
             ),
           ],
@@ -354,7 +354,7 @@ class _PrintLayoutEditorScreenState
             ? null
             : FloatingActionButton.extended(
                 onPressed: _dirty && !_saving ? () => unawaited(_save()) : null,
-                icon: const Icon(Icons.save_outlined),
+                icon: const ClayIcon(Icons.save_outlined),
                 label: Text(_dirty ? tr('حفظ') : tr('محفوظ')),
               ),
         body: layout == null
@@ -477,7 +477,7 @@ class _PrintLayoutEditorScreenState
             ),
             IconButton(
               tooltip: tr('تطبيق المقاس'),
-              icon: const Icon(Icons.check_outlined),
+              icon: const ClayIcon(Icons.check_outlined),
               onPressed: _applyCustomSize,
             ),
           ],
@@ -539,12 +539,12 @@ class _PrintLayoutEditorScreenState
     return [
       Row(
         children: [
-          Icon(_iconOf(e.type)),
+          ClayIcon(_iconOf(e.type)),
           const SizedBox(width: ClaySpacing.sm),
           Expanded(child: Text(_nameOf(e), style: text.titleMedium)),
           IconButton(
             tooltip: tr('حذف العنصر'),
-            icon: const Icon(Icons.delete_outline_outlined),
+            icon: const ClayIcon(Icons.delete_outline_outlined),
             onPressed: () => _remove(e.id),
           ),
         ],
@@ -869,11 +869,11 @@ class _ElementBox extends StatelessWidget {
         );
       case PrintElementType.logo:
         return const FittedBox(
-          child: Icon(Icons.image_outlined, color: Color(0xFF5A6378)),
+          child: ClayIcon(Icons.image_outlined, color: Color(0xFF5A6378)),
         );
       case PrintElementType.qr:
         return const FittedBox(
-          child: Icon(Icons.qr_code_2_outlined, color: ink),
+          child: ClayIcon(Icons.qr_code_2_outlined, color: ink),
         );
       case PrintElementType.line:
         return Center(
@@ -898,7 +898,7 @@ class _ElementBox extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  const ClayIcon(
                     Icons.table_chart_outlined,
                     color: Color(0xFF5A6378),
                   ),

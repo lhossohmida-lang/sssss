@@ -24,7 +24,7 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/$name.png'),
+      matchesGoldenFile('goldens/${AppLook.current.name}/$name.png'),
     );
   }
 

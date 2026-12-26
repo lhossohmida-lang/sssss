@@ -585,7 +585,7 @@ class _PayableTile extends StatelessWidget {
           onTap: onTap,
           child: Row(
             children: [
-              Icon(
+              ClayIcon(
                 selected
                     ? Icons.radio_button_checked_outlined
                     : Icons.radio_button_unchecked_outlined,

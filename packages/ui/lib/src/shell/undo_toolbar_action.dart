@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:school_core/school_core.dart';
 
+import '../clay/clay_icons.dart';
 import '../clay/clay_overlays.dart';
 import 'providers.dart';
 
@@ -26,7 +27,7 @@ class UndoToolbarAction extends ConsumerWidget {
               dimension: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.undo_outlined),
+          : const ClayIcon(Icons.undo_outlined),
     );
   }
 

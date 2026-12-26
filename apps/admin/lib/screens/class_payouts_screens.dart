@@ -283,14 +283,14 @@ class _ClassTeacherPayScreenState extends ConsumerState<ClassTeacherPayScreen> {
                     trailing: [
                       IconButton(
                         tooltip: tr('طباعة الوصل'),
-                        icon: const Icon(ClayIcons.print),
+                        icon: const ClayIcon(ClayIcons.print),
                         onPressed: () =>
                             printClassTeacherReceipt(context, payment, name),
                       ),
                       if (canDelete)
                         IconButton(
                           tooltip: tr('حذف الدفعة'),
-                          icon: const Icon(ClayIcons.delete),
+                          icon: const ClayIcon(ClayIcons.delete),
                           onPressed: () async {
                             final ok = await showClayConfirm(
                               context,
@@ -524,7 +524,7 @@ class TeacherPayRulesCard extends ConsumerWidget {
                 if (canEdit)
                   TextButton.icon(
                     key: const Key('add-pay-rule'),
-                    icon: const Icon(ClayIcons.add),
+                    icon: const ClayIcon(ClayIcons.add),
                     label: Text(tr('قاعدة أجر')),
                     onPressed: edit,
                   ),
@@ -577,7 +577,7 @@ class TeacherPayRulesCard extends ConsumerWidget {
                     if (canEdit)
                       IconButton(
                         tooltip: tr('حذف القاعدة'),
-                        icon: const Icon(ClayIcons.delete),
+                        icon: const ClayIcon(ClayIcons.delete),
                         onPressed: () async {
                           final ok = await showClayConfirm(
                             context,
@@ -937,7 +937,7 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
                         ),
                         IconButton(
                           tooltip: tr('حذف الشريحة'),
-                          icon: const Icon(ClayIcons.delete),
+                          icon: const ClayIcon(ClayIcons.delete),
                           onPressed: () =>
                               setState(() => _tiers.removeAt(index).dispose()),
                         ),
@@ -948,7 +948,7 @@ class _PayRuleDialogState extends ConsumerState<PayRuleDialog> {
               ),
             TextButton.icon(
               key: const Key('pay-rule-add-tier'),
-              icon: const Icon(ClayIcons.add),
+              icon: const ClayIcon(ClayIcons.add),
               label: Text(tr('شريحة')),
               onPressed: () => setState(() => _tiers.add(_TierRow())),
             ),

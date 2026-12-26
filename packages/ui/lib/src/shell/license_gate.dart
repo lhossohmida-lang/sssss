@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
+import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
 import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
@@ -786,7 +787,7 @@ class LicenseBanner extends StatelessWidget {
         child: Row(
           children: [
             if (link != null) const TrialLinkPrompt(),
-            Icon(
+            ClayIcon(
               trial ? Icons.science_outlined : Icons.hourglass_bottom_outlined,
               color: p.accent,
             ),
@@ -821,7 +822,7 @@ class LicenseBanner extends StatelessWidget {
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
-                        icon: const Icon(Icons.devices_outlined, size: 18),
+                        icon: const ClayIcon(Icons.devices_outlined, size: 18),
                         label: Text(tr('ربط جهاز')),
                         onPressed: () => showTrialLinkCode(context, link),
                       ),

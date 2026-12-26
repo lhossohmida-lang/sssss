@@ -242,7 +242,7 @@ class _WaitingDetailsScreenState extends ConsumerState<WaitingDetailsScreen> {
                         if (canEdit)
                           IconButton(
                             tooltip: tr('إخراج {0} من الانتظار', [s.name]),
-                            icon: const Icon(ClayIcons.close),
+                            icon: const ClayIcon(ClayIcons.close),
                             onPressed: () => _remove(s),
                           ),
                       ],

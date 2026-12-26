@@ -93,7 +93,7 @@ class GroupFilesScreen extends ConsumerWidget {
                       title: item.title,
                       subtitle:
                           '${item.fileName} · ${fileSizeText(item.sizeBytes)}',
-                      leading: Icon(
+                      leading: ClayIcon(
                         item.isPdf ? ClayIcons.files : ClayIcons.receipt,
                         color: p.accent,
                       ),
@@ -117,12 +117,15 @@ class GroupFilesScreen extends ConsumerWidget {
                               children: [
                                 IconButton(
                                   tooltip: tr('تعديل العنوان'),
-                                  icon: const Icon(ClayIcons.edit, size: 20),
+                                  icon: const ClayIcon(
+                                    ClayIcons.edit,
+                                    size: 20,
+                                  ),
                                   onPressed: () => _rename(context, ref, item),
                                 ),
                                 IconButton(
                                   tooltip: tr('حذف الملف'),
-                                  icon: Icon(
+                                  icon: ClayIcon(
                                     ClayIcons.delete,
                                     size: 20,
                                     color: p.status.danger,

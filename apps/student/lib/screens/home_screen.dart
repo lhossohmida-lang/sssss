@@ -303,7 +303,7 @@ class _Summary extends StatelessWidget {
         ] else
           Row(
             children: [
-              Icon(ClayIcons.check, color: p.status.success, size: 20),
+              ClayIcon(ClayIcons.check, color: p.status.success, size: 20),
               const SizedBox(width: ClaySpacing.xs),
               Text(
                 tr('لا مبالغ متبقية عليه'),

@@ -275,7 +275,7 @@ class StudentProfileScreen extends ConsumerWidget {
                                 tooltip: tr('إزالة من انتظار {0}', [
                                   w.subjectName,
                                 ]),
-                                icon: const Icon(ClayIcons.close),
+                                icon: const ClayIcon(ClayIcons.close),
                                 onPressed: () => ref
                                     .read(studentServiceProvider)
                                     .leaveWaiting(w.entryId),
@@ -480,13 +480,13 @@ class _EnrolmentTile extends StatelessWidget {
                 if (onTerms != null)
                   IconButton(
                     tooltip: tr('يدفع أم مجاني في {0}', [info.subjectName]),
-                    icon: const Icon(ClayIcons.edit),
+                    icon: const ClayIcon(ClayIcons.edit),
                     onPressed: onTerms,
                   ),
                 if (onLeave != null)
                   IconButton(
                     tooltip: tr('مغادرة فوج {0}', [info.subjectName]),
-                    icon: const Icon(ClayIcons.logout),
+                    icon: const ClayIcon(ClayIcons.logout),
                     onPressed: onLeave,
                   ),
               ],

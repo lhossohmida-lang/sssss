@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../clay/clay_button.dart';
 import '../clay/clay_container.dart';
+import '../clay/clay_icons.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'pwa_bridge.dart';
@@ -92,7 +93,7 @@ class _PwaInstallOverlayState extends State<PwaInstallOverlay> {
                       children: [
                         Row(
                           children: [
-                            Icon(
+                            ClayIcon(
                               Icons.install_mobile_outlined,
                               color: p.accent,
                             ),
@@ -114,7 +115,7 @@ class _PwaInstallOverlayState extends State<PwaInstallOverlay> {
                                 onTap: () => setState(() => _hidden = true),
                                 child: SizedBox.square(
                                   dimension: 44,
-                                  child: Icon(
+                                  child: ClayIcon(
                                     Icons.close_outlined,
                                     color: p.textMuted,
                                   ),
@@ -297,7 +298,7 @@ class PwaInstallSteps extends StatelessWidget {
             ),
           ),
           const SizedBox(width: ClaySpacing.sm),
-          Icon(icon, color: p.accent),
+          ClayIcon(icon, color: p.accent),
           const SizedBox(width: ClaySpacing.sm),
           Expanded(child: Text(label, style: text.bodyMedium)),
         ],

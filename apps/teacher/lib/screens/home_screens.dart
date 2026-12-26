@@ -326,7 +326,7 @@ class TeacherGroupsScreen extends ConsumerWidget {
               ]),
               subtitleLines: 2,
               onTap: () => context.push('/groups/${g.id}'),
-              trailing: const [Icon(Icons.chevron_left_outlined)],
+              trailing: const [ClayIcon(Icons.chevron_left_outlined)],
             );
           },
         );

@@ -99,7 +99,7 @@ class _YearPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('السنة السابقة'),
             onPressed: year <= 1 ? null : onPrevious,
-            icon: const Icon(Icons.chevron_right_outlined),
+            icon: const ClayIcon(Icons.chevron_right_outlined),
           ),
           Expanded(
             child: Text(
@@ -111,7 +111,7 @@ class _YearPicker extends StatelessWidget {
           IconButton(
             tooltip: tr('السنة التالية'),
             onPressed: canGoNext ? onNext : null,
-            icon: const Icon(Icons.chevron_left_outlined),
+            icon: const ClayIcon(Icons.chevron_left_outlined),
           ),
         ],
       ),

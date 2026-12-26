@@ -57,7 +57,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               children: [
                 IconButton(
                   tooltip: tr('اليوم السابق'),
-                  icon: const Icon(Icons.chevron_left_outlined),
+                  icon: const ClayIcon(Icons.chevron_left_outlined),
                   onPressed: () => _shift(-1),
                 ),
                 Expanded(
@@ -83,12 +83,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 ),
                 IconButton(
                   tooltip: tr('اليوم التالي'),
-                  icon: const Icon(Icons.chevron_right_outlined),
+                  icon: const ClayIcon(Icons.chevron_right_outlined),
                   onPressed: () => _shift(1),
                 ),
                 IconButton(
                   tooltip: tr('اختيار يوم'),
-                  icon: const Icon(ClayIcons.schedule),
+                  icon: const ClayIcon(ClayIcons.schedule),
                   onPressed: _pick,
                 ),
               ],

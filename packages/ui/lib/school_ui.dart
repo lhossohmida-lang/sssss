@@ -67,6 +67,7 @@ export 'src/shell/teacher_month.dart';
 export 'src/shell/trial_link.dart';
 export 'src/shell/undo_action_scope.dart';
 export 'src/shell/undo_toolbar_action.dart';
+export 'src/theme/app_look.dart';
 export 'src/theme/clay_colors.dart';
 export 'src/theme/clay_theme.dart';
 export 'src/theme/clay_tokens.dart';

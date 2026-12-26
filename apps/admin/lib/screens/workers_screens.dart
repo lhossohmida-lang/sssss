@@ -29,7 +29,7 @@ class WorkersScreen extends ConsumerWidget {
           actions: [
             IconButton(
               tooltip: tr('تحديد للطباعة والرسائل'),
-              icon: const Icon(Icons.checklist_outlined),
+              icon: const ClayIcon(Icons.checklist_outlined),
               onPressed: () => context.push('/bulk/workers'),
             ),
           ],
@@ -85,7 +85,7 @@ class _WorkersList extends ConsumerWidget {
           item.worker.phone,
         ]),
         onTap: () => context.push('/workers/${item.id}'),
-        trailing: const [Icon(Icons.chevron_left_outlined)],
+        trailing: const [ClayIcon(Icons.chevron_left_outlined)],
       ),
     );
   }

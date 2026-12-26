@@ -326,7 +326,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
               icon: Badge(
                 isLabelVisible: late > 0,
                 label: Text('$late'),
-                child: const Icon(Icons.money_off_outlined),
+                child: const ClayIcon(Icons.money_off_outlined),
               ),
               onPressed: () => context.push('/classes/late'),
             ),
@@ -377,7 +377,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
               addCoachId: 'classes.add',
               onAdd: canAdd ? () => _add(levels) : null,
               itemBuilder: (context, item) => ClayListTile(
-                leading: const Icon(Icons.class_outlined),
+                leading: const ClayIcon(Icons.class_outlined),
                 title: item.fullName,
                 subtitle: tr('{0} تلميذ · {1} حصة في الأسبوع{2}', [
                   item.studentCount,
@@ -385,7 +385,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                   item.roomName == null ? '' : ' · ${item.roomName}',
                 ]),
                 onTap: () => context.push('/classes/${item.id}'),
-                trailing: const [Icon(Icons.chevron_left_outlined)],
+                trailing: const [ClayIcon(Icons.chevron_left_outlined)],
               ),
             ),
           ),
@@ -653,13 +653,13 @@ class ClassDetailsScreen extends ConsumerWidget {
                 if (canEdit)
                   IconButton(
                     tooltip: tr('تعديل القسم'),
-                    icon: const Icon(ClayIcons.edit),
+                    icon: const ClayIcon(ClayIcons.edit),
                     onPressed: () => _edit(context, ref, item),
                   ),
                 if (canDelete)
                   IconButton(
                     tooltip: tr('حذف القسم'),
-                    icon: const Icon(ClayIcons.delete),
+                    icon: const ClayIcon(ClayIcons.delete),
                     onPressed: () => _delete(context, ref, item),
                   ),
               ],
@@ -758,19 +758,19 @@ class _TimetableTab extends ConsumerWidget {
           if (canAttend)
             ClayListTile(
               title: tr('الحضور'),
-              leading: const Icon(Icons.fact_check_outlined),
+              leading: const ClayIcon(Icons.fact_check_outlined),
               onTap: () => Navigator.of(sheet).pop('attend'),
             ),
           if (canEdit)
             ClayListTile(
               title: tr('تعديل الحصة'),
-              leading: const Icon(ClayIcons.edit),
+              leading: const ClayIcon(ClayIcons.edit),
               onTap: () => Navigator.of(sheet).pop('edit'),
             ),
           if (canEdit)
             ClayListTile(
               title: tr('حذف الحصة'),
-              leading: const Icon(ClayIcons.delete),
+              leading: const ClayIcon(ClayIcons.delete),
               onTap: () => Navigator.of(sheet).pop('delete'),
             ),
         ],
@@ -999,7 +999,7 @@ class _TimetableCalendar extends StatelessWidget {
                               ? () => onAdd(day, hour, hour + 60)
                               : null,
                           child: canEdit
-                              ? Icon(
+                              ? ClayIcon(
                                   ClayIcons.add,
                                   size: 18,
                                   color: p.textMuted.withValues(alpha: 0.45),
@@ -1076,7 +1076,7 @@ class _TimetableCalendar extends StatelessWidget {
             if (canEdit)
               TextButton.icon(
                 key: const Key('timetable-add'),
-                icon: const Icon(ClayIcons.add),
+                icon: const ClayIcon(ClayIcons.add),
                 label: Text(tr('إضافة حصة')),
                 onPressed: () =>
                     onAdd(ClassService.studyWeekdays.first, 480, 540),
@@ -1138,7 +1138,7 @@ class _SessionChanges extends ConsumerWidget {
             if (canEdit)
               TextButton.icon(
                 key: const Key('class-add-makeup'),
-                icon: const Icon(ClayIcons.add),
+                icon: const ClayIcon(ClayIcons.add),
                 label: Text(tr('حصة تعويضية')),
                 onPressed: () => showDialog<void>(
                   context: context,
@@ -2091,7 +2091,7 @@ class _StudentAccount extends ConsumerWidget {
               trailing: [
                 IconButton(
                   tooltip: tr('طباعة الوصل'),
-                  icon: const Icon(ClayIcons.print),
+                  icon: const ClayIcon(ClayIcons.print),
                   onPressed: () => _printClassReceipt(
                     sheetContext,
                     ref,
@@ -2165,7 +2165,7 @@ class _StudentAccount extends ConsumerWidget {
               if (canAdd && fee.remaining > 0)
                 IconButton(
                   tooltip: tr('دفع'),
-                  icon: const Icon(ClayIcons.payments),
+                  icon: const ClayIcon(ClayIcons.payments),
                   onPressed: () => _pay(context, ref, fee),
                 ),
             ],
@@ -2598,7 +2598,7 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
                     children: [
                       IconButton(
                         tooltip: tr('الأسبوع السابق'),
-                        icon: const Icon(Icons.chevron_right_outlined),
+                        icon: const ClayIcon(Icons.chevron_right_outlined),
                         onPressed: _date == null ? null : () => _shift(-7),
                       ),
                       Expanded(
@@ -2613,7 +2613,7 @@ class _ClassAttendanceScreenState extends ConsumerState<ClassAttendanceScreen> {
                       ),
                       IconButton(
                         tooltip: tr('الأسبوع التالي'),
-                        icon: const Icon(Icons.chevron_left_outlined),
+                        icon: const ClayIcon(Icons.chevron_left_outlined),
                         onPressed: _date == null ? null : () => _shift(7),
                       ),
                     ],
@@ -2986,7 +2986,7 @@ class LateClassFeesScreen extends ConsumerWidget {
           IconButton(
             key: const Key('class-late-remind-all'),
             tooltip: tr('تذكير الكل'),
-            icon: const Icon(ClayIcons.sms),
+            icon: const ClayIcon(ClayIcons.sms),
             onPressed: () => remind(all),
           ),
       ],
@@ -3009,13 +3009,13 @@ class LateClassFeesScreen extends ConsumerWidget {
           if (canSms)
             IconButton(
               tooltip: tr('تذكير الولي'),
-              icon: const Icon(ClayIcons.sms),
+              icon: const ClayIcon(ClayIcons.sms),
               onPressed: () => remind([item]),
             ),
           if (item.parentPhone.trim().isNotEmpty)
             IconButton(
               tooltip: tr('اتصال بالولي'),
-              icon: const Icon(Icons.call_outlined),
+              icon: const ClayIcon(Icons.call_outlined),
               onPressed: () => unawaited(
                 launchExternal(
                   Uri(scheme: 'tel', path: item.parentPhone.trim()),

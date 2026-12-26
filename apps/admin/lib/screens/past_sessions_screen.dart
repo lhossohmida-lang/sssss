@@ -270,7 +270,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
               subtitle: row.movedFrom == null
                   ? _times(row.session)
                   : tr('{0} · كانت {1}', [_times(row.session), row.movedFrom]),
-              leading: const Icon(ClayIcons.schedule),
+              leading: const ClayIcon(ClayIcons.schedule),
               onTap: () => Navigator.of(sheet).pop(row),
             ),
         ],
@@ -699,7 +699,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
       ),
       _RowKind.held => SizedBox.square(
         dimension: ClayCheckbox.size,
-        child: Icon(ClayIcons.check, color: p.status.success),
+        child: ClayIcon(ClayIcons.check, color: p.status.success),
       ),
       // أيقونة التقويم تغيّر تاريخ هذه الحصة القادمة.
       _RowKind.upcoming => SizedBox.square(
@@ -708,7 +708,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           tooltip: tr('تغيير تاريخ حصة {0}', [s.date]),
           padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
-          icon: Icon(
+          icon: ClayIcon(
             ClayIcons.schedule,
             color: row.movedFrom == null ? p.textMuted : p.accent,
           ),
@@ -757,7 +757,7 @@ class _PastSessionsScreenState extends ConsumerState<PastSessionsScreen> {
           if (row.movedFrom != null)
             IconButton(
               tooltip: tr('التراجع عن نقل حصة {0}', [s.date]),
-              icon: const Icon(Icons.undo_outlined),
+              icon: const ClayIcon(Icons.undo_outlined),
               onPressed: _saving ? null : () => _undoMove(row),
             ),
           Directionality(
@@ -985,7 +985,7 @@ class _PastCell extends StatelessWidget {
           child: Center(
             child: look.$1 == null
                 ? Text('·', style: TextStyle(color: look.$2, fontSize: 22))
-                : Icon(look.$1, color: look.$2, size: 26),
+                : ClayIcon(look.$1, color: look.$2, size: 26),
           ),
         ),
       ),

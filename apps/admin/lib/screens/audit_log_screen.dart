@@ -128,7 +128,7 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
                       onSubmitted: (_) => _applySearch(),
                       decoration: InputDecoration(
                         labelText: tr('ابحث باسم المنفّذ أو معرّف السجل'),
-                        prefixIcon: const Icon(Icons.search_outlined),
+                        prefixIcon: const ClayIcon(Icons.search_outlined),
                       ),
                     ),
                   ),
@@ -136,7 +136,7 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
                   IconButton.filledTonal(
                     tooltip: tr('بحث'),
                     onPressed: _applySearch,
-                    icon: const Icon(Icons.search_outlined),
+                    icon: const ClayIcon(Icons.search_outlined),
                   ),
                 ],
               ),
@@ -237,7 +237,7 @@ class _AuditLogPageView extends StatelessWidget {
                     '${_actionLabel(entry.action)} · ${_entityLabel(entry.entity)}',
                 subtitle:
                     '${entry.userName.isEmpty ? entry.userId : entry.userName} · #${entry.entityId}',
-                leading: Icon(
+                leading: ClayIcon(
                   _actionIcon(entry.action),
                   color: context.palette.accent,
                 ),
@@ -270,13 +270,13 @@ class _AuditLogPageView extends StatelessWidget {
               IconButton(
                 tooltip: tr('الأحدث'),
                 onPressed: onPrevious,
-                icon: const Icon(Icons.chevron_left_outlined),
+                icon: const ClayIcon(Icons.chevron_left_outlined),
               ),
               Text('${page.page + 1}/${page.pageCount}'),
               IconButton(
                 tooltip: tr('الأقدم'),
                 onPressed: onNext,
-                icon: const Icon(Icons.chevron_right_outlined),
+                icon: const ClayIcon(Icons.chevron_right_outlined),
               ),
             ],
           ),

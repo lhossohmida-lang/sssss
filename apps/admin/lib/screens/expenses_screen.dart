@@ -276,14 +276,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 if (canAdd)
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _openExpense(),
-                    icon: const Icon(Icons.add_outlined),
+                    icon: const ClayIcon(Icons.add_outlined),
                     label: Text(tr('إضافة مصروف')),
                   ),
                 OutlinedButton.icon(
                   onPressed: categories.value == null
                       ? null
                       : () => _manageCategories(categories.value!),
-                  icon: const Icon(Icons.category_outlined),
+                  icon: const ClayIcon(Icons.category_outlined),
                   label: Text(tr('أنواع المصاريف')),
                 ),
               ],
@@ -377,7 +377,7 @@ class _ExpenseTile extends StatelessWidget {
         IconButton(
           tooltip: tr('عرض صورة الفاتورة'),
           onPressed: onInvoice,
-          icon: const Icon(Icons.receipt_long_outlined),
+          icon: const ClayIcon(Icons.receipt_long_outlined),
         ),
       if (canDelete)
         PopupMenuButton<String>(
@@ -395,7 +395,7 @@ class _ExpenseTile extends StatelessWidget {
         IconButton(
           tooltip: tr('تعديل المصروف'),
           onPressed: onEdit,
-          icon: const Icon(Icons.edit_outlined),
+          icon: const ClayIcon(Icons.edit_outlined),
         ),
     ];
     return ClayListTile(
@@ -580,7 +580,7 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
                   onPressed: _createCategory,
-                  icon: const Icon(Icons.add_outlined),
+                  icon: const ClayIcon(Icons.add_outlined),
                   label: Text(tr('إضافة نوع جديد')),
                 ),
               ),
@@ -596,7 +596,7 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _pickDate,
-              icon: const Icon(Icons.calendar_month_outlined),
+              icon: const ClayIcon(Icons.calendar_month_outlined),
               label: Text(_date),
             ),
             const SizedBox(height: ClaySpacing.sm),
@@ -608,7 +608,7 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _pickInvoice,
-              icon: const Icon(Icons.receipt_long_outlined),
+              icon: const ClayIcon(Icons.receipt_long_outlined),
               label: Text(_invoiceName ?? tr('إرفاق صورة الفاتورة (اختياري)')),
             ),
             if (_error != null) ...[
@@ -712,13 +712,13 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
                           IconButton(
                             tooltip: tr('إعادة تسمية'),
                             onPressed: () => _rename(category),
-                            icon: const Icon(Icons.edit_outlined),
+                            icon: const ClayIcon(Icons.edit_outlined),
                           ),
                         if (widget.canDelete)
                           IconButton(
                             tooltip: tr('حذف النوع'),
                             onPressed: () => _delete(category),
-                            icon: const Icon(Icons.delete_outline_outlined),
+                            icon: const ClayIcon(Icons.delete_outline_outlined),
                           ),
                       ],
                     ),
@@ -748,7 +748,7 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
               if (mounted) setState(() => _error = _errorText(error));
             }
           },
-          icon: const Icon(Icons.add_outlined),
+          icon: const ClayIcon(Icons.add_outlined),
           label: Text(tr('إضافة نوع')),
         ),
       TextButton(

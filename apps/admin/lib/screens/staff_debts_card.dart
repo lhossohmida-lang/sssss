@@ -220,7 +220,7 @@ class _EntryRow extends StatelessWidget {
           ),
           IconButton(
             tooltip: isPayment ? tr('حذف التسديد') : tr('حذف الدين'),
-            icon: const Icon(ClayIcons.delete),
+            icon: const ClayIcon(ClayIcons.delete),
             onPressed: onDelete,
           ),
         ],

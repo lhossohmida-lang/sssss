@@ -4,9 +4,11 @@ import 'package:school_core/school_core.dart' show tr;
 
 import '../shell/undo_action_scope.dart';
 import '../shell/undo_toolbar_action.dart';
+import '../theme/clay_colors.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import '../tutorial/coach_marks.dart';
+import 'clay_classic.dart';
 import 'clay_icons.dart';
 import 'clay_pressable.dart';
 
@@ -90,37 +92,58 @@ class ClayBottomNav extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     // ست أو سبع وجهات: أيقونات وأسماء أصغر وهامش أضيق لتتسع في عرض الهاتف.
     final compact = destinations.length > 5;
+    final items = SizedBox(
+      height: 64,
+      child: Row(
+        children: [
+          for (var i = 0; i < destinations.length; i++)
+            Expanded(
+              child: _coach(
+                destinations[i],
+                _BottomItem(
+                  destination: destinations[i],
+                  selected: i == currentIndex,
+                  onTap: () => onSelected(i),
+                  color: i == currentIndex ? p.accent : p.textMuted,
+                  style: compact
+                      ? text.labelSmall!.copyWith(fontSize: 10)
+                      : text.labelSmall!,
+                  iconSize: compact
+                      ? 22
+                      : p.classic
+                      ? 26
+                      : 24,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (p.classic) {
+      final side = compact ? ClaySpacing.xs : ClaySpacing.md;
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            side,
+            ClaySpacing.xs,
+            side,
+            ClaySpacing.sm,
+          ),
+          child: ClassicSurface(
+            radius: ClayRadius.xl,
+            elevation: 5,
+            child: items,
+          ),
+        ),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.surface,
         border: Border(top: BorderSide(color: p.outline)),
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              for (var i = 0; i < destinations.length; i++)
-                Expanded(
-                  child: _coach(
-                    destinations[i],
-                    _BottomItem(
-                      destination: destinations[i],
-                      selected: i == currentIndex,
-                      onTap: () => onSelected(i),
-                      color: i == currentIndex ? p.accent : p.textMuted,
-                      style: compact
-                          ? text.labelSmall!.copyWith(fontSize: 10)
-                          : text.labelSmall!,
-                      iconSize: compact ? 22 : 24,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+      child: SafeArea(top: false, child: items),
     );
   }
 }
@@ -144,8 +167,11 @@ class _BottomItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = Icon(
-      selected ? ClayIcons.filled(destination.icon) : destination.icon,
+    final classic = context.palette.classic;
+    final icon = ClayIcon(
+      selected && !classic
+          ? ClayIcons.filled(destination.icon)
+          : destination.icon,
       color: color,
       size: iconSize,
     );
@@ -161,20 +187,21 @@ class _BottomItem extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             // «أنت هنا»: شريط ذهبي قصير أعلى الوجهة، مع أيقونة ممتلئة واسم عريض.
-            Align(
-              alignment: Alignment.topCenter,
-              child: AnimatedContainer(
-                duration: ClayDuration.of(context, ClayDuration.fast),
-                width: selected ? 28 : 0,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: context.palette.marker,
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(3),
+            if (!classic)
+              Align(
+                alignment: Alignment.topCenter,
+                child: AnimatedContainer(
+                  duration: ClayDuration.of(context, ClayDuration.fast),
+                  width: selected ? 28 : 0,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: context.palette.marker,
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(3),
+                    ),
                   ),
                 ),
               ),
-            ),
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -190,7 +217,7 @@ class _BottomItem extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: ClaySpacing.xs),
+                SizedBox(height: classic ? 2 : ClaySpacing.xs),
                 // خط الهاتف المكبَّر لا يقطع الاسم («أفواج الد…»): يصغر بقدر ما يلزم ليبقى كاملاً.
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -199,7 +226,12 @@ class _BottomItem extends StatelessWidget {
                     maxLines: 1,
                     style: style.copyWith(
                       color: color,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: switch ((classic, selected)) {
+                        (true, true) => FontWeight.w700,
+                        (true, false) => FontWeight.w500,
+                        (false, true) => FontWeight.w600,
+                        (false, false) => FontWeight.w400,
+                      },
                     ),
                   ),
                 ),
@@ -220,7 +252,6 @@ class ClaySidebar extends StatelessWidget {
     required this.onSelected,
     this.header,
     this.footer,
-    this.width = 248,
     super.key,
   });
 
@@ -233,16 +264,66 @@ class ClaySidebar extends StatelessWidget {
 
   /// أسفلها (المستخدم الحالي وزر الخروج).
   final Widget? footer;
-  final double width;
+
+  /// لوحة بارزة على خلفية الصفحة.
+  Widget _classic(ClayPalette p) => SizedBox(
+    width: 260,
+    child: ColoredBox(
+      color: p.background,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(ClaySpacing.md),
+          child: ClassicSurface(
+            radius: ClayRadius.lg,
+            elevation: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (header != null)
+                  Padding(
+                    padding: const EdgeInsets.all(ClaySpacing.lg),
+                    child: header,
+                  ),
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: ClaySpacing.md,
+                      vertical: ClaySpacing.xs,
+                    ),
+                    itemCount: destinations.length,
+                    itemExtent: 52,
+                    itemBuilder: (context, i) => _coach(
+                      destinations[i],
+                      _SidebarItem(
+                        destination: destinations[i],
+                        selected: i == currentIndex,
+                        onTap: () => onSelected(i),
+                      ),
+                    ),
+                  ),
+                ),
+                if (footer != null)
+                  Padding(
+                    padding: const EdgeInsets.all(ClaySpacing.lg),
+                    child: footer,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    if (p.classic) return _classic(p);
     // ما في اللوحة (اسم المدرسة، المستخدم، زر الخروج) يُرسم بألوان الوضع الداكن: خلفيتها حبر التطبيق.
     return Theme(
       data: ClayThemeData.onInk(context.clay.app, p.brightness),
       child: SizedBox(
-        width: width,
+        width: 248,
         child: ColoredBox(
           color: p.panel,
           child: SafeArea(
@@ -314,10 +395,52 @@ class _SidebarItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  Widget _classic(ClayPalette p, TextTheme text) {
+    final color = selected ? p.onAccent : p.text;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: destination.label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: ClayPressable(
+          onTap: onTap,
+          builder: (context, state) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? p.accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(ClayRadius.md),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
+              child: Row(
+                children: [
+                  ClayIcon(destination.icon, color: color, size: 22),
+                  const SizedBox(width: ClaySpacing.md),
+                  Expanded(
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall!.copyWith(color: color),
+                    ),
+                  ),
+                  if (destination.badge > 0) _Badge(destination.badge),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
+    if (p.classic) return _classic(p, text);
     final color = selected ? p.text : p.text.withValues(alpha: 0.82);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -352,7 +475,7 @@ class _SidebarItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: ClaySpacing.md),
-                Icon(
+                ClayIcon(
                   selected
                       ? ClayIcons.filled(destination.icon)
                       : destination.icon,
@@ -382,7 +505,7 @@ class _SidebarItem extends StatelessWidget {
   }
 }
 
-/// شريط العنوان: العنوان في بداية السطر مع المحتوى تحته، والإجراءات في آخره.
+/// شريط العنوان: في الشكل المعروف العنوان في الوسط، وفي الجديد في بداية السطر مع المحتوى تحته.
 class ClayAppBar extends StatelessWidget implements PreferredSizeWidget {
   const ClayAppBar({
     required this.title,
@@ -413,7 +536,7 @@ class ClayAppBar extends StatelessWidget implements PreferredSizeWidget {
             ? IconButton(
                 tooltip: tr('رجوع'),
                 // Flutter يعكس السهم تلقائياً في RTL فيشير يميناً.
-                icon: Icon(ClayIcons.back, color: p.text),
+                icon: ClayIcon(ClayIcons.back, color: p.text),
                 onPressed: () => Navigator.of(context).maybePop(),
               )
             : null);
@@ -422,13 +545,17 @@ class ClayAppBar extends StatelessWidget implements PreferredSizeWidget {
       child: SizedBox(
         height: preferredSize.height,
         child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            start: start == null ? ClaySpacing.screenPadding : ClaySpacing.xs,
-            end: ClaySpacing.sm,
-          ),
+          padding: p.classic
+              ? const EdgeInsets.symmetric(horizontal: ClaySpacing.sm)
+              : EdgeInsetsDirectional.only(
+                  start: start == null
+                      ? ClaySpacing.screenPadding
+                      : ClaySpacing.xs,
+                  end: ClaySpacing.sm,
+                ),
           child: Row(
             children: [
-              if (start != null)
+              if (start != null || p.classic)
                 SizedBox(width: ClaySpacing.minTouchTarget, child: start),
               Expanded(
                 child: Semantics(
@@ -437,12 +564,26 @@ class ClayAppBar extends StatelessWidget implements PreferredSizeWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: p.classic ? TextAlign.center : TextAlign.start,
+                    style: p.classic
+                        ? Theme.of(context).textTheme.titleLarge
+                        : Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
               ),
-              if (undoScope?.enabled ?? false) const UndoToolbarAction(),
-              ...actions,
+              ConstrainedBox(
+                // مقابل مكان زر الرجوع، فيبقى العنوان في الوسط.
+                constraints: BoxConstraints(
+                  minWidth: p.classic ? ClaySpacing.minTouchTarget : 0,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (undoScope?.enabled ?? false) const UndoToolbarAction(),
+                    ...actions,
+                  ],
+                ),
+              ),
             ],
           ),
         ),

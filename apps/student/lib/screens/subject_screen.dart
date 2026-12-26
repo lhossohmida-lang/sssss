@@ -200,7 +200,7 @@ class SubjectScreen extends ConsumerWidget {
                   title: f.title,
                   subtitle: '${f.fileName} · ${fileSizeText(f.sizeBytes)}',
                   subtitleLines: 2,
-                  leading: Icon(
+                  leading: ClayIcon(
                     f.isPdf ? ClayIcons.files : ClayIcons.receipt,
                     color: p.accent,
                   ),

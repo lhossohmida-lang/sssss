@@ -137,7 +137,7 @@ Future<bool> showClayConfirm(
   return result ?? false;
 }
 
-/// ورقة سفلية بمقبض سحب، ملتصقة بأسفل الشاشة.
+/// ورقة سفلية بمقبض سحب: طافية بهامش في الشكل المعروف، وملتصقة بأسفل الشاشة في الجديد.
 class ClayBottomSheet extends StatelessWidget {
   const ClayBottomSheet({required this.child, this.title, super.key});
 
@@ -148,54 +148,66 @@ class ClayBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: ClaySpacing.sm),
+        Center(
+          child: Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: p.outline,
+              borderRadius: BorderRadius.circular(ClayRadius.pill),
+            ),
+          ),
+        ),
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ClaySpacing.xl,
+              ClaySpacing.md,
+              ClaySpacing.xl,
+              0,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(title!, style: text.titleLarge),
+            ),
+          ),
+        Flexible(
+          child: Padding(
+            padding: const EdgeInsets.all(ClaySpacing.xl),
+            child: child,
+          ),
+        ),
+      ],
+    );
+    if (p.classic) {
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            ClaySpacing.sm,
+            0,
+            ClaySpacing.sm,
+            keyboard + ClaySpacing.sm,
+          ),
+          child: ClayContainer(radius: ClayRadius.xl, child: content),
+        ),
+      );
+    }
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.only(bottom: keyboard),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: const BorderRadius.vertical(
+          borderRadius: BorderRadius.vertical(
             top: Radius.circular(ClayRadius.xl),
           ),
         ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: ClaySpacing.sm),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: p.outline,
-                    borderRadius: BorderRadius.circular(ClayRadius.pill),
-                  ),
-                ),
-              ),
-              if (title != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    ClaySpacing.xl,
-                    ClaySpacing.md,
-                    ClaySpacing.xl,
-                    0,
-                  ),
-                  child: Semantics(
-                    header: true,
-                    child: Text(title!, style: text.titleLarge),
-                  ),
-                ),
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.all(ClaySpacing.xl),
-                  child: child,
-                ),
-              ),
-            ],
-          ),
-        ),
+        child: SafeArea(top: false, child: content),
       ),
     );
   }

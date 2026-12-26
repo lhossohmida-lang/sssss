@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:school_core/school_core.dart';
 
+import 'app_look.dart';
 import 'clay_colors.dart';
 import 'clay_tokens.dart';
 
@@ -71,11 +72,40 @@ abstract final class ClayThemeData {
     package: clayFontPackage,
     fontSize: size,
     fontWeight: ClayFontWeight.asFontWeight(weight),
+    fontVariations: AppLook.isClassic ? [FontVariation.weight(weight)] : null,
     height: height,
     color: color,
   );
 
+  static TextTheme _classicTextTheme(ClayPalette p) {
+    TextStyle style(double size, double weight, {Color? color}) =>
+        textStyle(color: color ?? p.text, size: size, weight: weight);
+    return TextTheme(
+      displaySmall: style(ClayFontSize.display, ClayFontWeight.bold),
+      headlineMedium: style(ClayFontSize.headline, ClayFontWeight.bold),
+      headlineSmall: style(ClayFontSize.headline, ClayFontWeight.semiBold),
+      titleLarge: style(ClayFontSize.title, ClayFontWeight.bold),
+      titleMedium: style(ClayFontSize.bodyLarge, ClayFontWeight.semiBold),
+      titleSmall: style(ClayFontSize.body, ClayFontWeight.semiBold),
+      bodyLarge: style(ClayFontSize.bodyLarge, ClayFontWeight.regular),
+      bodyMedium: style(ClayFontSize.body, ClayFontWeight.regular),
+      bodySmall: style(
+        ClayFontSize.caption,
+        ClayFontWeight.regular,
+        color: p.textMuted,
+      ),
+      labelLarge: style(ClayFontSize.body, ClayFontWeight.semiBold),
+      labelMedium: style(ClayFontSize.caption, ClayFontWeight.medium),
+      labelSmall: style(
+        ClayFontSize.caption,
+        ClayFontWeight.medium,
+        color: p.textMuted,
+      ),
+    );
+  }
+
   static TextTheme _textTheme(ClayPalette p) {
+    if (p.classic) return _classicTextTheme(p);
     TextStyle style(
       double size,
       double weight, {
@@ -131,7 +161,55 @@ abstract final class ClayThemeData {
   static ThemeData onInk(AppIdentity app, Brightness brightness) =>
       _build(app, ClayPalette.onInk(app, brightness));
 
+  /// ثيم الشكل المعروف: ألوانه وخطه فوق ثيم Material، بلا أبعاد خاصة لعناصره.
+  static ThemeData _buildClassic(AppIdentity app, ClayPalette p) {
+    final text = _textTheme(p);
+    return ThemeData(
+      useMaterial3: true,
+      brightness: p.brightness,
+      colorScheme: ColorScheme(
+        brightness: p.brightness,
+        primary: p.accent,
+        onPrimary: p.onAccent,
+        secondary: p.accent,
+        onSecondary: p.onAccent,
+        error: p.status.danger,
+        onError: p.onAccent,
+        surface: p.surface,
+        onSurface: p.text,
+        outline: p.outline,
+        surfaceContainerHighest: p.surfacePressed,
+        onSurfaceVariant: p.textMuted,
+      ),
+      scaffoldBackgroundColor: p.background,
+      canvasColor: p.background,
+      textTheme: text,
+      primaryTextTheme: text,
+      fontFamily: clayFontFamily,
+      package: clayFontPackage,
+      fontFamilyFallback: const ['Roboto'],
+      dividerColor: p.outline,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      appBarTheme: AppBarTheme(
+        backgroundColor: p.background,
+        foregroundColor: p.text,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        titleTextStyle: text.titleLarge,
+        systemOverlayStyle: p.isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+      ),
+      extensions: [ClayTheme(app: app, palette: p)],
+    );
+  }
+
   static ThemeData _build(AppIdentity app, ClayPalette p) {
+    if (p.classic) return _buildClassic(app, p);
     final brightness = p.brightness;
     final scheme = ColorScheme(
       brightness: brightness,
@@ -358,7 +436,12 @@ class ClayApp extends StatelessWidget {
   final Widget? footer;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<AppLook>(
+    valueListenable: AppLook.notifier,
+    builder: (context, _, _) => _app(),
+  );
+
+  Widget _app() {
     final common = (
       title: title ?? app.displayName,
       theme: ClayThemeData.light(app),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:school_core/school_core.dart';
 
 import '../clay/clay_button.dart';
+import '../clay/clay_icons.dart';
 import '../clay/clay_inputs.dart';
 import '../clay/clay_overlays.dart';
 import '../theme/clay_theme.dart';
@@ -189,7 +190,7 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
             tooltip: _showPassword
                 ? tr('إخفاء كلمة السر')
                 : tr('إظهار كلمة السر'),
-            icon: Icon(
+            icon: ClayIcon(
               _showPassword
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,

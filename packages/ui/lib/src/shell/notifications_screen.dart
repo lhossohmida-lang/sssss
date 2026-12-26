@@ -112,7 +112,7 @@ class NotificationsScreen extends ConsumerWidget {
             IconButton(
               key: const ValueKey('notifications-delete-all'),
               tooltip: tr('حذف الكل'),
-              icon: const Icon(Icons.delete_sweep_outlined),
+              icon: const ClayIcon(Icons.delete_sweep_outlined),
               onPressed: () => _deleteAll(context, ref, rows),
             ),
         ],
@@ -218,7 +218,7 @@ class _NotificationTile extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: tr('حذف'),
-                  icon: const Icon(Icons.delete_outline_outlined),
+                  icon: const ClayIcon(Icons.delete_outline_outlined),
                   onPressed: onDelete,
                 ),
               ],

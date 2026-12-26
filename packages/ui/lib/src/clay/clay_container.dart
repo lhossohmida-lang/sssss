@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import 'clay_classic.dart';
 import 'clay_pressable.dart';
 
-/// سطح: أبيض بحدّ رقيق (بطاقة)، أو ثانوي بلا حدّ ([sunken])، أو طافٍ بظل خفيف ([floating]: نافذة وورقة).
+/// سطح: بطاقة، أو ثانوي ([sunken])، أو طافٍ ([floating]: نافذة وورقة). في الشكل المعروف بارز أو غائر بظلّيه،
+/// وفي الجديد أبيض بحدّ رقيق.
 class ClayContainer extends StatelessWidget {
   const ClayContainer({
     this.child,
     this.padding,
-    this.radius = ClayRadius.lg,
+    this._radius,
     this.sunken = false,
     this.floating = false,
     this.color,
@@ -18,34 +20,35 @@ class ClayContainer extends StatelessWidget {
     this.height,
     this.alignment,
     super.key,
-  }) : margin = const EdgeInsets.symmetric(vertical: ClaySpacing.xs);
+  }) : flat = false;
 
   /// صف قائمة أو عنصر داخل بطاقة: الزاوية أصغر، ولا هامش حوله.
   const ClayContainer.flat({
     this.child,
     this.padding,
-    this.radius = ClayRadius.md,
+    this._radius,
     this.color,
     this.tint,
     this.width,
     this.height,
     this.alignment,
     super.key,
-  }) : margin = EdgeInsets.zero,
+  }) : flat = true,
        sunken = false,
        floating = false;
 
   final Widget? child;
   final EdgeInsetsGeometry? padding;
-  final double radius;
+  final double? _radius;
+  double get radius => _radius ?? (flat ? ClayRadius.md : ClayRadius.lg);
 
-  /// سطح ثانوي أغمق قليلاً بلا حدّ.
+  /// سطح ثانوي أغمق قليلاً.
   final bool sunken;
 
   /// يطفو فوق الصفحة: له ظل.
   final bool floating;
 
-  /// يستبدل لون السطح (مثلاً اللون الرئيسي في الأزرار)، فلا يُرسم له حدّ.
+  /// يستبدل لون السطح (مثلاً اللون الرئيسي في الأزرار).
   final Color? color;
 
   /// طبقة شفافة فوق اللون (مرور الفأرة، الضغط).
@@ -53,17 +56,40 @@ class ClayContainer extends StatelessWidget {
   final double? width;
   final double? height;
   final AlignmentGeometry? alignment;
-  final EdgeInsets margin;
+
+  /// صف قائمة أو عنصر داخل بطاقة: بلا هامش ولا ظلال، فلا يُرسم تشويش لكل صف أثناء التمرير.
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // عناصر Material داخل البطاقة (ListTile, ExpansionTile) ترسم أثر الضغط فوق لونها لا تحته. صفوف القوائم
+    // الطويلة لا تحتاجه.
+    final content = flat || child == null
+        ? child
+        : Material(type: MaterialType.transparency, child: child);
+    if (p.classic && !flat) {
+      return ClassicSurface(
+        radius: radius,
+        padding: padding,
+        depth: sunken ? ClayDepth.pressed : ClayDepth.raised,
+        color: color,
+        width: width,
+        height: height,
+        alignment: alignment,
+        child: content,
+      );
+    }
     final fill = color ?? (sunken ? p.surfacePressed : p.surface);
     final box = DecoratedBox(
       decoration: BoxDecoration(
         color: tint == null ? fill : Color.alphaBlend(tint!, fill),
         borderRadius: BorderRadius.circular(radius),
-        border: sunken || color != null ? null : Border.all(color: p.outline),
+        border: p.classic
+            ? Border.all(color: p.outline.withValues(alpha: 0.5))
+            : sunken || color != null
+            ? null
+            : Border.all(color: p.outline),
         boxShadow: floating
             ? [
                 BoxShadow(
@@ -79,16 +105,15 @@ class ClayContainer extends StatelessWidget {
         height: height,
         alignment: alignment,
         padding: padding,
-        // عناصر Material داخل البطاقة (ListTile, ExpansionTile) ترسم أثر الضغط فوق لونها لا تحته. صفوف القوائم
-        // الطويلة لا تحتاجه.
-        child: margin == EdgeInsets.zero || child == null
-            ? child
-            : Material(type: MaterialType.transparency, child: child),
+        child: content,
       ),
     );
-    return floating || margin == EdgeInsets.zero
+    return floating || flat
         ? box
-        : Padding(padding: margin, child: box);
+        : Padding(
+            padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
+            child: box,
+          );
   }
 }
 
@@ -98,7 +123,7 @@ class ClayCard extends StatelessWidget {
     required this.child,
     this.onTap,
     this.padding = const EdgeInsets.all(ClaySpacing.lg),
-    this.radius = ClayRadius.lg,
+    this._radius,
     this.flat = false,
     this.semanticLabel,
     super.key,
@@ -107,7 +132,7 @@ class ClayCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
-  final double radius;
+  final double? _radius;
 
   /// للبطاقات داخل القوائم الطويلة.
   final bool flat;
@@ -115,9 +140,9 @@ class ClayCard extends StatelessWidget {
   /// وصف لقارئ الشاشة عندما تكون البطاقة قابلة للنقر.
   final String? semanticLabel;
 
-  Widget _surface({Color? tint}) => flat
+  Widget _surface(double radius, {Color? tint}) => flat
       ? ClayContainer.flat(
-          radius: radius == ClayRadius.lg ? ClayRadius.md : radius,
+          radius: radius,
           padding: padding,
           tint: tint,
           child: child,
@@ -131,8 +156,10 @@ class ClayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (onTap == null) return _surface();
-    final accent = context.palette.accent;
+    final p = context.palette;
+    final radius =
+        _radius ?? (flat && !p.classic ? ClayRadius.md : ClayRadius.lg);
+    if (onTap == null) return _surface(radius);
     return Semantics(
       button: true,
       label: semanticLabel,
@@ -140,10 +167,13 @@ class ClayCard extends StatelessWidget {
         onTap: onTap,
         radius: radius,
         builder: (context, state) => _surface(
-          tint: state.pressed
-              ? accent.withValues(alpha: 0.10)
+          radius,
+          tint: p.classic
+              ? null
+              : state.pressed
+              ? p.accent.withValues(alpha: 0.10)
               : state.hovered
-              ? accent.withValues(alpha: 0.04)
+              ? p.accent.withValues(alpha: 0.04)
               : null,
         ),
       ),

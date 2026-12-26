@@ -192,7 +192,7 @@ class _AttendanceScanScreenState extends ConsumerState<AttendanceScanScreen> {
         leading: IconButton(
           key: const Key('scan-close'),
           tooltip: tr('إغلاق الكاميرا'),
-          icon: Icon(ClayIcons.close, color: p.text),
+          icon: ClayIcon(ClayIcons.close, color: p.text),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -279,7 +279,7 @@ class _ResultPanel extends StatelessWidget {
               )
             : Row(
                 children: [
-                  Icon(v.icon, color: p.onAccent, size: 40),
+                  ClayIcon(v.icon, color: p.onAccent, size: 40),
                   const SizedBox(width: ClaySpacing.md),
                   Expanded(
                     child: Column(
@@ -320,7 +320,7 @@ class _HistoryRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
       child: Row(
         children: [
-          Icon(
+          ClayIcon(
             scan.view.icon,
             size: 20,
             color: ClayBadge.colorOf(p, scan.view.tone),

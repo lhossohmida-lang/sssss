@@ -242,7 +242,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                     ),
                   ),
                   TextButton.icon(
-                    icon: const Icon(ClayIcons.students),
+                    icon: const ClayIcon(ClayIcons.students),
                     label: Text(tr('ملف التلميذ')),
                     onPressed: () {
                       Navigator.of(context).pop();
@@ -396,7 +396,7 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                         trailing: [
                           IconButton(
                             tooltip: tr('طباعة الوصل'),
-                            icon: const Icon(Icons.print_outlined),
+                            icon: const ClayIcon(Icons.print_outlined),
                             onPressed: () => unawaited(
                               printReceipts(widget.pageContext, [payment.id]),
                             ),
@@ -407,7 +407,9 @@ class _GroupStudentSheetState extends ConsumerState<GroupStudentSheet> {
                           ))
                             IconButton(
                               tooltip: tr('حذف الدفعة نهائياً'),
-                              icon: const Icon(Icons.delete_outline_outlined),
+                              icon: const ClayIcon(
+                                Icons.delete_outline_outlined,
+                              ),
                               onPressed: () => unawaited(_delete(payment)),
                             ),
                         ],

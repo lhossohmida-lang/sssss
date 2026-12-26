@@ -13,13 +13,14 @@ class ClayPressable extends StatefulWidget {
   const ClayPressable({
     required this.onTap,
     required this.builder,
-    this.radius = ClayRadius.md,
+    this._radius,
     super.key,
   });
 
   /// دونه لا يُضغط ولا يأخذ التركيز.
   final VoidCallback? onTap;
-  final double radius;
+  final double? _radius;
+  double get radius => _radius ?? ClayRadius.md;
   final Widget Function(BuildContext context, ClayPressState state) builder;
 
   @override

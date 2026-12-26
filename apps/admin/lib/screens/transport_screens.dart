@@ -64,7 +64,7 @@ class TransportScreen extends ConsumerWidget {
       onAdd: canAdd ? () => context.push('/transport/new') : null,
       itemExtent: 92,
       itemBuilder: (context, item) => ClayListTile(
-        leading: const Icon(ClayIcons.transport),
+        leading: const ClayIcon(ClayIcons.transport),
         title: item.name,
         subtitle:
             '${item.driverName.isEmpty ? tr('بلا سائق مسجّل') : item.driverName}'
@@ -75,13 +75,13 @@ class TransportScreen extends ConsumerWidget {
           if (canEdit)
             IconButton(
               tooltip: tr('تعديل {0}', [item.name]),
-              icon: const Icon(ClayIcons.edit),
+              icon: const ClayIcon(ClayIcons.edit),
               onPressed: () => context.push('/transport/${item.id}/edit'),
             ),
           if (canDelete)
             IconButton(
               tooltip: tr('حذف {0}', [item.name]),
-              icon: const Icon(ClayIcons.delete),
+              icon: const ClayIcon(ClayIcons.delete),
               onPressed: () => _deleteLine(context, ref, item),
             ),
         ],
@@ -310,7 +310,7 @@ class TransportLineDetailsScreen extends ConsumerWidget {
           if (canEdit)
             IconButton(
               tooltip: tr('تعديل خط النقل'),
-              icon: const Icon(ClayIcons.edit),
+              icon: const ClayIcon(ClayIcons.edit),
               onPressed: () => context.push('/transport/$lineId/edit'),
             ),
         ],
@@ -422,7 +422,7 @@ class TransportLineDetailsScreen extends ConsumerWidget {
                                           tooltip: tr('إزالة {0} من الخط', [
                                             student.name,
                                           ]),
-                                          icon: const Icon(ClayIcons.close),
+                                          icon: const ClayIcon(ClayIcons.close),
                                           onPressed: () =>
                                               _unassign(context, ref, student),
                                         ),
@@ -545,7 +545,7 @@ class _AssignStudentsDialogState extends ConsumerState<_AssignStudentsDialog> {
                                           strokeWidth: 2,
                                         ),
                                       )
-                                    : Icon(
+                                    : ClayIcon(
                                         moving
                                             ? Icons.swap_horiz_outlined
                                             : ClayIcons.add,

@@ -47,7 +47,7 @@ class GuardiansScreen extends ConsumerWidget {
       onAdd: canAdd ? () => open(null) : null,
       itemExtent: 92,
       itemBuilder: (context, item) => ClayListTile(
-        leading: const Icon(ClayIcons.parents),
+        leading: const ClayIcon(ClayIcons.parents),
         title: item.parent.name,
         subtitle:
             '${item.parent.phone} · '

@@ -230,12 +230,12 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
       if (_system.available)
         IconButton(
           tooltip: tr('ماسح الهاتف'),
-          icon: const Icon(Icons.qr_code_scanner_outlined),
+          icon: const ClayIcon(Icons.qr_code_scanner_outlined),
           onPressed: _systemOpen ? null : () => unawaited(_useSystemScanner()),
         ),
       IconButton(
         tooltip: tr('بحث بالاسم أو كتابة الرمز'),
-        icon: const Icon(ClayIcons.search),
+        icon: const ClayIcon(ClayIcons.search),
         onPressed: () => unawaited(_manualEntry()),
       ),
     ];
@@ -323,7 +323,7 @@ class _SystemScannerBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(ClayIcons.scan, color: p.accent),
+            ClayIcon(ClayIcons.scan, color: p.accent),
             const SizedBox(width: ClaySpacing.sm),
             Expanded(
               child: Text(
@@ -385,7 +385,7 @@ class _ManualScanSheetState extends State<_ManualScanSheet> {
                 hintText: tr(
                   'اسم التلميذ أو الأستاذ أو العامل، أو رمز البطاقة',
                 ),
-                prefixIcon: const Icon(ClayIcons.search),
+                prefixIcon: const ClayIcon(ClayIcons.search),
               ),
               textInputAction: TextInputAction.done,
               onChanged: (value) => setState(() => _query = value),
@@ -485,7 +485,7 @@ class _ResultPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(e.presentation.icon, color: p.onAccent, size: 32),
+              ClayIcon(e.presentation.icon, color: p.onAccent, size: 32),
             ],
           ),
         ),
@@ -508,7 +508,7 @@ class _HistoryTile extends StatelessWidget {
     return ClayListTile(
       title: entry.name,
       subtitle: entry.presentation.headline,
-      leading: Icon(
+      leading: ClayIcon(
         entry.presentation.icon,
         color: scanToneColor(p, entry.presentation.tone),
       ),

@@ -354,7 +354,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
           ? null
           : IconButton(
               tooltip: tr('مسح البحث'),
-              icon: const Icon(ClayIcons.close, size: 20),
+              icon: const ClayIcon(ClayIcons.close, size: 20),
               onPressed: () {
                 _search.clear();
                 _onSearch();
@@ -365,7 +365,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
     final select = [
       TextButton.icon(
         key: const Key('batch-select-all'),
-        icon: const Icon(Icons.done_all_outlined, size: 20),
+        icon: const ClayIcon(Icons.done_all_outlined, size: 20),
         label: Text(tr('تحديد الكل ({0})', [all.length])),
         onPressed: all.isEmpty || picked.containsAll(all)
             ? null
@@ -389,7 +389,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
           leading: IconButton(
             key: const Key('batch-close'),
             tooltip: tr('العودة إلى ورقة الحضور'),
-            icon: Icon(ClayIcons.close, color: context.palette.text),
+            icon: ClayIcon(ClayIcons.close, color: context.palette.text),
             onPressed: widget.onClose,
           ),
         ),
@@ -535,7 +535,7 @@ class _AttendanceBatchViewState extends ConsumerState<AttendanceBatchView> {
                         IconButton(
                           key: const Key('batch-time-clear'),
                           tooltip: tr('إلغاء الوقت المختار'),
-                          icon: const Icon(ClayIcons.close, size: 20),
+                          icon: const ClayIcon(ClayIcons.close, size: 20),
                           onPressed: () => setState(() => _minutes = null),
                         ),
                     ],

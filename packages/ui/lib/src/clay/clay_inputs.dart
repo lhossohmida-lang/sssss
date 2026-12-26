@@ -6,6 +6,7 @@ import 'package:school_core/school_core.dart' show tr;
 import '../theme/clay_colors.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
+import 'clay_classic.dart';
 import 'clay_icons.dart';
 import 'clay_overlays.dart';
 import 'search_text.dart';
@@ -35,7 +36,10 @@ class _FieldFrame extends StatelessWidget {
       children: [
         if (label != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
+            padding: EdgeInsetsDirectional.only(
+              start: p.classic ? ClaySpacing.xs : 0,
+              bottom: ClaySpacing.xs,
+            ),
             child: Text(
               label!,
               style: text.labelMedium!.copyWith(color: p.text),
@@ -44,7 +48,10 @@ class _FieldFrame extends StatelessWidget {
         child,
         if (below != null)
           Padding(
-            padding: const EdgeInsets.only(top: ClaySpacing.xs),
+            padding: EdgeInsetsDirectional.only(
+              start: p.classic ? ClaySpacing.xs : 0,
+              top: ClaySpacing.xs,
+            ),
             child: Text(
               below,
               style: text.bodySmall!.copyWith(
@@ -66,6 +73,27 @@ OutlineInputBorder _border(Color? color, ClayPalette p, {double? width}) =>
         width: width ?? (color == null ? 1 : 2),
       ),
     );
+
+/// مجرى الحقل الغائر في الشكل المعروف، وحوله حدّ أحمر عند الخطأ.
+Widget _classicField(
+  ClayPalette p,
+  Widget child, {
+  required bool hasError,
+}) => ClassicSurface(
+  depth: ClayDepth.pressed,
+  radius: ClayRadius.md,
+  elevation: 3,
+  child: DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(ClayRadius.md),
+      border: hasError ? Border.all(color: p.status.danger, width: 1.5) : null,
+    ),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: ClaySpacing.minTouchTarget),
+      child: child,
+    ),
+  ),
+);
 
 /// حقل نص. الخطأ يظهر تحته بالأحمر، وللأرقام والبريد يُفرض
 /// اتجاه يسار-يمين عبر [textDirection] لتُقرأ كما تُكتب.
@@ -128,54 +156,63 @@ class ClayTextField extends StatelessWidget {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     final hasError = error != null;
+    final classic = p.classic;
+    final field = TextField(
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      readOnly: readOnly,
+      autofocus: autofocus,
+      obscureText: obscureText,
+      maxLines: obscureText ? 1 : maxLines,
+      maxLength: maxLength,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      textDirection: textDirection,
+      textAlign: textDirection == TextDirection.ltr
+          ? TextAlign.left
+          : TextAlign.start,
+      inputFormatters: inputFormatters,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      onTap: onTap,
+      cursorColor: p.accent,
+      style: text.bodyLarge!.copyWith(color: enabled ? p.text : p.textMuted),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: text.bodyLarge!.copyWith(color: p.textMuted),
+        counterText: '',
+        filled: !classic,
+        fillColor: enabled ? p.surface : p.surfacePressed,
+        hoverColor: Colors.transparent,
+        constraints: classic
+            ? null
+            : const BoxConstraints(minHeight: ClaySpacing.minTouchTarget),
+        border: classic ? InputBorder.none : null,
+        enabledBorder: classic
+            ? InputBorder.none
+            : _border(hasError ? p.status.danger : null, p),
+        focusedBorder: classic
+            ? InputBorder.none
+            : _border(hasError ? p.status.danger : p.accent, p),
+        disabledBorder: classic
+            ? InputBorder.none
+            : _border(p.outline, p, width: 1),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: classic ? ClaySpacing.lg : ClaySpacing.md,
+          vertical: ClaySpacing.md,
+        ),
+        prefixIcon: prefixIcon == null
+            ? null
+            : ClayIcon(prefixIcon, color: p.textMuted, size: 22),
+        suffixIcon: suffix,
+      ),
+    );
     return _FieldFrame(
       label: label,
       error: error,
       helper: helper,
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        enabled: enabled,
-        readOnly: readOnly,
-        autofocus: autofocus,
-        obscureText: obscureText,
-        maxLines: obscureText ? 1 : maxLines,
-        maxLength: maxLength,
-        keyboardType: keyboardType,
-        textInputAction: textInputAction,
-        textDirection: textDirection,
-        textAlign: textDirection == TextDirection.ltr
-            ? TextAlign.left
-            : TextAlign.start,
-        inputFormatters: inputFormatters,
-        onChanged: onChanged,
-        onSubmitted: onSubmitted,
-        onTap: onTap,
-        cursorColor: p.accent,
-        style: text.bodyLarge!.copyWith(color: enabled ? p.text : p.textMuted),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: text.bodyLarge!.copyWith(color: p.textMuted),
-          counterText: '',
-          filled: true,
-          fillColor: enabled ? p.surface : p.surfacePressed,
-          hoverColor: Colors.transparent,
-          constraints: const BoxConstraints(
-            minHeight: ClaySpacing.minTouchTarget,
-          ),
-          enabledBorder: _border(hasError ? p.status.danger : null, p),
-          focusedBorder: _border(hasError ? p.status.danger : p.accent, p),
-          disabledBorder: _border(p.outline, p, width: 1),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: ClaySpacing.md,
-            vertical: ClaySpacing.md,
-          ),
-          prefixIcon: prefixIcon == null
-              ? null
-              : Icon(prefixIcon, color: p.textMuted, size: 22),
-          suffixIcon: suffix,
-        ),
-      ),
+      child: classic ? _classicField(p, field, hasError: hasError) : field,
     );
   }
 }
@@ -244,7 +281,7 @@ class ClayDropdown<T> extends StatelessWidget {
         hint: hint == null
             ? null
             : Text(hint!, style: text.bodyLarge!.copyWith(color: p.textMuted)),
-        icon: Icon(
+        icon: ClayIcon(
           Icons.keyboard_arrow_down_outlined,
           color: enabled ? p.textMuted : p.outline,
         ),
@@ -270,7 +307,9 @@ class ClayDropdown<T> extends StatelessWidget {
       dropdown = ExcludeFocus(child: IgnorePointer(child: dropdown));
     }
     Widget field = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: p.classic ? ClaySpacing.lg : ClaySpacing.md,
+      ),
       child: dropdown,
     );
     if (canSearch) {
@@ -292,26 +331,28 @@ class ClayDropdown<T> extends StatelessWidget {
       label: label,
       error: error,
       helper: helper,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: enabled ? p.surface : p.surfacePressed,
-          borderRadius: BorderRadius.circular(ClayRadius.md),
-          border: Border.all(
-            color: hasError
-                ? p.status.danger
-                : enabled
-                ? p.outlineStrong
-                : p.outline,
-            width: hasError ? 2 : 1,
-          ),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: ClaySpacing.minTouchTarget,
-          ),
-          child: field,
-        ),
-      ),
+      child: p.classic
+          ? _classicField(p, field, hasError: hasError)
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: enabled ? p.surface : p.surfacePressed,
+                borderRadius: BorderRadius.circular(ClayRadius.md),
+                border: Border.all(
+                  color: hasError
+                      ? p.status.danger
+                      : enabled
+                      ? p.outlineStrong
+                      : p.outline,
+                  width: hasError ? 2 : 1,
+                ),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: ClaySpacing.minTouchTarget,
+                ),
+                child: field,
+              ),
+            ),
     );
   }
 }
@@ -386,7 +427,7 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
               ? null
               : IconButton(
                   tooltip: tr('مسح البحث'),
-                  icon: const Icon(Icons.close_outlined),
+                  icon: const ClayIcon(Icons.close_outlined),
                   onPressed: () {
                     _controller.clear();
                     setState(() => _query = '');
@@ -451,7 +492,10 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
                                   ),
                                 ),
                                 if (selected)
-                                  Icon(Icons.check_outlined, color: p.accent),
+                                  ClayIcon(
+                                    Icons.check_outlined,
+                                    color: p.accent,
+                                  ),
                               ],
                             ),
                           ),

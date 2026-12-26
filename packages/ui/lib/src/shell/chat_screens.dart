@@ -46,7 +46,7 @@ class _ChatInboxScreenState extends ConsumerState<ChatInboxScreen> {
             IconButton(
               tooltip: tr('محادثة جديدة'),
               onPressed: () => context.push('/chat/new'),
-              icon: const Icon(Icons.add_comment_outlined),
+              icon: const ClayIcon(Icons.add_comment_outlined),
             ),
         ],
       ),
@@ -140,7 +140,7 @@ class _ChatRoomTile extends StatelessWidget {
         if (room.muted)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: ClaySpacing.xs),
-            child: Icon(
+            child: ClayIcon(
               Icons.notifications_off_outlined,
               size: 18,
               color: context.palette.textMuted,
@@ -152,7 +152,7 @@ class _ChatRoomTile extends StatelessWidget {
             tone: ClayTone.info,
           ),
         const SizedBox(width: ClaySpacing.xs),
-        Icon(
+        ClayIcon(
           isGroup ? Icons.groups_outlined : Icons.chevron_left_outlined,
           color: context.palette.textMuted,
         ),
@@ -311,7 +311,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  const Icon(Icons.chevron_left_outlined),
+                  const ClayIcon(Icons.chevron_left_outlined),
               ],
               onTap: _openingId == null ? () => _openPrivate(contact) : null,
             );
@@ -360,7 +360,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
                 group.teacherName,
                 group.studentCount,
               ]),
-              leading: const Icon(ClayIcons.groups),
+              leading: const ClayIcon(ClayIcons.groups),
               trailing: [
                 if (_openingId == group.id)
                   const SizedBox.square(
@@ -368,7 +368,7 @@ class _ChatCreateScreenState extends ConsumerState<ChatCreateScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  const Icon(Icons.chevron_left_outlined),
+                  const ClayIcon(Icons.chevron_left_outlined),
               ],
               onTap: _openingId == null ? () => _openGroup(group) : null,
             );
@@ -683,7 +683,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                             canRemove &&
                             (!self || session?.role == UserRole.owner);
                         return ListTile(
-                          leading: const Icon(Icons.person_outline_outlined),
+                          leading: const ClayIcon(
+                            Icons.person_outline_outlined,
+                          ),
                           title: Text(member.displayName),
                           subtitle: Text(member.role.label),
                           trailing: mayRemove
@@ -740,7 +742,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                                       _showError(error);
                                     }
                                   },
-                                  icon: const Icon(
+                                  icon: const ClayIcon(
                                     Icons.person_remove_alt_1_outlined,
                                   ),
                                 )
@@ -883,7 +885,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                 onPressed: membership.value == null
                     ? null
                     : () => _toggleMuted(muted),
-                icon: Icon(
+                icon: ClayIcon(
                   muted
                       ? Icons.notifications_off_outlined
                       : Icons.notifications_active_outlined,
@@ -987,7 +989,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                       dimension: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.history_outlined),
+                  : const ClayIcon(Icons.history_outlined),
               label: Text(_hasMore ? tr('تحميل الأقدم') : tr('بداية المحادثة')),
             ),
           ),
@@ -1029,7 +1031,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.attach_file_outlined),
+                : const ClayIcon(Icons.attach_file_outlined),
           ),
           Expanded(
             child: ClayTextField(
@@ -1053,7 +1055,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.send_outlined),
+                : const ClayIcon(Icons.send_outlined),
           ),
         ],
       ),
@@ -1145,8 +1147,8 @@ class _ChatMessageBubble extends StatelessWidget {
                   ? palette.accent.withValues(alpha: 0.16)
                   : palette.surface,
               borderRadius: BorderRadiusDirectional.only(
-                topStart: const Radius.circular(ClayRadius.lg),
-                topEnd: const Radius.circular(ClayRadius.lg),
+                topStart: Radius.circular(ClayRadius.lg),
+                topEnd: Radius.circular(ClayRadius.lg),
                 bottomStart: Radius.circular(
                   own ? ClayRadius.sm : ClayRadius.lg,
                 ),
@@ -1211,7 +1213,7 @@ class _ChatMessageBubble extends StatelessWidget {
                                 child: Text(tr('حذف الرسالة')),
                               ),
                             ],
-                            icon: const Icon(
+                            icon: const ClayIcon(
                               Icons.more_horiz_outlined,
                               size: 18,
                             ),
@@ -1252,7 +1254,7 @@ class _AttachmentTile extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          ClayIcon(
             image ? Icons.image_outlined : Icons.picture_as_pdf_outlined,
             color: context.palette.accent,
           ),
@@ -1261,7 +1263,7 @@ class _AttachmentTile extends StatelessWidget {
             child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           const SizedBox(width: ClaySpacing.xs),
-          const Icon(Icons.open_in_new_outlined, size: 16),
+          const ClayIcon(Icons.open_in_new_outlined, size: 16),
         ],
       ),
     ),

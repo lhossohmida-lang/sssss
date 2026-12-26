@@ -266,17 +266,17 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
           actions: [
             IconButton(
               tooltip: tr('تحديث'),
-              icon: const Icon(Icons.refresh_outlined),
+              icon: const ClayIcon(Icons.refresh_outlined),
               onPressed: _refresh,
             ),
             IconButton(
               tooltip: tr('إشعارات هذا الجهاز'),
-              icon: const Icon(Icons.notifications_active_outlined),
+              icon: const ClayIcon(Icons.notifications_active_outlined),
               onPressed: _registerDevice,
             ),
             IconButton(
               tooltip: tr('خروج المطوّر'),
-              icon: const Icon(Icons.logout_outlined),
+              icon: const ClayIcon(Icons.logout_outlined),
               onPressed: _signOut,
             ),
           ],
@@ -781,7 +781,7 @@ class _SchoolCard extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: tr('حذف الدفعة'),
-                    icon: const Icon(Icons.delete_outline_outlined),
+                    icon: const ClayIcon(Icons.delete_outline_outlined),
                     onPressed: () => onDeletePayment(payment),
                   ),
                 ],
@@ -1600,7 +1600,7 @@ class _TrialAccountCard extends StatelessWidget {
             for (final d in account.devices)
               Row(
                 children: [
-                  Icon(_platformIcon(d.platform), size: 18),
+                  ClayIcon(_platformIcon(d.platform), size: 18),
                   const SizedBox(width: ClaySpacing.xs),
                   Expanded(
                     child: Text(

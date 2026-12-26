@@ -278,7 +278,7 @@ class _CycleBar extends StatelessWidget {
           children: [
             IconButton(
               tooltip: tr('الدورة السابقة'),
-              icon: const Icon(Icons.chevron_left_outlined),
+              icon: const ClayIcon(Icons.chevron_left_outlined),
               onPressed: cycle > 1 ? () => onChanged(cycle - 1) : null,
             ),
             Expanded(
@@ -297,7 +297,7 @@ class _CycleBar extends StatelessWidget {
             ),
             IconButton(
               tooltip: tr('الدورة التالية'),
-              icon: const Icon(Icons.chevron_right_outlined),
+              icon: const ClayIcon(Icons.chevron_right_outlined),
               // الأشهر القادمة أيضاً (R5): بمواعيدها المتوقَّعة.
               onPressed: cycle < current + GroupGridQueries.maxAhead
                   ? () => onChanged(cycle + 1)
@@ -1008,7 +1008,11 @@ class _Cell extends StatelessWidget {
                             ),
                             child: look.$1 == null
                                 ? null
-                                : Icon(look.$1, color: Colors.white, size: 22),
+                                : ClayIcon(
+                                    look.$1,
+                                    color: Colors.white,
+                                    size: 22,
+                                  ),
                           )
                         : unpaidAbsent
                         ? const SizedBox(width: _box, height: _box)
@@ -1021,7 +1025,7 @@ class _Cell extends StatelessWidget {
                               height: 1,
                             ),
                           )
-                        : Icon(look.$1, color: look.$2, size: 24),
+                        : ClayIcon(look.$1, color: look.$2, size: 24),
                   ),
                 ),
               ),

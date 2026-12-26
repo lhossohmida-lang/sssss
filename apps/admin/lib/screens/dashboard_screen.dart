@@ -697,7 +697,7 @@ class _AttentionList extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(
+                            ClayIcon(
                               k.icon,
                               size: 22,
                               color: ClayBadge.colorOf(p, k.tone),

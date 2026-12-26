@@ -126,19 +126,19 @@ class _ContactsTabState extends ConsumerState<_ContactsTab> {
               ClayBadge(label: tr('حصة واحدة'), tone: ClayTone.info),
             IconButton(
               tooltip: tr('نسخ الرقم'),
-              icon: const Icon(Icons.copy_outlined),
+              icon: const ClayIcon(Icons.copy_outlined),
               onPressed: () => Clipboard.setData(ClipboardData(text: c.phone)),
             ),
             if (canEdit)
               IconButton(
                 tooltip: tr('تعديل'),
-                icon: const Icon(ClayIcons.edit),
+                icon: const ClayIcon(ClayIcons.edit),
                 onPressed: () => _edit(c),
               ),
             if (canDelete)
               IconButton(
                 tooltip: tr('حذف'),
-                icon: const Icon(ClayIcons.delete),
+                icon: const ClayIcon(ClayIcons.delete),
                 onPressed: () => _remove(c),
               ),
           ],
@@ -186,7 +186,7 @@ class _StudentPhonesTab extends ConsumerWidget {
         trailing: [
           IconButton(
             tooltip: tr('نسخ الرقم'),
-            icon: const Icon(Icons.copy_outlined),
+            icon: const ClayIcon(Icons.copy_outlined),
             onPressed: () => Clipboard.setData(ClipboardData(text: s.phone)),
           ),
         ],
@@ -825,7 +825,7 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
                 if (_followUp != null)
                   IconButton(
                     tooltip: tr('إزالة التاريخ'),
-                    icon: const Icon(ClayIcons.close),
+                    icon: const ClayIcon(ClayIcons.close),
                     onPressed: () => setState(() => _followUp = null),
                   ),
               ],

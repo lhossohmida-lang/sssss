@@ -347,7 +347,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
           textInputAction: TextInputAction.next,
           suffix: IconButton(
             tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
-            icon: Icon(
+            icon: ClayIcon(
               _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               color: p.textMuted,
             ),
@@ -494,7 +494,7 @@ class _LoginPhoneFormState extends ConsumerState<_LoginPhoneForm> {
           onSubmitted: (_) => _submit(),
           suffix: IconButton(
             tooltip: _show ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
-            icon: Icon(
+            icon: ClayIcon(
               _show ? Icons.visibility_off_outlined : Icons.visibility_outlined,
               color: p.textMuted,
             ),

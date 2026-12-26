@@ -538,7 +538,7 @@ class SubjectChoiceCard extends ConsumerWidget {
                 if (onRemove != null)
                   IconButton(
                     tooltip: tr('إزالة المادة {0}', [index + 1]),
-                    icon: const Icon(ClayIcons.close),
+                    icon: const ClayIcon(ClayIcons.close),
                     onPressed: onRemove,
                   ),
               ],

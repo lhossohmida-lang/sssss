@@ -711,7 +711,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
                 CircleAvatar(
                   radius: 14,
                   child: done
-                      ? const Icon(Icons.check_outlined, size: 16)
+                      ? const ClayIcon(Icons.check_outlined, size: 16)
                       : Text('$number'),
                 ),
                 const SizedBox(width: ClaySpacing.sm),
@@ -770,7 +770,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
       ),
       IconButton(
         tooltip: tr('نسخ {0}', [name]),
-        icon: const Icon(Icons.copy_outlined),
+        icon: const ClayIcon(Icons.copy_outlined),
         onPressed: value.isEmpty ? null : () => _copy(value, name),
       ),
     ],
@@ -788,7 +788,7 @@ class _TrialConversionScreenState extends ConsumerState<TrialConversionScreen> {
       ),
       IconButton(
         tooltip: tr('نسخ {0}', [name]),
-        icon: const Icon(Icons.copy_outlined),
+        icon: const ClayIcon(Icons.copy_outlined),
         onPressed: () => _copy(value, name),
       ),
     ],

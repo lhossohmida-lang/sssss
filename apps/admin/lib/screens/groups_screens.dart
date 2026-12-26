@@ -232,7 +232,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final (i, (label, onTap)) in parts.indexed) ...[
-            if (i > 0) Icon(Icons.chevron_left_outlined, color: p.textMuted),
+            if (i > 0)
+              ClayIcon(Icons.chevron_left_outlined, color: p.textMuted),
             TextButton(
               onPressed: onTap,
               child: Text(
@@ -253,7 +254,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     key: const ValueKey('ended-courses'),
     title: tr('دورات انتهت'),
     subtitle: tr('{0} دورة · أوقات حصصها وخلاص أساتذتها', [count]),
-    trailing: const [Icon(Icons.chevron_left_outlined)],
+    trailing: const [ClayIcon(Icons.chevron_left_outlined)],
     onTap: () => setState(() => _ended = true),
   );
 
@@ -287,7 +288,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                 DateKey.of(endedAt),
               ]),
               subtitleLines: 2,
-              trailing: const [Icon(Icons.chevron_left_outlined)],
+              trailing: const [ClayIcon(Icons.chevron_left_outlined)],
               onTap: () => context.push('/groups/${item.id}'),
             );
           },
@@ -326,7 +327,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               tr('{0} سنة', [years.length]),
             _countText(group.length, students),
           ].join(' · '),
-          trailing: const [Icon(Icons.chevron_left_outlined)],
+          trailing: const [ClayIcon(Icons.chevron_left_outlined)],
           onTap: () => setState(() {
             _subject = keys[i];
             _level = null;
@@ -360,7 +361,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         return ClayListTile(
           title: group.first.levelName ?? tr('كل المستويات'),
           subtitle: _countText(group.length, students),
-          trailing: const [Icon(Icons.chevron_left_outlined)],
+          trailing: const [ClayIcon(Icons.chevron_left_outlined)],
           onTap: () => setState(() => _level = keys[i]),
         );
       },
@@ -412,19 +413,19 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             if (canEdit)
               IconButton(
                 tooltip: tr('تعديل الفوج {0}', [item.number]),
-                icon: const Icon(ClayIcons.edit),
+                icon: const ClayIcon(ClayIcons.edit),
                 onPressed: () => context.push('/groups/${item.id}/edit'),
               ),
             if (canEdit)
               IconButton(
                 tooltip: tr('أرشفة الفوج {0}', [item.number]),
-                icon: const Icon(ClayIcons.backup),
+                icon: const ClayIcon(ClayIcons.backup),
                 onPressed: () => _archive(item),
               ),
             if (canDelete)
               IconButton(
                 tooltip: tr('حذف الفوج {0}', [item.number]),
-                icon: const Icon(ClayIcons.delete),
+                icon: const ClayIcon(ClayIcons.delete),
                 onPressed: () => _deleteGroup(
                   context,
                   ref,
@@ -1363,7 +1364,7 @@ class _SlotCard extends StatelessWidget {
                 if (onRemove != null)
                   IconButton(
                     tooltip: tr('حذف الخانة {0}', [index + 1]),
-                    icon: const Icon(ClayIcons.close),
+                    icon: const ClayIcon(ClayIcons.close),
                     onPressed: onRemove,
                   ),
               ],

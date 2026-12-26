@@ -211,13 +211,13 @@ class GuestsSheet extends ConsumerWidget {
           if (guest.ticketCode != null)
             IconButton(
               tooltip: tr('تذكرة الدخول'),
-              icon: const Icon(Icons.qr_code_2_outlined),
+              icon: const ClayIcon(Icons.qr_code_2_outlined),
               onPressed: () => showTicket(context, guest),
             ),
           if (canPay && !guest.isPaid)
             IconButton(
               tooltip: tr('تسجيل دفعة'),
-              icon: const Icon(ClayIcons.payments),
+              icon: const ClayIcon(ClayIcons.payments),
               onPressed: () {
                 Navigator.of(context).pop();
                 context.push('/payments/new?student=${guest.studentId}');
@@ -226,7 +226,7 @@ class GuestsSheet extends ConsumerWidget {
           if (canAdd && !guest.present && guest.paid == 0)
             IconButton(
               tooltip: tr('حذف الضيف'),
-              icon: const Icon(ClayIcons.delete),
+              icon: const ClayIcon(ClayIcons.delete),
               onPressed: () => ref.read(guestServiceProvider).remove(guest.id),
             ),
         ],

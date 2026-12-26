@@ -561,7 +561,7 @@ class GroupDetailsScreen extends ConsumerWidget {
           if (canEdit && item != null && !archived)
             IconButton(
               tooltip: tr('تعديل الفوج'),
-              icon: const Icon(ClayIcons.edit),
+              icon: const ClayIcon(ClayIcons.edit),
               onPressed: () => context.push('/groups/${item.id}/edit'),
             ),
         ],

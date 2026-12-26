@@ -6,7 +6,8 @@ import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'language_choice.dart';
 
-/// هيكل شاشات الدخول: رأس بحبر التطبيق فيه العنوان وتحته الخانات، وعلى الشاشة العريضة الحبر بجانب النموذج.
+/// هيكل شاشات الدخول: بطاقة في الوسط في الشكل المعروف؛ وفي الجديد رأس بحبر التطبيق فيه العنوان وتحته الخانات،
+/// وعلى الشاشة العريضة الحبر بجانب النموذج.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     required this.app,
@@ -27,14 +28,76 @@ class AuthScaffold extends StatelessWidget {
   /// من هذا العرض يصير الحبر بجانب النموذج.
   static const double _wideFrom = 840;
 
-  Widget _header(BuildContext context, {required bool wide}) {
+  /// اسم التطبيق، وضغطته المطوّلة تفتح [developerEntry].
+  Widget _name({required Widget child}) {
     final entry = developerEntry;
-    final name = Builder(
-      builder: (context) => Text(
-        tr(app.displayName),
-        style: Theme.of(context).textTheme.titleMedium,
+    return entry == null
+        ? child
+        : Builder(
+            builder: (context) => GestureDetector(
+              onLongPress: () => entry(context),
+              child: child,
+            ),
+          );
+  }
+
+  /// بطاقة واحدة في الوسط بعرض مريح للحاسوب: الشكل المعروف.
+  Widget _classic(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(ClaySpacing.xl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: ClayContainer(
+                radius: ClayRadius.xl,
+                padding: const EdgeInsets.all(ClaySpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _name(
+                      child: Text(
+                        tr(app.displayName),
+                        textAlign: TextAlign.center,
+                        style: text.bodyMedium!.copyWith(color: p.accent),
+                      ),
+                    ),
+                    const SizedBox(height: ClaySpacing.xs),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: text.headlineMedium,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: ClaySpacing.sm),
+                      Text(
+                        subtitle!,
+                        textAlign: TextAlign.center,
+                        style: text.bodyMedium!.copyWith(color: p.textMuted),
+                      ),
+                    ],
+                    const SizedBox(height: ClaySpacing.xl),
+                    ...children,
+                    const SizedBox(height: ClaySpacing.lg),
+                    const LanguageChoice(center: true),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
+  }
+
+  Widget _header(BuildContext context, {required bool wide}) {
     return ClayInk(
       child: Builder(
         builder: (context) {
@@ -48,13 +111,9 @@ class AuthScaffold extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
                 children: [
-                  if (entry == null)
-                    name
-                  else
-                    GestureDetector(
-                      onLongPress: () => entry(context),
-                      child: name,
-                    ),
+                  _name(
+                    child: Text(tr(app.displayName), style: text.titleMedium),
+                  ),
                   if (wide)
                     const Spacer()
                   else
@@ -91,7 +150,10 @@ class AuthScaffold extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      context.palette.classic ? _classic(context) : _modern();
+
+  Widget _modern() => Scaffold(
     body: LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= _wideFrom;
@@ -153,6 +215,7 @@ class FormErrorText extends StatelessWidget {
         liveRegion: true,
         child: Text(
           message,
+          textAlign: p.classic ? TextAlign.center : null,
           style: Theme.of(context).textTheme.bodyMedium!
               .copyWith(color: p.status.danger),
         ),

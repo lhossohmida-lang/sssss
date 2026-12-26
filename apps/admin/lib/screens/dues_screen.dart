@@ -171,7 +171,7 @@ class _DueTile extends StatelessWidget {
         if (canReceive)
           IconButton(
             tooltip: tr('تسجيل دفعة لـ {0}', [student.name]),
-            icon: const Icon(ClayIcons.payments),
+            icon: const ClayIcon(ClayIcons.payments),
             onPressed: () =>
                 context.push('/payments/new?student=${student.studentId}'),
           ),

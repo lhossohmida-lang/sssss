@@ -62,7 +62,7 @@ class EventDetailsScreen extends ConsumerWidget {
               },
               trailing: [
                 if (status == current)
-                  const Icon(ClayIcons.check, semanticLabel: ''),
+                  const ClayIcon(ClayIcons.check, semanticLabel: ''),
               ],
               onTap: () => Navigator.of(sheet).pop(status),
             ),
@@ -130,13 +130,13 @@ class EventDetailsScreen extends ConsumerWidget {
                 if (canEdit)
                   IconButton(
                     tooltip: tr('تعديل الفعالية'),
-                    icon: const Icon(ClayIcons.edit),
+                    icon: const ClayIcon(ClayIcons.edit),
                     onPressed: () => context.push('/events/${event.id}/edit'),
                   ),
                 if (canDelete)
                   IconButton(
                     tooltip: tr('حذف الفعالية'),
-                    icon: const Icon(ClayIcons.delete),
+                    icon: const ClayIcon(ClayIcons.delete),
                     onPressed: () => _delete(context, ref, event),
                   ),
               ],
@@ -373,7 +373,7 @@ class _MoneyTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: color),
+              ClayIcon(icon, size: 18, color: color),
               const SizedBox(width: ClaySpacing.xs),
               Flexible(
                 child: Text(
@@ -621,18 +621,18 @@ class _ParticipantTile extends ConsumerWidget {
           if ((canAdd ?? false) && item.remaining > 0)
             ClayListTile(
               title: tr('تسجيل دفع'),
-              leading: const Icon(ClayIcons.payments),
+              leading: const ClayIcon(ClayIcons.payments),
               onTap: () => Navigator.of(sheet).pop('pay'),
             ),
           if ((canEdit ?? false) && state == EventParticipantState.pending) ...[
             ClayListTile(
               title: tr('تأكيد دون دفع'),
-              leading: const Icon(ClayIcons.check),
+              leading: const ClayIcon(ClayIcons.check),
               onTap: () => Navigator.of(sheet).pop('confirm'),
             ),
             ClayListTile(
               title: tr('تمديد المهلة'),
-              leading: const Icon(Icons.timer_outlined),
+              leading: const ClayIcon(Icons.timer_outlined),
               onTap: () => Navigator.of(sheet).pop('extend'),
             ),
           ],
@@ -640,12 +640,12 @@ class _ParticipantTile extends ConsumerWidget {
             ClayListTile(
               title: tr('تعديل الحقوق'),
               subtitle: tr('تخفيض أو إعفاء لهذا المشارك'),
-              leading: const Icon(ClayIcons.dues),
+              leading: const ClayIcon(ClayIcons.dues),
               onTap: () => Navigator.of(sheet).pop('fee'),
             ),
             ClayListTile(
               title: tr('إلغاء التسجيل'),
-              leading: const Icon(ClayIcons.close),
+              leading: const ClayIcon(ClayIcons.close),
               onTap: () => Navigator.of(sheet).pop('cancel'),
             ),
           ],
@@ -653,7 +653,7 @@ class _ParticipantTile extends ConsumerWidget {
             ClayListTile(
               title: tr('اتصال بالوليّ'),
               subtitle: item.parentPhone,
-              leading: const Icon(Icons.call_outlined),
+              leading: const ClayIcon(Icons.call_outlined),
               onTap: () => Navigator.of(sheet).pop('call'),
             ),
         ],
@@ -728,7 +728,7 @@ class _ParticipantTile extends ConsumerWidget {
       title: item.studentName,
       subtitle: subtitle,
       subtitleLines: 2,
-      leading: Icon(
+      leading: ClayIcon(
         state == EventParticipantState.pending
             ? Icons.hourglass_bottom_outlined
             : Icons.check_circle_outline_outlined,
@@ -740,7 +740,7 @@ class _ParticipantTile extends ConsumerWidget {
         if (canAdd && item.remaining > 0)
           IconButton(
             tooltip: tr('تسجيل دفع'),
-            icon: const Icon(ClayIcons.payments),
+            icon: const ClayIcon(ClayIcons.payments),
             onPressed: () => recordEventPayment(
               context,
               ref,
@@ -1147,18 +1147,18 @@ class _PaymentsTab extends ConsumerWidget {
                   paymentDateText(payment.paidAt),
                   if (payment.note.isNotEmpty) payment.note,
                 ].join(' · '),
-                leading: const Icon(ClayIcons.receipt),
+                leading: const ClayIcon(ClayIcons.receipt),
                 trailing: [
                   IconButton(
                     tooltip: tr('طباعة الوصل'),
-                    icon: const Icon(ClayIcons.print),
+                    icon: const ClayIcon(ClayIcons.print),
                     onPressed: () =>
                         showEventReceipt(context, payment.receiptNumber),
                   ),
                   if (canDelete)
                     IconButton(
                       tooltip: tr('حذف الدفعة'),
-                      icon: const Icon(ClayIcons.delete),
+                      icon: const ClayIcon(ClayIcons.delete),
                       onPressed: () =>
                           _delete(context, ref, payment, studentName),
                     ),
@@ -1257,13 +1257,13 @@ class _ExpensesTab extends ConsumerWidget {
                 title: '${Money.format(expense.amount)} · ${expense.note}',
                 subtitle: expense.date,
                 subtitleLines: 1,
-                leading: const Icon(ClayIcons.expenses),
+                leading: const ClayIcon(ClayIcons.expenses),
                 onTap: canEdit ? () => _edit(context, expense: expense) : null,
                 trailing: [
                   if (canDelete)
                     IconButton(
                       tooltip: tr('حذف المصروف'),
-                      icon: const Icon(ClayIcons.delete),
+                      icon: const ClayIcon(ClayIcons.delete),
                       onPressed: () => _delete(context, ref, expense),
                     ),
                 ],

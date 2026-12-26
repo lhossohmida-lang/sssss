@@ -161,7 +161,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        ClayIcon(
                           Icons.mic_outlined,
                           color: context.palette.status.danger,
                         ),
@@ -223,7 +223,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                 onPressed: _busy || _resolvingAction
                     ? null
                     : () => unawaited(_toggleListening(voice)),
-                icon: Icon(
+                icon: ClayIcon(
                   voice.isListening
                       ? Icons.stop_circle_outlined
                       : Icons.mic_outlined,
@@ -235,7 +235,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                   _busy || _resolvingAction || _composer.text.trim().isEmpty
                   ? null
                   : () => unawaited(_send()),
-              icon: const Icon(Icons.send_outlined),
+              icon: const ClayIcon(Icons.send_outlined),
             ),
           ],
         ),
@@ -461,7 +461,7 @@ class _AssistantMessageTile extends StatelessWidget {
                 if (!entry.isUser)
                   Row(
                     children: [
-                      Icon(ClayIcons.assistant, size: 18, color: p.accent),
+                      ClayIcon(ClayIcons.assistant, size: 18, color: p.accent),
                       const SizedBox(width: ClaySpacing.xs),
                       Text(tr('مساعد المدرسة'), style: text.labelMedium),
                       const Spacer(),
@@ -471,7 +471,7 @@ class _AssistantMessageTile extends StatelessWidget {
                         IconButton(
                           tooltip: tr('اقرأ الإجابة بصوت'),
                           onPressed: () => unawaited(onSpeak!(voice!, content)),
-                          icon: const Icon(Icons.volume_up_outlined),
+                          icon: const ClayIcon(Icons.volume_up_outlined),
                         ),
                     ],
                   ),

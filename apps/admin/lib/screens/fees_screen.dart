@@ -213,7 +213,7 @@ class _FeeTile extends StatelessWidget {
           if (canReceive)
             IconButton(
               tooltip: tr('تسجيل دفعة لـ {0}', [item.name]),
-              icon: const Icon(ClayIcons.payments),
+              icon: const ClayIcon(ClayIcons.payments),
               onPressed: () =>
                   context.push('/payments/new?student=${item.studentId}'),
             ),

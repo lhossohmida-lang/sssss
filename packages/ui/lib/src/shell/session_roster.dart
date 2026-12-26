@@ -255,7 +255,7 @@ class _SessionRosterScreenState extends ConsumerState<SessionRosterScreen> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.file_download_outlined),
+                : const ClayIcon(Icons.file_download_outlined),
           ),
         ],
       ),

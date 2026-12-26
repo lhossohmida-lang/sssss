@@ -176,7 +176,7 @@ class _EventFees extends ConsumerWidget {
           key: const ValueKey('event-fees'),
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: const Icon(Icons.celebration_outlined),
+          leading: const ClayIcon(Icons.celebration_outlined),
           title: Text(tr('حقوق الفعاليات')),
           subtitle: Text(
             owed.isEmpty
@@ -196,7 +196,7 @@ class _EventFees extends ConsumerWidget {
             for (final (:payment, :eventTitle) in payments)
               ListTile(
                 key: ValueKey('event-payment-${payment.receiptNumber}'),
-                leading: const Icon(ClayIcons.receipt),
+                leading: const ClayIcon(ClayIcons.receipt),
                 title: Text(eventTitle),
                 subtitle: Text(
                   '${payment.receiptNumber} · ${paymentDateText(payment.paidAt)}',
@@ -251,7 +251,7 @@ class _Remaining extends StatelessWidget {
           if (lines.isEmpty)
             Row(
               children: [
-                Icon(ClayIcons.check, color: p.status.success, size: 20),
+                ClayIcon(ClayIcons.check, color: p.status.success, size: 20),
                 const SizedBox(width: ClaySpacing.xs),
                 Text(
                   tr('لا مبالغ متبقية على {0}', [profile.student.firstName]),
@@ -298,7 +298,7 @@ class _PaymentTile extends StatelessWidget {
           '${item.payment.receiptNumber} · '
           '${paymentDateText(item.payment.createdAt)}',
       subtitleLines: 2,
-      leading: Icon(ClayIcons.receipt, color: context.palette.accent),
+      leading: ClayIcon(ClayIcons.receipt, color: context.palette.accent),
       onTap: onTap,
       trailing: [
         Text(Money.format(item.payment.amount), style: text.titleSmall),

@@ -243,7 +243,7 @@ class _ScannerToolbar extends StatelessWidget {
                     ? tr('إطفاء الفلاش')
                     : tr('الفلاش'),
                 color: Colors.white,
-                icon: Icon(
+                icon: ClayIcon(
                   torch == TorchState.on
                       ? Icons.flash_on_outlined
                       : Icons.flash_off_outlined,
@@ -255,7 +255,7 @@ class _ScannerToolbar extends StatelessWidget {
               IconButton(
                 tooltip: tr('تصغير'),
                 color: Colors.white,
-                icon: const Icon(Icons.zoom_out_outlined),
+                icon: const ClayIcon(Icons.zoom_out_outlined),
                 onPressed: () => onZoom(zoom - 0.1),
               ),
               Expanded(
@@ -264,13 +264,13 @@ class _ScannerToolbar extends StatelessWidget {
               IconButton(
                 tooltip: tr('تقريب'),
                 color: Colors.white,
-                icon: const Icon(Icons.zoom_in_outlined),
+                icon: const ClayIcon(Icons.zoom_in_outlined),
                 onPressed: () => onZoom(zoom + 0.1),
               ),
               IconButton(
                 tooltip: tr('تبديل الكاميرا'),
                 color: Colors.white,
-                icon: const Icon(Icons.cameraswitch_outlined),
+                icon: const ClayIcon(Icons.cameraswitch_outlined),
                 onPressed: () => unawaited(controller.switchCamera()),
               ),
             ],

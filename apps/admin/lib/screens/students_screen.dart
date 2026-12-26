@@ -124,7 +124,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 ),
                 TextButton.icon(
                   onPressed: () => context.push('/bulk/students'),
-                  icon: const Icon(Icons.checklist_outlined, size: 18),
+                  icon: const ClayIcon(Icons.checklist_outlined, size: 18),
                   label: Text(tr('تحديد وطباعة')),
                 ),
               ],
