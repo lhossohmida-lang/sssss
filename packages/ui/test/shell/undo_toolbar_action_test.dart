@@ -18,10 +18,14 @@ void main() {
   appTest('التراجع عن مال يطلب كلمة السر، وعن غيره يكفيه التأكيد', (
     tester,
   ) async {
+    final gateway = FakeAuthGateway({
+      _owner.email: (id: _owner.id, password: _owner.password),
+    });
     final runtime = (await tester.runAsync(() async {
       final runtime = await startTestRuntime(
         app: AppIdentity.admin,
         accounts: const [_owner],
+        gateway: gateway,
       );
       await runtime.auth.signIn(email: _owner.email, password: _owner.password);
       return runtime;
@@ -64,6 +68,11 @@ void main() {
     await confirmPassword(tester, 'خطأ', confirm: 'تراجع');
     expect(find.text('كلمة السر الحالية غير صحيحة'), findsOneWidget);
     expect(await live(), 1);
+    gateway.offline = true;
+    await confirmPassword(tester, _owner.password, confirm: 'تراجع');
+    expect(find.text('يلزم الإنترنت للتحقق من كلمة السر'), findsOneWidget);
+    expect(await live(), 1);
+    gateway.offline = false;
     await confirmPassword(tester, _owner.password, confirm: 'تراجع');
     expect(await live(), 0);
 
