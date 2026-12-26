@@ -201,7 +201,8 @@ class _TodayList extends StatelessWidget {
     _Lesson? firstIn(SessionPhase phase) =>
         lessons.where((l) => l.phase == phase && l.path != null).firstOrNull;
     final loading = g == null || c == null;
-    final focus = loading
+    // في الشكل المعروف قائمة واحدة بالوقت، بلا لوحة للحصة الجارية.
+    final focus = loading || context.palette.classic
         ? null
         : firstIn(SessionPhase.ongoing) ?? firstIn(SessionPhase.upcoming);
     final rest = [

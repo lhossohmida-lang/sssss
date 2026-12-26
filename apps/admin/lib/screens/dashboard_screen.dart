@@ -294,7 +294,20 @@ class DashboardScreen extends ConsumerWidget {
               if (use(PermissionModule.settings, PermissionAction.edit))
                 const _SchoolKindPrompt(),
               if (canShowClasses(session)) const _HiddenClassesCard(),
-              if (wide)
+              if (context.palette.classic) ...[
+                if (quick.isNotEmpty) ...[
+                  quickActions,
+                  const SizedBox(height: ClaySpacing.lg),
+                ],
+                _KpiGrid(
+                  kpis: [...todayKpis, ...schoolKpis, ...waitingKpis],
+                  onOpen: open,
+                ),
+                if (can(PermissionModule.payments)) ...[
+                  const SizedBox(height: ClaySpacing.lg),
+                  _WeekChart(stats: s),
+                ],
+              ] else if (wide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -564,6 +577,91 @@ class _HiddenClassesCard extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// أرقام الشكل المعروف: بطاقة لكل رقم، اثنتان في الصف على الهاتف.
+class _KpiGrid extends StatelessWidget {
+  const _KpiGrid({required this.kpis, required this.onOpen});
+
+  final List<_Kpi> kpis;
+  final void Function(_Kpi kpi) onOpen;
+
+  /// ترتيب البطاقات كما عرفه المدير: من في المدرسة اليوم، ثم المال، ثم ما ينتظر.
+  static const _order = [
+    '/attendance',
+    '/students',
+    '/teachers',
+    '/workers',
+    '/payments',
+    '/dues',
+    '/payouts',
+    '/waiting',
+    '/groups',
+    '/requests',
+    '/teacher-attendance',
+  ];
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final columns = box.maxWidth >= 868
+          ? 4
+          : box.maxWidth >= 568
+          ? 3
+          : 2;
+      const gap = ClaySpacing.md;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final path in _order)
+            for (final k in kpis.where((k) => k.path == path))
+              SizedBox(
+                width: (box.maxWidth - gap * (columns - 1)) / columns,
+                child: _KpiCard(kpi: k, onTap: () => onOpen(k)),
+              ),
+        ],
+      );
+    },
+  );
+}
+
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.kpi, required this.onTap});
+
+  final _Kpi kpi;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final p = context.palette;
+    return ClayCard(
+      onTap: onTap,
+      semanticLabel: _spoken(kpi),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClayIcon(
+            kpi.icon,
+            color: kpi.tone == ClayTone.neutral
+                ? p.accent
+                : ClayBadge.colorOf(p, kpi.tone),
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+          Text(
+            kpi.value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.headlineSmall,
+          ),
+          Text(kpi.label, style: text.titleSmall),
+          if (kpi.sub != null)
+            Text(kpi.sub!, style: text.bodySmall!.copyWith(color: p.textMuted)),
+        ],
       ),
     );
   }

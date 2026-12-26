@@ -6,10 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 
+import '../clay/clay_button.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
+import '../theme/app_look.dart';
 import '../theme/clay_theme.dart';
+import '../theme/clay_tokens.dart';
 import '../tutorial/coach_marks.dart';
 import '../tutorial/tutorial_screens.dart';
 import 'account_screen.dart';
@@ -239,6 +242,8 @@ class ShellPage extends ConsumerWidget {
       ),
       appBar: ClayAppBar(
         title: tab.destinationFor(flags).label,
+        // الرئيسية وحدها: لا يزاحم الأيقونات في بقية التبويبات، ومكان زر الرجوع فيها فارغ.
+        leading: shell.currentIndex == 0 ? const LookSwitch() : null,
         actions: [
           if (hasChat)
             IconButton(
@@ -283,23 +288,38 @@ class ShellPage extends ConsumerWidget {
       sidebarFooter: Builder(
         builder: (context) {
           final text = Theme.of(context).textTheme;
+          final who = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                session.displayName,
+                style: text.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(session.role.label, style: text.bodySmall),
+            ],
+          );
+          if (context.palette.classic) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                who,
+                const SizedBox(height: ClaySpacing.sm),
+                ClayButton(
+                  label: tr('خروج'),
+                  icon: ClayIcons.logout,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () => confirmSignOut(context, ref),
+                ),
+              ],
+            );
+          }
           return Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      session.displayName,
-                      style: text.titleSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(session.role.label, style: text.bodySmall),
-                  ],
-                ),
-              ),
+              Expanded(child: who),
               IconButton(
                 tooltip: tr('خروج'),
                 icon: ClayIcon(ClayIcons.logout, color: context.palette.text),
@@ -318,6 +338,36 @@ class ShellPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// زر تبديل الشكل أعلى الرئيسية: ضغطة للجديد وأخرى للمعروف، والصفحة تبقى مفتوحة.
+class LookSwitch extends StatelessWidget {
+  const LookSwitch({super.key});
+
+  Future<void> _switch(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await AppLook.choose(
+        AppLook.isClassic ? AppLook.modern : AppLook.classic,
+      );
+    } on Object {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(tr('تعذّر تبديل الشكل. تأكد من الإنترنت ثم أعد.')),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('look-switch'),
+    tooltip: context.palette.classic
+        ? tr('جرّب الشكل الجديد')
+        : tr('ارجع إلى الشكل المعروف'),
+    icon: ClayIcon(Icons.palette_outlined, color: context.palette.text),
+    onPressed: () => unawaited(_switch(context)),
+  );
 }
 
 /// صفحة لا تمتد نماذجها وفقراتها بعرض شاشة الحاسوب: تتوسّطها بعرض مقروء ([AppPage.maxWidth]).

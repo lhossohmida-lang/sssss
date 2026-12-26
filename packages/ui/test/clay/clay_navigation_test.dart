@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import '../support/look_support.dart';
+
 const destinations = [
   ClayDestination(label: 'الرئيسية', icon: Icons.home_outlined),
   ClayDestination(label: 'التلاميذ', icon: ClayIcons.students),
@@ -45,7 +47,7 @@ void main() {
       expect(picked, 1);
     });
 
-    testWidgets('المحددة بلون التطبيق، وبأيقونتها المختارة', (tester) async {
+    testModern('المحددة بلون التطبيق، وبأيقونتها المختارة', (tester) async {
       await tester.pumpWidget(
         host(
           Scaffold(
@@ -193,7 +195,7 @@ void main() {
       expect(picked, 2);
     });
 
-    testWidgets('المحدد بعلامة ذهبية واحدة', (tester) async {
+    testModern('المحدد بعلامة ذهبية واحدة', (tester) async {
       setSize(tester, const Size(1200, 800));
       await tester.pumpWidget(
         host(

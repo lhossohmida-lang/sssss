@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import '../support/look_support.dart';
+
 Widget host(Widget child, {ThemeMode mode = ThemeMode.light}) => ClayApp(
   app: AppIdentity.admin,
   themeMode: mode,
@@ -27,7 +29,7 @@ void main() {
                 .decoration
             as BoxDecoration;
 
-    testWidgets('سطح بحدّ رقيق وبلا ظل ولا ضباب ولا تدرّج', (tester) async {
+    testModern('سطح بحدّ رقيق وبلا ظل ولا ضباب ولا تدرّج', (tester) async {
       await tester.pumpWidget(
         host(const ClayContainer(width: 100, height: 80, child: Text('أ'))),
       );
@@ -40,7 +42,7 @@ void main() {
       expect(find.text('أ'), findsOneWidget);
     });
 
-    testWidgets('الظل لما يطفو فوق الصفحة وحده', (tester) async {
+    testModern('الظل لما يطفو فوق الصفحة وحده', (tester) async {
       await tester.pumpWidget(
         host(const ClayContainer(floating: true, width: 50, height: 50)),
       );
@@ -232,7 +234,7 @@ void main() {
                 .decoration!
             as BoxDecoration;
 
-    testWidgets('يغمق تحت الإصبع ويعود', (tester) async {
+    testModern('يغمق تحت الإصبع ويعود', (tester) async {
       await tester.pumpWidget(host(ClayButton(label: 'ن', onPressed: () {})));
       final idle = face(tester).color;
       final gesture = await tester.startGesture(
@@ -248,7 +250,7 @@ void main() {
       expect(face(tester).color, idle);
     });
 
-    testWidgets('إلغاء اللمس يعيد اللون دون نقر', (tester) async {
+    testModern('إلغاء اللمس يعيد اللون دون نقر', (tester) async {
       var taps = 0;
       await tester.pumpWidget(
         host(ClayButton(label: 'ن', onPressed: () => taps++)),
@@ -265,7 +267,7 @@ void main() {
       expect(taps, 0);
     });
 
-    testWidgets('مع «تقليل الحركة» لا مدة للتغيّر', (tester) async {
+    testModern('مع «تقليل الحركة» لا مدة للتغيّر', (tester) async {
       await tester.pumpWidget(
         host(
           MediaQuery(
@@ -282,7 +284,7 @@ void main() {
       );
     });
 
-    testWidgets('الأنواع الثلاثة بألوان مختلفة', (tester) async {
+    testModern('الأنواع الثلاثة بألوان مختلفة', (tester) async {
       final colors = <Color?>[];
       for (final kind in ClayButtonKind.values) {
         await tester.pumpWidget(
@@ -307,7 +309,7 @@ void main() {
       expect(tester.getSize(find.byType(ClayButton)).width, 300);
     });
 
-    testWidgets('expand على شاشة عريضة يقف عند عرض الزر المقروء', (
+    testModern('expand على شاشة عريضة يقف عند عرض الزر المقروء', (
       tester,
     ) async {
       await tester.pumpWidget(

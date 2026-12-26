@@ -149,29 +149,38 @@ class _ExploreButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openEventsCountProvider);
-    return Wrap(
-      spacing: ClaySpacing.sm,
-      runSpacing: ClaySpacing.sm,
-      children: [
-        ClayButton(
-          label: tr('المواد والنشاطات'),
-          icon: ClayIcons.subjects,
+    final classic = context.palette.classic;
+    final buttons = [
+      ClayButton(
+        label: tr('المواد والنشاطات'),
+        icon: ClayIcons.subjects,
+        kind: ClayButtonKind.secondary,
+        expand: classic,
+        onPressed: () => context.push('/explore'),
+      ),
+      Badge(
+        isLabelVisible: open > 0,
+        label: Text('$open'),
+        child: ClayButton(
+          key: const ValueKey('home-events'),
+          label: tr('الفعاليات'),
+          icon: Icons.celebration_outlined,
           kind: ClayButtonKind.secondary,
-          onPressed: () => context.push('/explore'),
+          expand: classic,
+          onPressed: () => context.push('/events'),
         ),
-        Badge(
-          isLabelVisible: open > 0,
-          label: Text('$open'),
-          child: ClayButton(
-            key: const ValueKey('home-events'),
-            label: tr('الفعاليات'),
-            icon: Icons.celebration_outlined,
-            kind: ClayButtonKind.secondary,
-            onPressed: () => context.push('/events'),
-          ),
-        ),
-      ],
-    );
+      ),
+    ];
+    return classic
+        ? Row(
+            spacing: ClaySpacing.sm,
+            children: [for (final b in buttons) Expanded(child: b)],
+          )
+        : Wrap(
+            spacing: ClaySpacing.sm,
+            runSpacing: ClaySpacing.sm,
+            children: buttons,
+          );
   }
 }
 
@@ -260,8 +269,9 @@ class _Summary extends StatelessWidget {
   final StudentProfile profile;
 
   @override
-  Widget build(BuildContext context) =>
-      ClayPanel(child: Builder(builder: _content));
+  Widget build(BuildContext context) => context.palette.classic
+      ? ClayCard(child: _content(context))
+      : ClayPanel(child: Builder(builder: _content));
 
   Widget _content(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -344,7 +354,8 @@ class _SubjectCard extends StatelessWidget {
 
   /// ارتفاع البطاقة الثابت (قائمة بارتفاع ثابت للأداء)، ويكبر مع خط الجهاز.
   static double heightOf(BuildContext context) =>
-      50 + MediaQuery.textScalerOf(context).scale(82);
+      (context.palette.classic ? 66 : 50) +
+      MediaQuery.textScalerOf(context).scale(82);
 
   final EnrolmentInfo info;
 

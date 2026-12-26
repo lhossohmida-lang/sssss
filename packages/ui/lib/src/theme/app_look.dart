@@ -31,11 +31,16 @@ enum AppLook {
     await _show(values.asNameMap()[p.getString(_prefsKey)] ?? current);
   }
 
-  /// يبدّل الشكل ويحفظه لهذا الجهاز. إن تعذّر الحفظ يتبدّل الآن ويعود السابق عند الفتح التالي.
+  /// يبدّل الشكل ويحفظه لهذا الجهاز. يفشل إن تعذّر تنزيل خطه (الويب دون إنترنت)، وإن تعذّر الحفظ وحده يتبدّل
+  /// الآن ويعود السابق عند الفتح التالي.
   static Future<void> choose(AppLook look) async {
     await _show(look);
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_prefsKey, look.name);
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_prefsKey, look.name);
+    } on Object {
+      // كما في الوصف أعلاه.
+    }
   }
 
   static Future<void> _show(AppLook look) async {

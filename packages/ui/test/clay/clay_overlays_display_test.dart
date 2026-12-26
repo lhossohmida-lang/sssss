@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import '../support/look_support.dart';
+
 Widget host(Widget child, {ThemeMode mode = ThemeMode.light}) => ClayApp(
   app: AppIdentity.admin,
   themeMode: mode,
@@ -224,7 +226,7 @@ void main() {
   });
 
   group('ClayBadge', () {
-    testWidgets('كل الدلالات بنص مقروء (4.5) في الوضعين', (tester) async {
+    testModern('كل الدلالات بنص مقروء (4.5) في الوضعين', (tester) async {
       for (final mode in [Brightness.light, Brightness.dark]) {
         final p = ClayPalette.of(AppIdentity.admin, mode);
         for (final tone in ClayTone.values) {
@@ -235,6 +237,22 @@ void main() {
                   ? p.surfacePressed
                   : p.soft(ClayBadge.colorOf(p, tone)),
             ),
+            greaterThanOrEqualTo(4.5),
+            reason: '${mode.name} ${tone.name}',
+          );
+        }
+      }
+    });
+
+    test('الشكل المعروف: نص الشارة الممتلئة مقروء (4.5) في الوضعين', () {
+      final before = AppLook.current;
+      AppLook.current = AppLook.classic;
+      addTearDown(() => AppLook.current = before);
+      for (final mode in [Brightness.light, Brightness.dark]) {
+        final p = ClayPalette.of(AppIdentity.admin, mode);
+        for (final tone in ClayTone.values) {
+          expect(
+            contrast(p.onAccent, ClayBadge.colorOf(p, tone)),
             greaterThanOrEqualTo(4.5),
             reason: '${mode.name} ${tone.name}',
           );
@@ -256,7 +274,7 @@ void main() {
       expect(find.byIcon(Icons.check_outlined), findsOneWidget);
     });
 
-    testWidgets('اللون يتبع الدلالة', (tester) async {
+    testModern('اللون يتبع الدلالة', (tester) async {
       await tester.pumpWidget(
         host(const ClayBadge(label: 'غائب', tone: ClayTone.danger)),
       );

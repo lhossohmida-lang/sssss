@@ -427,6 +427,52 @@ class MorePage extends ConsumerWidget {
         trailing: const [ClayIcon(Icons.chevron_left_outlined)],
       );
 
+  /// الشكل المعروف: قائمة واحدة، سطر لكل قسم.
+  static Widget _classic(
+    BuildContext context,
+    WidgetRef ref,
+    List<_Row> rows,
+    int pendingRequests,
+  ) => ListView.builder(
+    padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+    itemCount: rows.length,
+    itemExtentBuilder: (i, _) =>
+        ClayRows.scaled(context, rows[i] is _Header ? 48 : 84),
+    itemBuilder: (context, i) => switch (rows[i]) {
+      final _AccountRow row => _accountTile(context, row, padded: false),
+      _HelpRow() => _helpTile(context),
+      _ClassesOffRow() => _classesOffTile(context, ref),
+      _Header(:final title) => Align(
+        alignment: AlignmentDirectional.bottomStart,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: ClaySpacing.xs),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall!
+                  .copyWith(color: context.palette.textMuted),
+            ),
+          ),
+        ),
+      ),
+      _Entry(:final entry) => ClayListTile(
+        leading: ClayIcon(entry.icon, color: context.palette.accent),
+        title: entry.label,
+        onTap: () =>
+            entry.isTab ? context.go(entry.path) : context.push(entry.path),
+        trailing: [
+          if (entry.path == '/requests' && pendingRequests > 0)
+            ClayBadge(
+              label: tr('{0} معلّق', [pendingRequests]),
+              tone: ClayTone.warning,
+            ),
+          const ClayIcon(Icons.chevron_left_outlined),
+        ],
+      ),
+    },
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider.select((s) => s.value));
@@ -495,6 +541,9 @@ class MorePage extends ConsumerWidget {
           ),
         ],
       );
+    }
+    if (context.palette.classic) {
+      return _classic(context, ref, rows, pendingRequests);
     }
     // حسابه ودليله أولاً، ثم كل مجموعة بعنوانها وأقسامها جنباً إلى جنب: القائمة كلها في شاشة أو شاشتين.
     final head = [

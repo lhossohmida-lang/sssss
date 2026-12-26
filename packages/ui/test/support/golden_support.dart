@@ -89,6 +89,8 @@ Future<void> expectGolden(
   await tester.pump();
   await expectLater(
     find.byKey(const ValueKey('golden')),
-    matchesGoldenFile('goldens/${AppLook.current.name}/${name}_${brightness.name}.png'),
+    matchesGoldenFile(
+      'goldens/${AppLook.current.name}/${name}_${brightness.name}.png',
+    ),
   );
 }

@@ -153,6 +153,7 @@ abstract final class ClayIcons {
     Icons.north_east_outlined: Icons.north_east,
     Icons.notifications_outlined: Icons.notifications_rounded,
     Icons.open_in_new_outlined: Icons.open_in_new_rounded,
+    Icons.palette_outlined: Icons.palette_rounded,
     Icons.password_outlined: Icons.password_rounded,
     Icons.payments_outlined: Icons.payments_rounded,
     Icons.person_outline_outlined: Icons.person_rounded,

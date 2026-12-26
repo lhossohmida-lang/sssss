@@ -18,127 +18,154 @@ void main() {
   const apps = AppIdentity.values;
   const modes = Brightness.values;
 
-  group('اللوحات', () {
-    for (final app in apps) {
-      for (final mode in modes) {
-        final name = '${app.name} ${mode.name}';
-        final p = ClayPalette.of(app, mode);
+  final original = AppLook.current;
 
-        test('$name: النص مقروء على الخلفية والسطح (4.5 على الأقل)', () {
-          for (final surface in [p.background, p.surface]) {
-            expect(contrast(p.text, surface), greaterThanOrEqualTo(4.5));
-            expect(contrast(p.textMuted, surface), greaterThanOrEqualTo(4.5));
-          }
-        });
-
-        test('$name: اللون الرئيسي مقروء كنص وفوقه نص مقروء', () {
-          expect(contrast(p.accent, p.background), greaterThanOrEqualTo(4.5));
-          expect(contrast(p.accent, p.surface), greaterThanOrEqualTo(4.5));
-          expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(4.5));
-        });
-
-        test('$name: ألوان الحالات مقروءة على السطح والخلفية', () {
-          final s = p.status;
-          for (final color in [
-            s.success,
-            s.danger,
-            s.warning,
-            s.info,
-            s.excused,
-          ]) {
-            expect(contrast(color, p.surface), greaterThanOrEqualTo(4.5));
-            expect(contrast(color, p.background), greaterThanOrEqualTo(4.5));
-          }
-        });
-
-        test('$name: حدود ما يُضغط أو يُكتب فيه ظاهرة (3 على الأقل)', () {
-          expect(contrast(p.outlineStrong, p.surface), greaterThanOrEqualTo(3));
-          expect(
-            contrast(p.outlineStrong, p.background),
-            greaterThanOrEqualTo(3),
-          );
-        });
-
-        test('$name: نص الشارة مقروء على خلفيتها الخفيفة', () {
-          for (final color in [
-            p.accent,
-            p.status.success,
-            p.status.danger,
-            p.status.warning,
-            p.status.info,
-            p.status.excused,
-          ]) {
-            expect(contrast(color, p.soft(color)), greaterThanOrEqualTo(4.5));
-          }
-        });
-
-        test('$name: ما فوق حبر التطبيق مقروء', () {
-          final ink = ClayPalette.onInk(app, mode);
-          expect(ink.background, p.panel);
-          for (final color in [ink.text, ink.textMuted, ink.accent]) {
-            expect(contrast(color, ink.background), greaterThanOrEqualTo(4.5));
-          }
-          expect(contrast(ink.text, ink.surface), greaterThanOrEqualTo(4.5));
-          expect(
-            contrast(ink.outlineStrong, ink.surface),
-            greaterThanOrEqualTo(3),
-          );
-          expect(contrast(ink.marker, ink.background), greaterThanOrEqualTo(3));
-          for (final color in [
-            ink.status.success,
-            ink.status.danger,
-            ink.status.warning,
-            ink.status.info,
-            ink.status.excused,
-          ]) {
-            expect(contrast(color, ink.soft(color)), greaterThanOrEqualTo(4.5));
-          }
-        });
-      }
-    }
-
-    test('لكل تطبيق لون رئيسي مختلف في كل وضع', () {
-      for (final mode in modes) {
-        final accents = {
-          for (final app in apps) ClayPalette.accentFor(app, mode),
-        };
-        expect(accents.length, apps.length);
-      }
-    });
-
-    test('الوضع الداكن أغمق من الفاتح', () {
+  for (final look in AppLook.values) {
+    group('اللوحات (${look.name})', () {
+      setUp(() => AppLook.current = look);
+      tearDown(() => AppLook.current = original);
       for (final app in apps) {
-        expect(
-          ClayPalette.of(app, Brightness.dark).background.computeLuminance(),
-          lessThan(
-            ClayPalette.of(app, Brightness.light).background.computeLuminance(),
-          ),
-        );
+        for (final mode in modes) {
+          final name = '${app.name} ${mode.name}';
+          late final ClayPalette p;
+          setUpAll(() {
+            AppLook.current = look;
+            p = ClayPalette.of(app, mode);
+          });
+
+          test('$name: النص مقروء على الخلفية والسطح (4.5 على الأقل)', () {
+            for (final surface in [p.background, p.surface]) {
+              expect(contrast(p.text, surface), greaterThanOrEqualTo(4.5));
+              expect(contrast(p.textMuted, surface), greaterThanOrEqualTo(4.5));
+            }
+          });
+
+          test('$name: اللون الرئيسي مقروء كنص وفوقه نص مقروء', () {
+            expect(contrast(p.accent, p.background), greaterThanOrEqualTo(4.5));
+            expect(contrast(p.accent, p.surface), greaterThanOrEqualTo(4.5));
+            expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(4.5));
+          });
+
+          test('$name: ألوان الحالات مقروءة على السطح والخلفية', () {
+            final s = p.status;
+            for (final color in [
+              s.success,
+              s.danger,
+              s.warning,
+              s.info,
+              s.excused,
+            ]) {
+              expect(contrast(color, p.surface), greaterThanOrEqualTo(4.5));
+              expect(contrast(color, p.background), greaterThanOrEqualTo(4.5));
+            }
+          });
+
+          test('$name: حدود ما يُضغط أو يُكتب فيه ظاهرة (3 على الأقل)', () {
+            expect(
+              contrast(p.outlineStrong, p.surface),
+              greaterThanOrEqualTo(3),
+            );
+            expect(
+              contrast(p.outlineStrong, p.background),
+              greaterThanOrEqualTo(3),
+            );
+          });
+
+          // الخلفية الخفيفة والحبر من الشكل الجديد وحده.
+          if (look == AppLook.classic) continue;
+          test('$name: نص الشارة مقروء على خلفيتها الخفيفة', () {
+            for (final color in [
+              p.accent,
+              p.status.success,
+              p.status.danger,
+              p.status.warning,
+              p.status.info,
+              p.status.excused,
+            ]) {
+              expect(contrast(color, p.soft(color)), greaterThanOrEqualTo(4.5));
+            }
+          });
+
+          test('$name: ما فوق حبر التطبيق مقروء', () {
+            final ink = ClayPalette.onInk(app, mode);
+            expect(ink.background, p.panel);
+            for (final color in [ink.text, ink.textMuted, ink.accent]) {
+              expect(
+                contrast(color, ink.background),
+                greaterThanOrEqualTo(4.5),
+              );
+            }
+            expect(contrast(ink.text, ink.surface), greaterThanOrEqualTo(4.5));
+            expect(
+              contrast(ink.outlineStrong, ink.surface),
+              greaterThanOrEqualTo(3),
+            );
+            expect(
+              contrast(ink.marker, ink.background),
+              greaterThanOrEqualTo(3),
+            );
+            for (final color in [
+              ink.status.success,
+              ink.status.danger,
+              ink.status.warning,
+              ink.status.info,
+              ink.status.excused,
+            ]) {
+              expect(
+                contrast(color, ink.soft(color)),
+                greaterThanOrEqualTo(4.5),
+              );
+            }
+          });
+        }
       }
-    });
 
-    test('ألوان الحضور والطلبات تغطي كل الحالات بألوان مختلفة', () {
-      const status = ClayStatusColors.light;
-      final attendance = {
-        for (final s in AttendanceStatus.values) status.forAttendance(s),
-      };
-      expect(attendance.length, AttendanceStatus.values.length);
-      final requests = {
-        for (final s in SessionRequestStatus.values) status.forRequest(s),
-      };
-      expect(requests.length, SessionRequestStatus.values.length);
-      expect(status.forAttendance(AttendanceStatus.present), status.success);
-      expect(status.forAttendance(AttendanceStatus.absent), status.danger);
-    });
+      test('لكل تطبيق لون رئيسي مختلف في كل وضع', () {
+        for (final mode in modes) {
+          final accents = {
+            for (final app in apps) ClayPalette.accentFor(app, mode),
+          };
+          expect(accents.length, apps.length);
+        }
+      });
 
-    test('lerp بين الفاتح والداكن يبلغ الطرفين', () {
-      final a = ClayPalette.of(AppIdentity.admin, Brightness.light);
-      final b = ClayPalette.of(AppIdentity.admin, Brightness.dark);
-      expect(ClayPalette.lerp(a, b, 0), a);
-      expect(ClayPalette.lerp(a, b, 1), b);
-      expect(ClayPalette.lerp(a, b, 0.5), isNot(a));
+      test('الوضع الداكن أغمق من الفاتح', () {
+        for (final app in apps) {
+          expect(
+            ClayPalette.of(app, Brightness.dark).background.computeLuminance(),
+            lessThan(
+              ClayPalette.of(
+                app,
+                Brightness.light,
+              ).background.computeLuminance(),
+            ),
+          );
+        }
+      });
+
+      test('ألوان الحضور والطلبات تغطي كل الحالات بألوان مختلفة', () {
+        const status = ClayStatusColors.light;
+        final attendance = {
+          for (final s in AttendanceStatus.values) status.forAttendance(s),
+        };
+        expect(attendance.length, AttendanceStatus.values.length);
+        final requests = {
+          for (final s in SessionRequestStatus.values) status.forRequest(s),
+        };
+        expect(requests.length, SessionRequestStatus.values.length);
+        expect(status.forAttendance(AttendanceStatus.present), status.success);
+        expect(status.forAttendance(AttendanceStatus.absent), status.danger);
+      });
+
+      test('lerp بين الفاتح والداكن يبلغ الطرفين', () {
+        final a = ClayPalette.of(AppIdentity.admin, Brightness.light);
+        final b = ClayPalette.of(AppIdentity.admin, Brightness.dark);
+        expect(ClayPalette.lerp(a, b, 0), a);
+        expect(ClayPalette.lerp(a, b, 1), b);
+        expect(ClayPalette.lerp(a, b, 0.5), isNot(a));
+      });
     });
-  });
+  }
 
   group('الرموز', () {
     test('المسافات والزوايا متصاعدة ومضاعفات شبكة 4 للمسافات', () {
@@ -161,7 +188,7 @@ void main() {
       expect(ClaySpacing.minTouchTarget, greaterThanOrEqualTo(48));
     });
 
-    test('وزنان فقط، ولكل منهما ملف خط', () {
+    test('الأوزان كقيم FontWeight', () {
       expect(
         ClayFontWeight.asFontWeight(ClayFontWeight.regular),
         FontWeight.w400,
@@ -203,7 +230,7 @@ void main() {
       expect(theme.textTheme.bodySmall!.color, p.textMuted);
     });
 
-    test('خط الواجهة برخصته مضمَّن في الحزمة، وCairo للوصولات المطبوعة', () {
+    test('خطا الشكلين برخصتيهما مضمَّنان في الحزمة، وCairo للوصولات المطبوعة أيضاً', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       for (final name in [
         'IBMPlexSansArabic-Regular.ttf',

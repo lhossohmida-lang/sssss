@@ -3673,4 +3673,8 @@ const Map<String, String> frenchStrings = {
   'ملف النسخة الاحتياطية تالف': 'Le fichier de sauvegarde est abîmé',
   'الملف ليس قاعدة تطبيق المدرسة':
       'Ce fichier n\'est pas une base de l\'application de l\'école',
+  'جرّب الشكل الجديد': 'Essayer le nouveau style',
+  'ارجع إلى الشكل المعروف': 'Revenir au style habituel',
+  'تعذّر تبديل الشكل. تأكد من الإنترنت ثم أعد.':
+      'Impossible de changer de style. Vérifiez Internet puis réessayez.',
 };

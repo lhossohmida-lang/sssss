@@ -9,6 +9,7 @@ import 'package:school_core/school_core.dart';
 
 import '../clay/clay_button.dart';
 import '../clay/clay_icons.dart';
+import '../theme/app_look.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'app_page.dart';
@@ -314,6 +315,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       );
     }
     unawaited(_loadLanguage());
+    unawaited(_loadLook());
     unawaited(_boot());
   }
 
@@ -323,6 +325,15 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       await AppLanguage.load();
     } on Object {
       // تبقى العربية.
+    }
+  }
+
+  /// شكل التطبيق المختار على هذا الجهاز.
+  Future<void> _loadLook() async {
+    try {
+      await AppLook.load();
+    } on Object {
+      // يبقى الشكل المعروف.
     }
   }
 

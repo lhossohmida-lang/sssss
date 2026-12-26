@@ -740,19 +740,34 @@ class GroupDetailsScreen extends ConsumerWidget {
                     ],
                     if (secondary.isNotEmpty) ...[
                       const SizedBox(height: ClaySpacing.sm),
-                      Wrap(
-                        spacing: ClaySpacing.sm,
-                        runSpacing: ClaySpacing.sm,
-                        children: [
-                          for (final (label, icon, onPressed) in secondary)
-                            ClayButton(
+                      if (context.palette.classic)
+                        for (final (label, icon, onPressed) in secondary)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: ClaySpacing.sm,
+                            ),
+                            child: ClayButton(
                               label: label,
                               icon: icon,
                               kind: ClayButtonKind.secondary,
+                              expand: true,
                               onPressed: onPressed,
                             ),
-                        ],
-                      ),
+                          )
+                      else
+                        Wrap(
+                          spacing: ClaySpacing.sm,
+                          runSpacing: ClaySpacing.sm,
+                          children: [
+                            for (final (label, icon, onPressed) in secondary)
+                              ClayButton(
+                                label: label,
+                                icon: icon,
+                                kind: ClayButtonKind.secondary,
+                                onPressed: onPressed,
+                              ),
+                          ],
+                        ),
                     ],
                   ],
                 ),
