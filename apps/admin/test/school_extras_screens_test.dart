@@ -427,8 +427,7 @@ void main() {
           tester,
           () => SmsKindPolicy(runtime.db, runtime.writer).disabled(),
         ),
-        // تأخر تلميذ القسم معطّل أصلاً حتى يفعّله المدير.
-        {SmsTemplateKeys.paymentReceipt, ...SmsKindPolicy.offByDefault},
+        {SmsTemplateKeys.paymentReceipt},
       );
       expect(
         find.descendant(
@@ -449,7 +448,7 @@ void main() {
           tester,
           () => SmsKindPolicy(runtime.db, runtime.writer).disabled(),
         ),
-        SmsKindPolicy.offByDefault,
+        isEmpty,
       );
     });
 

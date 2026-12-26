@@ -173,33 +173,40 @@ class _LateWindowState extends ConsumerState<_LateWindow> {
                         style: text.bodyMedium,
                       ),
                     const SizedBox(height: ClaySpacing.md),
+                    // زر الشكل المعروف يملأ العرض وحده: بعرض نصه تبقى النافذة صغيرة.
                     Wrap(
                       spacing: ClaySpacing.sm,
                       runSpacing: ClaySpacing.sm,
                       children: [
-                        ClayButton(
-                          label: !_choosing || chosen.length == all.length
-                              ? tr('إرسال للكل')
-                              : tr('إرسال للمحدّدين ({0})', [chosen.length]),
-                          icon: ClayIcons.sms,
-                          loading: _saving,
-                          onPressed: _choosing && chosen.isEmpty
-                              ? null
-                              : () => _decide(send: _choosing ? chosen : all),
+                        IntrinsicWidth(
+                          child: ClayButton(
+                            label: !_choosing || chosen.length == all.length
+                                ? tr('إرسال للكل')
+                                : tr('إرسال للمحدّدين ({0})', [chosen.length]),
+                            icon: ClayIcons.sms,
+                            loading: _saving,
+                            onPressed: _choosing && chosen.isEmpty
+                                ? null
+                                : () => _decide(send: _choosing ? chosen : all),
+                          ),
                         ),
                         if (_choosing)
-                          ClayButton(
-                            label: tr('لا ترسل لأحد'),
-                            kind: ClayButtonKind.secondary,
-                            onPressed: _saving
-                                ? null
-                                : () => _decide(send: const {}),
+                          IntrinsicWidth(
+                            child: ClayButton(
+                              label: tr('لا ترسل لأحد'),
+                              kind: ClayButtonKind.secondary,
+                              onPressed: _saving
+                                  ? null
+                                  : () => _decide(send: const {}),
+                            ),
                           )
                         else
-                          ClayButton(
-                            label: tr('اختر'),
-                            kind: ClayButtonKind.secondary,
-                            onPressed: () => setState(() => _choosing = true),
+                          IntrinsicWidth(
+                            child: ClayButton(
+                              label: tr('اختر'),
+                              kind: ClayButtonKind.secondary,
+                              onPressed: () => setState(() => _choosing = true),
+                            ),
                           ),
                       ],
                     ),
