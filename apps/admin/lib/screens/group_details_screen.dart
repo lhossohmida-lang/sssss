@@ -516,6 +516,25 @@ class GroupDetailsScreen extends ConsumerWidget {
     final active = item != null && !item.group.isReview && !archived;
     final running = active && waiting == null;
     final addsStudents = active && canAddStudent;
+    final guest = running && canGuests
+        ? (
+            tr('إضافة تلميذ لحصة واحدة'),
+            ClayIcons.add,
+            () => _addGuest(context, ref),
+          )
+        : null;
+    // الشكل المعروف: أزرار بعرض البطاقة، و«لحصة واحدة» قبل «تلميذ جديد» كما اعتادوها.
+    final classic = context.palette.classic;
+    Widget wide((String, IconData, VoidCallback) action) => Padding(
+      padding: const EdgeInsets.only(top: ClaySpacing.sm),
+      child: ClayButton(
+        label: action.$1,
+        icon: action.$2,
+        kind: ClayButtonKind.secondary,
+        expand: true,
+        onPressed: action.$3,
+      ),
+    );
     final secondary = <(String, IconData, VoidCallback)>[
       // فوج فارغ: تلاميذه وحضورهم من صورة ورقة الحضور الورقية.
       if (addsStudents &&
@@ -534,12 +553,7 @@ class GroupDetailsScreen extends ConsumerWidget {
           ClayIcons.students,
           () => GroupStudentActions.addExisting(context, ref, groupId),
         ),
-      if (running && canGuests)
-        (
-          tr('إضافة تلميذ لحصة واحدة'),
-          ClayIcons.add,
-          () => _addGuest(context, ref),
-        ),
+      if (!classic) ?guest,
       if (running && canEdit)
         (
           tr('تاريخ أول حصة'),
@@ -725,8 +739,11 @@ class GroupDetailsScreen extends ConsumerWidget {
                       ],
                     ],
                     // إجراء أساسي واحد، وما يقلّ استعماله بعده بعرض نصّه: لا كومة أزرار متساوية قبل الشبكة.
+                    if (classic && guest != null) wide(guest),
                     if (addsStudents) ...[
-                      const SizedBox(height: ClaySpacing.lg),
+                      SizedBox(
+                        height: classic ? ClaySpacing.md : ClaySpacing.lg,
+                      ),
                       ClayButton(
                         label: tr('تلميذ جديد'),
                         icon: ClayIcons.add,
@@ -738,36 +755,23 @@ class GroupDetailsScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    if (secondary.isNotEmpty) ...[
+                    if (classic)
+                      ...secondary.map(wide)
+                    else if (secondary.isNotEmpty) ...[
                       const SizedBox(height: ClaySpacing.sm),
-                      if (context.palette.classic)
-                        for (final (label, icon, onPressed) in secondary)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: ClaySpacing.sm,
-                            ),
-                            child: ClayButton(
+                      Wrap(
+                        spacing: ClaySpacing.sm,
+                        runSpacing: ClaySpacing.sm,
+                        children: [
+                          for (final (label, icon, onPressed) in secondary)
+                            ClayButton(
                               label: label,
                               icon: icon,
                               kind: ClayButtonKind.secondary,
-                              expand: true,
                               onPressed: onPressed,
                             ),
-                          )
-                      else
-                        Wrap(
-                          spacing: ClaySpacing.sm,
-                          runSpacing: ClaySpacing.sm,
-                          children: [
-                            for (final (label, icon, onPressed) in secondary)
-                              ClayButton(
-                                label: label,
-                                icon: icon,
-                                kind: ClayButtonKind.secondary,
-                                onPressed: onPressed,
-                              ),
-                          ],
-                        ),
+                        ],
+                      ),
                     ],
                   ],
                 ),

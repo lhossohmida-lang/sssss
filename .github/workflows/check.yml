@@ -140,6 +140,14 @@ jobs:
             echo "::error title=test-failures::${msg}"
           fi
           exit $status
+      # السلسلة أعلاه على الشكل المعروف؛ وهنا ما يخص الشكل الجديد: المكوّنات ولقطاته، وكل شاشة على هاتف صغير وبخط كبير.
+      - name: Test the new look
+        shell: bash
+        run: |
+          (cd packages/ui && flutter test --dart-define=APP_LOOK=modern)
+          (cd apps/admin && flutter test --dart-define=APP_LOOK=modern test/admin_goldens_test.dart test/screens_accessibility_test.dart)
+          (cd apps/teacher && flutter test --dart-define=APP_LOOK=modern test/screens_accessibility_test.dart)
+          (cd apps/student && flutter test --dart-define=APP_LOOK=modern test/screens_accessibility_test.dart)
       - name: Upload golden images
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

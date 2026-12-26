@@ -3762,4 +3762,6 @@ const Map<String, String> frenchStrings = {
   'رمز المدرسة': 'Code de l\'école',
   'أعطه للزائر، ولمن طلب منه التطبيق رمز المدرسة عند الدخول: يكتبه أو يمسح QR. غيرهما يدخل باسمه وكلمة سره وحدهما.': 'Donnez-le au visiteur, et à celui à qui l\'application demande le code de l\'école à la connexion : il le saisit ou scanne le QR. Les autres entrent avec leur nom et leur mot de passe seulement.',
   'سيخرج هذا الجهاز من الحساب، ثم تدخل من جديد باسمك وكلمة سرك.': 'Cet appareil sera déconnecté, puis vous vous reconnecterez avec votre nom et votre mot de passe.',
+  'أدخل اسمك وكلمة السر اللذين وصلاك برسالة قصيرة.':
+      'Saisissez le nom et le mot de passe reçus par SMS.',
 };

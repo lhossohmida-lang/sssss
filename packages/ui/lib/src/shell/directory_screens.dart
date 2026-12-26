@@ -286,7 +286,9 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
     return AuthScaffold(
       app: widget.app,
       title: tr('تسجيل الدخول'),
-      subtitle: tr('أدخل اسمك وكلمة السر. صاحب المدرسة يكتب رقم هاتفه.'),
+      subtitle: widget.app == AppIdentity.admin
+          ? tr('أدخل اسمك وكلمة السر. صاحب المدرسة يكتب رقم هاتفه.')
+          : tr('أدخل اسمك وكلمة السر اللذين وصلاك برسالة قصيرة.'),
       children: [
         ?widget.header,
         ClayTextField(

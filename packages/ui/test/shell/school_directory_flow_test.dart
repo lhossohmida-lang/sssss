@@ -687,6 +687,32 @@ void main() {
       expect(await h.connection!.schoolCode(), 'NNN222');
     });
 
+    appTest(
+      'شاشة الدخول وحوار الرمز على هاتف 320 بخط كبير، بالعربية والفرنسية',
+      (tester) async {
+        tester.view
+          ..physicalSize = const Size(320, 568)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        addTearDown(() => AppLanguage.current = AppLanguage.ar);
+        AppLanguage.current = AppLanguage.fr;
+        await open(tester, app: AppIdentity.student);
+        final button = find.byKey(const Key('school-code'));
+        expect(
+          find.descendant(of: button, matching: find.textContaining('code')),
+          findsOneWidget,
+          reason: 'مترجم',
+        );
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await settle(tester);
+        expect(find.byKey(const Key('school-code-field')), findsOneWidget);
+      },
+    );
+
     appTest('صاحب مدرسة لم تكتمل بصماتها يُعرف من رقمه', (tester) async {
       final h = await open(tester, app: AppIdentity.admin);
       h.directory.staff = {
