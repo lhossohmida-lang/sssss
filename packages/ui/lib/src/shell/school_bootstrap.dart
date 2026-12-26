@@ -51,6 +51,9 @@ abstract interface class SchoolConnection {
   /// هل يعرف الجهاز مدرسته من دليل المدارس (دون رمز ربط)؟ فلا يُعرض رمز الربط.
   bool get usesDirectory;
 
+  /// رمز المدرسة عند الدليل، تعطيه الإدارة لمن يحتاجه، أو `null` بلا دليل. يرمي [DirectoryException] بلا اتصال.
+  Future<String?> schoolCode();
+
   /// يغلق التطبيق على المدرسة الحالية ويعرض شاشة الدخول أو اختيار المدرسة من جديد.
   ///
   /// قاعدة المدرسة المحلية تبقى على الجهاز وتعود عند الربط بها ثانية.
@@ -68,8 +71,8 @@ abstract interface class SchoolConnection {
 ///
 /// - إعدادات مضمَّنة وقت البناء (`--dart-define`): تُستعمل دون سؤال.
 /// - وإلا مدرسة محفوظة على الجهاز (من الدليل أو من رمز ربط).
-/// - وإلا، إن كان دليل المدارس مضمَّناً: تطبيق الإدارة يطلب رقم الهاتف وكلمة
-///   السر ويعرف المدرسة من رقمه، وتطبيقا الأستاذ والتلميذ يعرضان قائمة المدارس.
+/// - وإلا، إن كان دليل المدارس مضمَّناً: الاسم وكلمة السر فقط، ويدلّ الدليل على المدرسة
+///   بلا قائمة (أو قائمة المدارس لتطبيقي الأستاذ والتلميذ إن أطفأ المطوّر ذلك).
 /// - وإلا شاشة الربط برمز المدرسة (بناء التطوير).
 ///
 /// وفي تطبيق الإدارة وحده زر «تجريب البرنامج» على شاشة الدخول: مدرسة محلية على
@@ -91,6 +94,7 @@ class SchoolBootstrap extends StatefulWidget {
     this.bakedConfig,
     this.store,
     this.directory,
+    this.passwordCheck,
     this.trial,
     this.licenseService,
     this.trialClaims,
@@ -136,6 +140,9 @@ class SchoolBootstrap extends StatefulWidget {
   /// دليل المدارس؛ الافتراضي ما مُرِّر وقت البناء (`DIRECTORY_URL` و`DIRECTORY_KEY`)،
   /// ودونه تبقى شاشة الربط برمز المدرسة.
   final SchoolDirectory? directory;
+
+  /// سؤال خدمة دخول المدرسة عن كلمة السر قبل الارتباط بها؛ الافتراضي سؤالها مباشرة.
+  final SchoolPasswordCheck? passwordCheck;
 
   /// بدء التجربة المحلية (الافتراضي صندوق على الجهاز لا يمسحه تغيير المدرسة).
   final TrialStore? trial;
@@ -261,7 +268,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
 
   /// بيانات دخول كتبها المستخدم قبل أن تُعرف مدرسته، تُجرَّب مرة واحدة حين يبدأ
   /// التطبيق على مدرسته (ولا تُحفظ).
-  ({String login, String password})? _pendingLogin;
+  ({String login, String password, OpenedSession? opened})? _pendingLogin;
 
   /// سبب فشل الدخول التلقائي، يعرضه شاشة الدخول.
   String? _loginError;
@@ -802,14 +809,36 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       };
       _link?.hasTrial = status.phase != TrialPhase.none;
     }
+    final directory = _directory;
+    final unified =
+        directory == null ||
+        widget.app == AppIdentity.admin ||
+        await _unifiedLogin(directory);
     if (!mounted || epoch != _epoch) return;
     setState(
-      () => _phase = switch (_directory) {
+      () => _phase = switch (directory) {
         null => _Phase.pairing,
-        _ when widget.app == AppIdentity.admin => _Phase.directorySignIn,
+        _ when unified => _Phase.directorySignIn,
         _ => _Phase.schoolPicker,
       },
     );
+  }
+
+  /// هل يعمل الدخول بلا قائمة؟ بلا جواب يُفترض أنه يعمل: شاشته تقول إن الاتصال تعذّر حين يُضغط «دخول».
+  static Future<bool> _unifiedLogin(SchoolDirectory directory) async {
+    try {
+      return await directory.unifiedLogin().timeout(const Duration(seconds: 6));
+    } on Object {
+      return true;
+    }
+  }
+
+  @override
+  Future<String?> schoolCode() async {
+    final pairing = _pairing;
+    final directory = _directory;
+    if (pairing == null || directory == null || _baked) return null;
+    return directory.schoolCode(pairing.url);
   }
 
   void _fail(int epoch) {
@@ -856,7 +885,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     } else {
       _watchTrialTransfer(config, runtime);
     }
-    // الدخول التلقائي ببيانات كتبها المستخدم قبل أن تُعرف مدرسته (تطبيق الإدارة).
+    // الدخول التلقائي ببيانات كتبها المستخدم قبل أن تُعرف مدرسته.
     final pending = _pendingLogin;
     _pendingLogin = null;
     _loginError = null;
@@ -865,6 +894,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         await runtime.auth.signIn(
           email: pending.login,
           password: pending.password,
+          opened: pending.opened,
         );
       } on AuthFailureException catch (e) {
         _loginError = e.message;
@@ -892,18 +922,18 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     await _start(pairing.toConfig(), epoch);
   }
 
-  /// تطبيق الإدارة: عرف الدليل المدرسة من الهاتف، فيُربط الجهاز بها ويدخل
-  /// المستخدم بما كتبه دون أن يكتبه مرة ثانية.
+  /// عُرفت المدرسة من الاسم (أو الهاتف)، فيُربط الجهاز بها ويدخل المستخدم بما كتبه دون أن يكتبه مرة ثانية.
   Future<void> _directorySignIn(
     DirectorySchool school,
     String login,
     String password,
+    OpenedSession? opened,
   ) async {
     final epoch = ++_epoch;
     final pairing = school.toPairing();
     await _store!.save(pairing);
     _pairing = pairing;
-    _pendingLogin = (login: login, password: password);
+    _pendingLogin = (login: login, password: password, opened: opened);
     await _start(pairing.toConfig(), epoch);
   }
 
@@ -1081,7 +1111,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       return ClayApp(
         app: widget.app,
         footer: kIsWeb ? const PwaInstallOverlay() : null,
-        home: license.schoolName.isEmpty
+        home: license.trialStore != null
             ? TrialEndedScreen(
                 app: widget.app,
                 opener: widget.urlOpener,
@@ -1089,7 +1119,9 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
               )
             : LicenseExpiredScreen(
                 app: widget.app,
-                schoolName: license.schoolName,
+                schoolName: license.schoolName.isEmpty
+                    ? tr('المدرسة')
+                    : license.schoolName,
                 opener: widget.urlOpener,
                 onRecheck: license.refresh,
               ),
@@ -1151,9 +1183,12 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
         _Phase.directorySignIn => DirectorySignInScreen(
           app: widget.app,
           directory: _directory!,
+          passwordCheck: widget.passwordCheck,
+          cameraFactory: widget.cameraFactory,
           onSignIn: _directorySignIn,
+          onPick: _pair,
           trialOffer: _trialOffer,
-          onTrial: _startTrial,
+          onTrial: widget.app == AppIdentity.admin ? _startTrial : null,
           header: _link == null
               ? null
               : const TrialConvertedNotice(withButton: false),

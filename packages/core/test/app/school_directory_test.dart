@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -84,11 +85,8 @@ void main() {
       }
     });
 
-    test('اسم فارغ يُعرض بعنوان الخادم', () {
-      expect(
-        DirectorySchool.tryParse(_row('1', '  '))!.name,
-        startsWith('https://'),
-      );
+    test('اسم فارغ يبقى فارغاً: لا يُعرض عنوان الخادم مكانه', () {
+      expect(DirectorySchool.tryParse(_row('1', '  '))!.name, isEmpty);
     });
   });
 
@@ -229,6 +227,117 @@ void main() {
         expect(failure.message, isNotEmpty);
         expect(DirectoryException(failure).message, failure.message);
       }
+    });
+  });
+
+  group('الدخول بلا قائمة', () {
+    HttpSchoolDirectory answering(
+      http.Response Function(String rpc, Map<String, Object?> body) answer,
+    ) => HttpSchoolDirectory(
+      _config,
+      client: MockClient(
+        (request) async => answer(
+          request.url.pathSegments.last,
+          jsonDecode(request.body) as Map<String, Object?>,
+        ),
+      ),
+    );
+
+    test('يصل الدليل بصمة الاسم وحدها، كما يحسبها خادم المدرسة', () async {
+      final seen = <String>[];
+      final directory = answering((rpc, body) {
+        seen.add('$rpc ${jsonEncode(body)}');
+        return _json([_row('1', '')..remove('name')]);
+      });
+      final found = await directory.resolveByLogin('N-AAA@name.school.local ');
+      expect(found!.single.name, isEmpty, reason: 'لا يعطي الدليل اسماً');
+      // sha256('n-aaa@name.school.local')، ومثلها app.login_print في الترحيل 0029.
+      expect(seen, [
+        'resolve_login {"p_login":"${sha256.convert(utf8.encode('n-aaa@name.school.local'))}"}',
+      ]);
+    });
+
+    test('مطفأ أو دليل قديم: null فتعود الطريقة القديمة', () async {
+      final off = answering((_, _) => _json(null));
+      final old = answering((_, _) => _json({'code': 'PGRST202'}, 404));
+      for (final directory in [off, old]) {
+        expect(await directory.resolveByLogin('a@b.co'), isNull);
+        expect(await directory.unifiedLogin(), isFalse);
+      }
+      expect(await answering((_, _) => _json(true)).unifiedLogin(), isTrue);
+    });
+
+    test('رمز المدرسة', () async {
+      final directory = answering(
+        (rpc, body) => switch ((rpc, body['p_code'])) {
+          ('resolve_school_code', 'abc234') => _json([
+            _row('1', 'مدرسة النور'),
+          ]),
+          ('resolve_school_code', _) => _json(<Object>[]),
+          _ => _json('ABC234'),
+        },
+      );
+      expect((await directory.resolveByCode('abc234'))!.name, 'مدرسة النور');
+      expect(await directory.resolveByCode('x'), isNull);
+      expect(await directory.schoolCode('https://x.supabase.co'), 'ABC234');
+    });
+  });
+
+  group('HttpSchoolPasswordCheck', () {
+    final school = DirectorySchool.tryParse(_row('1', ''))!;
+
+    Future<PasswordCheck> ask(http.Client client) =>
+        HttpSchoolPasswordCheck(client: client)
+            .check(school, email: 'a@school.local', password: 'سر');
+
+    test('يسأل خدمة دخول المدرسة نفسها ويعيد جلستها', () async {
+      late http.Request seen;
+      final answer = await ask(
+        MockClient((request) async {
+          seen = request;
+          return _json({'access_token': 'A', 'refresh_token': 'R'});
+        }),
+      );
+      expect(
+        '${seen.url}',
+        'https://bbbbbbbbbbbbbbbbbbbb.supabase.co/auth/v1/token?grant_type=password',
+      );
+      expect(seen.headers['apikey'], 'sb_publishable_school-public-key');
+      expect(jsonDecode(seen.body), {
+        'email': 'a@school.local',
+        'password': 'سر',
+      });
+      expect((answer as PasswordAccepted).session.refreshToken, 'R');
+      expect('${answer.session}', isNot(contains('R')));
+    });
+
+    test('الرفض وكثرة المحاولات والعطل أجوبة مختلفة', () async {
+      Future<PasswordCheck> status(int code) =>
+          ask(MockClient((_) async => _json({'msg': 'x'}, code)));
+      expect(await status(400), isA<PasswordRejected>());
+      expect(await status(429), isA<PasswordLimited>());
+      expect(await status(503), isA<PasswordUnreachable>());
+      expect(await status(200), isA<PasswordUnreachable>());
+      expect(
+        await ask(MockClient((_) async => throw http.ClientException('x'))),
+        isA<PasswordUnreachable>(),
+      );
+    });
+
+    test('جلسة لم تُستعمل تُغلق على خادمها، وتعذّر ذلك لا يرمي', () async {
+      final seen = <http.Request>[];
+      const session = OpenedSession(refreshToken: 'R', accessToken: 'A');
+      await HttpSchoolPasswordCheck(
+        client: MockClient((request) async {
+          seen.add(request);
+          return http.Response('', 204);
+        }),
+      ).close(school, session);
+      expect(seen.single.url.path, '/auth/v1/logout');
+      expect(seen.single.headers['Authorization'], 'Bearer A');
+      await HttpSchoolPasswordCheck(
+        client: MockClient((_) async => throw http.ClientException('x')),
+      ).close(school, session);
     });
   });
 

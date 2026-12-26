@@ -48,10 +48,12 @@ MIN_COLORS = 5  # شاشة سوداء أو بيضاء فارغة لها لون �
 # إن كشفت واجهة الأندرويد نصوصاً ولم تكن بينها الشاشة المقبولة فالتطبيق على شاشة أخرى (خطأ تحميل مثلاً) فيفشل الفحص؛
 # ولا نصوص مكشوفة = لا حكم.
 FIRST_SCREEN = "ربط التطبيق بمدرستك"
+SIGN_IN_SCREEN = "أدخل اسمك وكلمة السر"
+# الأستاذ والتلميذ: الدخول بلا قائمة، أو القائمة إن كان المطوّر أطفأ ذلك في الدليل (admin_set_unified_login).
 DIRECTORY_FIRST_SCREENS = {
-    "admin": "أدخل اسمك وكلمة السر",
-    "teacher": "اختر مدرستك",
-    "student": "اختر مدرستك",
+    "admin": [SIGN_IN_SCREEN],
+    "teacher": [SIGN_IN_SCREEN, "اختر مدرستك"],
+    "student": [SIGN_IN_SCREEN, "اختر مدرستك"],
 }
 
 _LOG_PREFIX = re.compile(r"^\d\d-\d\d\s+[\d:.]+\s+\d+\s+\d+\s+[A-Z]\s+[^:]*:\s*")
@@ -72,10 +74,10 @@ def first_screens(app: str, directory: Optional[bool] = None) -> list[str]:
     """الشاشات الأولى المقبولة لتطبيق: مع دليل مضمَّن (True) شاشة الدليل، وبلا دليل (False) رمز الربط، ودون علم (None) كلتاهما."""
     with_directory = DIRECTORY_FIRST_SCREENS[app]
     if directory is True:
-        return [with_directory]
+        return with_directory
     if directory is False:
         return [FIRST_SCREEN]
-    return [FIRST_SCREEN, with_directory]
+    return [FIRST_SCREEN, *with_directory]
 
 
 def directory_expectation(environ: dict[str, str]) -> Optional[bool]:

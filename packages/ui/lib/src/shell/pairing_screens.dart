@@ -262,18 +262,25 @@ class _PairingScannerScreenState extends State<PairingScannerScreen> {
 }
 
 /// حوار رمز ربط المدرسة (QR والنص) لتُربط به أجهزة أخرى.
-Future<void> showPairingCode(BuildContext context, SchoolPairing pairing) {
+///
+/// مع دليل المدارس يظهر فوقه [schoolCode]، الرمز القصير الذي يُكتب باليد.
+Future<void> showPairingCode(
+  BuildContext context,
+  SchoolPairing pairing, {
+  String? schoolCode,
+}) {
   return showClayDialog<void>(
     context,
-    title: tr('رمز ربط الأجهزة'),
-    content: _PairingCodeView(pairing: pairing),
+    title: schoolCode == null ? tr('رمز ربط الأجهزة') : tr('رمز المدرسة'),
+    content: _PairingCodeView(pairing: pairing, schoolCode: schoolCode),
   );
 }
 
 class _PairingCodeView extends StatelessWidget {
-  const _PairingCodeView({required this.pairing});
+  const _PairingCodeView({required this.pairing, this.schoolCode});
 
   final SchoolPairing pairing;
+  final String? schoolCode;
 
   @override
   Widget build(BuildContext context) {
@@ -283,10 +290,24 @@ class _PairingCodeView extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          tr(
-            'يمسحه الأساتذة والأولياء من تطبيقاتهم عند أول فتح، أو يُرسَل لهم نصّه. لا يكشف كلمات سر ولا بيانات، لكن لا تنشره خارج مدرستك.',
+        if (schoolCode case final code?) ...[
+          SelectableText(
+            code,
+            key: const Key('school-code-value'),
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+            style: text.headlineMedium!.copyWith(letterSpacing: 6),
           ),
+          const SizedBox(height: ClaySpacing.sm),
+        ],
+        Text(
+          schoolCode == null
+              ? tr(
+                  'يمسحه الأساتذة والأولياء من تطبيقاتهم عند أول فتح، أو يُرسَل لهم نصّه. لا يكشف كلمات سر ولا بيانات، لكن لا تنشره خارج مدرستك.',
+                )
+              : tr(
+                  'أعطه للزائر، ولمن طلب منه التطبيق رمز المدرسة عند الدخول: يكتبه أو يمسح QR. غيرهما يدخل باسمه وكلمة سره وحدهما.',
+                ),
           textAlign: TextAlign.center,
           style: text.bodySmall!.copyWith(color: p.textMuted),
         ),
@@ -305,7 +326,9 @@ class _PairingCodeView extends StatelessWidget {
           kind: ClayButtonKind.secondary,
           expand: true,
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: pairing.code));
+            await Clipboard.setData(
+              ClipboardData(text: schoolCode ?? pairing.code),
+            );
             if (context.mounted) {
               ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(tr('نُسخ رمز الربط'))));
@@ -330,6 +353,26 @@ class _PairingCodeView extends StatelessWidget {
 class SchoolConnectionSection extends ConsumerWidget {
   const SchoolConnectionSection({super.key});
 
+  Future<void> _showCode(
+    BuildContext context,
+    SchoolConnection connection,
+    SchoolPairing pairing,
+  ) async {
+    String? code;
+    if (connection.usesDirectory) {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        code = await connection.schoolCode();
+      } on DirectoryException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        return;
+      }
+    }
+    if (context.mounted) {
+      await showPairingCode(context, pairing, schoolCode: code);
+    }
+  }
+
   Future<void> _changeSchool(
     BuildContext context,
     WidgetRef ref,
@@ -338,9 +381,7 @@ class SchoolConnectionSection extends ConsumerWidget {
     final admin = ref.read(runtimeProvider).app == AppIdentity.admin;
     final leaving = admin
         ? tr('سيخرج هذا الجهاز من الحساب، ثم تدخل من جديد باسمك أو برقم هاتفك.')
-        : tr(
-            'سيخرج هذا الجهاز من الحساب، ثم تختار مدرستك من القائمة وتسجّل الدخول.',
-          );
+        : tr('سيخرج هذا الجهاز من الحساب، ثم تدخل من جديد باسمك وكلمة سرك.');
     final ok = await showClayConfirm(
       context,
       title: connection.pairing == null
@@ -375,11 +416,7 @@ class SchoolConnectionSection extends ConsumerWidget {
     final pairing = connection.pairing;
     final app = ref.watch(runtimeProvider.select((r) => r.app));
     final schoolName = ref.watch(schoolNameProvider).value ?? '';
-    // مع دليل المدارس لا رمز ربط: يعرف الجهاز مدرسته من الهاتف أو من القائمة.
-    final showCode =
-        app == AppIdentity.admin &&
-        pairing != null &&
-        !connection.usesDirectory;
+    final showCode = app == AppIdentity.admin && pairing != null;
     if (!showCode && !connection.canChangeSchool) {
       return const SizedBox.shrink();
     }
@@ -388,12 +425,16 @@ class SchoolConnectionSection extends ConsumerWidget {
       children: [
         if (showCode) ...[
           ClayButton(
-            label: tr('رمز ربط الأجهزة الأخرى'),
+            // مع دليل المدارس يدخل الناس بأسمائهم، والرمز لمن يحتاجه منهم.
+            label: connection.usesDirectory
+                ? tr('رمز المدرسة')
+                : tr('رمز ربط الأجهزة الأخرى'),
             icon: ClayIcons.qr,
             kind: ClayButtonKind.secondary,
             expand: true,
-            onPressed: () => showPairingCode(
+            onPressed: () => _showCode(
               context,
+              connection,
               pairing.name.isEmpty && schoolName.isNotEmpty
                   ? SchoolPairing(
                       url: pairing.url,

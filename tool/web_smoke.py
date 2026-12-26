@@ -27,9 +27,9 @@ import web_headers
 
 # ما يجب أن يظهر في الشاشة الأولى (البناء العام يضمّن دليل المدارس).
 FIRST_SCREENS = {
-    "admin": "أدخل اسمك وكلمة السر",
-    "teacher": "اختر مدرستك",
-    "student": "اختر مدرستك",
+    "admin": ["أدخل اسمك وكلمة السر"],
+    "teacher": ["أدخل اسمك وكلمة السر", "اختر مدرستك"],
+    "student": ["أدخل اسمك وكلمة السر", "اختر مدرستك"],
 }
 TIMEOUT_MS = 90_000
 LOCAL_PREVIEW = "تجريب البرنامج"
@@ -104,12 +104,16 @@ def visible_texts(page) -> list[str]:
     )
 
 
-def wait_for_text(page, expected: str) -> list[str]:
+def shows(texts: list[str], expected: list[str]) -> bool:
+    return any(screen in text for text in texts for screen in expected)
+
+
+def wait_for_text(page, expected: list[str]) -> list[str]:
     deadline = time.monotonic() + TIMEOUT_MS / 1000
     texts: list[str] = []
     while time.monotonic() < deadline:
         texts = visible_texts(page)
-        if any(expected in t for t in texts):
+        if shows(texts, expected):
             return texts
         page.wait_for_timeout(500)
     return texts
@@ -131,8 +135,8 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
         texts = wait_for_text(page, expected)
         outcome.online_ms = int((time.monotonic() - start) * 1000)
         outcome.texts = texts[:12]
-        if not any(expected in t for t in texts):
-            outcome.problems.append(f"الشاشة الأولى ليست «{expected}»: {' | '.join(texts[:6])}")
+        if not shows(texts, expected):
+            outcome.problems.append(f"الشاشة الأولى ليست «{' أو '.join(expected)}»: {' | '.join(texts[:6])}")
         # ينتظر حتى يتحكم عامل الخدمة بالصفحة ويحفظ الهيكل.
         # ينتظر حتى يثبَّت عامل الخدمة ويتحكم بالصفحة (clients.claim) بعد حفظ الهيكل.
         page.evaluate("() => navigator.serviceWorker.ready.then(() => true)")
@@ -147,9 +151,9 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
         page.reload(wait_until="load", timeout=TIMEOUT_MS)
         offline_texts = wait_for_text(page, expected)
         outcome.offline_ms = int((time.monotonic() - start) * 1000)
-        if not any(expected in t for t in offline_texts):
+        if not shows(offline_texts, expected):
             outcome.problems.append(
-                f"دون إنترنت لم تظهر «{expected}»: {' | '.join(offline_texts[:6])}"
+                f"دون إنترنت لم تظهر «{' أو '.join(expected)}»: {' | '.join(offline_texts[:6])}"
             )
         page.screenshot(path=str(out_dir / f"{app}-offline.png"))
 
@@ -176,12 +180,12 @@ def smoke_app(browser, base: str, app: str, out_dir: Path) -> WebOutcome:
                 while time.monotonic() < deadline:
                     page.wait_for_timeout(1000)
                     started = visible_texts(page)
-                    if started and not any(expected in t for t in started):
+                    if started and not shows(started, expected):
                         break
                 outcome.texts += ["— المحلي —", *started[:8]]
                 if any(START_FAILED in t for t in started):
                     outcome.warnings.append(f"التشغيل المحلي فشل: «{START_FAILED}»")
-                elif not started or any(expected in t for t in started):
+                elif not started or shows(started, expected):
                     outcome.warnings.append(
                         "التشغيل المحلي لم يتجاوز الشاشة الأولى: " + " | ".join(started[:6])
                     )

@@ -24,6 +24,7 @@ class FakeAuthGateway implements AuthGateway {
   Future<AuthIdentity> signIn({
     required String email,
     required String password,
+    OpenedSession? opened,
   }) async {
     if (offline) throw const AuthFailureException(AuthFailure.network);
     final account = accounts[email];

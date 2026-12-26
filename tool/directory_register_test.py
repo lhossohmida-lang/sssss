@@ -64,7 +64,7 @@ def make_handler(state):
                 self.reply(*state.resolve)
             elif self.path.endswith("/register_school") and anon:
                 self.reply(state.register_as_anon, {"message": "permission denied"})
-            elif self.path.rsplit("/", 1)[-1] in ("set_school_license", "admin_list_schools", "admin_sync_staff_phones") and anon:
+            elif self.path.rsplit("/", 1)[-1] in ("set_school_license", "admin_list_schools", "admin_sync_staff_phones", "admin_set_login_key", "admin_set_unified_login") and anon:
                 self.reply(state.license_admin_as_anon, {"message": "permission denied"})
             elif state.status == 200:
                 self.reply(200, "6b1d1c2e-0000-4000-8000-000000000001")
@@ -413,6 +413,82 @@ class ServiceKeyTest(unittest.TestCase):
         self.status = 403
         with self.assertRaises(dr.sb.ApiError):
             dr.service_key_for(self.environ(), self.url)
+
+
+class LinkLoginsTest(unittest.TestCase):
+    """ربط خادم المدرسة بالدليل: المفتاح نفسه للجهتين، ولا يُطبع."""
+
+    def run_logins(self, answers):
+        calls = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length)) if length else None
+                name = self.path.split("?")[0].rsplit("/", 1)[-1]
+                calls.append((name, self.headers.get("apikey"), body))
+                status, payload = answers[name]
+                raw = json.dumps(payload).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            do_GET = do_POST = answer
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_port}"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = dr.main(
+                ["directory_register.py", "logins"],
+                {
+                    "DIRECTORY_URL": base,
+                    "DIRECTORY_SERVICE_KEY": SERVICE_KEY,
+                    "SUPABASE_ACCESS_TOKEN": "sbp_token",
+                    "SUPABASE_API_BASE": base,
+                    "SCHOOL_API_BASE": base,
+                    "SUPABASE_URL": "https://aaaaaaaaaaaaaaaaaaaa.supabase.co",
+                    "SCHOOL_SLUG": "demo",
+                },
+            )
+        return code, out.getvalue(), calls
+
+    ANSWERS = {
+        "api-keys": (200, [{"type": "secret", "name": "default", "api_key": "sb_secret_school"}]),
+        "admin_set_login_key": (200, True),
+        "set_directory_login": (200, 12),
+    }
+
+    def test_the_same_fresh_key_goes_to_both_sides_and_is_never_printed(self):
+        code, out, calls = self.run_logins(self.ANSWERS)
+        self.assertEqual(code, 0)
+        by_name = {name: (key, body) for name, key, body in calls}
+        directory_key, directory_body = by_name["admin_set_login_key"]
+        school_key, school_body = by_name["set_directory_login"]
+        self.assertEqual((directory_key, school_key), (SERVICE_KEY, "sb_secret_school"))
+        self.assertEqual(directory_body, school_body)
+        self.assertRegex(directory_body["p_key"], r"^[0-9a-f]{64}$")
+        self.assertNotIn(directory_body["p_key"], out)
+        self.assertIn("12", out)
+
+    def test_an_old_directory_is_a_warning_and_leaves_the_school_alone(self):
+        code, out, calls = self.run_logins({**self.ANSWERS, "admin_set_login_key": (404, {})})
+        self.assertEqual(code, 0)
+        self.assertIn("::warning", out)
+        self.assertNotIn("set_directory_login", [name for name, _, _ in calls])
+
+    def test_a_refusal_fails_the_deploy(self):
+        for name, answer in (("admin_set_login_key", (200, False)), ("set_directory_login", (400, {"message": "x"}))):
+            code, out, _ = self.run_logins({**self.ANSWERS, name: answer})
+            self.assertEqual(code, 1, name)
+            self.assertIn("::error", out)
 
 
 if __name__ == "__main__":

@@ -98,6 +98,7 @@ class AuthService {
   Future<AuthSession> signIn({
     required String email,
     required String password,
+    OpenedSession? opened,
   }) async {
     final address = LoginCredentials.emailFromIdentifier(email);
     if (address == null) {
@@ -106,7 +107,11 @@ class AuthService {
     if (password.isEmpty) {
       throw const AuthFailureException(AuthFailure.invalidCredentials);
     }
-    final identity = await gateway.signIn(email: address, password: password);
+    final identity = await gateway.signIn(
+      email: address,
+      password: password,
+      opened: opened,
+    );
     final AccountRecord? record;
     try {
       record = await _lookup(identity.id);

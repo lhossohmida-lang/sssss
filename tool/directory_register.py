@@ -3,6 +3,7 @@
 
 الاستعمال:
   python3 tool/directory_register.py register   # يسجّل مدرسة (مسار supabase-deploy)
+  python3 tool/directory_register.py logins     # يربط خادم المدرسة بالدليل ليبعث بصمات أسماء الدخول (0014 و0029)
   python3 tool/directory_register.py verify     # يفحص الدليل بمفتاحه العام (مسار directory-deploy)
 
 المدخلات من البيئة:
@@ -157,6 +158,47 @@ def register(environ: dict[str, str]) -> tuple[Optional[str], list[tuple[str, st
     return register_key, notes
 
 
+def link_logins(environ: dict[str, str]) -> list[tuple[str, str]]:
+    """مفتاح مزامنة جديد لبصمات أسماء الدخول: بصمته في الدليل، وهو نفسه في قاعدة المدرسة وحدها، ثم الجرد الأول."""
+    directory_url, _ = public_config(environ)
+    if not directory_url:
+        return [("notice", "لا دليل مدارس مضبوط: لا بصمات تُبعث")]
+    slug = environ.get("SCHOOL_SLUG", "")
+    school_url = environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    match = URL_PATTERN.fullmatch(school_url)
+    token = environ.get("SUPABASE_ACCESS_TOKEN", "")
+    directory_key = service_key_for(environ, directory_url)
+    if not SLUG.fullmatch(slug) or not match or not token or not directory_key:
+        raise sb.ApiError("SCHOOL_SLUG وSUPABASE_URL وSUPABASE_ACCESS_TOKEN ومفتاح الدليل مطلوبة لمزامنة أسماء الدخول")
+    school_key = sb.Bootstrap(
+        sb.Config(
+            token=token,
+            ref=match.group(1),
+            api_base=environ.get("SUPABASE_API_BASE", "https://api.supabase.com").rstrip("/"),
+        )
+    ).secret_key()
+    login_key = randomness.token_hex(32)
+    status, payload = sb.call(
+        "POST",
+        f"{directory_url}/rest/v1/rpc/admin_set_login_key",
+        admin_headers(directory_key),
+        {"p_slug": slug, "p_key": login_key},
+    )
+    if status == 404:
+        return [("warning", "الدليل بلا الترحيل 0014: شغّل directory-deploy ثم أعد")]
+    if status != 200 or payload is not True:
+        raise sb.ApiError(f"لم يقبل الدليل مفتاح مزامنة المدرسة {slug} ({status}) {sb.reason(payload)}", status)
+    status, payload = sb.call(
+        "POST",
+        f"{environ.get('SCHOOL_API_BASE', school_url)}/rest/v1/rpc/set_directory_login",
+        admin_headers(school_key),
+        {"p_slug": slug, "p_key": login_key},
+    )
+    if status != 200 or not isinstance(payload, int):
+        raise sb.ApiError(f"لم يقبل خادم المدرسة مفتاح المزامنة ({status}) {sb.reason(payload)}", status)
+    return [("notice", f"بُعثت بصمات {payload} حساباً من {slug} إلى الدليل")]
+
+
 def verify(environ: dict[str, str]) -> list[str]:
     """يفحص الدليل بمفتاحه العام كما تراه التطبيقات: القراءة تعمل، والتسجيل والجداول مغلقة."""
     url = environ.get("DIRECTORY_URL", "").strip().rstrip("/")
@@ -198,6 +240,8 @@ def verify(environ: dict[str, str]) -> list[str]:
         ("set_school_license", {"p_slug": "verify-probe", "p_state": "perpetual", "p_until": None}),
         ("admin_list_schools", {}),
         ("admin_sync_staff_phones", {"p_slug": "verify-probe", "p_phones": ["0550000000"]}),
+        ("admin_set_login_key", {"p_slug": "verify-probe", "p_key": "x" * 40}),
+        ("admin_set_unified_login", {"p_enabled": False}),
     ):
         status, _ = rpc(name, body)
         if status not in (401, 403, 404):
@@ -208,6 +252,7 @@ def verify(environ: dict[str, str]) -> list[str]:
     # وبقية الجداول: مغلقة بالمفتاح العام؛ غيابها (404) مقبول قبل تطبيق ترحيلها.
     for table, column in (
         ("staff_phones", "phone_hash"),
+        ("login_prints", "print"),
         ("school_payments", "id"),
         ("recovery_requests", "id"),
         ("developer_devices", "installation_id"),
@@ -225,8 +270,8 @@ def verify(environ: dict[str, str]) -> list[str]:
 
 def main(argv: list[str], environ: Optional[dict[str, str]] = None) -> int:
     environ = dict(os.environ) if environ is None else environ
-    if len(argv) != 2 or argv[1] not in ("register", "verify"):
-        print("الاستعمال: directory_register.py register|verify", file=sys.stderr)
+    if len(argv) != 2 or argv[1] not in ("register", "verify", "logins"):
+        print("الاستعمال: directory_register.py register|logins|verify", file=sys.stderr)
         return 2
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -238,6 +283,15 @@ def main(argv: list[str], environ: Optional[dict[str, str]] = None) -> int:
             return 1
         for line in lines:
             print(f"::notice title=directory-verify::{sb.escape(line)}")
+        return 0
+    if argv[1] == "logins":
+        try:
+            notes = link_logins(environ)
+        except sb.ApiError as error:
+            print(f"::error title=directory-logins::{sb.escape(str(error))}")
+            return 1
+        for level, text in notes:
+            print(f"::{level} title=directory-logins::{sb.escape(text)}")
         return 0
     try:
         key, notes = register(environ)

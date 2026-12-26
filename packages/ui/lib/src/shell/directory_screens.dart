@@ -11,18 +11,25 @@ import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'auth_scaffold.dart';
 import 'license_gate.dart';
+import 'pairing_screens.dart';
+import 'qr_scanning.dart';
 
 String get _connectFailure =>
     tr('تعذّر تشغيل التطبيق على هذه المدرسة، تحقق من الإنترنت ثم أعد المحاولة');
 
-/// تسجيل دخول تطبيق الإدارة قبل أن يعرف الجهاز مدرسته: رقم الهاتف وكلمة السر
-/// فقط. يسأل الدليل أي مدرسة لطاقمها هذا الرقم، فيربط الجهاز بها ويدخل دون أن
-/// يلصق أحد رمز ربط.
+/// الدخول قبل أن يعرف الجهاز مدرسته: الاسم وكلمة السر فقط، في التطبيقات الثلاثة. يدلّ الدليل على خادم المدرسة
+/// من بصمة الاسم، ثم تتحقق خدمة دخول المدرسة نفسها من كلمة السر، فيرتبط الجهاز بها ويدخل. لا تظهر أسماء مدارس.
+///
+/// اسم وكلمة سر يفتحان مدرستين: يُطلب رمز المدرسة ولا تُختار واحدة. وإن أطفأ المطوّر هذه الطريقة في الدليل عادت القديمة:
+/// رقم صاحب المدرسة، وقائمة المدارس لغيره.
 class DirectorySignInScreen extends StatefulWidget {
   const DirectorySignInScreen({
     required this.app,
     required this.directory,
     required this.onSignIn,
+    required this.onPick,
+    this.passwordCheck,
+    this.cameraFactory,
     this.trialOffer,
     this.onTrial,
     this.header,
@@ -33,12 +40,22 @@ class DirectorySignInScreen extends StatefulWidget {
   final AppIdentity app;
   final SchoolDirectory directory;
 
+  /// خدمة دخول المدرسة؛ الافتراضي سؤالها مباشرة.
+  final SchoolPasswordCheck? passwordCheck;
+
+  /// يربط الجهاز بمدرسة رمز كتبه المستخدم أو مسحه، ثم تظهر شاشة دخولها.
+  final Future<void> Function(SchoolPairing school) onPick;
+
+  /// كاميرا مسح رمز المدرسة؛ `null` حيث لا كاميرا.
+  final QrCodeSource Function()? cameraFactory;
+
   /// يُستدعى بعد معرفة المدرسة: يربط الجهاز بها ثم يدخل بالبيانات. ما يرميه
   /// يظهر خطأً على الشاشة.
   final Future<void> Function(
     DirectorySchool school,
     String login,
     String password,
+    OpenedSession? opened,
   )
   onSignIn;
 
@@ -57,6 +74,8 @@ class DirectorySignInScreen extends StatefulWidget {
 }
 
 class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
+  late final SchoolPasswordCheck _check =
+      widget.passwordCheck ?? HttpSchoolPasswordCheck();
   final _phone = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
@@ -116,8 +135,26 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
 
     setState(() => _busy = true);
     try {
-      // صاحب المدرسة برقمه تُعرف مدرسته؛ ومن يدخل باسمه يختارها من القائمة مرة واحدة.
       final byPhone = PhoneNumbers.isValid(_phone.text);
+      final candidates = await widget.directory.resolveByLogin(
+        LoginCredentials.emailFromIdentifier(_phone.text)!,
+      );
+      if (!mounted) return;
+      if (candidates != null) {
+        // رقم صاحب المدرسة معروف في الدليل من قبل: يُسأل أيضاً عن مدرسة لم تكتمل بصماتها بعد.
+        final byStaff = byPhone
+            ? await widget.directory.resolveByPhone(_phone.text)
+            : const <DirectorySchool>[];
+        if (!mounted) return;
+        await _unified(
+          {
+            for (final school in [...candidates, ...byStaff])
+              school.url: school,
+          }.values.toList(),
+        );
+        return;
+      }
+      // الطريقة القديمة: صاحب المدرسة برقمه تُعرف مدرسته؛ ومن يدخل باسمه يختارها من القائمة مرة واحدة.
       final schools = byPhone
           ? await widget.directory.resolveByPhone(_phone.text)
           : await widget.directory.listSchools();
@@ -136,9 +173,91 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
           ? schools.single
           : await _choose(schools);
       if (school == null || !mounted) return;
-      await widget.onSignIn(school, _phone.text, _password.text);
+      await widget.onSignIn(school, _phone.text, _password.text, null);
     } on DirectoryException catch (e) {
       if (mounted) setState(() => _formError = e.message);
+    } on Object {
+      if (mounted) setState(() => _formError = _connectFailure);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// يسأل خدمة دخول كل مدرسة محتملة عن كلمة السر. واحدة قبلت: يدخل إليها. أكثر من واحدة، أو واحدة قبلت وأخرى لم تجب:
+  /// لا يُخمَّن.
+  Future<void> _unified(List<DirectorySchool> candidates) async {
+    final email = LoginCredentials.emailFromIdentifier(_phone.text)!;
+    final password = _password.text;
+    final answers = await Future.wait([
+      for (final school in candidates)
+        _check.check(school, email: email, password: password),
+    ]);
+    final accepted = {
+      for (final (i, answer) in answers.indexed)
+        if (answer is PasswordAccepted) candidates[i]: answer.session,
+    };
+    final silent = answers.any((a) => a is PasswordUnreachable);
+    DirectorySchool? chosen;
+    if (accepted.length == 1 && !silent) {
+      chosen = accepted.keys.single;
+    } else if (accepted.length > 1 && mounted) {
+      chosen = await showDialog<DirectorySchool>(
+        context: context,
+        builder: (_) => _SchoolCodeDialog(
+          message: tr(
+            'اسمك وكلمة سرك في أكثر من مدرسة. اكتب رمز المدرسة التي تريدها، تعطيه لك إدارتها.',
+          ),
+          resolve: (code) async {
+            final school = await widget.directory.resolveByCode(code);
+            return accepted.keys
+                .where((known) => known.url == school?.url)
+                .firstOrNull;
+          },
+        ),
+      );
+    }
+    for (final MapEntry(key: school, value: session) in accepted.entries) {
+      if (school != chosen) unawaited(_check.close(school, session));
+    }
+    if (!mounted) return;
+    if (chosen != null) {
+      await widget.onSignIn(chosen, _phone.text, password, accepted[chosen]);
+      return;
+    }
+    if (accepted.length > 1) return;
+    setState(
+      () => _formError = switch (null) {
+        _ when silent => tr(
+          'لم تجب خدمة الدخول. تحقق من الإنترنت ثم أعد المحاولة، أو ادخل برمز المدرسة.',
+        ),
+        _ when answers.any((a) => a is PasswordLimited) => tr(
+          DirectoryFailure.rateLimited.message,
+        ),
+        // جواب واحد: اسم لا وجود له كاسم أُخطئت كلمة سره.
+        _ => tr('الاسم أو كلمة السر غير صحيحة'),
+      },
+    );
+  }
+
+  /// «عندي رمز المدرسة»: للزائر، ولمن لم يدلّ عليه الدليل.
+  Future<void> _byCode() async {
+    if (_busy) return;
+    final school = await showDialog<SchoolPairing>(
+      context: context,
+      builder: (_) => _SchoolCodeDialog(
+        message: tr('اكتب رمز المدرسة الذي أعطته لك إدارتها.'),
+        cameraFactory: widget.cameraFactory,
+        resolve: (code) async =>
+            (await widget.directory.resolveByCode(code))?.toPairing(),
+      ),
+    );
+    if (school == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _formError = null;
+    });
+    try {
+      await widget.onPick(school);
     } on Object {
       if (mounted) setState(() => _formError = _connectFailure);
     } finally {
@@ -207,6 +326,14 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
           loading: _busy,
           onPressed: _submit,
         ),
+        const SizedBox(height: ClaySpacing.sm),
+        Center(
+          child: TextButton(
+            key: const Key('school-code'),
+            onPressed: _busy ? null : _byCode,
+            child: Text(tr('عندي رمز المدرسة')),
+          ),
+        ),
         if (widget.onTrial != null && widget.trialOffer != null) ...[
           const SizedBox(height: ClaySpacing.lg),
           TrialEntry(offer: widget.trialOffer!, busy: _busy, onStart: _trial),
@@ -217,7 +344,115 @@ class _DirectorySignInScreenState extends State<DirectorySignInScreen> {
   }
 }
 
-/// تطبيقا الأستاذ والتلميذ: قائمة المدارس المُعلنة في الدليل، يضغط المستخدم
+/// يطلب رمز المدرسة ويعيد ما يدلّ عليه [resolve]؛ رمز لا يدلّ على شيء يبقى الحوار مفتوحاً برسالة.
+class _SchoolCodeDialog<T extends Object> extends StatefulWidget {
+  const _SchoolCodeDialog({
+    required this.message,
+    required this.resolve,
+    this.cameraFactory,
+  });
+
+  final String message;
+  final Future<T?> Function(String code) resolve;
+
+  /// مسح رمز QR الذي تعرضه الإدارة: يحمل المدرسة نفسها.
+  final QrCodeSource Function()? cameraFactory;
+
+  @override
+  State<_SchoolCodeDialog<T>> createState() => _SchoolCodeDialogState<T>();
+}
+
+class _SchoolCodeDialogState<T extends Object>
+    extends State<_SchoolCodeDialog<T>> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    if (_code.text.trim().isEmpty) {
+      setState(() => _error = tr('اكتب رمز المدرسة'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? problem;
+    T? found;
+    try {
+      found = await widget.resolve(_code.text);
+      if (found == null) problem = tr('رمز غير صحيح. راجعه مع إدارة المدرسة.');
+    } on DirectoryException catch (e) {
+      problem = e.message;
+    }
+    if (!mounted) return;
+    if (found != null) {
+      Navigator.of(context).pop(found);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = problem;
+    });
+  }
+
+  Future<void> _scan() async {
+    final school = await Navigator.of(context).push<SchoolPairing>(
+      MaterialPageRoute(
+        builder: (_) => PairingScannerScreen(source: widget.cameraFactory!()),
+      ),
+    );
+    if (school != null && mounted) Navigator.of(context).pop(school);
+  }
+
+  @override
+  Widget build(BuildContext context) => ClayDialog(
+    title: tr('رمز المدرسة'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(widget.message),
+        const SizedBox(height: ClaySpacing.md),
+        ClayTextField(
+          key: const Key('school-code-field'),
+          controller: _code,
+          label: tr('رمز المدرسة'),
+          hint: 'ABC234',
+          error: _error,
+          autofocus: true,
+          textDirection: TextDirection.ltr,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+        ),
+      ],
+    ),
+    actions: [
+      ClayButton(label: tr('متابعة'), loading: _busy, onPressed: _submit),
+      if (widget.cameraFactory != null)
+        ClayButton(
+          label: tr('مسح رمز QR'),
+          icon: ClayIcons.scan,
+          kind: ClayButtonKind.secondary,
+          onPressed: _busy ? null : _scan,
+        ),
+      ClayButton(
+        label: tr('إلغاء'),
+        kind: ClayButtonKind.secondary,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ],
+  );
+}
+
+/// الطريقة القديمة (يعيدها زر الرجوع في الدليل): قائمة المدارس المُعلنة في الدليل، يضغط المستخدم
 /// مدرسته ثم يسجّل الدخول باسمه وكلمة سره. ينجح الدخول إن كان حسابه
 /// في تلك المدرسة، وإلا يرفضه خادمها.
 class SchoolPickerScreen extends StatefulWidget {

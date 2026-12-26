@@ -2634,7 +2634,7 @@ const Map<String, String> frenchStrings = {
   'أضف أستاذاً': 'Ajoutez un enseignant',
   'من «المزيد ← الأساتذة» اضغط الإضافة: الاسم والهاتف والمواد التي يدرّسها ونصيبه لكل تلميذ.': 'Depuis « Plus ← Enseignants », touchez Ajouter : nom, téléphone, matières enseignées et sa part par élève.',
   'حسابه': 'Son compte',
-  'يُنشأ حساب باسمه وتصله بياناته برسالة. يدخل من «تطبيق الأستاذ»: يختار مدرسته من القائمة ثم يكتب اسمه وكلمة السر.': 'Un compte à son nom est créé et ses identifiants lui sont envoyés par message. Il se connecte depuis l\'« application enseignant » : il choisit son école dans la liste puis saisit son nom et son mot de passe.',
+  'يُنشأ حساب باسمه وتصله بياناته برسالة. يدخل من «تطبيق الأستاذ» باسمه وكلمة السر.': 'Un compte est créé à son nom et il reçoit ses identifiants par message. Il entre dans « l\'application Enseignant » avec son nom et son mot de passe.',
   'مستحقاته': 'Ce qui lui est dû',
   'يُحسب نصيبه عند اكتمال كل دورة ويظهر في «خلاص الأساتذة». وما بقي له من مال قديم تسجّله من «الديون على المدرسة» في ملفه.': 'Sa part est calculée à la fin de chaque cycle et apparaît dans « Paie des enseignants ». L\'argent ancien qui lui reste dû s\'enregistre depuis « Dettes de l\'école » dans sa fiche.',
   'الدفع له': 'Le payer',
@@ -3750,4 +3750,16 @@ const Map<String, String> frenchStrings = {
   'يلزم السماح بإرسال الرسائل وقراءة شرائح SIM':
       'Il faut autoriser l\'envoi de SMS et la lecture des cartes SIM',
   'رسالة قديمة ألغاها المدير.': 'Ancien SMS annulé par la direction.',
+  'الأفواج': 'Groupes',
+  'اسمك وكلمة سرك في أكثر من مدرسة. اكتب رمز المدرسة التي تريدها، تعطيه لك إدارتها.': 'Votre nom et votre mot de passe existent dans plusieurs écoles. Saisissez le code de l\'école voulue, son administration vous le donne.',
+  'لم تجب خدمة الدخول. تحقق من الإنترنت ثم أعد المحاولة، أو ادخل برمز المدرسة.': 'Le service de connexion n\'a pas répondu. Vérifiez Internet puis réessayez, ou entrez avec le code de l\'école.',
+  'اكتب رمز المدرسة الذي أعطته لك إدارتها.':
+      'Saisissez le code de l\'école donné par son administration.',
+  'عندي رمز المدرسة': 'J\'ai le code de l\'école',
+  'اكتب رمز المدرسة': 'Saisissez le code de l\'école',
+  'رمز غير صحيح. راجعه مع إدارة المدرسة.':
+      'Code incorrect. Vérifiez-le avec l\'administration de l\'école.',
+  'رمز المدرسة': 'Code de l\'école',
+  'أعطه للزائر، ولمن طلب منه التطبيق رمز المدرسة عند الدخول: يكتبه أو يمسح QR. غيرهما يدخل باسمه وكلمة سره وحدهما.': 'Donnez-le au visiteur, et à celui à qui l\'application demande le code de l\'école à la connexion : il le saisit ou scanne le QR. Les autres entrent avec leur nom et leur mot de passe seulement.',
+  'سيخرج هذا الجهاز من الحساب، ثم تدخل من جديد باسمك وكلمة سرك.': 'Cet appareil sera déconnecté, puis vous vous reconnecterez avec votre nom et votre mot de passe.',
 };

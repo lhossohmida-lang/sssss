@@ -76,11 +76,13 @@ class _Harness {
 
   final TestClock clock = TestClock();
   final MemoryJsonBox trialBox = MemoryJsonBox();
+  final FakeLicenseService license = FakeLicenseService();
   final Map<String, MemoryJsonBox> boxes = {};
 
   final WidgetTester tester;
   final AppIdentity app;
   final FakeSchoolDirectory directory;
+  final FakeSchoolPasswordCheck passwords = FakeSchoolPasswordCheck();
   final _MemoryStore store;
   final Widget Function(Widget app)? wrap;
   final List<AppConfig?> started = [];
@@ -105,8 +107,9 @@ class _Harness {
         bakedConfig: const AppConfig(),
         store: store,
         directory: directory,
+        passwordCheck: passwords,
         trial: TrialStore(trialBox, clock: clock.call),
-        licenseService: FakeLicenseService(),
+        licenseService: license,
         jsonBoxFor: (name) async => boxes.putIfAbsent(name, MemoryJsonBox.new),
         clock: clock.call,
         wrapApp: (child) => Builder(
@@ -509,13 +512,233 @@ void main() {
     });
   });
 
+  group('الدخول بلا قائمة المدارس', () {
+    const teacherEmail = '0550123456@school.local';
+
+    Future<_Harness> open(
+      WidgetTester tester, {
+      AppIdentity app = AppIdentity.teacher,
+      Map<String, List<DirectorySchool>> logins = const {},
+      Map<String, DirectorySchool> codes = const {},
+    }) async {
+      final h = _Harness(
+        tester,
+        app: app,
+        directory: FakeSchoolDirectory(
+          schools: [_alnour, _alamal],
+          logins: logins,
+          codes: codes,
+        ),
+      );
+      await h.mount();
+      await settle(tester);
+      return h;
+    }
+
+    /// زر «دخول» خلف الحوار يدور بلا نهاية، فلا انتظار لسكون الشاشة.
+    Future<void> still(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    Future<void> signIn(
+      WidgetTester tester, {
+      String password = 'owner-pass-1',
+    }) async {
+      await tester.enterText(field('الاسم'), '0550123456');
+      await tester.enterText(field('كلمة السر'), password);
+      await tester.tap(find.widgetWithText(ClayButton, 'دخول'));
+      await still(tester);
+    }
+
+    for (final app in [AppIdentity.teacher, AppIdentity.student]) {
+      appTest('${app.name}: لا اسم مدرسة ولا قائمة قبل الدخول', (tester) async {
+        final h = await open(tester, app: app);
+        expect(find.text('اختر مدرستك'), findsNothing);
+        expect(find.textContaining('مدرسة النور'), findsNothing);
+        expect(find.textContaining('تجريب البرنامج'), findsNothing);
+        expect(h.directory.listCalls, 0);
+      });
+    }
+
+    appTest('مدرسة واحدة: يُربط الجهاز بها ويدخل، ولا اسم لها قبل ذلك', (
+      tester,
+    ) async {
+      final h = await open(
+        tester,
+        app: AppIdentity.admin,
+        logins: {
+          teacherEmail: [_alnour],
+        },
+      );
+      h.passwords.passwords[_alnour.url] = 'owner-pass-1';
+      await signIn(tester);
+      expect(h.started.single?.supabaseUrl, _alnour.url);
+      expect(find.text('صفحة الرئيسية'), findsOneWidget);
+      expect(h.passwords.closed, isEmpty);
+      expect(h.directory.listCalls, 0);
+    });
+
+    appTest('كلمة سر خاطئة واسم مجهول: جواب واحد ولا يُربط شيء', (
+      tester,
+    ) async {
+      final h = await open(
+        tester,
+        logins: {
+          teacherEmail: [_alnour],
+        },
+      );
+      h.passwords.passwords[_alnour.url] = 'another';
+      await signIn(tester);
+      expect(find.text('الاسم أو كلمة السر غير صحيحة'), findsOneWidget);
+      h.directory.logins = {};
+      await signIn(tester);
+      expect(find.text('الاسم أو كلمة السر غير صحيحة'), findsOneWidget);
+      expect(h.started, isEmpty);
+      expect(h.store.pairing, isNull);
+    });
+
+    appTest('الاسم في مدرستين وكلمة السر تفتح واحدة: يدخل إليها', (
+      tester,
+    ) async {
+      final h = await open(
+        tester,
+        logins: {
+          teacherEmail: [_alnour, _alamal],
+        },
+      );
+      h.passwords.passwords[_alamal.url] = 'owner-pass-1';
+      await signIn(tester);
+      expect(h.started.single?.supabaseUrl, _alamal.url);
+    });
+
+    appTest('تفتح مدرستين: يُطلب الرمز ولا تُختار واحدة', (tester) async {
+      final other = _school('3', 'مدرسة أخرى', 'c');
+      final h = await open(
+        tester,
+        logins: {
+          teacherEmail: [_alnour, _alamal],
+        },
+        codes: {'NNN222': _alnour, 'AAA333': _alamal, 'CCC444': other},
+      );
+      h.passwords.passwords.addAll({
+        _alnour.url: 'owner-pass-1',
+        _alamal.url: 'owner-pass-1',
+      });
+      await signIn(tester);
+      expect(h.started, isEmpty);
+      expect(find.textContaining('في أكثر من مدرسة'), findsOneWidget);
+      expect(find.textContaining('النور'), findsNothing);
+
+      // رمز مدرسة صحيحة لا حساب له فيها لا يُدخله إليها.
+      final code = find.descendant(
+        of: find.byKey(const Key('school-code-field')),
+        matching: find.byType(TextField),
+      );
+      for (final wrong in ['CCC444', 'ZZZ999']) {
+        await tester.enterText(code, wrong);
+        await tester.tap(find.widgetWithText(ClayButton, 'متابعة'));
+        await still(tester);
+        expect(find.textContaining('رمز غير صحيح'), findsOneWidget);
+      }
+      await tester.enterText(code, 'aaa333');
+      await tester.tap(find.widgetWithText(ClayButton, 'متابعة'));
+      await still(tester);
+      expect(h.started.single?.supabaseUrl, _alamal.url);
+      expect(h.passwords.closed, [_alnour.url], reason: 'لا جلسة منسية');
+    });
+
+    appTest('واحدة قبلت وأخرى لم تجب: لا يُخمَّن', (tester) async {
+      final h = await open(
+        tester,
+        logins: {
+          teacherEmail: [_alnour, _alamal],
+        },
+      );
+      h.passwords.passwords[_alnour.url] = 'owner-pass-1';
+      h.passwords.answers[_alamal.url] = const PasswordUnreachable();
+      await signIn(tester);
+      expect(h.started, isEmpty);
+      expect(find.textContaining('لم تجب خدمة الدخول'), findsOneWidget);
+      expect(h.passwords.closed, [_alnour.url]);
+    });
+
+    appTest('الزائر: رمز المدرسة يربط الجهاز بلا حساب', (tester) async {
+      final h = await open(
+        tester,
+        app: AppIdentity.student,
+        codes: {'NNN222': _alnour},
+      );
+      await tester.ensureVisible(find.byKey(const Key('school-code')));
+      await tester.tap(find.byKey(const Key('school-code')));
+      await still(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const Key('school-code-field')),
+          matching: find.byType(TextField),
+        ),
+        'nnn222',
+      );
+      await tester.tap(find.widgetWithText(ClayButton, 'متابعة'));
+      await still(tester);
+      expect(h.started.single?.supabaseUrl, _alnour.url);
+      expect(h.passwords.asked, isEmpty);
+      expect(await h.connection!.schoolCode(), 'NNN222');
+    });
+
+    appTest('صاحب مدرسة لم تكتمل بصماتها يُعرف من رقمه', (tester) async {
+      final h = await open(tester, app: AppIdentity.admin);
+      h.directory.staff = {
+        '0550123456': [_alnour],
+      };
+      h.passwords.passwords[_alnour.url] = 'owner-pass-1';
+      await signIn(tester);
+      expect(h.started.single?.supabaseUrl, _alnour.url);
+    });
+
+    appTest('مدرسة موقوفة: تُعرض شاشتها بلا عنوان خادم مكان اسمها', (
+      tester,
+    ) async {
+      final h = await open(
+        tester,
+        logins: {
+          teacherEmail: [_school('4', '', 'd')],
+        },
+      );
+      h.passwords.passwords[_school('4', '', 'd').url] = 'owner-pass-1';
+      h.license.info = LicenseInfo(
+        kind: LicenseKind.deposit,
+        until: h.clock().subtract(const Duration(days: 1)),
+        serverNow: h.clock(),
+      );
+      await signIn(tester);
+      expect(find.text('انتهى شهر العربون'), findsOneWidget);
+      expect(find.textContaining('supabase.co'), findsNothing);
+    });
+
+    appTest('أُطفئت الطريقة والشاشة مفتوحة: تعود القائمة لمن يدخل', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      h.directory.logins = null;
+      await signIn(tester);
+      // رقم هاتف: الطريقة القديمة تعرفه من الطاقم.
+      expect(find.textContaining('غير مسجّل في أي مدرسة'), findsOneWidget);
+      await tester.enterText(field('الاسم'), 'كريم بن علي');
+      await tester.tap(find.widgetWithText(ClayButton, 'دخول'));
+      await still(tester);
+      expect(find.text('مدرسة النور'), findsOneWidget);
+    });
+  });
+
   group('حسابي مع الدليل', () {
-    appTest('الإدارة لا ترى رمز الربط وترى تغيير المدرسة', (tester) async {
+    appTest('الإدارة ترى رمز المدرسة القصير وتغيير المدرسة', (tester) async {
       final store = _MemoryStore()..pairing = _alnour.toPairing();
       final h = _Harness(
         tester,
         app: AppIdentity.admin,
-        directory: FakeSchoolDirectory(),
+        directory: FakeSchoolDirectory(codes: {'NNN222': _alnour}),
         store: store,
         wrap: (_) => const ClayApp(
           app: AppIdentity.admin,
@@ -525,6 +748,11 @@ void main() {
       await h.mount();
       await settle(tester);
       expect(find.text('رمز ربط الأجهزة الأخرى'), findsNothing);
+      await tester.tap(find.widgetWithText(ClayButton, 'رمز المدرسة'));
+      await tester.pumpAndSettle();
+      expect(find.text('NNN222'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ClayButton, 'إغلاق'));
+      await tester.pumpAndSettle();
       expect(find.text('تغيير المدرسة'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ClayButton, 'تغيير المدرسة'));

@@ -9,6 +9,7 @@ void main() {
       'أدخل اسمك وكلمة السر',
     ]);
     expect(smokeFirstScreens(AppIdentity.teacher, directory: true), [
+      'أدخل اسمك وكلمة السر',
       'اختر مدرستك',
     ]);
     expect(smokeFirstScreens(AppIdentity.student, directory: false), [
@@ -16,6 +17,7 @@ void main() {
     ]);
     expect(smokeFirstScreens(AppIdentity.student), [
       pairingFirstScreen,
+      'أدخل اسمك وكلمة السر',
       'اختر مدرستك',
     ]);
   });

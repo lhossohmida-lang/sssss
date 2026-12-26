@@ -103,6 +103,7 @@ class LocalAuthGateway implements AuthGateway {
   Future<AuthIdentity> signIn({
     required String email,
     required String password,
+    OpenedSession? opened,
   }) async {
     // قد يحمل الرقم نفسه حسابان: تجربتان بدأتا على جهازين لصاحب واحد ثم رُبطتا فتزامنتا. يدخل الحساب الذي تطابقه
     // كلمة السر، والأقدم أولاً.
@@ -269,6 +270,7 @@ class UnconfiguredAuthGateway implements AuthGateway {
   Future<AuthIdentity> signIn({
     required String email,
     required String password,
+    OpenedSession? opened,
   }) async =>
       throw const AuthFailureException(AuthFailure.network, message: message);
 

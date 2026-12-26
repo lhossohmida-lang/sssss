@@ -10,20 +10,21 @@ import 'package:school_core/school_core.dart';
 /// شاشة رمز الربط: الشاشة الأولى لبناء بلا دليل مدارس مضمَّن.
 const String pairingFirstScreen = 'ربط التطبيق بمدرستك';
 
-/// الشاشة الأولى لكل تطبيق في بناء يضمّن دليل المدارس (كما في `tool/apk_smoke.py`).
-const Map<AppIdentity, String> directoryFirstScreens = {
-  AppIdentity.admin: 'أدخل اسمك وكلمة السر',
-  AppIdentity.teacher: 'اختر مدرستك',
-  AppIdentity.student: 'اختر مدرستك',
+/// الشاشات الأولى لكل تطبيق في بناء يضمّن دليل المدارس (كما في `tool/apk_smoke.py`): الدخول بلا قائمة، أو القائمة
+/// للأستاذ والتلميذ إن أُطفئ ذلك في الدليل.
+const Map<AppIdentity, List<String>> directoryFirstScreens = {
+  AppIdentity.admin: ['أدخل اسمك وكلمة السر'],
+  AppIdentity.teacher: ['أدخل اسمك وكلمة السر', 'اختر مدرستك'],
+  AppIdentity.student: ['أدخل اسمك وكلمة السر', 'اختر مدرستك'],
 };
 
 /// الشاشات الأولى المقبولة: مع دليل مضمَّن ([directory] = true) شاشة الدليل، ودونه
 /// شاشة رمز الربط، ودون علم (null) كلتاهما.
 List<String> smokeFirstScreens(AppIdentity app, {bool? directory}) {
   final withDirectory = directoryFirstScreens[app]!;
-  if (directory == true) return [withDirectory];
+  if (directory == true) return withDirectory;
   if (directory == false) return const [pairingFirstScreen];
-  return [pairingFirstScreen, withDirectory];
+  return [pairingFirstScreen, ...withDirectory];
 }
 
 /// `SMOKE_DIRECTORY=1` البناء يضمّن الدليل، و`=0` دونه، وغير ذلك يُقبل الاثنان.

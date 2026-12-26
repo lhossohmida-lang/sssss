@@ -14,6 +14,7 @@ export 'src/app/school_directory.dart';
 export 'src/app/school_feature_keys.dart';
 export 'src/app/school_license.dart';
 export 'src/app/school_pairing.dart';
+export 'src/app/school_password_check.dart';
 export 'src/app/school_reset.dart';
 export 'src/app/sheet_reader.dart';
 export 'src/app/trial_link.dart';

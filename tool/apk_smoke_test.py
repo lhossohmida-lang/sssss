@@ -163,9 +163,9 @@ class PureFunctionsTest(unittest.TestCase):
 
     def test_first_screens_follow_whether_the_build_embeds_the_directory(self):
         self.assertEqual(smoke.first_screens("admin", True), ["أدخل اسمك وكلمة السر"])
-        self.assertEqual(smoke.first_screens("teacher", True), ["اختر مدرستك"])
+        self.assertEqual(smoke.first_screens("teacher", True), ["أدخل اسمك وكلمة السر", "اختر مدرستك"])
         self.assertEqual(smoke.first_screens("student", False), ["ربط التطبيق بمدرستك"])
-        self.assertEqual(smoke.first_screens("student", None), ["ربط التطبيق بمدرستك", "اختر مدرستك"])
+        self.assertEqual(smoke.first_screens("student", None), ["ربط التطبيق بمدرستك", "أدخل اسمك وكلمة السر", "اختر مدرستك"])
 
     def test_the_directory_switch_comes_from_the_environment(self):
         self.assertIs(smoke.directory_expectation({"SMOKE_DIRECTORY": "1"}), True)
@@ -288,6 +288,8 @@ class SmokeAppTest(unittest.TestCase):
             ("admin", ADMIN_DIRECTORY_XML),
             ("teacher", TEACHER_DIRECTORY_XML),
             ("student", STUDENT_DIRECTORY_XML),
+            ("teacher", ADMIN_DIRECTORY_XML),
+            ("student", ADMIN_DIRECTORY_XML),
         ):
             outcome = self.smoke_xml(xml, app=app, directory=True)
             self.assertTrue(outcome.ok, (app, outcome.problems))

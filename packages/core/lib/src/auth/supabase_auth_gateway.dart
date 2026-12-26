@@ -28,12 +28,18 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<AuthIdentity> signIn({
     required String email,
     required String password,
+    OpenedSession? opened,
   }) async {
     try {
-      final response = await client.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
+      final response = opened == null
+          ? await client.auth.signInWithPassword(
+              email: email,
+              password: password,
+            )
+          : await client.auth.setSession(
+              opened.refreshToken,
+              accessToken: opened.accessToken,
+            );
       final user = response.user;
       if (user == null) {
         throw const AuthFailureException(AuthFailure.invalidCredentials);

@@ -427,10 +427,8 @@ class CoachHoleBarrier extends SingleChildRenderObjectWidget {
       _RenderHoleBarrier(hole);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderHoleBarrier renderObject,
-  ) => renderObject.hole = hole;
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderHoleBarrier).hole = hole;
 }
 
 class _RenderHoleBarrier extends RenderProxyBox {

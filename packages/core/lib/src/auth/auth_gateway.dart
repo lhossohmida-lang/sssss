@@ -61,6 +61,17 @@ class AuthIdentity {
   String toString() => 'AuthIdentity($id, $email)';
 }
 
+/// جلسة فتحها خادم المدرسة بعد أن قبل كلمة السر، تُسلَّم إلى التطبيق حين يبدأ عليها ولا تُحفظ.
+class OpenedSession {
+  const OpenedSession({required this.refreshToken, required this.accessToken});
+
+  final String refreshToken;
+  final String accessToken;
+
+  @override
+  String toString() => 'OpenedSession';
+}
+
 /// خدمة المصادقة (بريد + كلمة سر) كما يراها التطبيق.
 ///
 /// واجهة مجرّدة: يُنفّذها [AuthGateway] على Supabase في الإنتاج، وخادم وهمي
@@ -69,12 +80,13 @@ abstract interface class AuthGateway {
   /// المستخدم المصادَق عليه حالياً، أو `null` إن لم تُحفظ جلسة.
   AuthIdentity? get currentIdentity;
 
-  /// يسجّل الدخول ويحفظ الجلسة.
+  /// يسجّل الدخول ويحفظ الجلسة. مع [opened] تُستعمل جلسة فتحها خادم المدرسة لهذه الكلمة قبل لحظة، بلا دخول ثانٍ.
   ///
   /// يرمي [AuthFailureException] عند الرفض أو عند عطل الشبكة.
   Future<AuthIdentity> signIn({
     required String email,
     required String password,
+    OpenedSession? opened,
   });
 
   /// يخرج ويمحو الجلسة المحفوظة.
