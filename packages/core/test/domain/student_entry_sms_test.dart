@@ -463,6 +463,21 @@ void main() {
     expect(await sms.obsolete(again, at(11, 50)), isNull);
   });
 
+  test('رسالة حذفها المدير لا تعود ولو صُحّح الحضور ومُسح ثانية', () async {
+    final wrong = await scan(s1, at(9, 40));
+    final key = {'id': (await onlyMessage()).id};
+    await env.writer.patch(
+      env.db.smsQueue,
+      key: key,
+      values: {'status': SmsStatus.cancelled.code},
+    );
+    await env.writer.softDelete(env.db.smsQueue, key: key);
+    at(9, 41);
+    await attendance.clear(sessionId: wrong.sessionId!, studentId: 's1');
+    await scan(s1, at(9, 58));
+    expect((await onlyMessage()).status, SmsStatus.cancelled.code);
+  });
+
   test('رسالة أُرسلت لا تعود', () async {
     final first = await scan(s1, at(9, 40));
     final message = await onlyMessage();
