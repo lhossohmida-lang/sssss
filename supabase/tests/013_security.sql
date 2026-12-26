@@ -148,6 +148,7 @@ select test.same_list('دوال الزائر',
         'request_password_recovery(text,text,text)',
         'submit_visit_request(text,text,text,text)']);
 --   school_epoch: دورة المدرسة قبل كل مزامنة. login_by_name_ready: هل يدعم الخادم الدخول بالاسم.
+--   set_directory_login (0029): للمفتاح السرّي وحده (018_unified_login.sql).
 --   login_sms_text (0028): نص رسالة دخول لحساب هاتف الإرسال وحده (017_login_credentials.sql).
 --   register_event_hold وcancel_event_hold وevent_seats_left: التسجيل المؤقت في الفعاليات.
 select test.same_list('دوال الحسابات',
@@ -170,7 +171,8 @@ select test.same_list('دوال مغلقة',
          where p.pronamespace = 'public'::regnamespace
            and not has_function_privilege('authenticated', p.oid, 'execute')),
   array['reset_school_data(text,text)', 'server_count(text,integer,integer)',
-        'server_security_event(text,text,jsonb)', 'set_push_config(text,text)', 'sync_stamp()']);
+        'server_security_event(text,text,jsonb)', 'set_directory_login(text,text)', 'set_push_config(text,text)',
+        'sync_stamp()']);
 
 -- دوال app الداخلية التي لا تُمنح لأحد.
 select test.same_list('دوال app المغلقة',

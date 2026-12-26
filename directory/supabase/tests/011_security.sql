@@ -27,7 +27,7 @@ select test.same_list('جداول الدليل',
   array(select c.oid::regclass::text from pg_class c
          where c.relnamespace in ('public'::regnamespace, 'app'::regnamespace) and c.relkind in ('r', 'p')),
   array['app.developer_addresses', 'app.developer_secret', 'app.directory_pepper', 'app.lookup_attempts',
-        'app.notify_config', 'app.security_events', 'app.use_counts', 'developer_devices', 'recovery_requests', 'school_payments', 'schools',
+        'app.notify_config', 'app.security_events', 'app.unified_login', 'app.use_counts', 'developer_devices', 'login_prints', 'recovery_requests', 'school_payments', 'schools',
         'staff_phones', 'trial_accounts', 'trial_devices', 'trial_link_codes', 'trial_rows', 'trial_signals']);
 select test.same_list('جداول بلا RLS',
   array(select c.oid::regclass::text from pg_class c
@@ -94,7 +94,8 @@ select test.same_list('دوال app يبلغها المفتاح العام',
 
 -- دوال المفتاح العام بأسمائها ومعاملاتها، ولماذا هي مفتوحة:
 --   list_schools: قائمة المدارس المعلنة لتطبيقي الأستاذ والتلميذ. resolve_school: مدرسة صاحب الرقم قبل الدخول.
---   school_license: ترخيص المدرسة وميزاتها لكل تطبيق مربوط بها.
+--   unified_login_enabled وresolve_login وresolve_school_code وschool_code (0014): الدخول بلا قائمة (013_unified_login.sql).
+--   school_sync_logins: بمفتاح مزامنة المدرسة. school_license: ترخيص المدرسة وميزاتها لكل تطبيق مربوط بها.
 --   school_register_phone وschool_unregister_phone: بمفتاح تسجيل المدرسة. submit_recovery: من خادم المدرسة.
 --   claim_trial وclaim_trial_v2 وtrial_*: ببصمة الجهاز نفسه. dev_*: بكلمة سر المطوّر.
 select test.same_list('دوال المفتاح العام',
@@ -116,9 +117,13 @@ select test.same_list('دوال المفتاح العام',
         'dev_set_trial_days(text,text,integer)',
         'dev_trial_conversion(text,uuid,jsonb)',
         'list_schools()',
+        'resolve_login(text)',
         'resolve_school(text)',
+        'resolve_school_code(text)',
+        'school_code(text)',
         'school_license(text,text)',
         'school_register_phone(text,text,text)',
+        'school_sync_logins(text,text,text[],text[],bigint,integer)',
         'school_unregister_phone(text,text,text)',
         'submit_recovery(text,uuid,text,text,text,text)',
         'trial_contact(text,text,text)',
@@ -126,7 +131,8 @@ select test.same_list('دوال المفتاح العام',
         'trial_link_redeem(text,text,jsonb,text,text,text)',
         'trial_link_status(text)',
         'trial_sync_pull(text,bigint,integer)',
-        'trial_sync_push(text,jsonb)']);
+        'trial_sync_push(text,jsonb)',
+        'unified_login_enabled()']);
 select test.same_list('دوال الجلسات غير دوال المفتاح العام',
   array(select p.oid::regprocedure::text from pg_proc p
          where p.pronamespace = 'public'::regnamespace
@@ -138,6 +144,8 @@ select test.same_list('دوال المفتاح السرّي',
   array(select p.oid::regprocedure::text from pg_proc p
          where p.pronamespace = 'public'::regnamespace and not has_function_privilege('anon', p.oid, 'execute')),
   array['admin_list_schools()',
+        'admin_set_login_key(text,text)',
+        'admin_set_unified_login(boolean)',
         'admin_sync_staff_phones(text,text[])',
         'register_school(text,text,text,text,boolean,text,text)',
         'server_count(text,integer,integer)',

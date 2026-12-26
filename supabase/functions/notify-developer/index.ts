@@ -53,6 +53,11 @@ const ALERTS: Record<string, PushMessage> = {
     body: "محاولات كثيرة بكلمة سر خاطئة لفتح واجهة المطوّر",
     data: { type: "developer_alert" },
   },
+  login_name_storm: {
+    title: "تنبيه أمان",
+    body: "محاولات دخول كثيرة باسم واحد في وقت قصير",
+    data: { type: "developer_alert" },
+  },
 };
 
 /** يرسل [message] إلى أجهزة المطوّر، ويزيل ما لم تعد Firebase تعرفه منها. */
