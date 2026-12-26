@@ -376,23 +376,26 @@ class TeacherGroupDetailsScreen extends ConsumerWidget {
                       style: text.bodySmall!.copyWith(color: p.textMuted),
                     ),
                     const SizedBox(height: ClaySpacing.md),
-                    Wrap(
-                      spacing: ClaySpacing.sm,
-                      runSpacing: ClaySpacing.sm,
+                    Row(
                       children: [
-                        ClayButton(
-                          label: tr('النتائج'),
-                          icon: ClayIcons.attendance,
-                          kind: ClayButtonKind.secondary,
-                          onPressed: () =>
-                              context.push('/groups/${item.id}/grades'),
+                        Expanded(
+                          child: ClayButton(
+                            label: tr('النتائج'),
+                            icon: ClayIcons.attendance,
+                            kind: ClayButtonKind.secondary,
+                            onPressed: () =>
+                                context.push('/groups/${item.id}/grades'),
+                          ),
                         ),
-                        ClayButton(
-                          label: tr('الملفات'),
-                          icon: ClayIcons.files,
-                          kind: ClayButtonKind.secondary,
-                          onPressed: () =>
-                              context.push('/groups/${item.id}/files'),
+                        const SizedBox(width: ClaySpacing.sm),
+                        Expanded(
+                          child: ClayButton(
+                            label: tr('الملفات'),
+                            icon: ClayIcons.files,
+                            kind: ClayButtonKind.secondary,
+                            onPressed: () =>
+                                context.push('/groups/${item.id}/files'),
+                          ),
                         ),
                       ],
                     ),

@@ -191,6 +191,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
         top: ClaySpacing.xs,
       ),
       child: ClayContainer(
+        sunken: context.palette.classic,
         padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.xs),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,

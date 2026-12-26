@@ -113,12 +113,31 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
       );
     }
 
+    final search = ClayTextField(
+      hint: tr('ابحث باسم التلميذ أو رقم الوصل'),
+      prefixIcon: ClayIcons.search,
+      onChanged: _search,
+    );
     return ClayListLayout(
-      search: ClayTextField(
-        hint: tr('ابحث باسم التلميذ أو رقم الوصل'),
-        prefixIcon: ClayIcons.search,
-        onChanged: _search,
-      ),
+      search: !p.classic
+          ? search
+          : Column(
+              children: [
+                ClayCard(
+                  flat: true,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(tr('استُلم اليوم'), style: text.titleSmall),
+                      ),
+                      Text(Money.format(today), style: text.titleMedium),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: ClaySpacing.xs),
+                search,
+              ],
+            ),
       meta: [
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -153,13 +172,15 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                tr('استُلم اليوم'),
-                style: text.bodyMedium!.copyWith(color: p.textMuted),
-              ),
-              const SizedBox(width: ClaySpacing.sm),
-              Text(Money.format(today), style: text.titleLarge),
-              const Spacer(),
+              if (!p.classic) ...[
+                Text(
+                  tr('استُلم اليوم'),
+                  style: text.bodyMedium!.copyWith(color: p.textMuted),
+                ),
+                const SizedBox(width: ClaySpacing.sm),
+                Text(Money.format(today), style: text.titleLarge),
+                const Spacer(),
+              ],
               if (page != null && page.items.isNotEmpty)
                 Text(
                   tr('{0} دفعة', [page.total]),

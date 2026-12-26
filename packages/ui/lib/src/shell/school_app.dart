@@ -370,7 +370,8 @@ class LookSwitch extends StatelessWidget {
   );
 }
 
-/// صفحة لا تمتد نماذجها وفقراتها بعرض شاشة الحاسوب: تتوسّطها بعرض مقروء ([AppPage.maxWidth]).
+/// صفحة لا تمتد نماذجها وفقراتها بعرض شاشة الحاسوب: تتوسّطها بعرض مقروء ([AppPage.maxWidth]) في الشكل
+/// الجديد، وفي المعروف تملأ الشاشة كما كانت.
 class _PageWidth extends StatelessWidget {
   const _PageWidth({required this.max, required this.child});
 
@@ -379,7 +380,9 @@ class _PageWidth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.sizeOf(context).width <= max) return child;
+    if (context.palette.classic || MediaQuery.sizeOf(context).width <= max) {
+      return child;
+    }
     return ColoredBox(
       color: context.palette.background,
       child: Center(

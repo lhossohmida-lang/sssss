@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
+import '../support/look_support.dart';
+
 Future<void> _show(WidgetTester tester, double width, Widget child) async {
   tester.view
     ..physicalSize = Size(width, 700)
@@ -35,7 +37,7 @@ void main() {
       (1366.0, 3),
       (2400.0, 3),
     ]) {
-      testWidgets('عرض $width: $columns أعمدة، والظاهر وحده يُبنى', (
+      testModern('عرض $width: $columns أعمدة، والظاهر وحده يُبنى', (
         tester,
       ) async {
         built.clear();
@@ -50,6 +52,33 @@ void main() {
       });
     }
   });
+
+  testWidgets(
+    'الشكل المعروف على الحاسوب: عمود واحد والإجراء أسفل الصفحة بعرضها',
+    (tester) async {
+      final before = AppLook.current;
+      AppLook.current = AppLook.classic;
+      addTearDown(() => AppLook.current = before);
+      await _show(
+        tester,
+        1366,
+        ClayListLayout(
+          search: const ClayTextField(hint: 'ابحث'),
+          actions: [ClayButton(label: 'إضافة', expand: true, onPressed: () {})],
+          body: ClayRows(
+            itemCount: 9,
+            itemExtent: 40,
+            itemBuilder: (_, i) => Text('صف $i'),
+          ),
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.text('صف 1')).dy,
+        greaterThan(tester.getTopLeft(find.text('صف 0')).dy),
+      );
+      expect(tester.getSize(find.byType(ClayButton)).width, 1366 - 32);
+    },
+  );
 
   group('ClayListLayout', () {
     Widget page() => ClayListLayout(
@@ -67,9 +96,7 @@ void main() {
       expect(tester.getSize(find.byType(ClayButton)).width, 390 - 32);
     });
 
-    testWidgets('الشاشة العريضة: الإجراء بجانب البحث وبعرض نصه', (
-      tester,
-    ) async {
+    testModern('الشاشة العريضة: الإجراء بجانب البحث وبعرض نصه', (tester) async {
       await _show(tester, 1200, page());
       expect(
         tester.getCenter(find.text('إضافة')).dy,
@@ -80,7 +107,7 @@ void main() {
     });
   });
 
-  testWidgets('ClayFilterRow: تحت بعضها على الهاتف وبجانب بعضها على العريضة', (
+  testModern('ClayFilterRow: تحت بعضها على الهاتف وبجانب بعضها على العريضة', (
     tester,
   ) async {
     const filters = ClayFilterRow(

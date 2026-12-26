@@ -5,6 +5,8 @@ import '../theme/clay_tokens.dart';
 
 /// صفوف قائمة طويلة بارتفاع ثابت [itemExtent]: عمود واحد على الهاتف، وعمودان أو ثلاثة حين تتسع الشاشة، فلا يمتد
 /// اسم ورقم هاتف بعرض الحاسوب كله. تُبنى الصفوف الظاهرة وحدها في الحالين.
+///
+/// كل توزيعات هذا الملف للشكل الجديد: في الشكل المعروف عمود واحد وإجراء أسفل الصفحة على كل الشاشات، كما اعتادوه.
 class ClayRows extends StatelessWidget {
   const ClayRows({
     required this.itemCount,
@@ -40,7 +42,9 @@ class ClayRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = columnsFor(constraints.maxWidth);
+      final columns = context.palette.classic
+          ? 1
+          : columnsFor(constraints.maxWidth);
       final extent = scaled(context, itemExtent);
       if (columns == 1) {
         return ListView.builder(
@@ -93,11 +97,14 @@ class ClayListLayout extends StatelessWidget {
   /// من هذا العرض تصعد الإجراءات إلى أعلى الصفحة.
   static const double wideFrom = 720;
 
+  static bool _wide(BuildContext context, BoxConstraints constraints) =>
+      !context.palette.classic && constraints.maxWidth >= wideFrom;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= wideFrom;
       final p = context.palette;
+      final wide = _wide(context, constraints);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -138,14 +145,18 @@ class ClayListLayout extends StatelessWidget {
             DecoratedBox(
               decoration: BoxDecoration(
                 color: p.background,
-                border: Border(top: BorderSide(color: p.outline)),
+                border: p.classic
+                    ? null
+                    : Border(top: BorderSide(color: p.outline)),
               ),
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
+                  padding: EdgeInsets.symmetric(
                     horizontal: ClaySpacing.screenPadding,
-                    vertical: ClaySpacing.md,
+                    vertical: p.classic
+                        ? ClaySpacing.screenPadding
+                        : ClaySpacing.md,
                   ),
                   child: ClayActions(children: actions),
                 ),
@@ -166,7 +177,7 @@ class ClayActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) =>
-        constraints.maxWidth >= ClayListLayout.wideFrom
+        ClayListLayout._wide(context, constraints)
         ? Wrap(
             spacing: ClaySpacing.md,
             runSpacing: ClaySpacing.md,
@@ -201,7 +212,7 @@ class ClayFilterRow extends StatelessWidget {
     ),
     child: LayoutBuilder(
       builder: (context, constraints) =>
-          constraints.maxWidth >= ClayListLayout.wideFrom
+          ClayListLayout._wide(context, constraints)
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
