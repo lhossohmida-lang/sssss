@@ -268,23 +268,30 @@ class _FocusLesson extends StatelessWidget {
     child: Builder(
       builder: (context) {
         final text = Theme.of(context).textTheme;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClayBadge(label: lesson.phase.label, tone: lesson.phase.tone),
-            const SizedBox(height: ClaySpacing.sm),
-            Text(lesson.title, style: text.titleLarge),
-            Text(lesson.place, style: text.bodyMedium),
-            const SizedBox(height: ClaySpacing.xs),
-            Text(lesson.counts, style: text.bodySmall),
-            const SizedBox(height: ClaySpacing.md),
-            ClayButton(
-              label: tr('ورقة الحضور'),
-              icon: ClayIcons.attendance,
-              expand: true,
-              onPressed: () => context.push(lesson.path!),
-            ),
-          ],
+        void open() => context.push(lesson.path!);
+        // اللوحة كلها تُضغط كبقية الحصص؛ وقارئ الشاشة يكفيه الزر.
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClayBadge(label: lesson.phase.label, tone: lesson.phase.tone),
+              const SizedBox(height: ClaySpacing.sm),
+              Text(lesson.title, style: text.titleLarge),
+              Text(lesson.place, style: text.bodyMedium),
+              const SizedBox(height: ClaySpacing.xs),
+              Text(lesson.counts, style: text.bodySmall),
+              const SizedBox(height: ClaySpacing.md),
+              ClayButton(
+                label: tr('ورقة الحضور'),
+                icon: ClayIcons.attendance,
+                expand: true,
+                onPressed: open,
+              ),
+            ],
+          ),
         );
       },
     ),
