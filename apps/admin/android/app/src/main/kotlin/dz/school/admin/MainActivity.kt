@@ -390,7 +390,13 @@ class MainActivity : FlutterActivity() {
             result.error("empty_message", "نص الرسالة فارغ", null)
             return
         }
-        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)) {
+        // FEATURE_TELEPHONY_MESSAGING من Android 13؛ قبله لا يعلنها أي هاتف، فكانت كل رسالة تفشل.
+        val messaging = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PackageManager.FEATURE_TELEPHONY_MESSAGING
+        } else {
+            PackageManager.FEATURE_TELEPHONY
+        }
+        if (!packageManager.hasSystemFeature(messaging)) {
             result.error("no_telephony", "هذا الجهاز لا يدعم إرسال SMS", null)
             return
         }

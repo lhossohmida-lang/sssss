@@ -137,6 +137,11 @@ class SmsAutoDispatcher {
       }
       _emit(const SmsAutoStatus(SmsAutoState.sending));
       final report = await _run();
+      // أُوقف الإرسال أو نُقل إلى هاتف آخر أثناء الجولة.
+      if (report.stopped && !_disposed && !await _isSender()) {
+        _emit(const SmsAutoStatus(SmsAutoState.otherDevice));
+        return;
+      }
       final until = report.deferredUntil;
       if (until != null) {
         _emit(SmsAutoStatus(SmsAutoState.waiting, until: until));

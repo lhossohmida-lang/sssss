@@ -653,35 +653,33 @@ void main() {
   });
 
   group('SmsDispatchWorker', () {
-    test(
-      'uses selected SIM and waits three seconds between messages',
-      () async {
-        await h.settings.saveSimSlotIndex(1);
-        await h.queue.enqueue(phone: '0550123456', message: 'الأولى');
-        await h.queue.enqueue(phone: '0550123456', message: 'الثانية');
-        final platform = _FakeSmsPlatform();
-        final delays = <Duration>[];
-        final worker = SmsDispatchWorker(
-          queue: h.queue,
-          settings: h.settings,
-          platform: platform,
-          now: () => h.now,
-          delay: (duration) async {
-            delays.add(duration);
-            h.now = h.now.add(duration);
-          },
-        );
+    test('uses selected SIM and waits five minutes between messages', () async {
+      h.useRealGap();
+      await h.settings.saveSimSlotIndex(1);
+      await h.queue.enqueue(phone: '0550123456', message: 'الأولى');
+      await h.queue.enqueue(phone: '0550123457', message: 'الثانية');
+      final platform = _FakeSmsPlatform();
+      final delays = <Duration>[];
+      final worker = SmsDispatchWorker(
+        queue: h.queue,
+        settings: h.settings,
+        platform: platform,
+        now: () => h.now,
+        delay: (duration) async {
+          delays.add(duration);
+          h.now = h.now.add(duration);
+        },
+      );
 
-        final report = await worker.start();
+      final report = await worker.start();
 
-        expect(report.sent, 2);
-        expect(report.failed, 0);
-        expect(platform.sentSlots, [1, 1]);
-        expect(platform.started, 1);
-        expect(platform.stopped, 1);
-        expect(delays, [const Duration(seconds: 3)]);
-      },
-    );
+      expect(report.sent, 2);
+      expect(report.failed, 0);
+      expect(platform.sentSlots, [1, 1]);
+      expect(platform.started, 1);
+      expect(platform.stopped, 1);
+      expect(delays, [const Duration(minutes: 5)]);
+    });
 
     test(
       'requires an explicit SIM choice when multiple SIMs are active',
@@ -708,6 +706,7 @@ void main() {
     test(
       'automatically uses the only SIM and waits through a retry delay',
       () async {
+        h.useRealGap();
         await h.queue.enqueue(phone: '0550123456', message: 'رسالة');
         final platform = _FakeSmsPlatform(
           sims: const [
@@ -737,9 +736,10 @@ void main() {
         expect(report.sent, 1);
         expect(report.retried, 1);
         expect(platform.sentSlots, [0, 0]);
+        // موعد إعادة المحاولة دقيقة، والفاصل بين رسالتين خمس.
         expect(delays, [
-          const Duration(seconds: 3),
-          const Duration(seconds: 57),
+          const Duration(minutes: 1),
+          const Duration(minutes: 4),
         ]);
       },
     );
@@ -1002,8 +1002,19 @@ class _Harness {
       idGenerator: () => 'sms-${++_ids}',
     );
     settings = SmsSettingsService(db, writer);
-    queue = SmsQueueService(db, writer, settings: settings, now: () => now);
+    // الفاصل بين الرسائل له اختباراته: sms_spacing_test.dart.
+    queue = SmsQueueService(
+      db,
+      writer,
+      settings: settings,
+      sendGap: Duration.zero,
+      now: () => now,
+    );
   }
+
+  /// طابور بفاصل التطبيق الحقيقي بين الرسائل.
+  void useRealGap() =>
+      queue = SmsQueueService(db, writer, settings: settings, now: () => now);
 
   final AppDatabase db;
   late final SyncWriter writer;

@@ -403,9 +403,10 @@ void main() {
     await tapText(tester, 'أرسلها');
     expect(phone.sent, isEmpty, reason: 'قبل التأكيد');
     await tester.tap(find.widgetWithText(ClayButton, 'أرسلها').last);
-    // ثلاث ثوان بين رسالة وأخرى.
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(seconds: 1));
+    await letItSend(tester);
+    expect(phone.sent, hasLength(1));
+    for (var i = 0; i < 2; i++) {
+      await passTime(tester, SmsQueueService.minSendGap);
     }
     expect(phone.sent, hasLength(3));
     expect(find.text('3 رسالة قديمة تنتظر قرارك'), findsNothing);

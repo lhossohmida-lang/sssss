@@ -72,7 +72,8 @@ class _Device {
       actor: () => const Actor(userId: 'owner', userName: 'المدير'),
       clock: () => clock().toUtc().millisecondsSinceEpoch,
     );
-    queue = SmsQueueService(db, writer, now: clock);
+    // الفاصل بين الرسائل له اختباراته: sms_spacing_test.dart.
+    queue = SmsQueueService(db, writer, sendGap: Duration.zero, now: clock);
     sender = SmsSenderDevice(db, writer);
   }
 
@@ -207,7 +208,6 @@ void main() {
         platform: platform,
         now: device.clock,
         delay: (_) async {},
-        sendInterval: Duration.zero,
         maxScheduledWait: Duration.zero,
       );
       final dispatcher = SmsAutoDispatcher(
@@ -239,7 +239,6 @@ void main() {
         platform: platform,
         now: () => now,
         delay: (_) async {},
-        sendInterval: Duration.zero,
         maxScheduledWait: Duration.zero,
       );
       final dispatcher = SmsAutoDispatcher(
@@ -279,7 +278,6 @@ void main() {
         platform: platform,
         now: device.clock,
         delay: (_) async {},
-        sendInterval: Duration.zero,
         maxScheduledWait: Duration.zero,
       );
       final dispatcher = SmsAutoDispatcher(
@@ -339,7 +337,6 @@ void main() {
       platform: platform,
       now: () => now,
       delay: (_) async {},
-      sendInterval: Duration.zero,
       maxScheduledWait: Duration.zero,
     ).start();
 

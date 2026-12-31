@@ -104,9 +104,10 @@ final Provider<SmsAutoDispatcher?> smsAutoDispatcherProvider =
         queue: queue,
         settings: SmsSettingsService(runtime.db, runtime.writer),
         platform: platform,
+        isSender: sender.isThisDevice,
         now: clock,
-        // لا نبقي الخدمة الأمامية ساعات في الانتظار: المُرسِل يستأنف بمؤقّت.
-        maxScheduledWait: Duration.zero,
+        // لا نبقي الخدمة الأمامية ساعات في انتظار موعد بعيد: المُرسِل يستأنف بمؤقّت.
+        maxScheduledWait: SmsQueueService.minSendGap,
       );
 
       Future<bool> isSender() async {
@@ -150,6 +151,14 @@ final smsNeedsPermissionProvider = Provider.autoDispose<bool>((ref) {
   final status = ref.watch(smsPermissionStatusProvider).value;
   return status != null && !status.canSend;
 });
+
+/// كم يستغرق خروج [messages] رسالة، والفاصل بين كل رسالتين [SmsQueueService.minSendGap].
+String smsSendingTime(int messages) {
+  final time = SmsQueueService.minSendGap * messages;
+  return time.inHours == 0
+      ? tr('{0} د', [time.inMinutes])
+      : tr('{0} س {1} د', [time.inHours, time.inMinutes % 60]);
+}
 
 /// عدد كل ما في الطابور لم يُرسل بعد، ومنه [smsHeldProvider].
 final smsPendingCountProvider = StreamProvider.autoDispose<int>(
@@ -341,13 +350,15 @@ class SmsAutoStatusCard extends ConsumerWidget {
         ClayTone.success,
         tr('الإرسال التلقائي يعمل'),
         tr(
-          'تُرسل أي رسالة جديدة فور إضافتها دون أن تضغط شيئاً. أبقِ التطبيق مفتوحاً أو في الخلفية، واستثنه من توفير البطارية.',
+          'تُرسل أي رسالة جديدة وحدها، وبين كل رسالتين 5 دقائق على الأقل حمايةً للشريحة. أبقِ التطبيق مفتوحاً أو في الخلفية، واستثنه من توفير البطارية.',
         ),
       ),
       SmsAutoState.sending => (
         ClayTone.info,
         tr('جارٍ إرسال الرسائل'),
-        tr('تُرسل واحدة بعد أخرى من شريحة هذا الهاتف.'),
+        tr(
+          'تخرج رسالة كل 5 دقائق حمايةً للشريحة، والأهم أولاً. أبقِ التطبيق مفتوحاً أو في الخلفية والهاتف مشحوناً.',
+        ),
       ),
       SmsAutoState.waiting => (
         ClayTone.info,
@@ -491,8 +502,8 @@ class SmsHeldCard extends ConsumerWidget {
             : tr('إلغاء {0} رسالة قديمة؟', [held.length]),
         message: send
             ? tr(
-                'تصل إلى الأولياء اليوم أخبار من {0}، وتُحسب من رصيد الشريحة. لا يمكن استرجاعها بعد الإرسال.',
-                [DateKey.of(since)],
+                'تصل إلى الأولياء اليوم أخبار من {0}، وتُحسب من رصيد الشريحة. لا يمكن استرجاعها بعد الإرسال. تخرج رسالة كل 5 دقائق، فتحتاج كلها نحو {1} من الإرسال.',
+                [DateKey.of(since), smsSendingTime(held.length)],
               )
             : tr('لن تُرسل إلى أحد، وتبقى في السجل ملغاة.'),
         confirmLabel: send ? tr('أرسلها') : tr('ألغها'),

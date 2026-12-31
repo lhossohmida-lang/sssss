@@ -35,6 +35,7 @@ void main() {
       db,
       writer,
       settings: SmsSettingsService(db, writer),
+      sendGap: Duration.zero,
       now: () => now,
     );
   });

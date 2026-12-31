@@ -142,11 +142,14 @@ class SmsEventService {
       'مضى على الدخول أكثر من ساعتين فلم تُرسل رسالته.';
 
   static const String deletedPaymentMessage = 'حُذفت الدفعة قبل إرسال رسالتها.';
+  static const String startedSessionMessage =
+      'بدأت الحصة قبل أن يخرج خبر تغييرها فلم تُرسل رسالته.';
 
   static const String _entryEvent = 'student_entry';
   static const String _lateEvent = 'student_late';
   static const String _classEntryEvent = 'class_entry';
   static const String _classLateEvent = 'class_late';
+  static const String _classScheduleEvent = 'class_schedule';
 
   /// دخل التلميذ ببطاقته إلى حصة فوج: رسالة «دخل» واحدة لكل حصة، تخرج وحدها. وإن تأخر توضع معها رسالة
   /// «تأخر» تنتظر اختيار المدير. [lateMinutes] يعرفها ماسح المدخل وحده؛ من مسح من ورقة الحصة لا يعرف متى
@@ -356,12 +359,16 @@ class SmsEventService {
     return enabledAt > oldest ? enabledAt : oldest;
   }
 
-  /// لماذا لا تُرسل رسالة الدخول أو التأخر أو الدفع [message] الآن؟ `null` إن بقيت صحيحة، أو لم تكن منها.
+  /// لماذا لا تُرسل رسالة الدخول أو التأخر أو الدفع أو تغيير حصة القسم [message] الآن؟ `null` إن بقيت صحيحة، أو
+  /// لم تكن منها.
   ///
   /// تُسأل قبيل الإرسال، فيكفي سؤال واحد عن كل طريق يتغيّر به السجل (تصحيح، حذف، تراجع، جهاز آخر).
   Future<String?> obsolete(SmsQueueRow message, DateTime now) async {
     final parts = (message.eventKey ?? '').split(':');
     if (parts.length == 2) return _paymentObsolete(parts.first, parts.last);
+    if (parts.length == 4 && parts.first == _classScheduleEvent) {
+      return _classChangeObsolete(parts[1], now);
+    }
     if (parts.length != 3) return null;
     final [event, scope, studentId] = parts;
     final query = switch (event) {
@@ -410,6 +417,17 @@ class SmsEventService {
     final first = entered.reduce((a, b) => a < b ? a : b);
     final age = now.millisecondsSinceEpoch - first;
     return age > entryLifetime.inMilliseconds ? expiredEntryMessage : null;
+  }
+
+  /// إلغاء حصة قسم أو نقلها لا ينفع خبره بعد بدايتها.
+  Future<String?> _classChangeObsolete(String sessionId, DateTime now) async {
+    final session = await (db.select(
+      db.classSessions,
+    )..where((s) => s.id.equals(sessionId))).getSingleOrNull();
+    if (session == null) return null;
+    final start = DateKey.parse(session.date)
+        .add(Duration(minutes: session.startMinutes));
+    return now.isBefore(start) ? null : startedSessionMessage;
   }
 
   /// حدث رسالة الدفع ← جدول سجلها.
@@ -1250,7 +1268,7 @@ class SmsEventService {
         key: status == 'cancelled'
             ? SmsTemplateKeys.classCancelled
             : SmsTemplateKeys.scheduleChange,
-        eventKey: 'class_schedule:$sessionId:$status:${entry.key}',
+        eventKey: '$_classScheduleEvent:$sessionId:$status:${entry.key}',
         values: values,
       )) {
         queued++;

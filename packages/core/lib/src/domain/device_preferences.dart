@@ -26,6 +26,9 @@ class DevicePreferences {
   /// هل طُلبت من المستخدم صلاحية إرسال الرسائل على هذا الجهاز من قبل؟
   static const String smsPermissionAskedKey = 'sms_permission_asked';
 
+  /// وقت آخر محاولة إرسال SMS من هذا الهاتف (ms). يُحفظ لئلا يضيع الفاصل بين رسالتين بإغلاق التطبيق.
+  static const String smsLastSendKey = 'sms_last_send_at';
+
   Future<String>? _deviceId;
 
   /// معرّف هذا الجهاز: يُنشأ عند أول طلب ويبقى، فيُعرف به الجهاز المعيَّن للإرسال.

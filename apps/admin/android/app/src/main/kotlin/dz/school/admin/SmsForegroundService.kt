@@ -62,7 +62,7 @@ class SmsForegroundService : Service() {
         return builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("إرسال الرسائل القصيرة")
-            .setContentText("يجري إرسال الرسائل من شريحة الهاتف المحددة")
+            .setContentText("تخرج رسالة كل 5 دقائق من شريحة الهاتف. لا تُغلق التطبيق")
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .build()

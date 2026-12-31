@@ -68,6 +68,16 @@ class _FakeSmsPlatform with GrantedSmsPermissions {
   }
 }
 
+/// ساعة الرسائل: تبدأ 10:00 خارج ساعات الهدوء (21:00–07:00) أياً كان وقت تشغيل الاختبار، ويقدّمها [passTime].
+DateTime smsNow = DateTime(2026, 11, 17, 10);
+
+/// يمرّ [time] على ساعة الرسائل وعلى مؤقّتات التطبيق معاً.
+Future<void> passTime(WidgetTester tester, Duration time) async {
+  smsNow = smsNow.add(time);
+  await tester.pump(time);
+  await letItSend(tester);
+}
+
 /// يشغّل تطبيق الإدارة كما في الإنتاج: المُرسِل التلقائي ملفوف حول التطبيق، ومنصة
 /// الرسائل وهمية، ثم يدخل بالحساب.
 Future<AppRuntime> bootWithSms(
@@ -76,6 +86,7 @@ Future<AppRuntime> bootWithSms(
   required SmsDispatchPlatform? platform,
   Future<void> Function(AppDatabase db)? seed,
 }) async {
+  smsNow = DateTime(2026, 11, 17, 10);
   final runtime = (await tester.runAsync(
     () => startTestRuntime(app: AppIdentity.admin, accounts: [account]),
   ))!;
@@ -93,8 +104,7 @@ Future<AppRuntime> bootWithSms(
         sessionCloserEnabledProvider.overrideWithValue(false),
         tutorialWelcomeEnabledProvider.overrideWithValue(false),
         smsPlatformProvider.overrideWithValue(platform),
-        // 10:00 في وقت ثابت: خارج ساعات الهدوء (21:00–07:00) أياً كان وقت تشغيل الاختبار.
-        smsClockProvider.overrideWithValue(() => DateTime(2026, 11, 17, 10)),
+        smsClockProvider.overrideWithValue(() => smsNow),
       ],
       child: SmsAutoSenderLifecycle(
         child: SchoolApp(tabs: adminTabs, pages: adminPages),
@@ -124,7 +134,7 @@ Future<void> enqueue(
   () => SmsQueueService(
     runtime.db,
     runtime.writer,
-    now: () => DateTime(2026, 11, 17, 10),
+    now: () => smsNow,
   ).enqueue(phone: phone, message: message),
 );
 
@@ -148,7 +158,10 @@ void main() {
     await enqueue(tester, runtime, '0550123456', 'وصل الدفع رقم 1');
     await enqueue(tester, runtime, '0550123457', 'غياب التلميذ');
     await letItSend(tester);
+    await passTime(tester, const Duration(minutes: 4));
+    expect(platform.sent, ['وصل الدفع رقم 1'], reason: 'خمس دقائق بين رسالتين');
 
+    await passTime(tester, const Duration(minutes: 1));
     expect(platform.sent, ['وصل الدفع رقم 1', 'غياب التلميذ']);
     final rows = await runDb(
       tester,
@@ -186,12 +199,46 @@ void main() {
     await letItSend(tester);
     expect(find.text('هاتف إدارة آخر هو المرسل'), findsOneWidget);
 
-    // المالك يقرر أن هذا الهاتف هو المرسل: تُرسل الرسالة العالقة فوراً.
+    // المالك يقرر أن هذا الهاتف هو المرسل: تُرسل الرسالة العالقة بعد فاصل، فالشريحة قد تكون أرسلت قبل قليل.
     await tester.tap(
       find.widgetWithText(ClayButton, 'اجعل هذا الهاتف هو المرسل'),
     );
     await letItSend(tester);
+    expect(platform.sent, isEmpty);
+    expect(find.text('جارٍ إرسال الرسائل'), findsOneWidget);
+    await passTime(tester, SmsQueueService.minSendGap);
     expect(platform.sent, ['رسالة']);
+  });
+
+  appTest('توقيف الإرسال من بعيد أثناء انتظار الرسالة التالية يوقفها', (
+    tester,
+  ) async {
+    final platform = _FakeSmsPlatform();
+    final runtime = await bootWithSms(
+      tester,
+      account: owner,
+      platform: platform,
+    );
+    await enqueue(tester, runtime, '0550123456', 'أولى');
+    await letItSend(tester);
+    await enqueue(tester, runtime, '0550123457', 'ثانية');
+    await letItSend(tester);
+    expect(platform.sent, ['أولى']);
+
+    // كما يصل من الخادم.
+    await runDb(
+      tester,
+      () => runtime.db.customUpdate(
+        "UPDATE settings SET value = 'paused-by-developer' "
+        "WHERE key = 'sms_sender_device'",
+        updates: {runtime.db.settings},
+      ),
+    );
+    await passTime(tester, const Duration(hours: 1));
+    expect(platform.sent, ['أولى']);
+    await openMoreEntry(tester, 'الرسائل القصيرة');
+    await letItSend(tester);
+    expect(find.text('هاتف إدارة آخر هو المرسل'), findsOneWidget);
   });
 
   appTest('نقص إذن الرسائل: بطاقة تشرح السبب وزر يفتح المرشد', (tester) async {

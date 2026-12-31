@@ -53,9 +53,16 @@ class SmsSenderDevice {
   /// انتقال الإرسال إلى هذا الجهاز ويُسأل المدير عن شريحته إن كان فيه أكثر من واحدة.
   Future<void> claim() async {
     // يُكتب ولو كان هو المعيَّن: يعرف به الخادم حساب هاتف الإرسال بعد أن يتبدّل عليه الحساب.
-    final already = await isThisDevice();
+    final previous = await designated();
     await _save(deviceId());
-    if (already) return;
+    if (previous == await deviceId()) return;
+    if (previous != null) {
+      // الشريحة نفسها قد تنتقل من هاتف أرسل منها قبل قليل: يبدأ الفاصل بين رسالتين من جديد.
+      await _preferences.write(
+        DevicePreferences.smsLastSendKey,
+        '${writer.now()}',
+      );
+    }
     await writer.save(
       db.settings,
       SettingsCompanion.insert(

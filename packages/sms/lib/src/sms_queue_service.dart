@@ -28,7 +28,19 @@ class SmsTransportException implements Exception {
   String toString() => message;
 }
 
-enum SmsProcessKind { empty, busy, deferred, sent, retryScheduled, failed }
+enum SmsProcessKind {
+  empty,
+  busy,
+
+  /// لا شيء جاهز، وأقرب موعد في [SmsProcessResult.scheduledAt].
+  deferred,
+
+  /// رسالة جاهزة تنتظر انقضاء [SmsQueueService.sendGap] عن التي قبلها.
+  spaced,
+  sent,
+  retryScheduled,
+  failed,
+}
 
 class SmsProcessResult {
   const SmsProcessResult(
@@ -75,17 +87,41 @@ abstract final class SmsQuietHours {
 
 /// طابور محلي متزامن مع سياسة وقت الإرسال والحد الشهري وإعادة المحاولة.
 ///
-/// يرسل عنصراً واحداً في كل استدعاء؛ يوفّر تطبيق Android الناقل الفعلي في
-/// المهمة 5.2. كل انتقال حالة يُحفظ عبر [SyncWriter].
+/// يرسل رسالة واحدة في كل استدعاء لـ[processNext]، وهو الطريق الوحيد إلى الشريحة: فيه وحده يُفرض الفاصل
+/// [sendGap] والترتيب [sendOrder]. كل انتقال حالة يُحفظ عبر [SyncWriter].
 class SmsQueueService {
   SmsQueueService(
     this.db,
     this.writer, {
     SmsSettingsService? settings,
     this.loginText,
+    this.sendGap = minSendGap,
     DateTime Function()? now,
   }) : settings = settings ?? SmsSettingsService(db, writer),
+       _device = DevicePreferences(db),
        _now = now ?? DateTime.now;
+
+  /// أقل مدة بين رسالتين من هاتف الإرسال (صاحب المشروع، 2026-12-31): رسائل متتابعة تجعل المتعامل يغلق الشريحة.
+  static const Duration minSendGap = Duration(minutes: 5);
+
+  /// من يخرج أولاً حين يتزاحم الطابور: ما ينتظره صاحبه الآن، ثم ما يفوت أوانه، ثم وصل المال، ثم الدخول
+  /// (يموت وحده بعد ساعتين فلا يحبس غيره)، ثم كل ما سواها.
+  static const List<Set<String>> sendOrder = [
+    _sensitiveKinds,
+    {
+      SmsTemplateKeys.attendanceAbsent,
+      SmsTemplateKeys.attendanceLate,
+      SmsTemplateKeys.classLate,
+      SmsTemplateKeys.classCancelled,
+      SmsTemplateKeys.scheduleChange,
+      SmsTemplateKeys.requestApproved,
+    },
+    {SmsTemplateKeys.paymentReceipt, SmsTemplateKeys.teacherPaid},
+    {SmsTemplateKeys.attendancePresent},
+  ];
+
+  /// أطول نص تُجمع فيه رسائل رقم واحد: أربعة أجزاء SMS بالعربية (67 حرفاً للجزء).
+  static const int maxJoinedLength = 4 * 67;
 
   static const int maxAttempts = 5;
   static const List<Duration> retryDelays = [
@@ -115,6 +151,10 @@ class SmsQueueService {
 
   /// `null` في الوضع المحلي: النص عندها في الطابور نفسه.
   final LoginTextReader? loginText;
+
+  /// لا تُقصّر في التطبيق عن [minSendGap]؛ تغيّرها الاختبارات وحدها.
+  final Duration sendGap;
+  final DevicePreferences _device;
   final DateTime Function() _now;
   bool _processing = false;
 
@@ -403,7 +443,7 @@ class SmsQueueService {
     return recovered;
   }
 
-  /// يرسل أقدم رسالة جاهزة، أو يحدّث وقتها إن وقعت في الهدوء/تجاوزت الحد.
+  /// يرسل أهم رسالة جاهزة، أو يحدّث وقتها إن وقعت في الهدوء/تجاوزت الحد. لا يرسل قبل انقضاء [sendGap].
   Future<SmsProcessResult> processNext(SmsSender send) async {
     if (_processing) return const SmsProcessResult(SmsProcessKind.busy);
     _processing = true;
@@ -411,17 +451,19 @@ class SmsQueueService {
       final now = _localNow();
       final nowStamp = _epoch(now);
       final pending = await _dropDisabledKinds(await _pending());
-      if (pending.isEmpty) return const SmsProcessResult(SmsProcessKind.empty);
 
-      SmsQueueRow? row;
+      final ready = <SmsQueueRow>[];
       int? nextStamp;
       for (final candidate in pending) {
         final notBefore = candidate.notBefore;
         if (notBefore != null && notBefore > nowStamp) {
           if (nextStamp == null || notBefore < nextStamp) nextStamp = notBefore;
-          continue;
+        } else if (!_isHeld(candidate)) {
+          ready.add(candidate);
         }
-        if (_isHeld(candidate)) continue;
+      }
+      SmsQueueRow? row;
+      for (final candidate in _byImportance(ready, now)) {
         if (await _cancelObsoleteEntry(candidate, now)) continue;
         row = candidate;
         break;
@@ -458,29 +500,42 @@ class SmsQueueService {
         );
       }
 
+      final gapEnds = await _gapEnds(now);
+      if (gapEnds.isAfter(now)) {
+        return SmsProcessResult(
+          SmsProcessKind.spaced,
+          messageId: row.id,
+          scheduledAt: gapEnds,
+        );
+      }
+
+      final batch = await _stillPending(await _together(row, ready, now));
+      final lead = batch.firstOrNull;
       // حُذفت أثناء فحصها: لا تُرسل.
-      final live = await (db.select(
-        db.smsQueue,
-      )..where((r) => r.id.equals(row!.id))).getSingle();
-      if (live.deletedAt != null || live.status != SmsStatus.pending.code) {
+      if (lead == null || lead.id != row.id) {
         return const SmsProcessResult(SmsProcessKind.empty);
       }
 
-      final attempt = row.attempts + 1;
-      final claimed = await writer.patch(
-        db.smsQueue,
-        key: {'id': row.id},
-        values: {
-          'status': SmsStatus.sending.code,
-          'attempts': attempt,
-          'not_before': null,
-          'last_error': null,
-        },
-      );
-      if (!claimed) return const SmsProcessResult(SmsProcessKind.empty);
+      final attempt = batch.map((r) => r.attempts).reduce(max) + 1;
+      final claimed = await _patchAll(batch, {
+        'status': SmsStatus.sending.code,
+        'attempts': attempt,
+        'not_before': null,
+        'last_error': null,
+      });
+      if (claimed == 0) return const SmsProcessResult(SmsProcessKind.empty);
 
       try {
-        await send(await _withLoginText(row));
+        final message = await _withLoginText(
+          lead.copyWith(message: _joined(batch)),
+        );
+        // قبلها وبعدها: ينقطع التطبيق أثناء الإرسال، أو يتأخر الإرسال دقائق حتى تعود الشبكة.
+        await _markSend();
+        try {
+          await send(message);
+        } finally {
+          await _markSend();
+        }
       } catch (error) {
         final retryable = error is! SmsTransportException || error.retryable;
         final message = error.toString();
@@ -488,54 +543,119 @@ class SmsQueueService {
           final retryAt = SmsQuietHours.nextAllowedAt(
             _localNow().add(retryDelays[attempt - 1]),
           );
-          await writer.patch(
-            db.smsQueue,
-            key: {'id': row.id},
-            values: {
-              'status': SmsStatus.pending.code,
-              'last_error': message,
-              'not_before': _epoch(retryAt),
-            },
-          );
+          await _patchAll(batch, {
+            'status': SmsStatus.pending.code,
+            'last_error': message,
+            'not_before': _epoch(retryAt),
+          });
           return SmsProcessResult(
             SmsProcessKind.retryScheduled,
-            messageId: row.id,
+            messageId: lead.id,
             scheduledAt: retryAt,
             error: message,
           );
         }
-        await writer.patch(
-          db.smsQueue,
-          key: {'id': row.id},
-          values: {
-            'status': SmsStatus.failed.code,
-            'last_error': message,
-            'not_before': null,
-          },
-        );
+        await _patchAll(batch, {
+          'status': SmsStatus.failed.code,
+          'last_error': message,
+          'not_before': null,
+        });
         return SmsProcessResult(
           SmsProcessKind.failed,
-          messageId: row.id,
+          messageId: lead.id,
           error: message,
         );
       }
 
-      await writer.patch(
-        db.smsQueue,
-        key: {'id': row.id},
-        values: {
-          'status': SmsStatus.sent.code,
-          'sent_at': _epoch(_localNow()),
-          'last_error': null,
-          'not_before': null,
-          if (_sensitiveKinds.contains(row.kind)) 'message': '',
-        },
-      );
-      return SmsProcessResult(SmsProcessKind.sent, messageId: row.id);
+      await _patchAll(batch, {
+        'status': SmsStatus.sent.code,
+        'sent_at': _epoch(_localNow()),
+        'last_error': null,
+        'not_before': null,
+        if (isLoginKind(lead.kind)) 'message': '',
+      });
+      return SmsProcessResult(SmsProcessKind.sent, messageId: lead.id);
     } finally {
       _processing = false;
     }
   }
+
+  /// [rows] بترتيب [sendOrder]، والأقدم أولاً في كل درجة. قديمة أعاد المدير إرسالها لا تسبق أخبار اليوم.
+  Iterable<SmsQueueRow> _byImportance(List<SmsQueueRow> rows, DateTime now) {
+    final fresh = _epoch(now.subtract(staleAfter));
+    int rank(SmsQueueRow row) {
+      final order = sendOrder.indexWhere((kinds) => kinds.contains(row.kind));
+      final old = order != 0 && row.createdAt < fresh;
+      return order < 0 || old ? sendOrder.length : order;
+    }
+
+    return [
+      for (var i = 0; i <= sendOrder.length; i++)
+        ...rows.where((row) => rank(row) == i),
+    ];
+  }
+
+  /// [row] ومعها ما جهز لرقمها نفسه: وليّ له ابنان، أو دخول ودفع معاً، تصله رسالة واحدة لا اثنتان.
+  Future<List<SmsQueueRow>> _together(
+    SmsQueueRow row,
+    List<SmsQueueRow> ready,
+    DateTime now,
+  ) async {
+    final batch = [row];
+    if (isLoginKind(row.kind)) return batch;
+    for (final other in _byImportance(ready, now)) {
+      if (other.id == row.id ||
+          other.phone != row.phone ||
+          isLoginKind(other.kind) ||
+          _joined([...batch, other]).length > maxJoinedLength ||
+          await _cancelObsoleteEntry(other, now)) {
+        continue;
+      }
+      batch.add(other);
+    }
+    return batch;
+  }
+
+  /// نصوص [rows] سطراً تحت سطر، واسم المدرسة في أولها وحده.
+  static String _joined(List<SmsQueueRow> rows) {
+    final first = rows.first.message;
+    final end = first.indexOf(': ') + 2;
+    final school = end < 2 ? '' : first.substring(0, end);
+    return [
+      first,
+      for (final row in rows.skip(1))
+        row.message.startsWith(school)
+            ? row.message.substring(school.length)
+            : row.message,
+    ].join('\n');
+  }
+
+  Future<List<SmsQueueRow>> _stillPending(List<SmsQueueRow> rows) async {
+    final live = {
+      for (final row in await (_live(
+        SmsStatus.pending,
+      )..where((r) => r.id.isIn(rows.map((row) => row.id)))).get())
+        row.id: row,
+    };
+    return [for (final row in rows) ?live[row.id]];
+  }
+
+  /// متى تجوز الرسالة التالية من هذا الهاتف؟
+  Future<DateTime> _gapEnds(DateTime now) async {
+    final saved = int.tryParse(
+      await _device.read(DevicePreferences.smsLastSendKey) ?? '',
+    );
+    if (saved == null) return now;
+    if (saved > _epoch(now)) {
+      // أُرجعت ساعة الهاتف: يُحسب الفاصل من الآن، وإلا توقف الإرسال حتى تلحق.
+      await _markSend();
+      return now.add(sendGap);
+    }
+    return _fromEpoch(saved).add(sendGap);
+  }
+
+  Future<void> _markSend() =>
+      _device.write(DevicePreferences.smsLastSendKey, '${_epoch(_localNow())}');
 
   /// رسالة بيانات الدخول بلا نص في الطابور: يُطلب نصها من الخادم لحظة الإرسال ولا يُحفظ على هذا الجهاز.
   Future<SmsQueueRow> _withLoginText(SmsQueueRow row) async {
@@ -648,7 +768,9 @@ class SmsQueueService {
     final end = DateTime(localNow.year, localNow.month + 1);
     final row = await db
         .customSelect(
-          'SELECT COUNT(*) AS count FROM sms_queue '
+          // ما خرج معاً في رسالة واحدة له الرقم والوقت نفسهما.
+          "SELECT COUNT(DISTINCT phone || ':' || sent_at) AS count "
+          'FROM sms_queue '
           'WHERE status = ? AND sent_at >= ? AND sent_at < ?',
           variables: [
             Variable<String>(SmsStatus.sent.code),

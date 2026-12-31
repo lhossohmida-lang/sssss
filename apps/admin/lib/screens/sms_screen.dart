@@ -417,8 +417,13 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
       context,
       title: tr('تجهيز رسالة جماعية'),
       message: tr(
-        'ستُضاف رسالة إلى طابور الإرسال لكل واحد من {0} {1}.\n\nمعاينة:\n{2}',
-        [preview.recipients.length, preview.audience.label, message],
+        'ستُضاف رسالة إلى طابور الإرسال لكل واحد من {0} {1}. تخرج رسالة كل 5 دقائق، فتحتاج كلها نحو {2} من الإرسال بين 07:00 و21:00.\n\nمعاينة:\n{3}',
+        [
+          preview.recipients.length,
+          preview.audience.label,
+          smsSendingTime(preview.recipients.length),
+          message,
+        ],
       ),
       confirmLabel: tr('إضافة إلى الطابور'),
     );

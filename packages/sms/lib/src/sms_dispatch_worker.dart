@@ -22,15 +22,16 @@ class SmsDispatchReport {
   final bool alreadyRunning;
 }
 
-/// يفرغ الطابور على Android مع إبقاء خدمة مرئية وتشغيل فاصل 3 ثوانٍ.
+/// يفرغ الطابور على Android مع إبقاء خدمة مرئية ما دامت رسالة جاهزة. الفاصل بين رسالتين يفرضه الطابور
+/// ([SmsQueueService.sendGap])، والعامل ينتظره والخدمة تعمل، فلا ينام الهاتف بينهما.
 class SmsDispatchWorker {
   SmsDispatchWorker({
     required this.queue,
     required this.settings,
     required this.platform,
+    this.isSender,
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
-    this.sendInterval = const Duration(seconds: 3),
     this.maxScheduledWait = const Duration(hours: 10),
   }) : _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed;
@@ -38,10 +39,18 @@ class SmsDispatchWorker {
   final SmsQueueService queue;
   final SmsSettingsService settings;
   final SmsDispatchPlatform platform;
+
+  /// هل ما زال هذا الهاتف هو المرسل؟ تُسأل قبل كل رسالة: الجولة تدوم ساعات، وقد يُوقف الإرسال أو يُنقل أثناءها.
+  final Future<bool> Function()? isSender;
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
-  final Duration sendInterval;
   final Duration maxScheduledWait;
+
+  /// بعد هذا العدد من الرسائل المرفوضة على التوالي يتوقف الإرسال ويُخبَر المدير: الإلحاح على شريحة أوقفها
+  /// المتعامل يزيد الشبهة فيها.
+  static const int maxRefusals = 3;
+  static const String refusedMessage =
+      'لم تخرج آخر 3 رسائل من هذه الشريحة. قد يكون المتعامل أوقفها أو نفد رصيدها: جرّب إرسال رسالة منها بيدك.';
 
   Future<SmsDispatchReport>? _activeRun;
   Completer<void>? _stopSignal;
@@ -96,28 +105,38 @@ class SmsDispatchWorker {
           needsPermission: true,
         );
       }
-      final sims = await platform.availableSimCards();
-      if (sims.isEmpty) {
-        throw const SmsTransportException(
-          'لا توجد شريحة SIM نشطة تدعم إرسال الرسائل',
-          retryable: false,
-        );
-      }
-      final configuredSlot = await settings.simSlotIndex();
-      final selectedSim = _selectSim(sims, configuredSlot);
+      await _simSlot();
       await platform.startForegroundService();
       serviceStarted = true;
 
+      var refusals = 0;
       while (true) {
         if (_stopSignal?.isCompleted ?? true) {
           stopped = true;
           break;
         }
-        final result = await queue.processNext(
-          (message) =>
-              platform.send(message, simSlotIndex: selectedSim.slotIndex),
-        );
+        if (isSender != null && !await isSender!()) {
+          stopped = true;
+          break;
+        }
+        final slot = await _simSlot();
+        final result = await queue.processNext((message) async {
+          try {
+            await platform.send(message, simSlotIndex: slot);
+            refusals = 0;
+          } catch (error) {
+            // رقم غير صالح أو إذن ناقص ليس رفضاً من المتعامل.
+            if (error is! SmsTransportException || error.retryable) refusals++;
+            rethrow;
+          }
+        });
+        if (refusals >= maxRefusals) {
+          throw const SmsTransportException(refusedMessage);
+        }
         switch (result.kind) {
+          case SmsProcessKind.spaced:
+            await _waitOrStop(result.scheduledAt!.difference(_now()));
+            continue;
           case SmsProcessKind.empty:
             break;
           case SmsProcessKind.busy:
@@ -157,8 +176,6 @@ class SmsDispatchWorker {
             stopped) {
           break;
         }
-        if (!await queue.hasSendable()) break;
-        await _waitOrStop(sendInterval);
       }
       return SmsDispatchReport(
         sent: sent,
@@ -170,6 +187,18 @@ class SmsDispatchWorker {
     } finally {
       if (serviceStarted) await platform.stopForegroundService();
     }
+  }
+
+  /// خانة شريحة الإرسال الآن، أو خطأ يشرح للمدير ما ينقص.
+  Future<int> _simSlot() async {
+    final sims = await platform.availableSimCards();
+    if (sims.isEmpty) {
+      throw const SmsTransportException(
+        'لا توجد شريحة SIM نشطة تدعم إرسال الرسائل',
+        retryable: false,
+      );
+    }
+    return _selectSim(sims, await settings.simSlotIndex()).slotIndex;
   }
 
   SmsSimCard _selectSim(List<SmsSimCard> sims, int? configuredSlot) {
