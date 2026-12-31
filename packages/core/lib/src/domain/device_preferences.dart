@@ -26,6 +26,9 @@ class DevicePreferences {
   /// هل طُلبت من المستخدم صلاحية إرسال الرسائل على هذا الجهاز من قبل؟
   static const String smsPermissionAskedKey = 'sms_permission_asked';
 
+  /// هل قرأ من على هذا الهاتف كيف تعمل رسائل SMS؟ لا يرسل قبلها.
+  static const String smsExplainedKey = 'sms_explained';
+
   /// وقت آخر محاولة إرسال SMS من هذا الهاتف (ms). يُحفظ لئلا يضيع الفاصل بين رسالتين بإغلاق التطبيق.
   static const String smsLastSendKey = 'sms_last_send_at';
 

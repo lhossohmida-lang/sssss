@@ -3729,6 +3729,12 @@ const Map<String, String> frenchStrings = {
   'قد تظهر لك نافذة كهذه من أندرويد. هذا عادي، اضغط «{0}».': 'Android peut afficher une fenêtre comme celle-ci. C\'est normal, appuyez sur « {0} ».',
   'قد يطلب هاتفك رمز القفل أو البصمة. أدخله كما تفتح هاتفك كل يوم.': 'Votre téléphone peut demander le code ou l\'empreinte. Faites comme pour le déverrouiller chaque jour.',
   'فهمت': 'Compris',
+  'كيف تعمل رسائل SMS': 'Comment fonctionnent les SMS',
+  'الحضور: يظهر للولي في التطبيق تلقائياً، بدون SMS.': 'Présences : le parent les voit automatiquement dans l\'application, sans SMS.',
+  'التأخر: أنت تختار التلاميذ وترسل، وليس تلقائياً.': 'Retards : c\'est vous qui choisissez les élèves et envoyez, rien ne part tout seul.',
+  'الغياب وباقي الرسائل: تُرسل SMS تلقائياً.':
+      'Absences et autres messages : envoyés automatiquement par SMS.',
+  'تخرج رسالة واحدة كل 5 دقائق، لا أكثر، حتى لا يغلق المتعامل شريحتك.': 'Un seul message part toutes les 5 minutes, pas plus, pour que l\'opérateur ne bloque pas votre carte SIM.',
   'أحسنت! الآن نفس الشيء في الإعدادات الحقيقية. ستبقى معك نافذة صغيرة تريك أين تضغط.': 'Bravo ! Faites maintenant la même chose dans les vrais paramètres. Une petite fenêtre reste avec vous et montre où appuyer.',
   'بقيت ضغطة واحدة: اضغط «{0}».': 'Encore un appui : « {0} ».',
   'يكتب أندرويد «إرسال وعرض» معاً، لكن تطبيقنا لا يطلب إذن قراءة رسائلك.': 'Android écrit « envoyer et afficher » ensemble, mais notre application ne demande pas à lire vos messages.',

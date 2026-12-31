@@ -115,6 +115,11 @@ final Provider<SmsAutoDispatcher?> smsAutoDispatcherProvider =
       Future<bool> isSender() async {
         var mine = await sender.isThisDevice();
         if (!mine && canClaim) mine = await sender.claimIfUnassigned();
+        // بأي طريق صار هو المرسل، لا تخرج رسالة قبل أن يُقرأ شرحها ([SmsExplainWindow]).
+        if (mine &&
+            await preferences.read(DevicePreferences.smsExplainedKey) == null) {
+          return false;
+        }
         if (mine &&
             await preferences.read(DevicePreferences.smsPermissionAskedKey) ==
                 null &&
@@ -190,6 +195,94 @@ final smsAutoStatusProvider = StreamProvider.autoDispose<SmsAutoStatus>((
   yield dispatcher.status;
   yield* dispatcher.statuses;
 });
+
+/// هل قُرئ على هذا الهاتف شرح رسائل SMS؟
+final smsExplainedProvider = StreamProvider.autoDispose<bool>(
+  (ref) =>
+      DevicePreferences(ref.watch(runtimeProvider).db)
+          .watch(DevicePreferences.smsExplainedKey)
+          .map((value) => value != null),
+);
+
+/// شرح رسائل SMS للمدير حين يصير هاتفه هو المرسل: مرة واحدة لكل هاتف، فوق كل الصفحات، ولا تخرج رسالة قبل
+/// أن يضغط «فهمت».
+class SmsExplainWindow extends ConsumerWidget {
+  const SmsExplainWindow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final needed =
+        ref.watch(smsAutoDispatcherProvider) != null &&
+        (ref.watch(smsIsSenderDeviceProvider).value ?? false) &&
+        ref.watch(smsExplainedProvider).value == false &&
+        ref.watch(
+          sessionProvider.select((s) => s.value?.mustChangePassword == false),
+        );
+    if (!needed) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ModalBarrier(dismissible: false, color: Colors.black54),
+        Center(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(ClaySpacing.screenPadding),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Material(
+                  color: context.palette.surface,
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(ClayRadius.lg),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(ClaySpacing.lg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(tr('كيف تعمل رسائل SMS'), style: text.titleLarge),
+                        for (final line in [
+                          tr(
+                            'الحضور: يظهر للولي في التطبيق تلقائياً، بدون SMS.',
+                          ),
+                          tr(
+                            'التأخر: أنت تختار التلاميذ وترسل، وليس تلقائياً.',
+                          ),
+                          tr('الغياب وباقي الرسائل: تُرسل SMS تلقائياً.'),
+                          tr(
+                            'تخرج رسالة واحدة كل 5 دقائق، لا أكثر، حتى لا يغلق المتعامل شريحتك.',
+                          ),
+                        ]) ...[
+                          const SizedBox(height: ClaySpacing.md),
+                          Text(line, style: text.bodyLarge),
+                        ],
+                        const SizedBox(height: ClaySpacing.lg),
+                        ClayButton(
+                          label: tr('فهمت'),
+                          expand: true,
+                          onPressed: () async {
+                            final dispatcher = ref.read(
+                              smsAutoDispatcherProvider,
+                            );
+                            await DevicePreferences(
+                              ref.read(runtimeProvider).db,
+                            ).write(DevicePreferences.smsExplainedKey, '1');
+                            dispatcher?.kick();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// يشغّل الإرسال التلقائي مع التطبيق ويستأنفه كلما عاد إلى الواجهة.
 class SmsAutoSenderLifecycle extends ConsumerStatefulWidget {

@@ -1,5 +1,7 @@
 import 'package:admin/admin_tabs.dart';
+import 'package:admin/main.dart' show adminOverlay;
 import 'package:admin/screens/sms_auto_sender.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
@@ -79,12 +81,13 @@ Future<void> passTime(WidgetTester tester, Duration time) async {
 }
 
 /// يشغّل تطبيق الإدارة كما في الإنتاج: المُرسِل التلقائي ملفوف حول التطبيق، ومنصة
-/// الرسائل وهمية، ثم يدخل بالحساب.
+/// الرسائل وهمية، ثم يدخل بالحساب. [explained]: قُرئ شرح الرسائل على هذا الهاتف من قبل.
 Future<AppRuntime> bootWithSms(
   WidgetTester tester, {
   required TestAccount account,
   required SmsDispatchPlatform? platform,
   Future<void> Function(AppDatabase db)? seed,
+  bool explained = true,
 }) async {
   smsNow = DateTime(2026, 11, 17, 10);
   final runtime = (await tester.runAsync(
@@ -97,6 +100,13 @@ Future<AppRuntime> bootWithSms(
     });
   });
   if (seed != null) await tester.runAsync(() => seed(runtime.db));
+  if (explained) {
+    await tester.runAsync(
+      () =>
+          DevicePreferences(runtime.db)
+              .write(DevicePreferences.smsExplainedKey, '1'),
+    );
+  }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -107,7 +117,11 @@ Future<AppRuntime> bootWithSms(
         smsClockProvider.overrideWithValue(() => smsNow),
       ],
       child: SmsAutoSenderLifecycle(
-        child: SchoolApp(tabs: adminTabs, pages: adminPages),
+        child: SchoolApp(
+          tabs: adminTabs,
+          pages: adminPages,
+          appOverlay: adminOverlay,
+        ),
       ),
     ),
   );
@@ -370,5 +384,150 @@ void main() {
     await openMoreEntry(tester, 'الرسائل القصيرة');
     await letItSend(tester);
     expect(find.text('الرسائل تُرسل تلقائياً من هاتف الإدارة'), findsOneWidget);
+  });
+
+  group('شرح الرسائل قبل أول رسالة', () {
+    final window = find.text('كيف تعمل رسائل SMS');
+    final understood = find.widgetWithText(ClayButton, 'فهمت');
+
+    Future<void> designate(AppDatabase db, String device) => db
+        .into(db.settings)
+        .insertOnConflictUpdate(
+          SettingsCompanion.insert(
+            key: SettingKeys.smsSenderDevice,
+            value: device,
+            updatedAt: 1,
+          ),
+        );
+
+    /// يظهر الشرح ولا تخرج [message] مهما طال الوقت، ثم تخرج بعد «فهمت» ولا يعود الشرح.
+    Future<void> expectExplainedFirst(
+      WidgetTester tester,
+      _FakeSmsPlatform platform,
+      String message,
+    ) async {
+      await letItSend(tester);
+      expect(window, findsOneWidget);
+      for (final line in [
+        'الحضور: يظهر للولي في التطبيق تلقائياً، بدون SMS.',
+        'التأخر: أنت تختار التلاميذ وترسل، وليس تلقائياً.',
+        'الغياب وباقي الرسائل: تُرسل SMS تلقائياً.',
+        'تخرج رسالة واحدة كل 5 دقائق، لا أكثر، حتى لا يغلق المتعامل شريحتك.',
+      ]) {
+        expect(find.text(line), findsOneWidget);
+      }
+      // لمس ما حول النافذة لا يغلقها، والرجوع إلى التطبيق لا يرسل.
+      await tester.tapAt(const Offset(5, 5));
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await passTime(tester, const Duration(hours: 1));
+      expect(window, findsOneWidget);
+      expect(platform.sent, isEmpty);
+      expect(platform.permissionRequests, 0, reason: 'الشرح قبل طلب الإذن');
+
+      await tester.tap(understood);
+      await letItSend(tester);
+      expect(window, findsNothing);
+      await passTime(tester, SmsQueueService.minSendGap);
+      expect(platform.sent, [message]);
+      await passTime(tester, const Duration(hours: 1));
+      expect(window, findsNothing);
+    }
+
+    appTest('أول هاتف يفتحه المدير فيصير المرسل وحده', (tester) async {
+      final platform = _FakeSmsPlatform();
+      final runtime = await bootWithSms(
+        tester,
+        account: owner,
+        platform: platform,
+        explained: false,
+      );
+      await enqueue(tester, runtime, '0550123456', 'غياب');
+      expect(
+        await runDb(
+          tester,
+          SmsSenderDevice(runtime.db, runtime.writer).isThisDevice,
+        ),
+        isTrue,
+      );
+      await expectExplainedFirst(tester, platform, 'غياب');
+    });
+
+    appTest('هاتف كان هو المرسل قبل التحديث', (tester) async {
+      final platform = _FakeSmsPlatform();
+      final runtime = await bootWithSms(
+        tester,
+        account: owner,
+        platform: platform,
+        explained: false,
+        seed: (db) async =>
+            designate(db, await DevicePreferences(db).deviceId()),
+      );
+      await enqueue(tester, runtime, '0550123456', 'غياب');
+      await expectExplainedFirst(tester, platform, 'غياب');
+    });
+
+    appTest('بزر «اجعل هذا الهاتف هو المرسل»، ولا شرح قبله', (tester) async {
+      final platform = _FakeSmsPlatform();
+      final runtime = await bootWithSms(
+        tester,
+        account: owner,
+        platform: platform,
+        explained: false,
+        seed: (db) => designate(db, 'phone-of-the-school'),
+      );
+      await enqueue(tester, runtime, '0550123456', 'غياب');
+      await openMoreEntry(tester, 'الرسائل القصيرة');
+      await letItSend(tester);
+      expect(window, findsNothing);
+      await tester.tap(
+        find.widgetWithText(ClayButton, 'اجعل هذا الهاتف هو المرسل'),
+      );
+      await expectExplainedFirst(tester, platform, 'غياب');
+    });
+
+    appTest('تعيين يصل بالمزامنة بعد توقيف، والحساب عامل', (tester) async {
+      final platform = _FakeSmsPlatform();
+      final runtime = await bootWithSms(
+        tester,
+        account: smsOnly,
+        platform: platform,
+        explained: false,
+        seed: (db) => designate(db, 'paused-by-developer'),
+      );
+      await enqueue(tester, runtime, '0550123456', 'غياب');
+      await letItSend(tester);
+      expect(window, findsNothing, reason: 'الإرسال موقوف');
+      await runDb(tester, () async {
+        final me = await DevicePreferences(runtime.db).deviceId();
+        await designate(runtime.db, me);
+      });
+      await expectExplainedFirst(tester, platform, 'غياب');
+    });
+
+    appTest('لا يظهر على الحاسوب', (tester) async {
+      await bootWithSms(
+        tester,
+        account: owner,
+        platform: null,
+        explained: false,
+      );
+      await letItSend(tester);
+      expect(window, findsNothing);
+    });
+
+    appTest('لا يظهر لمن يعرض الرسائل فقط', (tester) async {
+      await bootWithSms(
+        tester,
+        account: smsViewOnly,
+        platform: _FakeSmsPlatform(),
+        explained: false,
+        seed: (db) async =>
+            designate(db, await DevicePreferences(db).deviceId()),
+      );
+      await letItSend(tester);
+      expect(window, findsNothing);
+    });
   });
 }

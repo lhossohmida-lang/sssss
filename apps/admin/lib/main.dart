@@ -12,6 +12,13 @@ import 'screens/late_students_window.dart';
 import 'screens/sms_auto_sender.dart';
 import 'trial_device.dart';
 
+/// فوق كل الشاشات: نافذة التلاميذ المتأخرين، ثم قارئ الباركود (USB أو Bluetooth) وبطاقة المسح، ثم شرح رسائل SMS
+/// لمن صار هاتفه هو المرسل.
+const Widget adminOverlay = Stack(
+  fit: StackFit.expand,
+  children: [LateStudentsWindow(), GlobalScanHost(), SmsExplainWindow()],
+);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // ضغطة مطوّلة على اسم التطبيق في شاشة الدخول تفتح واجهة المطوّر (بكلمة سره).
@@ -27,12 +34,7 @@ Future<void> main() async {
       pages: adminPages,
       // مسح الكاميرا على Android وiPhone؛ وقارئ الباركود في كل الشاشات (R15).
       cameraFactory: cameraScanningSupported ? MobileScannerSource.new : null,
-      // قارئ الباركود (USB أو Bluetooth) يعمل في كل الشاشات، وبطاقة المسح فوق الشاشة الحالية. وتحتها نافذة
-      // التلاميذ المتأخرين.
-      appOverlay: const Stack(
-        fit: StackFit.expand,
-        children: [LateStudentsWindow(), GlobalScanHost()],
-      ),
+      appOverlay: adminOverlay,
       // النسخ الاحتياطي لـDrive، وإرسال الرسائل القصيرة تلقائياً من هاتف Android، وكنس مهل الفعاليات.
       wrapApp: (app) => DriveBackupLifecycle(
         child: SmsAutoSenderLifecycle(
