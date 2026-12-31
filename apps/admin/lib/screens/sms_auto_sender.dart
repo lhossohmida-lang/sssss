@@ -502,7 +502,7 @@ class SmsLimitsCard extends ConsumerWidget {
     final isSender =
         ref.watch(smsAutoDispatcherProvider) != null &&
         (ref.watch(smsIsSenderDeviceProvider).value ?? false);
-    final (:sentToday, :daily, :monthly, :newSim, entryInApp: _) = limits;
+    final (:sentToday, :daily, :monthly, :newSim) = limits;
 
     Future<void> startSim(DateTime since) async {
       await ref.read(smsQueueServiceProvider).setSimSince(since);
@@ -533,7 +533,7 @@ class SmsLimitsCard extends ConsumerWidget {
               if (newSim != null)
                 Text(
                   tr(
-                    'شريحة جديدة: {0} رسالة في اليوم هذا الأسبوع، وتزيد كل أسبوع حتى الأسبوع الرابع. الغياب والوصولات أولاً.',
+                    'شريحة جديدة: {0} رسالة في اليوم هذا الأسبوع، وتزيد كل أسبوع حتى الأسبوع الرابع. الغياب وتغيير الحصص يخرجان دائماً.',
                     [newSim],
                   ),
                   style: text.bodySmall,
@@ -591,7 +591,6 @@ class _SmsLimitsDialogState extends ConsumerState<_SmsLimitsDialog> {
   late final _monthly = TextEditingController(
     text: '${widget.limits.monthly ?? ''}',
   );
-  late bool _entryInApp = widget.limits.entryInApp;
 
   @override
   void dispose() {
@@ -605,7 +604,6 @@ class _SmsLimitsDialogState extends ConsumerState<_SmsLimitsDialog> {
     final settings = SmsSettingsService(runtime.db, runtime.writer);
     await settings.saveDailyLimit(int.tryParse(_daily.text));
     await settings.saveMonthlyLimit(int.tryParse(_monthly.text));
-    await settings.saveEntryInApp(on: _entryInApp);
     ref.read(smsAutoDispatcherProvider)?.kick();
     if (mounted) Navigator.of(context).pop();
   }
@@ -638,27 +636,9 @@ class _SmsLimitsDialogState extends ConsumerState<_SmsLimitsDialog> {
             field(_monthly, tr('أكثر ما يخرج في الشهر')),
             Text(
               tr(
-                'آخر 20 رسالة من حد اليوم محجوزة للغياب والتأخر والوصولات وبيانات الدخول. لا يعلن المتعاملون رقماً مسموحاً، فاسأل متعاملك.',
+                'الغياب والتأخر وتغيير الحصص تخرج ولو بلغت الحد. وآخر 20 رسالة من حد اليوم محجوزة لبيانات الدخول والوصولات ورسائل الأساتذة والمدير. لا يعلن المتعاملون رقماً مسموحاً، فاسأل متعاملك.',
               ),
               style: text.bodySmall,
-            ),
-            const SizedBox(height: ClaySpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tr(
-                      'وليّ يصله إشعار التطبيق: خبر الدخول في التطبيق وحده، والغياب SMS دائماً',
-                    ),
-                    style: text.bodyMedium,
-                  ),
-                ),
-                ClayToggle(
-                  value: _entryInApp,
-                  semanticLabel: tr('خبر الدخول في التطبيق'),
-                  onChanged: (on) => setState(() => _entryInApp = on),
-                ),
-              ],
             ),
           ],
         ),

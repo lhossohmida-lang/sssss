@@ -258,25 +258,28 @@ void main() {
   });
 
   group('من يخرج أولاً', () {
-    test('الدخول، ثم الغياب، ثم الوصل، ثم دخول التلميذ، ثم الباقي', () async {
-      await add(1, 'جماعية', SmsTemplateKeys.broadcast);
-      await add(2, 'تذكير');
-      await add(3, 'دخل', SmsTemplateKeys.attendancePresent);
-      await add(4, 'وصل', SmsTemplateKeys.paymentReceipt);
-      await add(5, 'غاب', SmsTemplateKeys.attendanceAbsent);
-      await add(6, 'غاب بعده', SmsTemplateKeys.attendanceAbsent);
-      await add(7, 'حساب', SmsTemplateKeys.accountCreated);
-      await worker().start();
-      expect(phone.out.map((m) => m.text), [
-        'حساب',
-        'غاب',
-        'غاب بعده',
-        'وصل',
-        'دخل',
-        'جماعية',
-        'تذكير',
-      ]);
-    });
+    test(
+      'بيانات الدخول، ثم الغياب، ثم الوصل والأساتذة والمدير، ثم الباقي',
+      () async {
+        await add(1, 'جماعية', SmsTemplateKeys.broadcast);
+        await add(2, 'تذكير');
+        await add(3, 'رُفض طلبك', SmsTemplateKeys.requestRejected);
+        await add(4, 'وصل', SmsTemplateKeys.paymentReceipt);
+        await add(5, 'غاب', SmsTemplateKeys.attendanceAbsent);
+        await add(6, 'غاب بعده', SmsTemplateKeys.attendanceAbsent);
+        await add(7, 'حساب', SmsTemplateKeys.accountCreated);
+        await worker().start();
+        expect(phone.out.map((m) => m.text), [
+          'حساب',
+          'غاب',
+          'غاب بعده',
+          'رُفض طلبك',
+          'وصل',
+          'جماعية',
+          'تذكير',
+        ]);
+      },
+    );
 
     test('قديمة أعاد المدير إرسالها لا تسبق أخبار اليوم', () async {
       await add(1, 'غاب قبل أسبوع', SmsTemplateKeys.attendanceAbsent);
@@ -291,42 +294,14 @@ void main() {
         'تذكير اليوم',
       ]);
     });
-
-    test(
-      'مئة دخول معاً: 24 تخرج في ساعتين والباقي يُلغى، والغياب يخرج',
-      () async {
-        for (var i = 0; i < 100; i++) {
-          await add(i, 'دخل $i', SmsTemplateKeys.attendancePresent);
-        }
-        await queue().enqueue(
-          phone: '0660123456',
-          message: 'غاب',
-          kind: SmsTemplateKeys.attendanceAbsent,
-        );
-        // رسائل الدخول تُربط بحدث حتى تنتهي مدتها.
-        await db.customStatement(
-          "UPDATE sms_queue SET event_key = 'student_entry:se:' || id "
-          "WHERE kind = 'attendance_present'",
-        );
-        await worker().start();
-        expectSpaced(phone.attempts);
-        expect(phone.out.where((m) => m.text == 'غاب'), hasLength(1));
-        expect(phone.out.where((m) => m.text != 'غاب'), hasLength(24));
-        expect(
-          phone.attempts.last.isAfter(DateTime(2026, 12, 31, 10, 5)),
-          isFalse,
-        );
-        expect(await queue().pendingCount(), 0);
-      },
-    );
   });
 
   group('رسائل الرقم الواحد', () {
     test('ما ينتظر منها معاً يخرج في رسالة واحدة باسم المدرسة مرة', () async {
-      final entry = await add(
+      final absence = await add(
         1,
-        'النجاح: دخل أحمد على 08:00.',
-        SmsTemplateKeys.attendancePresent,
+        'النجاح: غاب أحمد عن الرياضيات.',
+        SmsTemplateKeys.attendanceAbsent,
       );
       final receipt = await add(
         1,
@@ -335,16 +310,16 @@ void main() {
       );
       await add(
         2,
-        'النجاح: دخل علي على 08:00.',
-        SmsTemplateKeys.attendancePresent,
+        'النجاح: غاب علي عن الرياضيات.',
+        SmsTemplateKeys.attendanceAbsent,
       );
       final report = await worker().start();
       expect(report.sent, 2);
       expect(
         phone.out.first.text,
-        'النجاح: وصل 12 بقيمة 2000 دج.\nدخل أحمد على 08:00.',
+        'النجاح: غاب أحمد عن الرياضيات.\nوصل 12 بقيمة 2000 دج.',
       );
-      for (final id in [entry.id, receipt.id]) {
+      for (final id in [absence.id, receipt.id]) {
         expect((await row(id)).status, SmsStatus.sent.code);
       }
       // تُحسب رسالة واحدة من الحد الشهري.
@@ -443,42 +418,57 @@ void main() {
     Iterable<String> sentOn(int day) =>
         phone.out.where((m) => m.at.day == day).map((m) => m.text);
 
-    test('شريحة جديدة: 30 في اليوم، وآخر 20 منها للغياب والوصولات', () async {
+    test(
+      'شريحة جديدة: 30 في اليوم، وآخر 20 منها للوصولات ورسائل الأساتذة',
+      () async {
+        now = DateTime(2026, 12, 7, 8);
+        await newSim();
+        for (var i = 0; i < 40; i++) {
+          await add(i, 'تذكير $i');
+        }
+        for (var i = 40; i < 70; i++) {
+          await add(i, 'وصل $i', SmsTemplateKeys.paymentReceipt);
+        }
+        final report = await worker().start();
+        expect(sentOn(7), hasLength(30));
+        expect(sentOn(7), everyElement(startsWith('وصل')));
+        expect(report.deferredUntil, DateTime(2026, 12, 8, 7));
+
+        // الغد: لا وصولات، فتخرج 10 من غيرها وتبقى 20 محجوزة.
+        now = report.deferredUntil!;
+        final next = await worker().start();
+        expect(sentOn(8), hasLength(10));
+        expect(sentOn(8), everyElement(startsWith('تذكير')));
+
+        // غياب يصل بعد أن توقف الباقي يخرج في يومه.
+        expect(next.deferredUntil, DateTime(2026, 12, 9, 7));
+        await add(70, 'غياب متأخر', SmsTemplateKeys.attendanceAbsent);
+        await worker().start();
+        expect(sentOn(8).last, 'غياب متأخر');
+      },
+    );
+
+    test('الغياب يخرج كله في يومه ولو بلغ كل حد، والوصل ينتظر', () async {
       now = DateTime(2026, 12, 7, 8);
       await newSim();
-      for (var i = 0; i < 40; i++) {
-        await add(i, 'تذكير $i');
-      }
-      for (var i = 40; i < 70; i++) {
+      final settings = SmsSettingsService(db, writer);
+      await settings.saveDailyLimit(3);
+      await settings.saveMonthlyLimit(5);
+      await add(0, 'وصل', SmsTemplateKeys.paymentReceipt);
+      for (var i = 1; i <= 40; i++) {
         await add(i, 'غياب $i', SmsTemplateKeys.attendanceAbsent);
       }
       final report = await worker().start();
-      expect(sentOn(7), hasLength(30));
+      expect(sentOn(7), hasLength(40));
       expect(sentOn(7), everyElement(startsWith('غياب')));
-      expect(report.deferredUntil, DateTime(2026, 12, 8, 7));
+      expectSpaced(phone.attempts);
+      expect(report.deferredUntil, DateTime(2027, 1, 1, 7));
 
-      // الغد: لا غياب، فتخرج 10 من غيره وتبقى 20 محجوزة.
-      now = report.deferredUntil!;
-      final next = await worker().start();
-      expect(sentOn(8), hasLength(10));
-      expect(sentOn(8), everyElement(startsWith('تذكير')));
-
-      // غياب يصل بعد أن توقف الباقي يخرج في يومه.
-      expect(next.deferredUntil, DateTime(2026, 12, 9, 7));
-      await add(70, 'غياب متأخر', SmsTemplateKeys.attendanceAbsent);
+      // حد الشهر وحده بلا حد لليوم: مثله.
+      await settings.saveDailyLimit(null);
+      await add(41, 'غياب 41', SmsTemplateKeys.attendanceAbsent);
       await worker().start();
-      expect(sentOn(8).last, 'غياب متأخر');
-    });
-
-    test('حد اليوم يوقف الغياب أيضاً حتى الغد', () async {
-      now = DateTime(2026, 12, 7, 8);
-      await SmsSettingsService(db, writer).saveDailyLimit(3);
-      for (var i = 0; i < 5; i++) {
-        await add(i, 'غياب $i', SmsTemplateKeys.attendanceAbsent);
-      }
-      final report = await worker().start();
-      expect(sentOn(7), hasLength(3));
-      expect(report.deferredUntil, DateTime(2026, 12, 8, 7));
+      expect(phone.out.last.text, 'غياب 41');
     });
 
     test('تأجيل العادي إلى الغد لا يؤخر غياباً موعده بعد ساعة', () async {

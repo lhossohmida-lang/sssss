@@ -86,13 +86,7 @@ abstract final class SmsQuietHours {
 }
 
 /// ما تعرضه بطاقة «حدود الشريحة»: `null` بلا حد، و[newSim] حد الشريحة الجديدة ما دامت جديدة.
-typedef SmsLimits = ({
-  int sentToday,
-  int? daily,
-  int? monthly,
-  int? newSim,
-  bool entryInApp,
-});
+typedef SmsLimits = ({int sentToday, int? daily, int? monthly, int? newSim});
 
 /// طابور محلي متزامن مع سياسة وقت الإرسال والحد الشهري وإعادة المحاولة.
 ///
@@ -113,8 +107,8 @@ class SmsQueueService {
   /// أقل مدة بين رسالتين من هاتف الإرسال (صاحب المشروع، 2026-12-31): رسائل متتابعة تجعل المتعامل يغلق الشريحة.
   static const Duration minSendGap = Duration(minutes: 5);
 
-  /// من يخرج أولاً حين يتزاحم الطابور: ما ينتظره صاحبه الآن، ثم ما يفوت أوانه، ثم وصل المال، ثم الدخول
-  /// (يموت وحده بعد ساعتين فلا يحبس غيره)، ثم كل ما سواها.
+  /// من يخرج أولاً حين يتزاحم الطابور: ما ينتظره صاحبه الآن، ثم ما يفوت أوانه، ثم المال ورسائل الأساتذة
+  /// والمدير، ثم كل ما سواها.
   static const List<Set<String>> sendOrder = [
     _sensitiveKinds,
     {
@@ -125,16 +119,24 @@ class SmsQueueService {
       SmsTemplateKeys.scheduleChange,
       SmsTemplateKeys.requestApproved,
     },
-    {SmsTemplateKeys.paymentReceipt, SmsTemplateKeys.teacherPaid},
-    {SmsTemplateKeys.attendancePresent},
+    {
+      SmsTemplateKeys.paymentReceipt,
+      SmsTemplateKeys.teacherPaid,
+      SmsTemplateKeys.requestRejected,
+      SmsTemplateKeys.groupReady,
+    },
   ];
 
-  /// أول درجات [sendOrder] الثلاث لا تُؤجَّل لأن غيرها ملأ اليوم: آخر [reservedDaily] من حد اليوم لها وحدها.
+  /// درجة ما يفوت أوانه في [sendOrder] (الغياب وتغيير الحصص): لا يوقفها حد اليوم ولا الشهر ولا بداية الشريحة،
+  /// لأن رسالة تنتظر الغد تصل بعد أوانها. يبقى لها الفاصل وساعات الهدوء.
+  static const int _timelyLane = 1;
+
+  /// درجات [sendOrder] لا تُؤجَّل لأن غيرها ملأ اليوم: آخر [reservedDaily] من حد اليوم لها وحدها.
   static const int _urgentLanes = 3;
   static const int reservedDaily = 20;
 
   /// حد اليوم لشريحة جديدة: 30 في أسبوعها الأول ثم 60 ثم 100، ثم حد المدير وحده. لا يعلن أي متعامل رقماً؛ هذه
-  /// اختيارنا، وتكفي غياب ووصولات مدرسة فيها 100 تلميذ من أول يوم.
+  /// اختيارنا.
   static const List<int> warmUp = [30, 60, 100];
 
   /// كم يخرج في يوم حدّه [limit] من غير المهم.
@@ -308,6 +310,8 @@ class SmsQueueService {
 
   /// موعدها إن كان لها موعد (ساعات الهدوء، إعادة محاولة، قرار المدير)، وإلا وقت كتابتها.
   bool _isHeld(SmsQueueRow row) {
+    // لا قرار فيها: لا تُرسل أبداً ([_dropUnwanted]).
+    if (row.kind == SmsTemplateKeys.attendancePresent) return false;
     final since = max(row.createdAt, row.notBefore ?? 0);
     return since < _epoch(_localNow().subtract(staleAfter));
   }
@@ -475,13 +479,16 @@ class SmsQueueService {
     try {
       final now = _localNow();
       final nowStamp = _epoch(now);
-      final notices = EntryNotices(db, writer);
-      await notices.post();
       final pending = await _dropUnwanted(await _pending());
       final limit = await dailyLimit(now);
       final sent = limit == null ? 0 : await sentToday(now);
       final tomorrow = SmsQuietHours.nextAllowedAt(
         DateTime(now.year, now.month, now.day + 1),
+      );
+      final monthly = await settings.monthlyLimit();
+      final monthFull = monthly != null && await _sentThisMonth(now) >= monthly;
+      final nextMonth = SmsQuietHours.nextAllowedAt(
+        DateTime(now.year, now.month + 1),
       );
 
       final ready = <SmsQueueRow>[];
@@ -497,16 +504,17 @@ class SmsQueueService {
       SmsQueueRow? row;
       for (final candidate in _byImportance(ready, now)) {
         if (await _cancelObsolete(candidate, now)) continue;
-        // وليّ يصله الإشعار: لحظة حتى يُرفع، فلا يصله الخبر مرتين.
-        final later = await notices.told(candidate, now) == false
-            ? now.add(EntryNotices.uploadWait)
+        final lane = _lane(candidate, now);
+        final later = lane == _timelyLane
+            ? null
+            : monthFull
+            ? nextMonth
             : limit != null &&
-                  sent >= ordinaryPerDay(limit) &&
-                  _lane(candidate, now) >= _urgentLanes
+                  sent >= (lane < _urgentLanes ? limit : ordinaryPerDay(limit))
             ? tomorrow
             : null;
         if (later != null) {
-          if (later == tomorrow) await _defer(candidate.id, later);
+          await _defer(candidate.id, later);
           nextStamp = min(nextStamp ?? _epoch(later), _epoch(later));
           continue;
         }
@@ -530,27 +538,6 @@ class SmsQueueService {
           SmsProcessKind.deferred,
           messageId: row.id,
           scheduledAt: allowedAt,
-        );
-      }
-
-      final monthly = await settings.monthlyLimit();
-      if (monthly != null && await _sentThisMonth(now) >= monthly) {
-        final monthStart = DateTime(now.year, now.month + 1);
-        final nextMonthAllowed = SmsQuietHours.nextAllowedAt(monthStart);
-        await _defer(row.id, nextMonthAllowed);
-        return SmsProcessResult(
-          SmsProcessKind.deferred,
-          messageId: row.id,
-          scheduledAt: nextMonthAllowed,
-        );
-      }
-
-      if (limit != null && sent >= limit) {
-        await _defer(row.id, tomorrow);
-        return SmsProcessResult(
-          SmsProcessKind.deferred,
-          messageId: row.id,
-          scheduledAt: tomorrow,
         );
       }
 
@@ -766,19 +753,23 @@ class SmsQueueService {
 
   static const String disabledKindMessage =
       'أوقف المدير هذا النوع من الرسائل فلم تُرسل.';
+  static const String entryInAppMessage =
+      'خبر الدخول صار في تطبيق الوليّ وحده، فلا تُرسل رسالته.';
   static const String optedOutMessage = 'صاحب هذا الرقم لا يريد رسائل SMS.';
   static const String badNumberMessage =
       'فشلت رسائل سابقة إلى هذا الرقم وغيره يصل. صحّح الرقم، أو أعد محاولة الرسالة الفاشلة.';
 
-  /// يلغي من الرسائل المنتظرة ما لا يُرسل، ويعيد الباقي: نوع أوقفه المدير، ورقم لا يريد صاحبه رسائل. هنا
-  /// وحده، فيسري على كل ما يصل الطابور من أي طريق.
+  /// يلغي من الرسائل المنتظرة ما لا يُرسل، ويعيد الباقي: «دخل» (كتبها إصدار قديم)، ونوع أوقفه المدير، ورقم
+  /// لا يريد صاحبه رسائل. هنا وحده، فيسري على كل ما يصل الطابور من أي طريق.
   Future<List<SmsQueueRow>> _dropUnwanted(List<SmsQueueRow> rows) async {
     if (rows.isEmpty) return rows;
     final disabled = await SmsKindPolicy(db, writer).disabled();
     final optedOut = await SmsOptOuts(db, writer).phones();
     final kept = <SmsQueueRow>[];
     for (final row in rows) {
-      final reason = disabled.contains(row.kind)
+      final reason = row.kind == SmsTemplateKeys.attendancePresent
+          ? entryInAppMessage
+          : disabled.contains(row.kind)
           ? disabledKindMessage
           : optedOut.contains(row.phone) && !isLoginKind(row.kind)
           ? optedOutMessage
@@ -878,19 +869,17 @@ class SmsQueueService {
   /// الحدود وما خرج اليوم، وتتحدث مع الطابور والإعدادات.
   Stream<SmsLimits> watchLimits() => db
       .customSelect(
-        'SELECT MAX(CASE key WHEN ? THEN value END) AS entry_in_app '
-        'FROM settings',
-        variables: [const Variable<String>(SettingKeys.smsEntryInApp)],
+        // نص خاص بها: drift يشارك البثّ بين استعلامين بنص واحد ولو اختلفت جداولهما.
+        "SELECT 'sms_limits'",
         readsFrom: {db.settings, db.smsQueue, db.deviceInfo},
       )
-      .watchSingle()
+      .watch()
       .asyncMap(
-        (row) async => (
+        (_) async => (
           sentToday: await sentToday(_localNow()),
           daily: await settings.dailyLimit(),
           monthly: await settings.monthlyLimit(),
           newSim: await newSimLimit(_localNow()),
-          entryInApp: row.read<String?>('entry_in_app') != 'false',
         ),
       );
 

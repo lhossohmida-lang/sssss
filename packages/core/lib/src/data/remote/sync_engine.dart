@@ -241,6 +241,7 @@ class SyncEngine {
         logs.putIfAbsent(table, () => []).add(row);
       } else if (requests.isNotEmpty &&
           requests.last.first.targetTable == table &&
+          _insertOnly(requests.last.first) == _insertOnly(row) &&
           requests.last.length < _groupLimit(requests.last.first) &&
           inLast.add(row.rowId)) {
         requests.last.add(row);
@@ -257,6 +258,16 @@ class SyncEngine {
       }
     }
     return requests;
+  }
+
+  /// صف يُضاف ولا يُعدِّل الموجود: السجل، وإشعار جديد. خبر الدخول قد يكتبه جهازان بمعرّف واحد، والخادم يرفض أن
+  /// يعدّل المرسل إشعاراً وصل صاحبه.
+  static bool _insertOnly(OutboxRow row) {
+    if (row.targetTable != 'notifications') {
+      return SyncProfile.insertOnly.contains(row.targetTable);
+    }
+    final values = jsonDecode(row.payload) as Map<String, Object?>;
+    return values['read_at'] == null && values['deleted_at'] == null;
   }
 
   static int _groupLimit(OutboxRow first) => switch (first.attempts) {
@@ -305,7 +316,7 @@ class SyncEngine {
     await remote.upsert(table, [
       for (final row in rows)
         _toRemote(table, jsonDecode(row.payload) as Map<String, Object?>),
-    ], insertOnly: SyncProfile.insertOnly.contains(table));
+    ], insertOnly: _insertOnly(rows.first));
     _responses++;
   }
 

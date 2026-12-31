@@ -33,7 +33,7 @@ abstract final class SmsTemplateCatalog {
     ),
     SmsTemplateDefinition(
       key: SmsTemplateKeys.attendancePresent,
-      title: 'دخول التلميذ ببطاقته (رسالة لكل دخول)',
+      title: 'دخول التلميذ ببطاقته (في تطبيق الوليّ، بلا SMS)',
       variables: {'school', 'name', 'subject', 'time', 'date'},
     ),
     SmsTemplateDefinition(

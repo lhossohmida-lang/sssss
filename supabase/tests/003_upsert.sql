@@ -105,6 +105,11 @@ select test.denied(
     on conflict (id) do update set
       title = excluded.title, updated_at = excluded.updated_at$$,
   'المرسل يعدّل إشعاره بعد إرساله عبر upsert');
+-- خبر دخول واحد كتبه جهازان بمعرّف واحد: الثاني يُتجاهل ولا يُرفض.
+insert into notifications (id, created_at, updated_at, user_id, sender_id,
+                           title, body, kind)
+values ('n9', 2, 9, 'acc-owner', 'acc-t1', 'مكرر', 'نص', 'request_pending')
+on conflict (id) do nothing;
 
 -- سجل العمليات: إضافة مع تجاهل المكرر (إعادة إرسال بعد انقطاع).
 select test.allowed(
@@ -122,8 +127,9 @@ select test.login('acc-owner');
 select test.sees(
   $$select 1 from audit_log where id = 'au7' and action = 'update'$$, 1,
   'إعادة إرسال السجل لا تغيّره');
-select test.sees($$select 1 from notifications where id = 'n9'$$, 1,
-  'الإشعار وصل صاحبه');
+select test.sees(
+  $$select 1 from notifications where id = 'n9' and title = 'طلب'$$, 1,
+  'الإشعار وصل صاحبه، ولم يغيّره المكرر');
 select test.allowed(
   $$insert into notifications (id, created_at, updated_at, user_id, sender_id,
       title, body, kind, read_at)

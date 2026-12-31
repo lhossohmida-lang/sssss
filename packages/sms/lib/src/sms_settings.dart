@@ -44,17 +44,6 @@ class SmsSettingsService {
   Future<void> saveMonthlyLimit(int? limit) =>
       _saveLimit(SettingKeys.smsMonthlyLimit, limit);
 
-  /// هل يكفي إشعار التطبيق عن رسالة «دخل» لوليّ يصله؟
-  Future<void> saveEntryInApp({required bool on}) => writer.save(
-    db.settings,
-    SettingsCompanion.insert(
-      key: SettingKeys.smsEntryInApp,
-      value: '$on',
-      updatedAt: writer.now(),
-    ),
-    key: {'key': SettingKeys.smsEntryInApp},
-  );
-
   Future<void> saveDailyLimit(int? limit) =>
       _saveLimit(SettingKeys.smsDailyLimit, limit);
 

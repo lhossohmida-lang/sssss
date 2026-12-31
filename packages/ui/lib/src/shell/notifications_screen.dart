@@ -127,7 +127,9 @@ class NotificationsScreen extends ConsumerWidget {
           if (rows.isEmpty) {
             return ClayEmptyView(
               title: tr('لا توجد إشعارات'),
-              message: tr('ستظهر هنا طلبات الأساتذة وتنبيهات النظام'),
+              message: ref.watch(runtimeProvider).app == AppIdentity.student
+                  ? tr('ستظهر هنا أخبار ابنك: دخوله إلى المدرسة وتنبيهاتها')
+                  : tr('ستظهر هنا طلبات الأساتذة وتنبيهات النظام'),
               icon: ClayIcons.notifications,
             );
           }

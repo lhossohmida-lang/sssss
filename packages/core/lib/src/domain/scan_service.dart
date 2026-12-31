@@ -981,7 +981,7 @@ class ScanService {
     );
   }
 
-  Future<bool> _guestEntered(
+  Future<void> _guestEntered(
     SessionGuestRow guest,
     SessionRow session,
     DateTime now,

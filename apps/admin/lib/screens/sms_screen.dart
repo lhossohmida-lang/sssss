@@ -604,6 +604,8 @@ class _SmsKindsTab extends ConsumerWidget {
               title: definition.title,
               subtitle: disabled.contains(definition.key)
                   ? tr('موقوف: لا تُرسل رسائل هذا النوع')
+                  : definition.key == SmsTemplateKeys.attendancePresent
+                  ? tr('في تطبيق الوليّ وحده، بلا SMS')
                   : _askedFirst.contains(definition.key)
                   ? tr('تختار لمن تُرسل من النافذة أعلى التطبيق')
                   : tr('يُرسل وحده'),
@@ -776,9 +778,12 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                     ),
                     const SizedBox(height: ClaySpacing.md),
                     Text(
-                      tr(
-                        'تتناوب الصيغ المشغّلة: كل رسالة بصيغة غير التي قبلها، والمعلومات نفسها.',
-                      ),
+                      selected.definition.key ==
+                              SmsTemplateKeys.attendancePresent
+                          ? tr('في تطبيق الوليّ وحده، بلا SMS')
+                          : tr(
+                              'تتناوب الصيغ المشغّلة: كل رسالة بصيغة غير التي قبلها، والمعلومات نفسها.',
+                            ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: ClaySpacing.sm),

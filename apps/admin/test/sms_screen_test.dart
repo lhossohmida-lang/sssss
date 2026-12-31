@@ -158,9 +158,7 @@ void main() {
     );
   });
 
-  appTest('حدود الشريحة: المدير يضبط اليوم والشهر ويوقف إشعار الدخول', (
-    tester,
-  ) async {
+  appTest('حدود الشريحة: المدير يضبط اليوم والشهر', (tester) async {
     final runtime = await openGroups(tester);
     await openMoreEntry(tester, 'الرسائل القصيرة');
     expect(find.text('خرجت اليوم 0 رسالة. لا حد يومي.'), findsOneWidget);
@@ -170,8 +168,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '80');
     await tester.enterText(find.byType(TextField).at(1), '1500');
-    await tester.tap(find.byType(ClayToggle));
-    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
     await tester.pumpAndSettle();
     expect(
@@ -191,7 +187,8 @@ void main() {
     await tester.pumpAndSettle();
     final policy = SmsKindPolicy(runtime.db, runtime.writer);
     for (final (kind, how) in [
-      (SmsTemplateKeys.attendancePresent, 'يُرسل وحده'),
+      (SmsTemplateKeys.attendanceAbsent, 'يُرسل وحده'),
+      (SmsTemplateKeys.attendancePresent, 'في تطبيق الوليّ وحده، بلا SMS'),
       (
         SmsTemplateKeys.attendanceLate,
         'تختار لمن تُرسل من النافذة أعلى التطبيق',

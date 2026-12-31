@@ -4,7 +4,7 @@ import 'package:school_core/school_core.dart';
 
 import '../support/fixtures.dart';
 
-/// رسالة الوليّ حين يدخل ابنه ببطاقته أو يتأخر: للأفواج والأقسام، ومعها رسالة الغياب.
+/// حين يدخل التلميذ ببطاقته: خبر في تطبيق وليّه بلا SMS، والتأخر رسالة تنتظر المدير، والغياب رسالة. للأفواج والأقسام.
 void main() {
   late TestEnv env;
   late ScanService scanner;
@@ -36,9 +36,82 @@ void main() {
     return kind == null ? rows : rows.where((r) => r.kind == kind).toList();
   }
 
-  /// ما يخرج وحده؛ رسائل التأخر تنتظر اختيار المدير وتُقرأ بـ[lateOnes].
-  Future<SmsQueueRow> onlyMessage() async =>
-      (await queue()).where((r) => r.status != SmsStatus.review.code).single;
+  /// أخبار الدخول التي وصلت الحساب [account] (حساب s1 إن لم يُذكر).
+  Future<List<String>> entries([String account = 'acc-s1']) async => [
+    for (final row
+        in await (env.db.select(env.db.notifications)
+              ..where(
+                (n) =>
+                    n.kind.equals(EntryNotices.kind) & n.userId.equals(account),
+              )
+              ..orderBy([(n) => OrderingTerm.asc(n.createdAt)]))
+            .get())
+      row.body,
+  ];
+
+  /// حساب في تطبيق الوليّ يرى التلميذ [studentId]: حسابه، أو حساب وليّ مربوط به.
+  Future<void> account(
+    String id,
+    String studentId, {
+    bool guardian = false,
+  }) async {
+    await env.db
+        .into(env.db.parents)
+        .insert(
+          ParentsCompanion.insert(
+            id: 'p-$id',
+            createdAt: 1,
+            updatedAt: 1,
+            phone: '0550123456',
+            email: '$id@school.local',
+            isGuardian: Value(guardian ? true : null),
+          ),
+        );
+    await env.db
+        .into(env.db.userAccounts)
+        .insert(
+          UserAccountsCompanion.insert(
+            id: 'acc-$id',
+            createdAt: 1,
+            updatedAt: 1,
+            email: '$id@school.local',
+            role: UserRole.parent.code,
+            entityId: Value('p-$id'),
+          ),
+        );
+    if (guardian) {
+      await env.db
+          .into(env.db.guardianStudents)
+          .insert(
+            GuardianStudentsCompanion.insert(
+              id: 'link-$id',
+              createdAt: 1,
+              updatedAt: 1,
+              guardianId: 'p-$id',
+              studentId: studentId,
+            ),
+          );
+    } else {
+      await env.db.customUpdate(
+        'UPDATE students SET parent_account_id = ? WHERE id = ?',
+        variables: [Variable<String>('p-$id'), Variable<String>(studentId)],
+      );
+    }
+  }
+
+  /// يبدّل دور حساب هذا الجهاز (`u1`) وصلاحياته.
+  Future<void> signInAs(UserRole role, {String permissions = '{}'}) async {
+    await env.db.customStatement(
+      'INSERT OR REPLACE INTO workers (id, created_at, updated_at, name, phone, '
+      'email, qr_code, permissions) '
+      "VALUES ('w1', 1, 1, 'عامل', '0550', 'w1@school.local', 'W-1', ?)",
+      [permissions],
+    );
+    await env.db.customStatement(
+      "UPDATE user_accounts SET role = ?, entity_id = 'w1' WHERE id = 'u1'",
+      [role.code],
+    );
+  }
 
   Future<List<SmsQueueRow>> lateOnes() async =>
       (await queue()).where((r) => r.status == SmsStatus.review.code).toList();
@@ -142,13 +215,27 @@ void main() {
       );
     }
     await classes.addStudent(classId, 's2');
+    await env.db
+        .into(env.db.userAccounts)
+        .insert(
+          UserAccountsCompanion.insert(
+            id: 'u1',
+            createdAt: 1,
+            updatedAt: 1,
+            email: 'owner@school.local',
+            role: UserRole.owner.code,
+          ),
+        );
+    await account('s1', 's1');
+    await account('father', 's1', guardian: true);
+    await account('s2', 's2');
     await scanner.loadIndex();
   });
 
   tearDown(() => env.close());
 
   group('الدخول إلى حصة فوج', () {
-    test('أوقفها المدير: المسح لا يضع شيئاً', () async {
+    test('أوقفه المدير: المسح لا يكتب شيئاً', () async {
       for (final kind in [
         SmsTemplateKeys.attendancePresent,
         SmsTemplateKeys.attendanceLate,
@@ -159,53 +246,71 @@ void main() {
       await disable(SmsTemplateKeys.attendancePresent);
       final result = await scan(s1, at(9, 50));
       expect(result.outcome, ScanOutcome.studentOk);
+      expect(await entries(), isEmpty);
+      expect(await sms.studentEntriesDue(at(9, 52)), 0);
+    });
+
+    test('خبر في تطبيق التلميذ ووليّه بالمادة والساعة، ولا SMS', () async {
+      await scan(s1, at(9, 50));
+      const text = 'مدرسة النجاح: دخل تلميذ s1 إلى حصة رياضيات على 09:50.';
+      expect(await entries(), [text]);
+      expect(await entries('acc-father'), [text]);
+      expect(await entries('acc-s2'), isEmpty);
       expect(await queue(), isEmpty);
     });
 
-    test('المسح يضع رسالة للوليّ باسم التلميذ والمادة والساعة', () async {
+    test('تلميذ بلا حساب في التطبيق: لا خبر ولا SMS', () async {
+      await env.student(id: 's5');
+      await setQr('s5', 'S-EEEEEEEEEE');
+      await env.enroll(id: 'gs5', studentId: 's5');
+      await scanner.loadIndex();
+      await scan('S-EEEEEEEEEE', at(9, 50));
+      expect(await env.db.select(env.db.attendance).get(), hasLength(1));
+      expect(await env.db.select(env.db.notifications).get(), isEmpty);
+      expect(await queue(), isEmpty);
+    });
+
+    test('يكتبه المدير، وعامل له تعديل الطلبات، لا غيرهما', () async {
+      await signInAs(UserRole.worker, permissions: '{"scanner":["use"]}');
       await scan(s1, at(9, 50));
-      final message = await onlyMessage();
-      expect(message.kind, SmsTemplateKeys.attendancePresent);
-      expect(message.phone, '+213550123456');
-      expect(message.status, SmsStatus.pending.code);
-      expect(message.notBefore, isNull, reason: 'تخرج في الحين');
-      expect(
-        message.message,
-        'مدرسة النجاح: دخل تلميذ s1 إلى حصة رياضيات على 09:50.',
-      );
+      expect(await sms.studentEntriesDue(at(9, 52)), 0);
+      expect(await entries(), isEmpty);
+      await signInAs(UserRole.worker, permissions: '{"requests":["edit"]}');
+      expect(await sms.studentEntriesDue(at(9, 53)), 1);
+      expect((await entries()).single, contains('09:50'));
     });
 
-    test('الرسالة العادية تتسع في رسالة واحدة من الشريحة', () {
-      final text = SmsTemplateRenderer.fill(
-        SmsTemplateKeys.defaults['attendance_present']!,
-        {
-          'school': 'مدرسة النجاح',
-          'name': 'سمير بن علي',
-          'subject': 'الرياضيات',
-          'time': '14:05',
-        },
-      );
-      // نص عربي: 70 حرفاً للرسالة الواحدة، وما زاد يُحسب رسالتين.
-      expect(text.length, lessThanOrEqualTo(70), reason: text);
-    });
-
-    test('بطاقة تُمسح مرتين: رسالة واحدة', () async {
+    test('بطاقة تُمسح مرتين: خبر واحد', () async {
       await scan(s1, at(9, 50));
       await scan(s1, at(9, 50, second: 5));
       await scan(s1, at(10, 20));
-      expect(await queue(), hasLength(1));
+      expect(await entries(), hasLength(1));
     });
 
-    test('حصتان في اليوم نفسه: رسالة لكل دخول', () async {
+    test('خبر قرأه الوليّ لا يعود جديداً بمسح ثانٍ', () async {
+      final result = await scan(s1, at(9, 50));
+      await env.db.customUpdate('UPDATE notifications SET read_at = 5');
+      final again = await sms.studentEntered(
+        sessionId: result.sessionId!,
+        studentId: 's1',
+        at: at(9, 52),
+      );
+      expect(again, isFalse);
+      final notices = await env.db.select(env.db.notifications).get();
+      expect(notices, hasLength(2));
+      expect(notices.map((n) => n.readAt), everyElement(5));
+    });
+
+    test('حصتان في اليوم نفسه: خبر لكل دخول', () async {
       await scan(s1, at(9, 50));
       await scan(s1, at(13, 55));
-      final messages = [for (final m in await queue()) m.message];
+      final messages = await entries();
       expect(messages, hasLength(2));
       expect(messages.first, contains('09:50'));
       expect(messages.last, contains('13:55'));
     });
 
-    test('سُجّل حاضراً قبل مجيئه ثم مسح بطاقته: الرسالة عند المسح', () async {
+    test('سُجّل حاضراً قبل مجيئه ثم مسح بطاقته: الخبر عند المسح', () async {
       final sessions = CycleService(env.db, env.writer);
       at(8, 0);
       final session = await sessions.addSession(
@@ -220,17 +325,16 @@ void main() {
         studentId: 's1',
         status: AttendanceStatus.present,
       );
-      expect(await queue(), isEmpty, reason: 'التسجيل اليدوي ليس دخولاً');
+      expect(await entries(), isEmpty, reason: 'التسجيل اليدوي ليس دخولاً');
       await scan(s1, at(9, 55));
-      expect((await onlyMessage()).message, contains('09:55'));
+      expect((await entries()).single, contains('09:55'));
     });
 
-    test('وليّ بلا رقم صالح: يُسجَّل الحضور ولا رسالة', () async {
+    test('وليّ بلا رقم صالح: الخبر في التطبيق لا يحتاجه', () async {
       await setPhone('s1', '');
       final result = await scan(s1, at(9, 50));
       expect(result.outcome, ScanOutcome.studentOk);
-      expect(await env.db.select(env.db.attendance).get(), hasLength(1));
-      expect(await queue(), isEmpty);
+      expect(await entries(), hasLength(1));
     });
 
     test('من يحضر مع فوج آخر لمادته: وليّه يُخبَر بدخوله اليوم', () async {
@@ -240,21 +344,19 @@ void main() {
       await env.student(id: 's3');
       await setQr('s3', 'S-CCCCCCCCCC');
       await env.enroll(id: 'gs3', groupId: 'g3', studentId: 's3');
+      await account('s3', 's3');
       await scanner.loadIndex();
       final result = await scan('S-CCCCCCCCCC', at(10, 20));
       expect(result.attendedGroupNumber, 1);
-      final message = await onlyMessage();
-      expect(message.kind, SmsTemplateKeys.attendancePresent);
-      expect(message.message, contains('10:20'));
+      expect((await entries('acc-s3')).single, contains('10:20'));
     });
   });
 
   group('التأخر عن حصة فوج', () {
-    test('بعد مهلة السماح: «دخل» تخرج وحدها، و«تأخر» تنتظر المدير', () async {
+    test('بعد مهلة السماح: «دخل» في التطبيق، و«تأخر» تنتظر المدير', () async {
       await scan(s1, at(10, 12));
-      final entry = await onlyMessage();
-      expect(entry.kind, SmsTemplateKeys.attendancePresent);
-      expect(entry.message, contains('10:12'));
+      expect((await entries()).single, contains('10:12'));
+      expect(await queue(), hasLength(1));
       final late = (await lateOnes()).single;
       expect(late.kind, SmsTemplateKeys.attendanceLate);
       expect(
@@ -265,18 +367,17 @@ void main() {
 
     test('داخل المهلة: دخول عادي', () async {
       await scan(s1, at(10, 4));
-      expect((await onlyMessage()).kind, SmsTemplateKeys.attendancePresent);
-      expect(await lateOnes(), isEmpty);
+      expect(await entries(), hasLength(1));
+      expect(await queue(), isEmpty);
     });
 
     test('أوقف المدير رسالة التأخر: لا شيء ينتظر اختياره', () async {
       await disable(SmsTemplateKeys.attendanceLate);
       await scan(s1, at(10, 12));
-      expect(await queue(), hasLength(1));
-      expect(await lateOnes(), isEmpty);
+      expect(await queue(), isEmpty);
     });
 
-    test('أوقف رسالة الدخول وحدها: المتأخر ما زال يُعرض عليه', () async {
+    test('أوقف خبر الدخول وحده: المتأخر ما زال يُعرض عليه', () async {
       await disable(SmsTemplateKeys.attendancePresent);
       await scan(s1, at(9, 55));
       expect(await queue(), isEmpty);
@@ -286,18 +387,17 @@ void main() {
   });
 
   group('أقسام المدرسة الخاصة', () {
-    test('أول دخول في اليوم وحده: لا رسالة لكل حصة', () async {
+    test('أول دخول في اليوم وحده: لا خبر لكل حصة', () async {
       await scan(s2, at(7, 55));
       await scan(s2, at(9, 2));
-      final message = await onlyMessage();
-      expect(message.kind, SmsTemplateKeys.attendancePresent);
-      expect(message.message, contains('07:55'));
+      expect((await entries('acc-s2')).single, contains('07:55'));
+      expect(await queue(), isEmpty);
     });
 
     test('متأخر: «دخل» مرة في اليوم، والتأخر ينتظر المدير', () async {
       await scan(s2, at(8, 12));
       await scan(s2, at(9, 1));
-      expect((await onlyMessage()).message, contains('08:12'));
+      expect((await entries('acc-s2')).single, contains('08:12'));
       final late = (await lateOnes()).single;
       expect(late.kind, SmsTemplateKeys.classLate);
       expect(late.message, contains('12 دقيقة'));
@@ -310,7 +410,7 @@ void main() {
       final session = await classAttendance.sessionFor(first.id, sunday);
       await classAttendance.mark(session, 's2', AttendanceStatus.present);
       await scan(s2, at(9, 1));
-      expect(await queue(), isEmpty);
+      expect(await entries('acc-s2'), isEmpty);
     });
   });
 
@@ -323,7 +423,7 @@ void main() {
       final absent = await queue(SmsTemplateKeys.attendanceAbsent);
       expect(absent, hasLength(1));
       expect(absent.single.message, contains('s4'));
-      expect(await queue(SmsTemplateKeys.attendancePresent), hasLength(1));
+      expect(await entries(), hasLength(1));
     });
 
     test('مسح بعد أن أُغلقت الحصة عليه غائباً: تُلغى رسالة غيابه', () async {
@@ -345,37 +445,31 @@ void main() {
         (await queue(SmsTemplateKeys.attendanceAbsent)).single.status,
         SmsStatus.cancelled.code,
       );
-      expect(await queue(SmsTemplateKeys.attendancePresent), hasLength(1));
+      expect(await entries(), hasLength(1));
     });
   });
 
   group('هل بقيت الرسالة صحيحة؟', () {
     Future<String?> obsolete(DateTime now) async =>
-        sms.obsolete(await onlyMessage(), now);
-
-    test('حضوره كما هو: نعم، حتى تمضي ساعتان على دخوله', () async {
-      await scan(s1, at(9, 50));
-      expect(await obsolete(at(9, 51)), isNull);
-      expect(await obsolete(at(11, 50)), isNull);
-      expect(await obsolete(at(11, 51)), SmsEventService.expiredEntryMessage);
-    });
+        sms.obsolete((await lateOnes()).single, now);
 
     test('مُسح حضوره أو صُحّح إلى غائب: لا', () async {
-      final result = await scan(s1, at(9, 50));
-      at(9, 52);
+      final result = await scan(s1, at(10, 12));
+      expect(await obsolete(at(10, 13)), isNull);
+      at(10, 14);
       await attendance.mark(
         sessionId: result.sessionId!,
         studentId: 's1',
         status: AttendanceStatus.absent,
       );
-      expect(await obsolete(at(9, 53)), SmsEventService.correctedEntryMessage);
+      expect(await obsolete(at(10, 15)), SmsEventService.correctedEntryMessage);
       await attendance.clear(sessionId: result.sessionId!, studentId: 's1');
       expect(await env.db.select(env.db.attendance).get(), isEmpty);
-      expect(await obsolete(at(9, 54)), SmsEventService.correctedEntryMessage);
+      expect(await obsolete(at(10, 16)), SmsEventService.correctedEntryMessage);
     });
 
     test('تراجع المدير عن المسح: لا', () async {
-      await scan(s1, at(9, 50));
+      await scan(s1, at(10, 12));
       // المسح يكتب الحضور آخراً، فالتراجع الأخير يردّه.
       final undo = UndoService(env.db, env.writer);
       while ((await env.db.select(env.db.attendance).get()).any(
@@ -383,20 +477,17 @@ void main() {
       )) {
         expect((await undo.undoLatest()).undone, isTrue);
       }
-      expect(await obsolete(at(9, 51)), SmsEventService.correctedEntryMessage);
+      expect(await obsolete(at(10, 13)), SmsEventService.correctedEntryMessage);
     });
 
     test('رسالة وصلت قبل حضورها (المزامنة لم تكتمل): تُرسل', () async {
-      await scan(s1, at(9, 50));
+      await scan(s1, at(10, 12));
       await env.db.delete(env.db.attendance).go();
-      expect(await obsolete(at(9, 51)), isNull);
+      expect(await obsolete(at(10, 13)), isNull);
     });
 
     test('التأخر: لا تنتهي مدته، ويُلغى إن صُحّح', () async {
-      await disable(SmsTemplateKeys.attendancePresent);
       final result = await scan(s1, at(10, 12));
-      Future<String?> obsolete(DateTime now) async =>
-          sms.obsolete((await lateOnes()).single, now);
       expect(await obsolete(at(18, 0)), isNull);
       await attendance.mark(
         sessionId: result.sessionId!,
@@ -406,21 +497,8 @@ void main() {
       expect(await obsolete(at(18, 1)), SmsEventService.correctedEntryMessage);
     });
 
-    test('القسم: دخول اليوم يبقى صحيحاً ما دام حاضراً في حصة منه', () async {
-      final result = await scan(s2, at(7, 55));
-      expect(await obsolete(at(7, 56)), isNull);
-      await classAttendance.mark(
-        result.sessionId!,
-        's2',
-        AttendanceStatus.absent,
-      );
-      expect(await obsolete(at(7, 57)), SmsEventService.correctedEntryMessage);
-    });
-
     test('تأخر القسم يُلغى أيضاً إن صُحّح', () async {
       final result = await scan(s2, at(8, 12));
-      Future<String?> obsolete(DateTime now) async =>
-          sms.obsolete((await lateOnes()).single, now);
       expect(await obsolete(at(8, 13)), isNull);
       await classAttendance.clear(result.sessionId!, 's2');
       expect(await obsolete(at(8, 14)), SmsEventService.correctedEntryMessage);
@@ -442,11 +520,11 @@ void main() {
     });
   });
 
-  test('مُسح خطأً ثم جاء فعلاً: رسالته الملغاة تعود بوقت دخوله', () async {
-    final wrong = await scan(s1, at(9, 40));
-    at(9, 41);
+  test('مُسح خطأً ثم جاء متأخراً فعلاً: رسالته الملغاة تعود بوقته', () async {
+    final wrong = await scan(s1, at(10, 10));
+    at(10, 11);
     await attendance.clear(sessionId: wrong.sessionId!, studentId: 's1');
-    final message = await onlyMessage();
+    final message = (await lateOnes()).single;
     await env.writer.patch(
       env.db.smsQueue,
       key: {'id': message.id},
@@ -455,54 +533,46 @@ void main() {
         'last_error': SmsEventService.correctedEntryMessage,
       },
     );
-    await scan(s1, at(9, 58));
-    final again = await onlyMessage();
-    expect(again.status, SmsStatus.pending.code);
-    expect(again.message, contains('09:58'));
+    await scan(s1, at(10, 20));
+    final again = (await lateOnes()).single;
+    expect(again.id, message.id);
+    expect(again.message, contains('20 دقيقة'));
     expect(again.lastError, isNull);
-    expect(await sms.obsolete(again, at(11, 50)), isNull);
   });
 
-  test('رسالة حذفها المدير لا تعود ولو صُحّح الحضور ومُسح ثانية', () async {
-    final wrong = await scan(s1, at(9, 40));
-    final key = {'id': (await onlyMessage()).id};
-    await env.writer.patch(
-      env.db.smsQueue,
-      key: key,
-      values: {'status': SmsStatus.cancelled.code},
-    );
-    await env.writer.softDelete(env.db.smsQueue, key: key);
-    at(9, 41);
-    await attendance.clear(sessionId: wrong.sessionId!, studentId: 's1');
-    await scan(s1, at(9, 58));
-    expect((await onlyMessage()).status, SmsStatus.cancelled.code);
-  });
+  for (final (name, status, deleted) in [
+    ('حذفها المدير', SmsStatus.cancelled, true),
+    ('أُرسلت', SmsStatus.sent, false),
+  ]) {
+    test('رسالة تأخر $name لا تعود ولو مُسح ثانية', () async {
+      final first = await scan(s1, at(10, 10));
+      final key = {'id': (await lateOnes()).single.id};
+      await env.writer.patch(
+        env.db.smsQueue,
+        key: key,
+        values: {'status': status.code},
+      );
+      if (deleted) await env.writer.softDelete(env.db.smsQueue, key: key);
+      at(10, 15);
+      await attendance.clear(sessionId: first.sessionId!, studentId: 's1');
+      await scan(s1, at(10, 20));
+      expect((await queue()).single.status, status.code);
+    });
+  }
 
-  test('رسالة أُرسلت لا تعود', () async {
-    final first = await scan(s1, at(9, 40));
-    final message = await onlyMessage();
-    await env.writer.patch(
-      env.db.smsQueue,
-      key: {'id': message.id},
-      values: {'status': SmsStatus.sent.code, 'sent_at': env.time},
-    );
-    at(9, 45);
-    await attendance.clear(sessionId: first.sessionId!, studentId: 's1');
-    await scan(s1, at(9, 58));
-    expect((await onlyMessage()).status, SmsStatus.sent.code);
-  });
-
-  test('جهازان يضعان رسالة الدخول نفسها: معرّف واحد فلا تتكرر', () async {
+  test('جهازان يكتبان الخبر نفسه: معرّف واحد فلا يتكرر', () async {
     final result = await scan(s1, at(9, 50));
-    final message = await onlyMessage();
-    expect(
-      message.id,
-      StableId.smsEvent('student_entry:${result.sessionId}:s1'),
-    );
+    final ids = {
+      for (final n in await env.db.select(env.db.notifications).get()) n.id,
+    };
+    expect(ids, {
+      for (final account in ['acc-s1', 'acc-father'])
+        StableId.entryNotice('student_entry:${result.sessionId}:s1', account),
+    });
   });
 
   group('مسح سجّله هاتف آخر ووصل بالمزامنة', () {
-    /// الأستاذ يمسح من ورقة حصته: يكتب الحضور وحده، فجداول الرسائل ليست له.
+    /// الأستاذ يمسح من ورقة حصته: يكتب الحضور وحده.
     Future<String> teacherScan(String code, DateTime now) async {
       final sessions = CycleService(env.db, env.writer);
       final session = await sessions.addSession(
@@ -521,51 +591,37 @@ void main() {
       return session.id;
     }
 
-    setUp(() async {
-      await becomeSender();
+    test('المسح من ورقة الحصة لا يكتب خبراً على جهاز صاحبه', () async {
+      await teacherScan(s1, at(9, 55));
+      expect(await entries(), isEmpty);
     });
 
-    test('المسح من ورقة الحصة لا يكتب رسالة على جهاز صاحبه', () async {
-      await teacherScan(s1, at(9, 55));
-      expect(await queue(), isEmpty);
-    });
-
-    test('هاتف الإرسال يضعها بعد دقيقة، مرة واحدة', () async {
-      await teacherScan(s1, at(9, 55));
-      expect(await sms.studentEntriesDue(at(9, 55, second: 30)), 0);
-      expect(await sms.studentEntriesDue(at(9, 57)), 1);
-      expect((await onlyMessage()).message, contains('09:55'));
-      expect(await sms.studentEntriesDue(at(9, 58)), 0);
-      expect(await queue(), hasLength(1));
-    });
+    test(
+      'جهاز المدير يكتبه بعد دقيقة، مرة واحدة، ولو كان SMS متوقفاً',
+      () async {
+        await teacherScan(s1, at(9, 55));
+        expect(await sms.studentEntriesDue(at(9, 55, second: 30)), 0);
+        expect(await sms.studentEntriesDue(at(9, 57)), 1);
+        expect((await entries()).single, contains('09:55'));
+        expect(await sms.studentEntriesDue(at(9, 58)), 0);
+        expect(await entries(), hasLength(1));
+        expect(await queue(), isEmpty);
+      },
+    );
 
     test('مسح الأستاذ بعد بداية الحصة لا يعني أن التلميذ تأخر', () async {
       await teacherScan(s1, at(10, 25));
       expect(await sms.studentEntriesDue(at(10, 27)), 1);
-      expect((await onlyMessage()).kind, SmsTemplateKeys.attendancePresent);
-    });
-
-    test('جهاز غير معيَّن للإرسال لا يضع شيئاً', () async {
-      await teacherScan(s1, at(9, 55));
-      await env.writer.save(
-        env.db.settings,
-        SettingsCompanion.insert(
-          key: SettingKeys.smsSenderDevice,
-          value: 'جهاز آخر',
-          updatedAt: env.writer.now(),
-        ),
-        key: {'key': SettingKeys.smsSenderDevice},
-      );
-      expect(await sms.studentEntriesDue(at(9, 57)), 0);
-    });
-
-    test('مسح دون إنترنت وصل بعد ساعتين: فات وقته فلا رسالة', () async {
-      await teacherScan(s1, at(9, 55));
-      expect(await sms.studentEntriesDue(at(11, 56)), 0);
       expect(await queue(), isEmpty);
     });
 
-    test('ما مُسح قبل تفعيل النوع لا رسالة له', () async {
+    test('مسح دون إنترنت وصل بعد ساعتين: فات وقته فلا خبر', () async {
+      await teacherScan(s1, at(9, 55));
+      expect(await sms.studentEntriesDue(at(11, 56)), 0);
+      expect(await entries(), isEmpty);
+    });
+
+    test('ما مُسح قبل تفعيل النوع لا خبر له', () async {
       await policy.setEnabled(
         SmsTemplateKeys.attendancePresent,
         enabled: false,
@@ -575,10 +631,10 @@ void main() {
       at(10, 0);
       await policy.setEnabled(SmsTemplateKeys.attendancePresent, enabled: true);
       expect(await sms.studentEntriesDue(at(10, 2)), 0);
-      expect(await queue(), isEmpty);
+      expect(await entries(), isEmpty);
     });
 
-    test('تسجيل عدة تلاميذ دفعة واحدة ليس مسحاً: لا رسائل', () async {
+    test('تسجيل عدة تلاميذ دفعة واحدة ليس مسحاً: لا أخبار', () async {
       final sessions = CycleService(env.db, env.writer);
       final session = await sessions.addSession(
         groupId: 'g1',
@@ -594,37 +650,50 @@ void main() {
         status: AttendanceStatus.present,
       );
       expect(await sms.studentEntriesDue(at(10, 7)), 0);
-      expect(await queue(), isEmpty);
+      expect(await entries(), isEmpty);
     });
 
-    test('الماسح وضع رسالته من قبل: لا تتكرر', () async {
+    test('الماسح كتب خبره من قبل: لا يتكرر', () async {
       await scan(s1, at(10, 12));
       expect(await sms.studentEntriesDue(at(10, 14)), 0);
-      await onlyMessage();
+      expect(await entries(), hasLength(1));
       expect(await lateOnes(), hasLength(1));
     });
 
-    test('ما حذفه المدير من الطابور لا يعود مع الجولة التالية', () async {
+    test('خبر حذفه الوليّ من تطبيقه لا يعود مع الجولة التالية', () async {
       await teacherScan(s1, at(9, 55));
       expect(await sms.studentEntriesDue(at(9, 57)), 1);
-      final key = {'id': (await onlyMessage()).id};
-      await env.writer.patch(
-        env.db.smsQueue,
-        key: key,
-        values: {'status': SmsStatus.cancelled.code},
-      );
-      await env.writer.softDelete(env.db.smsQueue, key: key);
+      for (final n in await env.db.select(env.db.notifications).get()) {
+        await env.writer.softDelete(env.db.notifications, key: {'id': n.id});
+      }
       expect(await sms.studentEntriesDue(at(9, 58)), 0);
-      expect(await scan(s1, at(9, 59)), isNotNull);
-      final message = await onlyMessage();
-      expect(message.deletedAt, isNotNull);
-      expect(message.status, SmsStatus.cancelled.code);
+      expect(await entries(), hasLength(1));
+    });
+
+    test('هاتف الإرسال بحساب عامل: يعرض تأخر القسم، ولا يكتب خبراً', () async {
+      final periods = await env.db.select(env.db.classPeriods).get()
+        ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+      at(8, 20);
+      final first = await classAttendance.sessionFor(periods.first.id, sunday);
+      await classAttendance.scanCard(first, s2);
+      await env.writer.patch(
+        env.db.classAttendance,
+        key: {'id': StableId.classAttendance(first, 's2')},
+        values: {'late_minutes': 20},
+      );
+      await signInAs(UserRole.worker);
+      expect(await sms.studentEntriesDue(at(8, 22)), 0);
+      expect(await lateOnes(), isEmpty, reason: 'ليس هاتف الإرسال');
+      await becomeSender();
+      expect(await sms.studentEntriesDue(at(8, 23)), 0);
+      expect((await lateOnes()).single.message, contains('20 دقيقة'));
+      expect(await entries('acc-s2'), isEmpty);
     });
 
     test('تأخر القسم الذي تركه المدير لا يُعرض عليه كل دقيقة', () async {
       final periods = await env.db.select(env.db.classPeriods).get()
         ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
-      // سجّله أستاذ الحصة الأولى يدوياً، فلا رسالة دخول له اليوم؛ ثم تأخر عن الثانية.
+      // سجّله أستاذ الحصة الأولى يدوياً، فلا خبر دخول له اليوم؛ ثم تأخر عن الثانية.
       at(8, 5);
       final first = await classAttendance.sessionFor(periods.first.id, sunday);
       await classAttendance.mark(first, 's2', AttendanceStatus.present);
@@ -648,40 +717,20 @@ void main() {
       expect(await lateOnes(), isEmpty);
     });
 
-    test('أستاذ القسم يمسح بطاقات قسمه: رسالة لأول دخول في اليوم', () async {
+    test('أستاذ القسم يمسح بطاقات قسمه: خبر لأول دخول في اليوم', () async {
       final periods = await env.db.select(env.db.classPeriods).get()
         ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
       at(8, 10);
       final first = await classAttendance.sessionFor(periods.first.id, sunday);
       await classAttendance.scanCard(first, s2);
-      expect(await queue(), isEmpty);
+      expect(await entries('acc-s2'), isEmpty);
       expect(await sms.studentEntriesDue(at(8, 12)), 1);
-      expect((await onlyMessage()).message, contains('08:10'));
+      expect((await entries('acc-s2')).single, contains('08:10'));
       at(9, 5);
       final second = await classAttendance.sessionFor(periods.last.id, sunday);
       await classAttendance.scanCard(second, s2);
       expect(await sms.studentEntriesDue(at(9, 7)), 0);
-      expect(await queue(), hasLength(1));
-    });
-
-    test('مسحه الأستاذ خطأً فأُلغيت، ثم مسحه ثانية: تعود', () async {
-      final session = await teacherScan(s1, at(9, 40));
-      expect(await sms.studentEntriesDue(at(9, 42)), 1);
-      at(9, 43);
-      await attendance.clear(sessionId: session, studentId: 's1');
-      final message = await onlyMessage();
-      await env.writer.patch(
-        env.db.smsQueue,
-        key: {'id': message.id},
-        values: {'status': SmsStatus.cancelled.code},
-      );
-      expect(await sms.studentEntriesDue(at(9, 44)), 0);
-      at(9, 59);
-      await attendance.scanCard(sessionId: session, code: s1);
-      expect(await sms.studentEntriesDue(at(10, 1)), 1);
-      final again = await onlyMessage();
-      expect(again.status, SmsStatus.pending.code);
-      expect(again.message, contains('09:59'));
+      expect(await entries('acc-s2'), hasLength(1));
     });
   });
 }

@@ -33,9 +33,6 @@ abstract final class SettingKeys {
   /// أكثر ما يخرج من الشريحة في اليوم، يختاره المدير؛ صفر يعني بلا حد.
   static const String smsDailyLimit = 'sms_daily_limit';
 
-  /// `false` يعيد رسالة «دخل» إلى SMS دائماً. غيابه يعني: وليّ يقرأ إشعارات التطبيق يصله الدخول فيها.
-  static const String smsEntryInApp = 'sms_entry_in_app';
-
   /// خانة الشريحة المختارة لإرسال SMS على هاتف الإدارة.
   static const String smsSimSlotIndex = 'sms_sim_slot_index';
 

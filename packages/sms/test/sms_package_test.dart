@@ -245,17 +245,17 @@ void main() {
       });
     });
 
-    group('entry messages', () {
+    group('late messages', () {
       Future<SmsQueueRow> entry({
         required DateTime queuedAt,
-        String kind = SmsTemplateKeys.attendancePresent,
-        String eventKey = 'student_entry:se1:s1',
+        String kind = SmsTemplateKeys.attendanceLate,
+        String eventKey = 'student_late:se1:s1',
       }) async {
         final now = h.now;
         h.now = queuedAt;
         final row = await h.queue.enqueue(
           phone: '0550123456',
-          message: 'دخل سمير',
+          message: 'تأخر سمير',
           kind: kind,
         );
         await h.writer.patch(
@@ -290,20 +290,30 @@ void main() {
         expect((await h.message(row.id)).status, SmsStatus.sent.code);
       });
 
-      test('one older than two hours is cancelled, the next is sent', () async {
-        final old = await entry(queuedAt: DateTime(2026, 11, 13, 7, 30));
-        final other = await h.queue.enqueue(
-          phone: '0550123457',
-          message: 'وصل الدفع',
+      test('entry messages of an older version never go out', () async {
+        final old = await entry(
+          queuedAt: DateTime(2026, 11, 9, 9, 59),
+          kind: SmsTemplateKeys.attendancePresent,
+          eventKey: 'student_entry:se1:s1',
         );
-        final sent = <String>[];
-        final result = await h.queue.processNext((m) async => sent.add(m.id));
-        expect(result.kind, SmsProcessKind.sent);
-        expect(sent, [other.id]);
-        final cancelled = await h.message(old.id);
-        expect(cancelled.status, SmsStatus.cancelled.code);
-        expect(cancelled.lastError, SmsEventService.expiredEntryMessage);
-        expect(cancelled.attempts, 0);
+        final fresh = await entry(
+          queuedAt: DateTime(2026, 11, 13, 9, 59),
+          kind: SmsTemplateKeys.attendancePresent,
+          eventKey: 'student_entry:se2:s1',
+        );
+        expect(
+          await h.queue.watchHeld().first,
+          isEmpty,
+          reason: 'لا قرار فيها للمدير',
+        );
+        expect(await h.queue.sendHeld(), 0);
+        final result = await h.queue.processNext((_) async => fail('no send'));
+        expect(result.kind, SmsProcessKind.empty);
+        for (final row in [old, fresh]) {
+          final now = await h.message(row.id);
+          expect(now.status, SmsStatus.cancelled.code);
+          expect(now.lastError, SmsQueueService.entryInAppMessage);
+        }
       });
 
       test(
@@ -322,30 +332,8 @@ void main() {
         },
       );
 
-      test('an evening one held by quiet hours is not sent at 07:00', () async {
-        h.now = DateTime(2026, 11, 13, 20, 59);
-        final row = await entry(queuedAt: h.now);
-        h.now = DateTime(2026, 11, 13, 21, 1);
-        expect(
-          (await h.queue.processNext((_) async => fail('quiet'))).kind,
-          SmsProcessKind.deferred,
-        );
-        h.now = DateTime(2026, 11, 14, 7, 1);
-        expect(
-          (await h.queue.processNext((_) async => fail('stale'))).kind,
-          SmsProcessKind.empty,
-        );
-        expect(
-          (await h.message(row.id)).lastError,
-          SmsEventService.expiredEntryMessage,
-        );
-      });
-
       test('a late message does not expire', () async {
-        await entry(
-          queuedAt: DateTime(2026, 11, 13, 7, 30),
-          kind: SmsTemplateKeys.attendanceLate,
-        );
+        await entry(queuedAt: DateTime(2026, 11, 13, 7, 30));
         final result = await h.queue.processNext((_) async {});
         expect(result.kind, SmsProcessKind.sent);
       });
@@ -379,7 +367,6 @@ void main() {
         final result = await h.queue.processNext((_) async => called = true);
 
         expect(result.kind, SmsProcessKind.deferred);
-        expect(result.messageId, row.id);
         expect(result.scheduledAt, DateTime(2026, 12, 1, 7));
         expect(
           _local((await h.message(row.id)).notBefore!),

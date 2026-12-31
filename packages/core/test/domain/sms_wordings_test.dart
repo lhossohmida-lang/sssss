@@ -76,8 +76,8 @@ void main() {
       SmsTemplateKeys.defaults.keys.toSet().difference(
         SmsTemplateKeys.moreWordings.keys.toSet(),
       ),
-      {SmsTemplateKeys.broadcast},
-      reason: 'نص الجماعية يكتبه المدير',
+      {SmsTemplateKeys.broadcast, SmsTemplateKeys.attendancePresent},
+      reason: 'نص الجماعية يكتبه المدير، و«دخل» خبر في التطبيق لا رسالة',
     );
   });
 
@@ -112,10 +112,8 @@ void main() {
         );
       }
     }
-    for (final kind in [absent, SmsTemplateKeys.attendancePresent]) {
-      for (final w in SmsWording.builtIn(kind)) {
-        expect(parts(w.text), 1, reason: w.text);
-      }
+    for (final w in SmsWording.builtIn(absent)) {
+      expect(parts(w.text), 1, reason: w.text);
     }
   });
 

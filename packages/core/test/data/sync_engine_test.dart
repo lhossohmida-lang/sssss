@@ -84,6 +84,41 @@ void main() {
 
   tearDown(() => a.close());
 
+  test('خبر كتبه جهازان بمعرّف واحد لا يعيد ما قرأه صاحبه', () async {
+    NotificationRow notice(int stamp) => NotificationRow(
+      id: 'n1',
+      createdAt: stamp,
+      updatedAt: stamp,
+      userId: 'parent',
+      senderId: 'u1',
+      title: 'دخول',
+      body: 'دخل أحمد',
+      kind: EntryNotices.kind,
+    );
+    Future<void> write(TestEnv env) => env.writer.save(
+      env.db.notifications,
+      notice(env.time),
+      key: const {'id': 'n1'},
+    );
+    final b = TestEnv(idPrefix: 'b');
+    addTearDown(b.close);
+    b.time = a.time + 60000;
+    await write(a);
+    await write(b);
+    await engineA.pushOutbox();
+    await a.writer.patch(
+      a.db.notifications,
+      key: const {'id': 'n1'},
+      values: {'read_at': a.time},
+    );
+    await engineA.pushOutbox();
+    expect(remote.row('notifications', 'n1')!['read_at'], isNotNull);
+
+    final report = await engineFor(b).pushOutbox();
+    expect(report.rejected, 0);
+    expect(remote.row('notifications', 'n1')!['read_at'], isNotNull);
+  });
+
   group('مسار الملف على الجهاز', () {
     const mine = '/this-device/photos/s1.jpg';
     const other = '/other-device/anything';

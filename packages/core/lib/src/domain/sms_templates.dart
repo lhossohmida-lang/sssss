@@ -14,7 +14,7 @@ abstract final class SmsTemplateKeys {
   static const String passwordReset = 'password_reset';
   static const String attendanceAbsent = 'attendance_absent';
 
-  /// دخول التلميذ إلى حصته ببطاقته: رسالة لكل دخول، متأخراً كان أو لا.
+  /// دخول التلميذ إلى حصته ببطاقته: خبر في تطبيق وليّه لكل دخول، لا يُرسل SMS ([EntryNotices]).
   static const String attendancePresent = 'attendance_present';
 
   /// تأخر تلميذ عن حصة فوجه: لا تُرسل حتى يختاره المدير ([SmsStatus.review]).
@@ -91,7 +91,8 @@ abstract final class SmsTemplateKeys {
   };
 
   /// صيغ أخرى لكل نوع بعد الافتراضية: المعلومات نفسها بكلام آخر، وتتناوب مع كل رسالة. قائمة ثابتة يراها
-  /// المدير ويعدّلها، ولا شيء فيها عشوائي. «رسالة جماعية» نصّها من المدير، فصيغها منه.
+  /// المدير ويعدّلها، ولا شيء فيها عشوائي. «رسالة جماعية» نصّها من المدير، فصيغها منه؛
+  /// و«دخل» تظهر في التطبيق، فتكفيها صيغة.
   static const Map<String, List<String>> moreWordings = {
     accountCreated: [
       '{school}: أهلاً {name}، حسابك جاهز.\n'
@@ -116,11 +117,6 @@ abstract final class SmsTemplateKeys {
       '{school}: غاب {name} عن حصة {subject} يوم {date}.',
       '{school}: نعلمكم بغياب {name} عن {subject} يوم {date}.',
       '{school}: سجلنا غياب {name} عن {subject} يوم {date}.',
-    ],
-    attendancePresent: [
-      '{school}: وصل {name} إلى حصة {subject} على {time}.',
-      '{school}: حضور {name} لحصة {subject} على {time}.',
-      '{school}: سجلنا دخول {name} إلى {subject} على {time}.',
     ],
     attendanceLate: _late,
     classLate: _late,

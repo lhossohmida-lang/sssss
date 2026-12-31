@@ -306,25 +306,19 @@ void main() {
     },
   );
 
-  test('بطاقة مسحها هاتف آخر: هاتف الإرسال يخبر الوليّ مرة واحدة', () async {
+  test('بطاقة مسحها هاتف آخر: جهاز المدير يخبر الوليّ في تطبيقه مرة', () async {
     await first.seed();
     await second.seed();
-    // هاتف الإرسال فعّل رسالة الدخول.
-    second.now = DateTime(2026, 11, 14, 13);
-    final sender = await DevicePreferences(second.db).deviceId();
-    await second.writer.save(
-      second.db.settings,
-      SettingsCompanion.insert(
-        key: SettingKeys.smsSenderDevice,
-        value: sender,
-        updatedAt: second.writer.now(),
-      ),
-      key: {'key': SettingKeys.smsSenderDevice},
-    );
-    await SmsKindPolicy(
-      second.db,
-      second.writer,
-    ).setEnabled(SmsTemplateKeys.attendancePresent, enabled: true);
+    for (final statement in [
+      'INSERT INTO parents (id, created_at, updated_at, phone, email) '
+          "VALUES ('p1', 1, 1, '0550123456', 'p1@school.local')",
+      "UPDATE students SET parent_account_id = 'p1' WHERE id = 's1'",
+      'INSERT INTO user_accounts (id, created_at, updated_at, email, role, '
+          "entity_id) VALUES ('u1', 1, 1, 'o@school.local', 'owner', NULL), "
+          "('acc', 1, 1, 'p1@school.local', 'parent', 'p1')",
+    ]) {
+      await second.db.customStatement(statement);
+    }
     await second.engine.syncOnce();
 
     await first.db.customUpdate(
@@ -336,7 +330,6 @@ void main() {
     );
     expect(scanned.outcome, CardScanOutcome.present);
     await first.engine.syncOnce();
-    expect(await first.messages(), 0);
 
     second.now = DateTime(2026, 11, 14, 14, 22);
     final closer = second.closer();
@@ -344,10 +337,11 @@ void main() {
     second.coordinator.start();
     await closer.runOnce();
     await closer.runOnce();
-    final message = await second.db.select(second.db.smsQueue).getSingle();
-    expect(message.kind, SmsTemplateKeys.attendancePresent);
-    expect(message.message, contains('سمير بن علي'));
-    expect(message.message, contains('14:20'));
+    final notice = await second.db.select(second.db.notifications).getSingle();
+    expect(notice.userId, 'acc');
+    expect(notice.body, contains('سمير بن علي'));
+    expect(notice.body, contains('14:20'));
+    expect(await second.messages(), 0);
   });
 
   test('خلاص سُلِّم على جهاز يبقى مسلَّماً حين يُفتح جهاز آخر', () async {
