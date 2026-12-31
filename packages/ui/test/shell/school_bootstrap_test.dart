@@ -782,7 +782,7 @@ void main() {
       final h = await startTrial(tester);
       expect(find.text('انتهت أيام التجربة'), findsNothing);
 
-      h.clock.now = h.clock.now.add(const Duration(days: 4));
+      h.clock.now = h.clock.now.add(const Duration(days: 8));
       await tester.pump(const Duration(minutes: 1));
       await tester.pumpAndSettle();
       expect(find.text('انتهت أيام التجربة'), findsOneWidget);
@@ -968,7 +968,7 @@ void main() {
         'seen': clock.now.millisecondsSinceEpoch,
       });
       final claims = FakeTrialClaims()
-        ..firstStart = clock.now.subtract(const Duration(days: 5));
+        ..firstStart = clock.now.subtract(const Duration(days: 8));
       final h = _Harness(
         tester,
         app: AppIdentity.admin,
@@ -993,9 +993,9 @@ void main() {
         'start': clock.now.millisecondsSinceEpoch,
         'seen': clock.now.millisecondsSinceEpoch,
       });
-      clock.now = clock.now.add(const Duration(days: 5));
+      clock.now = clock.now.add(const Duration(days: 8));
       final claims = FakeTrialClaims()
-        ..firstStart = clock.now.subtract(const Duration(days: 5))
+        ..firstStart = clock.now.subtract(const Duration(days: 8))
         ..days = 14;
       final h = _Harness(
         tester,
@@ -1018,10 +1018,10 @@ void main() {
         'start': clock.now.millisecondsSinceEpoch,
         'seen': clock.now.millisecondsSinceEpoch,
       });
-      clock.now = clock.now.add(const Duration(days: 5));
+      clock.now = clock.now.add(const Duration(days: 8));
       final claims = FakeTrialClaims()
-        ..firstStart = clock.now.subtract(const Duration(days: 5))
-        ..days = 3;
+        ..firstStart = clock.now.subtract(const Duration(days: 8))
+        ..days = 7;
       final h = _Harness(
         tester,
         app: AppIdentity.admin,
@@ -1195,7 +1195,7 @@ void main() {
         'start': clock.now.millisecondsSinceEpoch,
         'seen': clock.now.millisecondsSinceEpoch,
       });
-      clock.now = clock.now.add(const Duration(days: 5));
+      clock.now = clock.now.add(const Duration(days: 8));
       final h = _Harness(
         tester,
         app: AppIdentity.admin,
@@ -1230,7 +1230,7 @@ void main() {
         'start': clock.now.millisecondsSinceEpoch,
         'seen': clock.now.millisecondsSinceEpoch,
       });
-      clock.now = clock.now.add(const Duration(days: 5));
+      clock.now = clock.now.add(const Duration(days: 8));
       final h = _Harness(
         tester,
         app: AppIdentity.admin,
@@ -1264,7 +1264,7 @@ void main() {
         'start': clock.now.millisecondsSinceEpoch,
         'seen': clock.now.millisecondsSinceEpoch,
       });
-      clock.now = clock.now.add(const Duration(days: 5));
+      clock.now = clock.now.add(const Duration(days: 8));
       final h = _Harness(
         tester,
         app: AppIdentity.admin,

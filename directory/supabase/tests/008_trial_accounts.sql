@@ -99,7 +99,7 @@ begin
   reset role;
   select count(*) into accounts_after from public.trial_accounts;
 
-  perform test.expect(first_pc ->> 'state' = 'trial' and (first_pc ->> 'days')::int = 3, 'بدأت تجربة: ' || first_pc::text);
+  perform test.expect(first_pc ->> 'state' = 'trial' and (first_pc ->> 'days')::int = 7, 'بدأت تجربة: ' || first_pc::text);
   perform test.expect(not (first_pc ->> 'contact_known')::boolean and first_pc -> 'converted' = 'null'::jsonb,
     'بلا اسم ولا تحويل');
   perform test.expect(test.account_of(test.h('pc-1-formatted')) = test.account_of(test.h('pc-1')),

@@ -40,7 +40,7 @@ Future<void> disposeAfter(WidgetTester tester, LicenseController c) async {
 
 void main() {
   group('LicenseController', () {
-    appTest('التجربة: ثلاثة أيام ثم الحجب، وتتبع الساعة كل دقيقة', (
+    appTest('التجربة: سبعة أيام ثم الحجب، وتتبع الساعة كل دقيقة', (
       tester,
     ) async {
       final clock = TestClock();
@@ -53,10 +53,10 @@ void main() {
       await controller.start();
       expect(
         controller.snapshot,
-        const LicenseSnapshot(LicenseMode.trial, daysLeft: 3),
+        const LicenseSnapshot(LicenseMode.trial, daysLeft: 7),
       );
 
-      clock.now = clock.now.add(const Duration(days: 2, hours: 5));
+      clock.now = clock.now.add(const Duration(days: 6, hours: 5));
       await tester.pump(const Duration(minutes: 1));
       expect(controller.snapshot.daysLeft, 1);
       expect(controller.snapshot.blocked, isFalse);
@@ -130,10 +130,10 @@ void main() {
       );
       await controller.start();
       await tester.pumpWidget(_host(controller));
-      expect(find.text('تجربة محلية: بقي 3 أيام'), findsOneWidget);
+      expect(find.text('تجربة محلية: بقي 7 أيام'), findsOneWidget);
       expect(find.widgetWithText(ClayButton, 'اطلب مدرستك'), findsOneWidget);
 
-      clock.now = clock.now.add(const Duration(days: 2, hours: 6));
+      clock.now = clock.now.add(const Duration(days: 6, hours: 6));
       await tester.pump(const Duration(minutes: 1));
       expect(find.text('تجربة محلية: بقي يوم واحد'), findsOneWidget);
       await disposeAfter(tester, controller);

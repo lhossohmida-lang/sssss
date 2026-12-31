@@ -36,7 +36,7 @@ void main() {
       expect(LicenseTerms.price, 45000);
       expect(LicenseTerms.deposit, 9000);
       expect(LicenseTerms.remainder, 36000);
-      expect(LicenseTerms.trialDays, 3);
+      expect(LicenseTerms.trialDays, 7);
     });
 
     test('رابط واتساب للرقم المطلوب بنص مرمَّز', () {
@@ -77,13 +77,13 @@ void main() {
       expect((await store.status()).phase, TrialPhase.none);
     });
 
-    test('تبدأ ثلاثة أيام وتنقص وتنتهي', () async {
+    test('تبدأ سبعة أيام وتنقص وتنتهي', () async {
       final started = await store.start();
       expect(started.phase, TrialPhase.active);
-      expect(started.remaining, const Duration(days: 3));
-      expect(started.daysLeft, 3);
+      expect(started.remaining, const Duration(days: 7));
+      expect(started.daysLeft, 7);
 
-      clock.now = clock.now.add(const Duration(days: 2, hours: 5));
+      clock.now = clock.now.add(const Duration(days: 6, hours: 5));
       final later = await store.status();
       expect(later.phase, TrialPhase.active);
       expect(later.remaining, const Duration(hours: 19));
@@ -98,25 +98,25 @@ void main() {
       await store.start();
       clock.now = clock.now.add(const Duration(days: 1));
       final again = await store.start();
-      expect(again.remaining, const Duration(days: 2));
-      clock.now = clock.now.add(const Duration(days: 5));
+      expect(again.remaining, const Duration(days: 6));
+      clock.now = clock.now.add(const Duration(days: 6));
       expect((await store.start()).phase, TrialPhase.ended);
     });
 
     test('إرجاع ساعة الجهاز لا يطيل التجربة', () async {
       await store.start();
-      clock.now = clock.now.add(const Duration(days: 2));
+      clock.now = clock.now.add(const Duration(days: 6));
       expect((await store.status()).daysLeft, 1);
-      clock.now = clock.now.subtract(const Duration(days: 2));
+      clock.now = clock.now.subtract(const Duration(days: 6));
       final back = await store.status();
       expect(back.remaining, const Duration(days: 1), reason: 'يبقى ما رآه');
-      clock.now = clock.now.add(const Duration(days: 3));
+      clock.now = clock.now.add(const Duration(days: 7));
       expect((await store.status()).phase, TrialPhase.ended);
     });
 
     test('يعمل من صندوق جديد بالقيمة المحفوظة (إعادة تشغيل التطبيق)', () async {
       await store.start();
-      clock.now = clock.now.add(const Duration(days: 4));
+      clock.now = clock.now.add(const Duration(days: 8));
       final reopened = TrialStore(box, clock: clock.call);
       expect((await reopened.status()).phase, TrialPhase.ended);
     });
@@ -124,14 +124,14 @@ void main() {
     test(
       'بدء بوقت أول بدء قديم من الدليل (إعادة تثبيت): تعود إلى حالها',
       () async {
-        final first = clock.now.subtract(const Duration(days: 2));
+        final first = clock.now.subtract(const Duration(days: 6));
         final started = await store.start(firstStart: first);
         expect(started.phase, TrialPhase.active);
         expect(started.remaining, const Duration(days: 1));
         final ended = TrialStore(MemoryJsonBox(), clock: clock.call);
         expect(
           (await ended.start(
-            firstStart: clock.now.subtract(const Duration(days: 4)),
+            firstStart: clock.now.subtract(const Duration(days: 8)),
           )).phase,
           TrialPhase.ended,
         );
@@ -142,20 +142,20 @@ void main() {
       final started = await store.start(
         firstStart: clock.now.add(const Duration(days: 9)),
       );
-      expect(started.remaining, const Duration(days: 3));
+      expect(started.remaining, const Duration(days: 7));
     });
 
     test('adopt يقبل الأقدم فقط', () async {
       await store.start();
       final older = clock.now.subtract(const Duration(days: 1));
-      expect((await store.adopt(older)).remaining, const Duration(days: 2));
+      expect((await store.adopt(older)).remaining, const Duration(days: 6));
       // أحدث من المحفوظ: لا يغيّر شيئاً.
-      expect((await store.adopt(clock.now)).remaining, const Duration(days: 2));
+      expect((await store.adopt(clock.now)).remaining, const Duration(days: 6));
     });
 
     test('adopt على جهاز لم يبدأ يبدأ من الوقت المسجَّل', () async {
       final status = await store.adopt(
-        clock.now.subtract(const Duration(days: 5)),
+        clock.now.subtract(const Duration(days: 8)),
       );
       expect(status.phase, TrialPhase.ended);
     });
@@ -170,7 +170,7 @@ void main() {
         // المدة تبقى بعد حفظ «آخر وقت رُئي» وإعادة فتح التطبيق.
         final reopened = TrialStore(box, clock: clock.call);
         expect((await reopened.status()).remaining, const Duration(days: 5));
-        // تنتهي بعد سبعة أيام لا ثلاثة.
+        // تنتهي بعد سبعة أيام.
         clock.now = clock.now.add(const Duration(days: 5));
         expect((await store.status()).phase, TrialPhase.ended);
         // يمدّدها المطوّر إلى عشرة أيام: تعود جارية من أول بدء نفسه.
@@ -185,11 +185,18 @@ void main() {
       },
     );
 
-    test('مدة غير صالحة تُهمَل والافتراضية ثلاثة أيام', () async {
+    test('مدة غير صالحة تُهمَل والافتراضية سبعة أيام', () async {
       await store.start(days: 0);
-      expect((await store.status()).remaining, const Duration(days: 3));
+      expect((await store.status()).remaining, const Duration(days: 7));
       await store.adopt(clock.now, days: 999);
-      expect((await store.status()).remaining, const Duration(days: 3));
+      expect((await store.status()).remaining, const Duration(days: 7));
+    });
+
+    test('تجربة قديمة مدتها ثلاثة تبقى ثلاثة على نسخة جديدة', () async {
+      final first = clock.now.subtract(const Duration(days: 4));
+      expect((await store.adopt(first, days: 3)).phase, TrialPhase.ended);
+      final reopened = TrialStore(box, clock: clock.call);
+      expect((await reopened.status()).phase, TrialPhase.ended);
     });
 
     test('تجربة استُهلكت لا تمدّها المدة', () async {

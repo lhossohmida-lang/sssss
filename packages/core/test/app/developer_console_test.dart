@@ -374,7 +374,7 @@ void main() {
       expect(sent, {'p_key': 'secret', 'p_device': 'c' * 64, 'p_days': 30});
     });
 
-    test('دليل قديم بلا trial_days: ثلاثة أيام', () async {
+    test('دليل قديم بلا trial_days: المدة الافتراضية', () async {
       final console = DeveloperConsole(
         _config,
         client: MockClient(
@@ -395,7 +395,7 @@ void main() {
         ),
       );
       final lead = (await console.overview('secret')).trials.single;
-      expect(lead.trialDays, 3);
+      expect(lead.trialDays, LicenseTerms.trialDays);
     });
 
     test('دليل قديم بلا تجارب: قائمة فارغة', () async {
