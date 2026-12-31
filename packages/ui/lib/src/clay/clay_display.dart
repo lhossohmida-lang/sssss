@@ -54,8 +54,8 @@ class ClayBadge extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: p.classic ? ClaySpacing.md : ClaySpacing.sm,
+        padding: const EdgeInsets.symmetric(
+          horizontal: ClaySpacing.md,
           vertical: ClaySpacing.xxs + 1,
         ),
         child: Row(
@@ -151,13 +151,13 @@ class ClayAvatar extends StatelessWidget {
 class ClayProgress extends StatelessWidget {
   const ClayProgress({
     required this.value,
-    this.height,
+    this.height = 12,
     this.semanticLabel,
     super.key,
   });
 
   final double value;
-  final double? height;
+  final double height;
   final String? semanticLabel;
 
   @override
@@ -170,7 +170,7 @@ class ClayProgress extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(ClayRadius.pill),
         child: SizedBox(
-          height: height ?? (p.classic ? 12 : 8),
+          height: height,
           child: Stack(
             children: [
               Positioned.fill(child: ColoredBox(color: p.surfacePressed)),
@@ -379,11 +379,7 @@ class _MessageView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClayIcon(
-              icon,
-              size: context.palette.classic ? 56 : 40,
-              color: iconColor,
-            ),
+            ClayIcon(icon, size: 56, color: iconColor),
             const SizedBox(height: ClaySpacing.lg),
             Text(title, style: text.titleMedium, textAlign: TextAlign.center),
             if (message != null) ...[

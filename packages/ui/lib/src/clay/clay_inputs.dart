@@ -6,9 +6,9 @@ import 'package:school_core/school_core.dart' show tr;
 import '../theme/clay_colors.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
-import 'clay_classic.dart';
 import 'clay_icons.dart';
 import 'clay_overlays.dart';
+import 'clay_surface.dart';
 import 'search_text.dart';
 
 /// تسمية الحقل فوقه ورسالة الخطأ تحته، بنفس الشكل في كل الحقول.
@@ -36,8 +36,8 @@ class _FieldFrame extends StatelessWidget {
       children: [
         if (label != null)
           Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: p.classic ? ClaySpacing.xs : 0,
+            padding: const EdgeInsetsDirectional.only(
+              start: ClaySpacing.xs,
               bottom: ClaySpacing.xs,
             ),
             child: Text(
@@ -48,8 +48,8 @@ class _FieldFrame extends StatelessWidget {
         child,
         if (below != null)
           Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: p.classic ? ClaySpacing.xs : 0,
+            padding: const EdgeInsetsDirectional.only(
+              start: ClaySpacing.xs,
               top: ClaySpacing.xs,
             ),
             child: Text(
@@ -64,29 +64,42 @@ class _FieldFrame extends StatelessWidget {
   }
 }
 
-/// حدّ الحقل: رقيق في العادة ([color] غائب)، وبلون التطبيق أو الخطأ وأسمك حين يُنتبه إليه.
-OutlineInputBorder _border(Color? color, ClayPalette p, {double? width}) =>
-    OutlineInputBorder(
-      borderRadius: BorderRadius.circular(ClayRadius.md),
-      borderSide: BorderSide(
-        color: color ?? p.outlineStrong,
-        width: width ?? (color == null ? 1 : 2),
-      ),
-    );
+/// حدّ حقول الشكل الجديد: يُرسم فوق الحقل ولا يحسب في أبعاده، فيبقى نصه حيث هو في الشكل المعروف بلا حدّ.
+class ClayFieldBorder extends OutlineInputBorder {
+  ClayFieldBorder(Color color, {double width = 1})
+    : super(
+        gapPadding: 0,
+        borderRadius: BorderRadius.circular(ClayRadius.md),
+        borderSide: BorderSide(color: color, width: width),
+      );
 
-/// مجرى الحقل الغائر في الشكل المعروف، وحوله حدّ أحمر عند الخطأ.
-Widget _classicField(
+  @override
+  bool get isOutline => false;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+}
+
+/// مجرى الحقل: غائر في الشكل المعروف وحوله حدّ أحمر عند الخطأ، وسطح أبيض في الجديد يرسم [border] حدّه.
+Widget _field(
   ClayPalette p,
   Widget child, {
   required bool hasError,
-}) => ClassicSurface(
+  required bool enabled,
+  BoxBorder? border,
+}) => ClaySurface(
   depth: ClayDepth.pressed,
   radius: ClayRadius.md,
   elevation: 3,
+  color: p.classic || !enabled ? null : p.surface,
   child: DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(ClayRadius.md),
-      border: hasError ? Border.all(color: p.status.danger, width: 1.5) : null,
+      border: !p.classic
+          ? border
+          : hasError
+          ? Border.all(color: p.status.danger, width: 1.5)
+          : null,
     ),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: ClaySpacing.minTouchTarget),
@@ -156,7 +169,8 @@ class ClayTextField extends StatelessWidget {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     final hasError = error != null;
-    final classic = p.classic;
+    InputBorder border(Color color, {double width = 2}) =>
+        p.classic ? InputBorder.none : ClayFieldBorder(color, width: width);
     final field = TextField(
       controller: controller,
       focusNode: focusNode,
@@ -182,24 +196,15 @@ class ClayTextField extends StatelessWidget {
         hintText: hint,
         hintStyle: text.bodyLarge!.copyWith(color: p.textMuted),
         counterText: '',
-        filled: !classic,
-        fillColor: enabled ? p.surface : p.surfacePressed,
-        hoverColor: Colors.transparent,
-        constraints: classic
-            ? null
-            : const BoxConstraints(minHeight: ClaySpacing.minTouchTarget),
-        border: classic ? InputBorder.none : null,
-        enabledBorder: classic
-            ? InputBorder.none
-            : _border(hasError ? p.status.danger : null, p),
-        focusedBorder: classic
-            ? InputBorder.none
-            : _border(hasError ? p.status.danger : p.accent, p),
-        disabledBorder: classic
-            ? InputBorder.none
-            : _border(p.outline, p, width: 1),
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: classic ? ClaySpacing.lg : ClaySpacing.md,
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: hasError
+            ? border(p.status.danger)
+            : border(p.outlineStrong, width: 1),
+        focusedBorder: border(hasError ? p.status.danger : p.accent),
+        disabledBorder: border(p.outline, width: 1),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: ClaySpacing.lg,
           vertical: ClaySpacing.md,
         ),
         prefixIcon: prefixIcon == null
@@ -212,7 +217,7 @@ class ClayTextField extends StatelessWidget {
       label: label,
       error: error,
       helper: helper,
-      child: classic ? _classicField(p, field, hasError: hasError) : field,
+      child: _field(p, field, hasError: hasError, enabled: enabled),
     );
   }
 }
@@ -307,9 +312,7 @@ class ClayDropdown<T> extends StatelessWidget {
       dropdown = ExcludeFocus(child: IgnorePointer(child: dropdown));
     }
     Widget field = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: p.classic ? ClaySpacing.lg : ClaySpacing.md,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.lg),
       child: dropdown,
     );
     if (canSearch) {
@@ -331,28 +334,20 @@ class ClayDropdown<T> extends StatelessWidget {
       label: label,
       error: error,
       helper: helper,
-      child: p.classic
-          ? _classicField(p, field, hasError: hasError)
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: enabled ? p.surface : p.surfacePressed,
-                borderRadius: BorderRadius.circular(ClayRadius.md),
-                border: Border.all(
-                  color: hasError
-                      ? p.status.danger
-                      : enabled
-                      ? p.outlineStrong
-                      : p.outline,
-                  width: hasError ? 2 : 1,
-                ),
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: ClaySpacing.minTouchTarget,
-                ),
-                child: field,
-              ),
-            ),
+      child: _field(
+        p,
+        field,
+        hasError: hasError,
+        enabled: enabled,
+        border: Border.all(
+          color: hasError
+              ? p.status.danger
+              : enabled
+              ? p.outlineStrong
+              : p.outline,
+          width: hasError ? 2 : 1,
+        ),
+      ),
     );
   }
 }

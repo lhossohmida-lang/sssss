@@ -3567,7 +3567,6 @@ const Map<String, String> frenchStrings = {
       "Sélectionnés : {0}, dont {1} d'une autre année",
   ' من حساب «{0}»': ' (compte « {0} »)',
   'بديلاً عن {0}': 'en remplacement de {0}',
-  'بقية حصص اليوم': 'Le reste de la journée',
   'بيانات المدرسة الحالية تبقى على الجهاز ولا يراها غير حسابات مدرستها، وتعود كما كانت إن دخلت إليها من جديد.': 'Les données de l\'école actuelle restent sur l\'appareil, visibles seulement par les comptes de leur école, et reviennent telles quelles si vous vous y reconnectez.',
   'بيانات حسابك تُمسح من هذا الجهاز عند الخروج، وتعود كلها من المدرسة إن دخلت إليها من جديد.': 'Les données de votre compte sont effacées de cet appareil à la déconnexion et reviennent toutes de l\'école à votre prochaine connexion.',
   'حاضر {0} · غائب {1} · بلا تسجيل {2}':
@@ -3575,7 +3574,6 @@ const Map<String, String> frenchStrings = {
   'سيخرج هذا الجهاز من الحساب ويطلب رمز ربط مدرسة.': 'Cet appareil sera déconnecté du compte et demandera un code de liaison d\'école.',
   'على هذا الجهاز {0} تغيير لم يصل إلى المدرسة بعد. الأحسن أن تتصل بالإنترنت قبل الخروج حتى يُرسل؛ وإن خرجت الآن يبقى محفوظاً هنا حتى تعود بحسابك.': '{0} modification(s) de cet appareil ne sont pas encore arrivées à l\'école. Connectez-vous à Internet avant de quitter pour les envoyer ; sinon elles restent enregistrées ici jusqu\'à votre retour.',
   'على هذا الجهاز عمل لم يصل إلى المدرسة بعد{0}. ادخل بذلك الحساب مع الإنترنت حتى يُرسل، أو امسح بيانات الجهاز.': 'Cet appareil contient un travail pas encore arrivé à l\'école{0}. Connectez-vous avec ce compte et Internet pour l\'envoyer, ou effacez les données de l\'appareil.',
-  'يحتاج متابعتك': 'À suivre',
   'الاسم أو كلمة السر غير صحيحة': 'Nom ou mot de passe incorrect',
   'كلمة السر غير مقبولة': 'Mot de passe refusé',
   'رقم الهاتف غير مكتوب بصيغة صحيحة': 'Numéro de téléphone mal écrit',
@@ -3709,8 +3707,6 @@ const Map<String, String> frenchStrings = {
       'Ce fichier n\'est pas une base de l\'application de l\'école',
   'جرّب الشكل الجديد': 'Essayer le nouveau style',
   'ارجع إلى الشكل المعروف': 'Revenir au style habituel',
-  'تعذّر تبديل الشكل. تأكد من الإنترنت ثم أعد.':
-      'Impossible de changer de style. Vérifiez Internet puis réessayez.',
   'ضغطت «{0}». لا بأس، نعيدها.':
       'Vous avez appuyé sur « {0} ». Ce n\'est rien, on recommence.',
   'اضغط على النقاط الثلاث.': 'Appuyez sur les trois points.',

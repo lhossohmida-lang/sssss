@@ -214,18 +214,14 @@ void main() {
         ),
       );
       final marker = ClayPalette.of(AppIdentity.admin, Brightness.dark).marker;
-      // لكل وجهة مكان علامتها، وارتفاعه صفر لغير المحددة.
       final marks = find.byWidgetPredicate(
         (w) =>
             w is DecoratedBox &&
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).color == marker,
       );
-      final visible = [
-        for (final element in marks.evaluate())
-          if (!element.size!.isEmpty) element,
-      ];
-      expect(visible, hasLength(1));
+      expect(marks, findsOneWidget);
+      expect(tester.getSize(marks).width, 3);
     });
 
     testWidgets('القائمة تستعمل ListView.builder بارتفاع ثابت للعناصر', (

@@ -4,7 +4,9 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +20,7 @@ import 'school_ui.dart';
 
 /// يشغّل اختبار واجهة بشاشة هاتف، ثم يفكّ الشجرة ويُفرغ مؤقتات drift
 /// المعلّقة (فتح استعلام متدفق يترك مؤقتاً صفرياً عند إغلاقه) قبل أن يتحقق
-/// الإطار من المؤقتات.
+/// الإطار من المؤقتات. الشاشة التي ينتهي عندها كل اختبار تُقارَن أيضاً بين الشكلين ([lookDifferences]).
 void appTest(String description, Future<void> Function(WidgetTester) body) {
   testWidgets(description, (tester) async {
     tester.view.physicalSize = const Size(420, 900);
@@ -26,6 +28,7 @@ void appTest(String description, Future<void> Function(WidgetTester) body) {
     addTearDown(tester.view.reset);
     try {
       await body(tester);
+      expect(await lookDifferences(tester), isEmpty);
     } finally {
       // يُفكّ التطبيق حتى عند فشل الاختبار، وإلا علّقت الاختبارات التالية.
       await tester.pumpWidget(const SizedBox());
@@ -33,6 +36,63 @@ void appTest(String description, Future<void> Function(WidgetTester) body) {
     }
   });
 }
+
+/// ما تغيّر مكانه أو حجمه في الشاشة المفتوحة بين الشكلين ([AppLook]). الشكل ألوان وإضاءة وحدّ وزوايا: كل بطاقة وزر
+/// ونص يبقى في بلاصته، فأي سطر هنا خطأ.
+Future<List<String>> lookDifferences(WidgetTester tester) async {
+  final look = AppLook.current;
+  final other = AppLook.values.firstWhere((l) => l != look);
+  Future<List<String>> measure(AppLook shown) async {
+    AppLook.current = shown;
+    await tester.pump();
+    // ينتهي تلاشي الألوان بين الثيمين (200 جزء من الألف).
+    await tester.pump(const Duration(milliseconds: 250));
+    return _places(tester);
+  }
+
+  final before = await measure(look);
+  final changed = await measure(other);
+  final after = await measure(look);
+  // شاشة تتحرك وحدها (تحميل، بطاقة تختفي) لا تُقارَن في هذه اللحظة.
+  if (!listEquals(before, after)) return const [];
+  return [
+    for (var i = 0; i < math.max(before.length, changed.length); i++)
+      if (before.elementAtOrNull(i) != changed.elementAtOrNull(i))
+        '${look.name}: ${before.elementAtOrNull(i)} | '
+            '${other.name}: ${changed.elementAtOrNull(i)}',
+  ].take(6).toList();
+}
+
+/// كل ما يُرى أو يُضغط في الشاشة بمكانه وحجمه، بترتيبه في الشجرة. الأيقونة بلا رسمتها: لكل شكل عائلته.
+List<String> _places(WidgetTester tester) => [
+  for (final element
+      in find
+          .byElementPredicate(
+            (e) =>
+                e.widget is RichText ||
+                e.widget is EditableText ||
+                e.widget is RawImage ||
+                e.widget is InkResponse ||
+                e.widget is Divider ||
+                e.widget is ProgressIndicator ||
+                '${e.widget.runtimeType}'.startsWith('Clay'),
+          )
+          .evaluate())
+    if (element.renderObject case final RenderBox box
+        when box.attached && box.hasSize)
+      '${switch (element.widget) {
+        RichText(:final text) when text.style?.fontFamily == 'MaterialIcons' => 'أيقونة',
+        RichText(:final text) => '«${text.toPlainText()}»',
+        final widget => widget.runtimeType,
+      }} ${_place(box.localToGlobal(Offset.zero) & box.size)}',
+];
+
+String _place(Rect r) => [
+  r.left,
+  r.top,
+  r.width,
+  r.height,
+].map((v) => v.toStringAsFixed(1)).join(' ');
 
 /// يشغّل تطبيقاً من التطبيقات الثلاثة على وقت تشغيل اختباري ويتجاوز شاشة
 /// البداية، فيقف عند شاشة الدخول (أو عند التبويبات إن كانت هناك جلسة).
@@ -303,22 +363,18 @@ Future<void> openMoreEntry(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// يحمّل خط الشكل الحالي من ملفه؛ دونه تُقاس النصوص بخط الاختبار (أعرض بكثير) فيفيض ما لا يفيض في التطبيق.
+/// يحمّل خط الواجهة من ملفه؛ دونه تُقاس النصوص بخط الاختبار (أعرض بكثير) فيفيض ما لا يفيض في التطبيق.
 Future<void> loadUiFont() async {
   final loader = FontLoader('packages/$clayFontPackage/$clayFontFamily');
-  for (final name
-      in AppLook.isClassic
-          ? ['Cairo']
-          : ['IBMPlexSansArabic-Regular', 'IBMPlexSansArabic-SemiBold']) {
-    final font = File('../../packages/ui/assets/fonts/$name.ttf')
-        .readAsBytesSync();
-    loader.addFont(Future.value(ByteData.sublistView(font)));
-  }
+  final font = File('../../packages/ui/assets/fonts/Cairo.ttf')
+      .readAsBytesSync();
+  loader.addFont(Future.value(ByteData.sublistView(font)));
   await loader.load();
 }
 
 /// يفتح كل شاشة من [paths] على هاتف صغير (320) ثم بخط مكبّر 1.6 مرة، ويتحقق أن لا نص يفيض، وأن كل ما يُضغط 48
-/// على الأقل وله اسم يقرؤه قارئ الشاشة. التطبيق مفتوح على تبويباته ([tabs])، والخط محمّل بـ [loadUiFont].
+/// على الأقل وله اسم يقرؤه قارئ الشاشة. ثم يفتحها كاملة الطول على هاتف وعلى حاسوب ويتحقق أن لا شيء فيها يغيّر
+/// مكانه بين الشكلين ([lookDifferences]). التطبيق مفتوح على تبويباته ([tabs])، والخط محمّل بـ [loadUiFont].
 Future<void> checkScreens(
   WidgetTester tester, {
   required List<String> tabs,
@@ -343,8 +399,14 @@ Future<void> checkScreens(
     }
   }
 
-  for (final (width, scale) in [(320.0, 1.0), (390.0, 1.6)]) {
-    tester.view.physicalSize = Size(width, 700);
+  for (final (width, height, scale, looks) in [
+    (320.0, 700.0, 1.0, false),
+    (390.0, 700.0, 1.6, false),
+    // بهذا الطول يُبنى ما تحت أسفل الشاشة أيضاً.
+    (390.0, 4000.0, 1.0, true),
+    (1280.0, 4000.0, 1.0, true),
+  ]) {
+    tester.view.physicalSize = Size(width, height);
     tester.platformDispatcher.textScaleFactorTestValue = scale;
     await settle();
     for (final path in [...tabs, ...paths]) {
@@ -358,9 +420,13 @@ Future<void> checkScreens(
       }
       await settle();
       collect(where);
+      if (looks) {
+        problems.addAll([
+          for (final line in await lookDifferences(tester)) '$where: $line',
+        ]);
+      }
       for (final guideline in [
-        androidTapTargetGuideline,
-        labeledTapTargetGuideline,
+        if (!looks) ...[androidTapTargetGuideline, labeledTapTargetGuideline],
       ]) {
         final result = await guideline.evaluate(tester);
         problems.addAll([

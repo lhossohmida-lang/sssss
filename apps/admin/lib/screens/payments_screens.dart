@@ -113,31 +113,28 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
       );
     }
 
-    final search = ClayTextField(
-      hint: tr('ابحث باسم التلميذ أو رقم الوصل'),
-      prefixIcon: ClayIcons.search,
-      onChanged: _search,
-    );
     return ClayListLayout(
-      search: !p.classic
-          ? search
-          : Column(
+      search: Column(
+        children: [
+          ClayCard(
+            flat: true,
+            child: Row(
               children: [
-                ClayCard(
-                  flat: true,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(tr('استُلم اليوم'), style: text.titleSmall),
-                      ),
-                      Text(Money.format(today), style: text.titleMedium),
-                    ],
-                  ),
+                Expanded(
+                  child: Text(tr('استُلم اليوم'), style: text.titleSmall),
                 ),
-                const SizedBox(height: ClaySpacing.xs),
-                search,
+                Text(Money.format(today), style: text.titleMedium),
               ],
             ),
+          ),
+          const SizedBox(height: ClaySpacing.xs),
+          ClayTextField(
+            hint: tr('ابحث باسم التلميذ أو رقم الوصل'),
+            prefixIcon: ClayIcons.search,
+            onChanged: _search,
+          ),
+        ],
+      ),
       meta: [
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -160,7 +157,6 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             ],
           ),
         ),
-        // مجموع اليوم أهم ما في الشاشة بعد البحث: رقم كبير بلا بطاقة، والعدد بجانبه.
         Padding(
           padding: const EdgeInsets.fromLTRB(
             ClaySpacing.screenPadding,
@@ -172,15 +168,6 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              if (!p.classic) ...[
-                Text(
-                  tr('استُلم اليوم'),
-                  style: text.bodyMedium!.copyWith(color: p.textMuted),
-                ),
-                const SizedBox(width: ClaySpacing.sm),
-                Text(Money.format(today), style: text.titleLarge),
-                const Spacer(),
-              ],
               if (page != null && page.items.isNotEmpty)
                 Text(
                   tr('{0} دفعة', [page.total]),

@@ -230,21 +230,13 @@ void main() {
       expect(theme.textTheme.bodySmall!.color, p.textMuted);
     });
 
-    test('خطا الشكلين برخصتيهما مضمَّنان في الحزمة، وCairo للوصولات المطبوعة أيضاً', () {
-      final pubspec = File('pubspec.yaml').readAsStringSync();
-      for (final name in [
-        'IBMPlexSansArabic-Regular.ttf',
-        'IBMPlexSansArabic-SemiBold.ttf',
-        'Cairo.ttf',
-      ]) {
-        expect(File('assets/fonts/$name').lengthSync(), greaterThan(100000));
-        expect(pubspec, contains('assets/fonts/$name'));
-      }
-      expect(File('assets/fonts/OFL.txt').existsSync(), isTrue);
+    test('خط الواجهة برخصته مضمَّن في الحزمة، وللوصولات المطبوعة أيضاً', () {
+      expect(File('assets/fonts/Cairo.ttf').lengthSync(), greaterThan(100000));
       expect(
-        File('assets/fonts/IBMPlexSansArabic-OFL.txt').existsSync(),
-        isTrue,
+        File('pubspec.yaml').readAsStringSync(),
+        contains('assets/fonts/Cairo.ttf'),
       );
+      expect(File('assets/fonts/OFL.txt').existsSync(), isTrue);
     });
 
     test('lerp يبدّل التطبيق والألوان', () {

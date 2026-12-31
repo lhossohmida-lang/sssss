@@ -116,8 +116,7 @@ typedef _Lesson = ({
   String? path,
 });
 
-/// يوم الأستاذ: الحصة الجارية (أو التالية) في لوحة الحبر ومنها إلى ورقة حضورها بضغطة، ثم اختصاراته، ثم بقية
-/// حصص اليوم مرتبة بالوقت. حصص الأفواج والأقسام معاً.
+/// يوم الأستاذ: اختصاراته، ثم حصص اليوم مرتبة بالوقت. حصص الأفواج والأقسام معاً.
 class _TodayList extends StatelessWidget {
   const _TodayList({
     required this.groups,
@@ -198,33 +197,14 @@ class _TodayList extends StatelessWidget {
     final c = classes.value;
     final lessons = [...?g?.map(_ofGroup), ...?c?.map(_ofClass)]
       ..sort((a, b) => a.start.compareTo(b.start));
-    _Lesson? firstIn(SessionPhase phase) =>
-        lessons.where((l) => l.phase == phase && l.path != null).firstOrNull;
     final loading = g == null || c == null;
-    // في الشكل المعروف قائمة واحدة بالوقت، بلا لوحة للحصة الجارية.
-    final focus = loading || context.palette.classic
-        ? null
-        : firstIn(SessionPhase.ongoing) ?? firstIn(SessionPhase.upcoming);
-    final rest = [
-      for (final lesson in lessons)
-        if (lesson != focus) lesson,
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (focus != null) ...[
-          _FocusLesson(lesson: focus),
-          const SizedBox(height: ClaySpacing.lg),
-        ],
         shortcuts,
         const SizedBox(height: ClaySpacing.xl),
-        if (focus == null || rest.isNotEmpty) ...[
-          Text(
-            focus == null ? tr('حصص اليوم') : tr('بقية حصص اليوم'),
-            style: text.titleMedium,
-          ),
-          const SizedBox(height: ClaySpacing.sm),
-        ],
+        Text(tr('حصص اليوم'), style: text.titleMedium),
+        const SizedBox(height: ClaySpacing.sm),
         if (loading)
           const SizedBox(
             height: 320,
@@ -237,7 +217,7 @@ class _TodayList extends StatelessWidget {
             icon: ClayIcons.schedule,
           )
         else
-          for (final lesson in rest)
+          for (final lesson in lessons)
             Padding(
               padding: const EdgeInsets.only(bottom: ClaySpacing.sm),
               child: ClayListTile(
@@ -255,47 +235,6 @@ class _TodayList extends StatelessWidget {
       ],
     );
   }
-}
-
-/// الحصة التي يعمل عليها الأستاذ الآن (أو التي تليها): إجراؤها الوحيد ورقة حضورها.
-class _FocusLesson extends StatelessWidget {
-  const _FocusLesson({required this.lesson});
-
-  final _Lesson lesson;
-
-  @override
-  Widget build(BuildContext context) => ClayPanel(
-    child: Builder(
-      builder: (context) {
-        final text = Theme.of(context).textTheme;
-        void open() => context.push(lesson.path!);
-        // اللوحة كلها تُضغط كبقية الحصص؛ وقارئ الشاشة يكفيه الزر.
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: open,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClayBadge(label: lesson.phase.label, tone: lesson.phase.tone),
-              const SizedBox(height: ClaySpacing.sm),
-              Text(lesson.title, style: text.titleLarge),
-              Text(lesson.place, style: text.bodyMedium),
-              const SizedBox(height: ClaySpacing.xs),
-              Text(lesson.counts, style: text.bodySmall),
-              const SizedBox(height: ClaySpacing.md),
-              ClayButton(
-                label: tr('ورقة الحضور'),
-                icon: ClayIcons.attendance,
-                expand: true,
-                onPressed: open,
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
 }
 
 /// مجموعاتي: مجموعات الأستاذ النشطة بجدولها وعدد تلاميذها.

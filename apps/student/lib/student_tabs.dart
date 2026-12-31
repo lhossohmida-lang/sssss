@@ -60,14 +60,9 @@ final List<AppPage> studentPages = [
         ChatRoomScreen(roomId: state.pathParameters['roomId']!),
   ),
   AppPage(path: '/qr', builder: (context, state) => const ChildQrScreen()),
-  AppPage(
-    path: '/explore',
-    maxWidth: AppPage.listWidth,
-    builder: (context, state) => const ExploreScreen(),
-  ),
+  AppPage(path: '/explore', builder: (context, state) => const ExploreScreen()),
   AppPage(
     path: '/events',
-    maxWidth: AppPage.listWidth,
     builder: (context, state) => const ParentEventsScreen(),
   ),
   AppPage(
@@ -76,7 +71,6 @@ final List<AppPage> studentPages = [
   ),
   AppPage(
     path: '/subjects/:groupId',
-    maxWidth: AppPage.listWidth,
     builder: (context, state) =>
         SubjectScreen(groupId: state.pathParameters['groupId']!),
   ),

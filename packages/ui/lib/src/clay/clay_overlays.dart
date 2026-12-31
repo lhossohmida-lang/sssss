@@ -137,7 +137,7 @@ Future<bool> showClayConfirm(
   return result ?? false;
 }
 
-/// ورقة سفلية بمقبض سحب: طافية بهامش في الشكل المعروف، وملتصقة بأسفل الشاشة في الجديد.
+/// ورقة سفلية بمقبض سحب، طافية بهامش.
 class ClayBottomSheet extends StatelessWidget {
   const ClayBottomSheet({required this.child, this.title, super.key});
 
@@ -185,29 +185,19 @@ class ClayBottomSheet extends StatelessWidget {
         ),
       ],
     );
-    if (p.classic) {
-      return SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            ClaySpacing.sm,
-            0,
-            ClaySpacing.sm,
-            keyboard + ClaySpacing.sm,
-          ),
-          child: ClayContainer(radius: ClayRadius.xl, child: content),
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          ClaySpacing.sm,
+          0,
+          ClaySpacing.sm,
+          keyboard + ClaySpacing.sm,
         ),
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(ClayRadius.xl),
-          ),
+        child: ClayContainer(
+          radius: ClayRadius.xl,
+          floating: true,
+          child: content,
         ),
-        child: SafeArea(top: false, child: content),
       ),
     );
   }

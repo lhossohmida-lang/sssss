@@ -54,11 +54,7 @@ class ClayTable<T> extends StatelessWidget {
           _sized(
             column,
             Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.palette.classic
-                    ? ClaySpacing.sm
-                    : ClaySpacing.md,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: ClaySpacing.sm),
               child: Align(
                 alignment: column.numeric
                     ? AlignmentDirectional.centerEnd
@@ -92,7 +88,7 @@ class ClayTable<T> extends StatelessWidget {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     return ClayContainer(
-      padding: p.classic ? const EdgeInsets.all(ClaySpacing.xs) : null,
+      padding: const EdgeInsets.all(ClaySpacing.xs),
       child: Column(
         children: [
           SizedBox(
@@ -100,11 +96,7 @@ class ClayTable<T> extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: p.surfacePressed,
-                borderRadius: p.classic
-                    ? BorderRadius.circular(ClayRadius.md)
-                    : BorderRadius.vertical(
-                        top: Radius.circular(ClayRadius.lg - 1),
-                      ),
+                borderRadius: BorderRadius.circular(ClayRadius.md),
               ),
               child: Semantics(
                 header: true,

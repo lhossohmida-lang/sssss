@@ -529,8 +529,7 @@ class GroupDetailsScreen extends ConsumerWidget {
             () => _addGuest(context, ref),
           )
         : null;
-    // الشكل المعروف: أزرار بعرض البطاقة، و«لحصة واحدة» قبل «تلميذ جديد» كما اعتادوها.
-    final classic = context.palette.classic;
+    // أزرار بعرض البطاقة، و«لحصة واحدة» قبل «تلميذ جديد» كما اعتادوها.
     Widget wide((String, IconData, VoidCallback) action) => Padding(
       padding: const EdgeInsets.only(top: ClaySpacing.sm),
       child: ClayButton(
@@ -559,7 +558,6 @@ class GroupDetailsScreen extends ConsumerWidget {
           ClayIcons.students,
           () => GroupStudentActions.addExisting(context, ref, groupId),
         ),
-      if (!classic) ?guest,
       if (running && canEdit)
         (
           tr('تاريخ أول حصة'),
@@ -744,12 +742,9 @@ class GroupDetailsScreen extends ConsumerWidget {
                         ),
                       ],
                     ],
-                    // إجراء أساسي واحد، وما يقلّ استعماله بعده بعرض نصّه: لا كومة أزرار متساوية قبل الشبكة.
-                    if (classic && guest != null) wide(guest),
+                    if (guest != null) wide(guest),
                     if (addsStudents) ...[
-                      SizedBox(
-                        height: classic ? ClaySpacing.md : ClaySpacing.lg,
-                      ),
+                      const SizedBox(height: ClaySpacing.md),
                       ClayButton(
                         label: tr('تلميذ جديد'),
                         icon: ClayIcons.add,
@@ -761,24 +756,7 @@ class GroupDetailsScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    if (classic)
-                      ...secondary.map(wide)
-                    else if (secondary.isNotEmpty) ...[
-                      const SizedBox(height: ClaySpacing.sm),
-                      Wrap(
-                        spacing: ClaySpacing.sm,
-                        runSpacing: ClaySpacing.sm,
-                        children: [
-                          for (final (label, icon, onPressed) in secondary)
-                            ClayButton(
-                              label: label,
-                              icon: icon,
-                              kind: ClayButtonKind.secondary,
-                              onPressed: onPressed,
-                            ),
-                        ],
-                      ),
-                    ],
+                    ...secondary.map(wide),
                   ],
                 ),
               ),

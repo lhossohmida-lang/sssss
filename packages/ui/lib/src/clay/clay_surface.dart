@@ -32,7 +32,7 @@ class ClaySurfacePainter extends CustomPainter {
   /// إزاحة الظل وتشويشه بالبكسل المنطقي.
   final double elevation;
 
-  /// أقصى ما يتجاوزه الظل خارج حدود السطح، ليحجز [ClassicSurface] مكانه.
+  /// أقصى ما يتجاوزه الظل خارج حدود السطح، ليحجز [ClaySurface] مكانه.
   static double bleed(double elevation) => elevation * 2;
 
   @override
@@ -96,14 +96,64 @@ class ClaySurfacePainter extends CustomPainter {
       old.elevation != elevation;
 }
 
-/// سطح الشكل المعروف (`AppLook.classic`) بظلّيه المرسومين. ترسم به المكوّنات نفسها، ولا تستعمله الشاشات مباشرة.
-class ClassicSurface extends StatelessWidget {
-  const ClassicSurface({
+/// سطح الشكل الجديد: لون واحد بحدّ رقيق ([border])، وظل لما يطفو فوق الصفحة وحده ([shadow]).
+class _FlatPainter extends CustomPainter {
+  const _FlatPainter({
+    required this.color,
+    required this.radius,
+    this.border,
+    this.shadow,
+  });
+
+  final Color color;
+  final double radius;
+  final Color? border;
+  final Color? shadow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(math.min(radius, size.shortestSide / 2)),
+    );
+    if (shadow case final shadow?) {
+      canvas.drawRRect(
+        rrect.shift(const Offset(0, 10)),
+        BoxShadow(color: shadow, blurRadius: 28).toPaint(),
+      );
+    }
+    canvas.drawRRect(rrect, Paint()..color = color);
+    if (border case final border?) {
+      canvas.drawRRect(
+        rrect.deflate(0.5),
+        Paint()
+          ..color = border
+          ..style = PaintingStyle.stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FlatPainter old) =>
+      old.color != color ||
+      old.radius != radius ||
+      old.border != border ||
+      old.shadow != shadow;
+}
+
+/// سطح كل مكوّن: مكانه وحشوته واحدة في الشكلين، والشكل يقرّر كيف يُرسم وحده: بظلّين في المعروف، وبحدّ رقيق في
+/// الجديد. ترسم به المكوّنات، ولا تستعمله الشاشات مباشرة.
+class ClaySurface extends StatelessWidget {
+  const ClaySurface({
     required this.radius,
     this.child,
     this.padding,
     this.depth = ClayDepth.raised,
     this.color,
+    this.tint,
+    this.border,
+    this.floating = false,
     this.elevation = 6,
     this.width,
     this.height,
@@ -117,7 +167,16 @@ class ClassicSurface extends StatelessWidget {
   final ClayDepth depth;
   final Color? color;
 
-  /// إزاحة الظل بالبكسل.
+  /// طبقة شفافة فوق اللون في الشكل الجديد (مرور الفأرة، الضغط).
+  final Color? tint;
+
+  /// حدّ الشكل الجديد؛ دونه حدّ رقيق للبارز بلون السطح، ولا حدّ للغائر والملوَّن.
+  final Color? border;
+
+  /// يطفو فوق الصفحة (نافذة، ورقة): له ظل في الشكل الجديد.
+  final bool floating;
+
+  /// إزاحة الظل بالبكسل، ومثلها هامش حول السطح في الشكلين.
   final double elevation;
   final double? width;
   final double? height;
@@ -126,21 +185,29 @@ class ClassicSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final sunken = depth == ClayDepth.pressed;
+    final fill = color ?? (sunken ? p.surfacePressed : p.surface);
     return RepaintBoundary(
       child: Padding(
         // مساحة للظل خارج السطح حتى لا يُقصّ.
         padding: EdgeInsets.all(ClaySurfacePainter.bleed(elevation) / 2),
         child: CustomPaint(
-          painter: ClaySurfacePainter(
-            color:
-                color ??
-                (depth == ClayDepth.pressed ? p.surfacePressed : p.surface),
-            shadowLight: p.shadowLight,
-            shadowDark: p.shadowDark,
-            radius: radius,
-            depth: depth,
-            elevation: elevation,
-          ),
+          painter: p.classic
+              ? ClaySurfacePainter(
+                  color: fill,
+                  shadowLight: p.shadowLight,
+                  shadowDark: p.shadowDark,
+                  radius: radius,
+                  depth: depth,
+                  elevation: elevation,
+                )
+              : _FlatPainter(
+                  color: tint == null ? fill : Color.alphaBlend(tint!, fill),
+                  radius: radius,
+                  border:
+                      border ?? (sunken || color != null ? null : p.outline),
+                  shadow: floating ? p.shadow : null,
+                ),
           child: Container(
             width: width,
             height: height,

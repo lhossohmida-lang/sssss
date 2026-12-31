@@ -43,10 +43,6 @@ dev_dependencies:
   http: ^1.6.0
 
 flutter:
-  # خط الشكل الجديد: يُحمَّل حين يُختار (`AppLook.loadModernFont`)، فلا ينزّله الموقع لغيره.
-  assets:
-    - assets/fonts/IBMPlexSansArabic-Regular.ttf
-    - assets/fonts/IBMPlexSansArabic-SemiBold.ttf
   fonts:
     - family: Cairo
       fonts:

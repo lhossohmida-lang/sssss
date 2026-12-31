@@ -93,4 +93,5 @@ Future<void> expectGolden(
       'goldens/${AppLook.current.name}/${name}_${brightness.name}.png',
     ),
   );
+  expect(await lookDifferences(tester), isEmpty);
 }

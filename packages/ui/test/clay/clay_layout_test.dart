@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
-import '../support/look_support.dart';
-
 Future<void> _show(WidgetTester tester, double width, Widget child) async {
   tester.view
     ..physicalSize = Size(width, 700)
@@ -19,107 +17,63 @@ Future<void> _show(WidgetTester tester, double width, Widget child) async {
 }
 
 void main() {
-  group('ClayRows', () {
-    final built = <int>{};
-    Widget rows() => ClayRows(
-      itemCount: 500,
-      itemExtent: 80,
-      itemBuilder: (_, i) {
-        built.add(i);
-        return Text('صف $i');
-      },
-    );
-
-    for (final (width, columns) in [
-      (390.0, 1),
-      (820.0, 1),
-      (1000.0, 2),
-      (1366.0, 3),
-      (2400.0, 3),
-    ]) {
-      testModern('عرض $width: $columns أعمدة، والظاهر وحده يُبنى', (
-        tester,
-      ) async {
-        built.clear();
-        await _show(tester, width, rows());
-        final top = tester.getTopLeft(find.text('صف 0')).dy;
-        final inFirstRow = [
-          for (var i = 0; i < 4; i++)
-            if (tester.getTopLeft(find.text('صف $i')).dy == top) i,
-        ];
-        expect(inFirstRow, hasLength(columns));
-        expect(built.length, lessThan(80));
-      });
-    }
-  });
-
-  testWidgets(
-    'الشكل المعروف على الحاسوب: عمود واحد والإجراء أسفل الصفحة بعرضها',
-    (tester) async {
+  for (final look in AppLook.values) {
+    group('الشكل ${look.name}', () {
       final before = AppLook.current;
-      AppLook.current = AppLook.classic;
-      addTearDown(() => AppLook.current = before);
-      await _show(
-        tester,
-        1366,
-        ClayListLayout(
-          search: const ClayTextField(hint: 'ابحث'),
-          actions: [ClayButton(label: 'إضافة', expand: true, onPressed: () {})],
-          body: ClayRows(
-            itemCount: 9,
-            itemExtent: 40,
-            itemBuilder: (_, i) => Text('صف $i'),
-          ),
-        ),
-      );
-      expect(
-        tester.getTopLeft(find.text('صف 1')).dy,
-        greaterThan(tester.getTopLeft(find.text('صف 0')).dy),
-      );
-      expect(tester.getSize(find.byType(ClayButton)).width, 1366 - 32);
-    },
-  );
+      setUp(() => AppLook.current = look);
+      tearDown(() => AppLook.current = before);
 
-  group('ClayListLayout', () {
-    Widget page() => ClayListLayout(
-      search: const ClayTextField(hint: 'ابحث'),
-      actions: [ClayButton(label: 'إضافة', expand: true, onPressed: () {})],
-      body: const Center(child: Text('القائمة')),
-    );
+      for (final width in [390.0, 1366.0]) {
+        testWidgets('عرض $width: عمود واحد، والإجراء أسفل الصفحة بعرضها', (
+          tester,
+        ) async {
+          final built = <int>{};
+          await _show(
+            tester,
+            width,
+            ClayListLayout(
+              search: const ClayTextField(hint: 'ابحث'),
+              actions: [
+                ClayButton(label: 'إضافة', expand: true, onPressed: () {}),
+              ],
+              body: ClayRows(
+                itemCount: 500,
+                itemExtent: 80,
+                itemBuilder: (_, i) {
+                  built.add(i);
+                  return Text('صف $i');
+                },
+              ),
+            ),
+          );
+          double top(String text) => tester.getTopLeft(find.text(text)).dy;
+          expect(top('صف 1') - top('صف 0'), 80);
+          expect(top('إضافة'), greaterThan(top('صف 1')));
+          expect(tester.getSize(find.byType(ClayButton)).width, width - 32);
+          expect(built.length, lessThan(80), reason: 'الظاهر وحده يُبنى');
+        });
 
-    testWidgets('الهاتف: الإجراء أسفل الصفحة تحت الإبهام', (tester) async {
-      await _show(tester, 390, page());
-      expect(
-        tester.getCenter(find.text('إضافة')).dy,
-        greaterThan(tester.getCenter(find.text('القائمة')).dy),
-      );
-      expect(tester.getSize(find.byType(ClayButton)).width, 390 - 32);
+        testWidgets('عرض $width: خانات التصفية تحت بعضها', (tester) async {
+          await _show(
+            tester,
+            width,
+            const Column(
+              children: [
+                ClayFilterRow(
+                  children: [
+                    ClayTextField(hint: 'أ'),
+                    ClayTextField(hint: 'ب'),
+                  ],
+                ),
+              ],
+            ),
+          );
+          expect(
+            tester.getTopLeft(find.text('ب')).dy,
+            greaterThan(tester.getTopLeft(find.text('أ')).dy),
+          );
+        });
+      }
     });
-
-    testModern('الشاشة العريضة: الإجراء بجانب البحث وبعرض نصه', (tester) async {
-      await _show(tester, 1200, page());
-      expect(
-        tester.getCenter(find.text('إضافة')).dy,
-        tester.getCenter(find.byType(ClayTextField)).dy,
-      );
-      expect(tester.getSize(find.byType(ClayButton)).width, lessThan(260));
-      expect(tester.getSize(find.byType(ClayTextField)).width, 480);
-    });
-  });
-
-  testModern('ClayFilterRow: تحت بعضها على الهاتف وبجانب بعضها على العريضة', (
-    tester,
-  ) async {
-    const filters = ClayFilterRow(
-      children: [
-        ClayTextField(hint: 'أ'),
-        ClayTextField(hint: 'ب'),
-      ],
-    );
-    double top(String hint) => tester.getTopLeft(find.text(hint)).dy;
-    await _show(tester, 390, const Column(children: [filters]));
-    expect(top('ب'), greaterThan(top('أ')));
-    await _show(tester, 1200, const Column(children: [filters]));
-    expect(top('ب'), top('أ'));
-  });
+  }
 }

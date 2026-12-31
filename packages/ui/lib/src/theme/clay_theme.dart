@@ -72,12 +72,12 @@ abstract final class ClayThemeData {
     package: clayFontPackage,
     fontSize: size,
     fontWeight: ClayFontWeight.asFontWeight(weight),
-    fontVariations: AppLook.isClassic ? [FontVariation.weight(weight)] : null,
+    fontVariations: [FontVariation.weight(weight)],
     height: height,
     color: color,
   );
 
-  static TextTheme _classicTextTheme(ClayPalette p) {
+  static TextTheme _textTheme(ClayPalette p) {
     TextStyle style(double size, double weight, {Color? color}) =>
         textStyle(color: color ?? p.text, size: size, weight: weight);
     return TextTheme(
@@ -104,55 +104,6 @@ abstract final class ClayThemeData {
     );
   }
 
-  static TextTheme _textTheme(ClayPalette p) {
-    if (p.classic) return _classicTextTheme(p);
-    TextStyle style(
-      double size,
-      double weight, {
-      Color? color,
-      double height = 1.5,
-    }) => textStyle(
-      color: color ?? p.text,
-      size: size,
-      weight: weight,
-      height: height,
-    );
-    return TextTheme(
-      displaySmall: style(
-        ClayFontSize.display,
-        ClayFontWeight.semiBold,
-        height: 1.3,
-      ),
-      headlineMedium: style(
-        ClayFontSize.headline,
-        ClayFontWeight.semiBold,
-        height: 1.35,
-      ),
-      headlineSmall: style(
-        ClayFontSize.headline,
-        ClayFontWeight.semiBold,
-        height: 1.35,
-      ),
-      titleLarge: style(ClayFontSize.title, ClayFontWeight.semiBold),
-      titleMedium: style(ClayFontSize.bodyLarge, ClayFontWeight.semiBold),
-      titleSmall: style(ClayFontSize.body, ClayFontWeight.semiBold),
-      bodyLarge: style(ClayFontSize.bodyLarge, ClayFontWeight.regular),
-      bodyMedium: style(ClayFontSize.body, ClayFontWeight.regular),
-      bodySmall: style(
-        ClayFontSize.caption,
-        ClayFontWeight.regular,
-        color: p.textMuted,
-      ),
-      labelLarge: style(ClayFontSize.body, ClayFontWeight.semiBold),
-      labelMedium: style(ClayFontSize.caption, ClayFontWeight.semiBold),
-      labelSmall: style(
-        ClayFontSize.caption,
-        ClayFontWeight.regular,
-        color: p.textMuted,
-      ),
-    );
-  }
-
   /// يبني الثيم الكامل: الخط والألوان هنا، والاتجاه في [ClayApp].
   static ThemeData build(AppIdentity app, Brightness brightness) =>
       _build(app, ClayPalette.of(app, brightness));
@@ -161,9 +112,15 @@ abstract final class ClayThemeData {
   static ThemeData onInk(AppIdentity app, Brightness brightness) =>
       _build(app, ClayPalette.onInk(app, brightness));
 
-  /// ثيم الشكل المعروف: ألوانه وخطه فوق ثيم Material، بلا أبعاد خاصة لعناصره.
-  static ThemeData _buildClassic(AppIdentity app, ClayPalette p) {
+  /// ثيم عناصر Material المستعملة مباشرة في بعض الشاشات. أبعادها أبعاد Material في الشكلين؛ وفي الجديد ([modern])
+  /// تأخذ ألوانه وحدوده وزواياه وحدها، فلا يضاف هنا هامش ولا حجم ولا نمط نص لشكل دون الآخر.
+  static ThemeData _build(AppIdentity app, ClayPalette p) {
+    final modern = !p.classic;
     final text = _textTheme(p);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(ClayRadius.md),
+    );
+    final buttonStyle = ButtonStyle(shape: WidgetStatePropertyAll(shape));
     return ThemeData(
       useMaterial3: true,
       brightness: p.brightness,
@@ -177,7 +134,13 @@ abstract final class ClayThemeData {
         onError: p.onAccent,
         surface: p.surface,
         onSurface: p.text,
-        outline: p.outline,
+        outline: modern ? p.outlineStrong : p.outline,
+        outlineVariant: modern ? p.outline : null,
+        primaryContainer: modern ? p.soft(p.accent) : null,
+        onPrimaryContainer: modern ? p.accent : null,
+        secondaryContainer: modern ? p.soft(p.accent) : null,
+        onSecondaryContainer: modern ? p.accent : null,
+        surfaceTint: modern ? Colors.transparent : null,
         surfaceContainerHighest: p.surfacePressed,
         onSurfaceVariant: p.textMuted,
       ),
@@ -190,7 +153,11 @@ abstract final class ClayThemeData {
       fontFamilyFallback: const ['Roboto'],
       dividerColor: p.outline,
       splashFactory: NoSplash.splashFactory,
-      highlightColor: Colors.transparent,
+      highlightColor: modern
+          ? p.accent.withValues(alpha: 0.10)
+          : Colors.transparent,
+      hoverColor: modern ? p.accent.withValues(alpha: 0.06) : null,
+      focusColor: modern ? p.accent.withValues(alpha: 0.16) : null,
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       appBarTheme: AppBarTheme(
@@ -204,202 +171,94 @@ abstract final class ClayThemeData {
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
       ),
-      extensions: [ClayTheme(app: app, palette: p)],
-    );
-  }
-
-  static ThemeData _build(AppIdentity app, ClayPalette p) {
-    if (p.classic) return _buildClassic(app, p);
-    final brightness = p.brightness;
-    final scheme = ColorScheme(
-      brightness: brightness,
-      primary: p.accent,
-      onPrimary: p.onAccent,
-      secondary: p.accent,
-      onSecondary: p.onAccent,
-      error: p.status.danger,
-      onError: p.onAccent,
-      surface: p.surface,
-      onSurface: p.text,
-      outline: p.outlineStrong,
-      outlineVariant: p.outline,
-      primaryContainer: p.soft(p.accent),
-      onPrimaryContainer: p.accent,
-      secondaryContainer: p.soft(p.accent),
-      onSecondaryContainer: p.accent,
-      surfaceTint: Colors.transparent,
-      surfaceContainerHighest: p.surfacePressed,
-      onSurfaceVariant: p.textMuted,
-    );
-    final text = _textTheme(p);
-    // عناصر Material المستعملة مباشرة في بعض الشاشات تأخذ أبعاد مكوّنات النظام وألوانها، فلا تظهر لغة ثانية.
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(ClayRadius.md),
-    );
-    final buttonStyle = ButtonStyle(
-      shape: WidgetStatePropertyAll(shape),
-      textStyle: WidgetStatePropertyAll(text.labelLarge),
-      minimumSize: const WidgetStatePropertyAll(
-        Size(ClaySpacing.minTouchTarget, ClaySpacing.minTouchTarget),
-      ),
-      elevation: const WidgetStatePropertyAll(0),
-    );
-    OutlineInputBorder field(Color color, [double width = 1]) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(ClayRadius.md),
-          borderSide: BorderSide(color: color, width: width),
-        );
-    return ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: p.background,
-      canvasColor: p.background,
-      textTheme: text,
-      primaryTextTheme: text,
-      fontFamily: clayFontFamily,
-      package: clayFontPackage,
-      fontFamilyFallback: const ['Roboto'],
-      dividerColor: p.outline,
-      splashFactory: NoSplash.splashFactory,
-      highlightColor: p.accent.withValues(alpha: 0.10),
-      hoverColor: p.accent.withValues(alpha: 0.06),
-      focusColor: p.accent.withValues(alpha: 0.16),
-      visualDensity: VisualDensity.standard,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      appBarTheme: AppBarTheme(
-        backgroundColor: p.background,
-        foregroundColor: p.text,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleTextStyle: text.titleLarge,
-        systemOverlayStyle: brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
-      ),
-      dividerTheme: DividerThemeData(color: p.outline, thickness: 1, space: 1),
-      textButtonTheme: TextButtonThemeData(style: buttonStyle),
-      filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: buttonStyle.copyWith(
-          backgroundColor: WidgetStatePropertyAll(p.surface),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.disabled) ? p.textMuted : p.text,
-          ),
-          side: WidgetStateProperty.resolveWith(
-            (states) => BorderSide(
-              color: states.contains(WidgetState.disabled)
-                  ? p.outline
-                  : p.outlineStrong,
-            ),
-          ),
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: p.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: const EdgeInsets.symmetric(vertical: ClaySpacing.xs),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ClayRadius.lg),
-          side: BorderSide(color: p.outline),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationThemeData(
-        filled: true,
-        fillColor: p.surface,
-        hintStyle: text.bodyLarge!.copyWith(color: p.textMuted),
-        labelStyle: text.bodyLarge!.copyWith(color: p.textMuted),
-        floatingLabelStyle: text.labelMedium!.copyWith(color: p.text),
-        prefixIconColor: p.textMuted,
-        suffixIconColor: p.textMuted,
-        contentPadding: const EdgeInsets.all(ClaySpacing.md),
-        border: field(p.outlineStrong),
-        enabledBorder: field(p.outlineStrong),
-        focusedBorder: field(p.accent, 2),
-        disabledBorder: field(p.outline),
-        errorBorder: field(p.status.danger),
-        focusedErrorBorder: field(p.status.danger, 2),
-      ),
-      tabBarTheme: TabBarThemeData(
-        labelColor: p.text,
-        unselectedLabelColor: p.textMuted,
-        labelStyle: text.titleSmall,
-        unselectedLabelStyle: text.bodyMedium,
-        labelPadding: const EdgeInsets.symmetric(horizontal: ClaySpacing.sm),
-        indicatorSize: TabBarIndicatorSize.label,
-        indicatorColor: p.marker,
-        dividerColor: p.outline,
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: p.surface,
-        selectedColor: p.soft(p.accent),
-        surfaceTintColor: Colors.transparent,
-        labelStyle: text.labelLarge,
-        side: BorderSide(color: p.outlineStrong),
-        shape: shape,
-        showCheckmark: true,
-        checkmarkColor: p.accent,
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(style: buttonStyle),
-      dialogTheme: DialogThemeData(
-        backgroundColor: p.surface,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: p.shadow,
-        titleTextStyle: text.titleLarge,
-        contentTextStyle: text.bodyMedium,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ClayRadius.xl),
-        ),
-      ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: p.accent,
-        linearTrackColor: p.surfacePressed,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: p.isDark ? p.surfacePressed : p.panel,
-        contentTextStyle: text.bodyMedium!.copyWith(
-          color: p.isDark ? p.text : p.onPanel,
-        ),
-        actionTextColor: p.isDark ? p.accent : p.onPanel,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ClayRadius.md),
-        ),
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        color: p.surface,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: p.shadow,
-        elevation: 6,
-        textStyle: text.bodyMedium,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ClayRadius.md),
-          side: BorderSide(color: p.outline),
-        ),
-      ),
-      tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(
-          color: p.isDark ? p.surfacePressed : p.panel,
-          borderRadius: BorderRadius.circular(ClayRadius.sm),
-        ),
-        textStyle: text.labelMedium!.copyWith(
-          color: p.isDark ? p.text : p.onPanel,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: ClaySpacing.sm,
-          vertical: ClaySpacing.xs,
-        ),
-      ),
-      pageTransitionsTheme: PageTransitionsTheme(
-        builders: {
-          for (final platform in TargetPlatform.values)
-            platform: const _QuickFadeTransitions(),
-        },
-      ),
+      dividerTheme: modern ? DividerThemeData(color: p.outline) : null,
+      textButtonTheme: modern ? TextButtonThemeData(style: buttonStyle) : null,
+      filledButtonTheme: modern
+          ? FilledButtonThemeData(style: buttonStyle)
+          : null,
+      outlinedButtonTheme: modern
+          ? OutlinedButtonThemeData(
+              style: buttonStyle.copyWith(
+                backgroundColor: WidgetStatePropertyAll(p.surface),
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? p.textMuted
+                      : p.text,
+                ),
+              ),
+            )
+          : null,
+      cardTheme: modern
+          ? CardThemeData(
+              color: p.surface,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ClayRadius.lg),
+                side: BorderSide(color: p.outline),
+              ),
+            )
+          : null,
+      tabBarTheme: modern
+          ? TabBarThemeData(
+              labelColor: p.text,
+              unselectedLabelColor: p.textMuted,
+              indicatorColor: p.marker,
+              dividerColor: p.outline,
+            )
+          : null,
+      chipTheme: modern
+          ? ChipThemeData(
+              backgroundColor: p.surface,
+              selectedColor: p.soft(p.accent),
+              side: BorderSide(color: p.outlineStrong),
+              shape: shape,
+              checkmarkColor: p.accent,
+            )
+          : null,
+      dialogTheme: modern
+          ? DialogThemeData(
+              backgroundColor: p.surface,
+              shadowColor: p.shadow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ClayRadius.xl),
+              ),
+            )
+          : null,
+      progressIndicatorTheme: modern
+          ? ProgressIndicatorThemeData(
+              color: p.accent,
+              linearTrackColor: p.surfacePressed,
+            )
+          : null,
+      snackBarTheme: modern
+          ? SnackBarThemeData(
+              backgroundColor: p.isDark ? p.surfacePressed : p.panel,
+              contentTextStyle: text.bodyMedium!.copyWith(
+                color: p.isDark ? p.text : p.onPanel,
+              ),
+              actionTextColor: p.isDark ? p.accent : p.onPanel,
+              elevation: 0,
+            )
+          : null,
+      popupMenuTheme: modern
+          ? PopupMenuThemeData(
+              color: p.surface,
+              shadowColor: p.shadow,
+              elevation: 6,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ClayRadius.md),
+                side: BorderSide(color: p.outline),
+              ),
+            )
+          : null,
+      pageTransitionsTheme: modern
+          ? PageTransitionsTheme(
+              builders: {
+                for (final platform in TargetPlatform.values)
+                  platform: const _QuickFadeTransitions(),
+              },
+            )
+          : null,
       extensions: [ClayTheme(app: app, palette: p)],
     );
   }

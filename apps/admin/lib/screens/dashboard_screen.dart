@@ -48,9 +48,9 @@ class _Quick {
   final bool isTab;
 }
 
-/// لوحة التحكم على ترتيب أسئلة المدير: ماذا جرى اليوم (لوحة الحبر)، ثم ماذا ينتظرني (مستحقات وخلاص
-/// وطلبات)، ثم المدرسة بالأرقام، ومعها إجراءات سريعة ورسم مقبوضات الأسبوع. لا يظهر لكل مستخدم إلا ما يملك
-/// صلاحية عرضه؛ والعامل بلا صلاحيات يرى رسالة بدل الأرقام.
+/// لوحة التحكم: إجراءات سريعة، ثم بطاقة لكل رقم بالترتيب الذي يعرفه المدير (من في المدرسة اليوم، ثم المال، ثم ما
+/// ينتظر)، ثم رسم مقبوضات الأسبوع. لا يظهر لكل مستخدم إلا ما يملك صلاحية عرضه؛ والعامل بلا صلاحيات يرى رسالة بدل
+/// الأرقام.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -134,17 +134,7 @@ class DashboardScreen extends ConsumerWidget {
     ];
 
     Widget body(DashboardStats s) {
-      final todayKpis = <_Kpi>[
-        if (can(PermissionModule.payments))
-          _Kpi(
-            icon: ClayIcons.payments,
-            label: tr('استُلم اليوم'),
-            value: Money.format(s.receivedToday),
-            sub: tr('الشهر {0}', [Money.format(s.receivedMonth)]),
-            path: '/payments',
-            isTab: true,
-            tone: ClayTone.success,
-          ),
+      final kpis = <_Kpi>[
         if (can(PermissionModule.attendance))
           _Kpi(
             icon: ClayIcons.attendance,
@@ -153,67 +143,6 @@ class DashboardScreen extends ConsumerWidget {
             sub: tr('حاضرون {0}', [s.todayPresent]),
             path: '/attendance',
           ),
-      ];
-      final waitingKpis = <_Kpi>[
-        if (can(PermissionModule.payments))
-          _Kpi(
-            icon: ClayIcons.dues,
-            label: tr('المستحقات'),
-            value: Money.format(s.duesTotal),
-            sub: tr('{0} تلميذ', [s.duesStudents]),
-            path: '/dues',
-            tone: s.duesTotal > 0 ? ClayTone.warning : ClayTone.neutral,
-          ),
-        if (can(PermissionModule.payouts))
-          _Kpi(
-            icon: ClayIcons.payments,
-            label: tr('خلاص الأساتذة'),
-            value: Money.format(s.payoutsUnpaid),
-            sub: tr('{0} ينتظر التسليم', [s.payoutsUnpaidCount]),
-            path: '/payouts',
-            tone: s.payoutsUnpaid > 0 ? ClayTone.warning : ClayTone.neutral,
-          ),
-        if (can(PermissionModule.requests))
-          _Kpi(
-            icon: ClayIcons.schedule,
-            label: tr('طلبات الأساتذة'),
-            value: '${s.pendingRequests}',
-            sub: tr('معلّقة تنتظر قرارك'),
-            path: '/requests',
-            tone: s.pendingRequests > 0 ? ClayTone.warning : ClayTone.neutral,
-          ),
-        if (can(PermissionModule.teachers))
-          _Kpi(
-            icon: ClayIcons.teachers,
-            label: tr('حصص لم يحضرها أستاذها'),
-            value: '${s.missedSessions}',
-            sub: tr('آخر {0} أيام', [DashboardQueries.windowDays]),
-            path: '/teacher-attendance',
-            tone: s.missedSessions > 0 ? ClayTone.danger : ClayTone.neutral,
-          ),
-        if (can(PermissionModule.waiting))
-          _Kpi(
-            icon: ClayIcons.waiting,
-            label: tr('انتظار بلغ حدّه'),
-            value: '${s.waitingReady}',
-            sub: tr('يمكن فتح فوج'),
-            path: '/waiting',
-            tone: s.waitingReady > 0 ? ClayTone.info : ClayTone.neutral,
-          ),
-        if (can(PermissionModule.groups) && s.waitingGroups > 0)
-          _Kpi(
-            icon: ClayIcons.groups,
-            label: tr('أفواج منتظِرة'),
-            value: '${s.waitingGroupsReady}',
-            sub: tr('اكتمل عددها من {0} · حدّد تاريخ أول حصة', [
-              s.waitingGroups,
-            ]),
-            path: '/groups',
-            isTab: true,
-            tone: s.waitingGroupsReady > 0 ? ClayTone.info : ClayTone.neutral,
-          ),
-      ];
-      final schoolKpis = <_Kpi>[
         if (can(PermissionModule.students))
           _Kpi(
             icon: ClayIcons.students,
@@ -242,19 +171,75 @@ class DashboardScreen extends ConsumerWidget {
             ]),
             path: '/workers',
           ),
+        if (can(PermissionModule.payments))
+          _Kpi(
+            icon: ClayIcons.payments,
+            label: tr('استُلم اليوم'),
+            value: Money.format(s.receivedToday),
+            sub: tr('الشهر {0}', [Money.format(s.receivedMonth)]),
+            path: '/payments',
+            isTab: true,
+            tone: ClayTone.success,
+          ),
+        if (can(PermissionModule.payments))
+          _Kpi(
+            icon: ClayIcons.dues,
+            label: tr('المستحقات'),
+            value: Money.format(s.duesTotal),
+            sub: tr('{0} تلميذ', [s.duesStudents]),
+            path: '/dues',
+            tone: s.duesTotal > 0 ? ClayTone.warning : ClayTone.neutral,
+          ),
+        if (can(PermissionModule.payouts))
+          _Kpi(
+            icon: ClayIcons.payments,
+            label: tr('خلاص الأساتذة'),
+            value: Money.format(s.payoutsUnpaid),
+            sub: tr('{0} ينتظر التسليم', [s.payoutsUnpaidCount]),
+            path: '/payouts',
+            tone: s.payoutsUnpaid > 0 ? ClayTone.warning : ClayTone.neutral,
+          ),
+        if (can(PermissionModule.waiting))
+          _Kpi(
+            icon: ClayIcons.waiting,
+            label: tr('انتظار بلغ حدّه'),
+            value: '${s.waitingReady}',
+            sub: tr('يمكن فتح فوج'),
+            path: '/waiting',
+            tone: s.waitingReady > 0 ? ClayTone.info : ClayTone.neutral,
+          ),
+        if (can(PermissionModule.groups) && s.waitingGroups > 0)
+          _Kpi(
+            icon: ClayIcons.groups,
+            label: tr('أفواج منتظِرة'),
+            value: '${s.waitingGroupsReady}',
+            sub: tr('اكتمل عددها من {0} · حدّد تاريخ أول حصة', [
+              s.waitingGroups,
+            ]),
+            path: '/groups',
+            isTab: true,
+            tone: s.waitingGroupsReady > 0 ? ClayTone.info : ClayTone.neutral,
+          ),
+        if (can(PermissionModule.requests))
+          _Kpi(
+            icon: ClayIcons.schedule,
+            label: tr('طلبات الأساتذة'),
+            value: '${s.pendingRequests}',
+            sub: tr('معلّقة تنتظر قرارك'),
+            path: '/requests',
+            tone: s.pendingRequests > 0 ? ClayTone.warning : ClayTone.neutral,
+          ),
+        if (can(PermissionModule.teachers))
+          _Kpi(
+            icon: ClayIcons.teachers,
+            label: tr('حصص لم يحضرها أستاذها'),
+            value: '${s.missedSessions}',
+            sub: tr('آخر {0} أيام', [DashboardQueries.windowDays]),
+            path: '/teacher-attendance',
+            tone: s.missedSessions > 0 ? ClayTone.danger : ClayTone.neutral,
+          ),
       ];
-      // ما فيه شيء ينتظر يسبق ما لا شيء فيه.
-      final attention = [
-        for (final k in waitingKpis)
-          if (k.tone != ClayTone.neutral) k,
-        for (final k in waitingKpis)
-          if (k.tone == ClayTone.neutral) k,
-      ];
-      void open(_Kpi k) => k.isTab ? context.go(k.path) : context.push(k.path);
-      if (todayKpis.isEmpty &&
-          waitingKpis.isEmpty &&
-          schoolKpis.isEmpty &&
-          quick.isEmpty) {
+      if (kpis.isEmpty && quick.isEmpty) {
         return ListView(
           padding: const EdgeInsets.all(ClaySpacing.screenPadding),
           children: [
@@ -267,69 +252,37 @@ class DashboardScreen extends ConsumerWidget {
           ],
         );
       }
-      final quickActions = Wrap(
-        spacing: ClaySpacing.sm,
-        runSpacing: ClaySpacing.sm,
+      return ListView(
+        padding: const EdgeInsets.all(ClaySpacing.screenPadding),
         children: [
-          for (final q in quick)
-            ClayButton(
-              label: q.label,
-              icon: q.icon,
-              kind: ClayButtonKind.secondary,
-              onPressed: () =>
-                  q.isTab ? context.go(q.path) : context.push(q.path),
+          header,
+          const SmsSenderPrompts(),
+          if (use(PermissionModule.settings, PermissionAction.edit))
+            const _SchoolKindPrompt(),
+          if (canShowClasses(session)) const _HiddenClassesCard(),
+          if (quick.isNotEmpty) ...[
+            Wrap(
+              spacing: ClaySpacing.sm,
+              runSpacing: ClaySpacing.sm,
+              children: [
+                for (final q in quick)
+                  ClayButton(
+                    label: q.label,
+                    icon: q.icon,
+                    kind: ClayButtonKind.secondary,
+                    onPressed: () =>
+                        q.isTab ? context.go(q.path) : context.push(q.path),
+                  ),
+              ],
             ),
+            const SizedBox(height: ClaySpacing.lg),
+          ],
+          _KpiGrid(kpis: kpis),
+          if (can(PermissionModule.payments)) ...[
+            const SizedBox(height: ClaySpacing.lg),
+            _WeekChart(stats: s),
+          ],
         ],
-      );
-      final main = [
-        if (todayKpis.isNotEmpty) _TodayPanel(kpis: todayKpis, onOpen: open),
-        if (quick.isNotEmpty) quickActions,
-        if (attention.isNotEmpty) _AttentionList(kpis: attention, onOpen: open),
-      ];
-      final side = [
-        if (schoolKpis.isNotEmpty)
-          _SchoolCounts(kpis: schoolKpis, onOpen: open),
-        if (can(PermissionModule.payments)) _WeekChart(stats: s),
-      ];
-      return LayoutBuilder(
-        builder: (context, box) {
-          final wide =
-              box.maxWidth >= 900 && main.isNotEmpty && side.isNotEmpty;
-          return ListView(
-            padding: const EdgeInsets.all(ClaySpacing.screenPadding),
-            children: [
-              header,
-              const SmsSenderPrompts(),
-              if (use(PermissionModule.settings, PermissionAction.edit))
-                const _SchoolKindPrompt(),
-              if (canShowClasses(session)) const _HiddenClassesCard(),
-              if (context.palette.classic) ...[
-                if (quick.isNotEmpty) ...[
-                  quickActions,
-                  const SizedBox(height: ClaySpacing.lg),
-                ],
-                _KpiGrid(
-                  kpis: [...todayKpis, ...schoolKpis, ...waitingKpis],
-                  onOpen: open,
-                ),
-                if (can(PermissionModule.payments)) ...[
-                  const SizedBox(height: ClaySpacing.lg),
-                  _WeekChart(stats: s),
-                ],
-              ] else if (wide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 3, child: _Stack(main)),
-                    const SizedBox(width: ClaySpacing.xl),
-                    Expanded(flex: 2, child: _Stack(side)),
-                  ],
-                )
-              else
-                _Stack([...main, ...side]),
-            ],
-          );
-        },
       );
     }
 
@@ -591,27 +544,11 @@ class _HiddenClassesCard extends ConsumerWidget {
   }
 }
 
-/// أرقام الشكل المعروف: بطاقة لكل رقم، اثنتان في الصف على الهاتف.
+/// بطاقة لكل رقم، اثنتان في الصف على الهاتف.
 class _KpiGrid extends StatelessWidget {
-  const _KpiGrid({required this.kpis, required this.onOpen});
+  const _KpiGrid({required this.kpis});
 
   final List<_Kpi> kpis;
-  final void Function(_Kpi kpi) onOpen;
-
-  /// ترتيب البطاقات كما عرفه المدير: من في المدرسة اليوم، ثم المال، ثم ما ينتظر.
-  static const _order = [
-    '/attendance',
-    '/students',
-    '/teachers',
-    '/workers',
-    '/payments',
-    '/dues',
-    '/payouts',
-    '/waiting',
-    '/groups',
-    '/requests',
-    '/teacher-attendance',
-  ];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -626,12 +563,15 @@ class _KpiGrid extends StatelessWidget {
         spacing: gap,
         runSpacing: gap,
         children: [
-          for (final path in _order)
-            for (final k in kpis.where((k) => k.path == path))
-              SizedBox(
-                width: (box.maxWidth - gap * (columns - 1)) / columns,
-                child: _KpiCard(kpi: k, onTap: () => onOpen(k)),
+          for (final k in kpis)
+            SizedBox(
+              width: (box.maxWidth - gap * (columns - 1)) / columns,
+              child: _KpiCard(
+                kpi: k,
+                onTap: () =>
+                    k.isTab ? context.go(k.path) : context.push(k.path),
               ),
+            ),
         ],
       );
     },
@@ -650,7 +590,9 @@ class _KpiCard extends StatelessWidget {
     final p = context.palette;
     return ClayCard(
       onTap: onTap,
-      semanticLabel: _spoken(kpi),
+      semanticLabel:
+          '${kpi.label}: ${kpi.value}'
+          '${kpi.sub == null ? '' : tr('، {0}', [kpi.sub])}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -670,221 +612,6 @@ class _KpiCard extends StatelessWidget {
           Text(kpi.label, style: text.titleSmall),
           if (kpi.sub != null)
             Text(kpi.sub!, style: text.bodySmall!.copyWith(color: p.textMuted)),
-        ],
-      ),
-    );
-  }
-}
-
-/// أقسام الشاشة متباعدة تحت بعضها.
-class _Stack extends StatelessWidget {
-  const _Stack(this.children);
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, child) in children.indexed) ...[
-        if (i > 0) const SizedBox(height: ClaySpacing.xl),
-        child,
-      ],
-    ],
-  );
-}
-
-String _spoken(_Kpi k) =>
-    '${k.label}: ${k.value}${k.sub == null ? '' : tr('، {0}', [k.sub])}';
-
-/// أرقام اليوم على لوحة الحبر: أول ما تقع عليه عين المدير.
-class _TodayPanel extends StatelessWidget {
-  const _TodayPanel({required this.kpis, required this.onOpen});
-
-  final List<_Kpi> kpis;
-  final void Function(_Kpi kpi) onOpen;
-
-  @override
-  Widget build(BuildContext context) => ClayPanel(
-    padding: const EdgeInsets.all(ClaySpacing.xs),
-    child: Builder(
-      builder: (context) {
-        final text = Theme.of(context).textTheme;
-        final p = context.palette;
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, k) in kpis.indexed)
-                Expanded(
-                  flex: i == 0 ? 3 : 2,
-                  child: Semantics(
-                    button: true,
-                    label: _spoken(k),
-                    excludeSemantics: true,
-                    child: ClayPressable(
-                      onTap: () => onOpen(k),
-                      radius: ClayRadius.md,
-                      builder: (context, state) => DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: state.hovered || state.pressed
-                              ? p.text.withValues(alpha: 0.08)
-                              : null,
-                          borderRadius: BorderRadius.circular(ClayRadius.md),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(ClaySpacing.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                k.label,
-                                style: text.bodyMedium!.copyWith(
-                                  color: p.textMuted,
-                                ),
-                              ),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(k.value, style: text.displaySmall),
-                              ),
-                              if (k.sub != null)
-                                Text(k.sub!, style: text.bodySmall),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
-
-/// ما ينتظر المدير: صف لكل أمر برقمه، وما لا شيء فيه باهت في آخر القائمة.
-class _AttentionList extends StatelessWidget {
-  const _AttentionList({required this.kpis, required this.onOpen});
-
-  final List<_Kpi> kpis;
-  final void Function(_Kpi kpi) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(tr('يحتاج متابعتك'), style: text.titleMedium),
-        const SizedBox(height: ClaySpacing.sm),
-        ClayContainer.flat(
-          radius: ClayRadius.lg,
-          child: Column(
-            children: [
-              for (final (i, k) in kpis.indexed) ...[
-                if (i > 0) Divider(height: 1, color: p.outline),
-                Semantics(
-                  button: true,
-                  label: _spoken(k),
-                  excludeSemantics: true,
-                  child: ClayPressable(
-                    onTap: () => onOpen(k),
-                    radius: ClayRadius.md,
-                    builder: (context, state) => ColoredBox(
-                      color: state.hovered || state.pressed
-                          ? p.accent.withValues(alpha: 0.05)
-                          : Colors.transparent,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: ClaySpacing.lg,
-                          vertical: ClaySpacing.md,
-                        ),
-                        child: Row(
-                          children: [
-                            ClayIcon(
-                              k.icon,
-                              size: 22,
-                              color: ClayBadge.colorOf(p, k.tone),
-                            ),
-                            const SizedBox(width: ClaySpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(k.label, style: text.titleSmall),
-                                  if (k.sub != null)
-                                    Text(
-                                      k.sub!,
-                                      style: text.bodySmall!.copyWith(
-                                        color: p.textMuted,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: ClaySpacing.sm),
-                            Text(
-                              k.value,
-                              style: text.titleLarge!.copyWith(
-                                color: ClayBadge.colorOf(p, k.tone),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// المدرسة بالأرقام: من فيها، ومن حضر منهم اليوم.
-class _SchoolCounts extends StatelessWidget {
-  const _SchoolCounts({required this.kpis, required this.onOpen});
-
-  final List<_Kpi> kpis;
-  final void Function(_Kpi kpi) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final p = context.palette;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, k) in kpis.indexed) ...[
-            if (i > 0) const SizedBox(width: ClaySpacing.sm),
-            Expanded(
-              child: ClayCard(
-                flat: true,
-                onTap: () => onOpen(k),
-                semanticLabel: _spoken(k),
-                padding: const EdgeInsets.all(ClaySpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(k.value, style: text.headlineSmall),
-                    Text(k.label, style: text.titleSmall),
-                    if (k.sub != null)
-                      Text(
-                        k.sub!,
-                        style: text.bodySmall!.copyWith(color: p.textMuted),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );

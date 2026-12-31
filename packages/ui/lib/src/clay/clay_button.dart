@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import '../shell/undo_action_scope.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
-import 'clay_classic.dart';
 import 'clay_icons.dart';
 import 'clay_pressable.dart';
+import 'clay_surface.dart';
 
 /// نوع الزر.
 enum ClayButtonKind {
@@ -43,11 +43,8 @@ class ClayButton extends StatelessWidget {
   final ClayButtonKind kind;
   final bool loading;
 
-  /// يملأ عرض الأب على الهاتف؛ وعلى الشاشات العريضة يقف عند [maxExpandedWidth].
+  /// يملأ عرض الأب.
   final bool expand;
-
-  /// زر بعرض شاشة حاسوب لا يُقرأ زراً: أطول من هذا لا يزيده وضوحاً.
-  static const double maxExpandedWidth = 420;
 
   bool get enabled => onPressed != null && !loading;
 
@@ -61,30 +58,6 @@ class ClayButton extends StatelessWidget {
     }
     await scope.run(label, callback);
   }
-
-  static Widget _classic(Color fill, Widget row, {required bool pressed}) =>
-      AnimatedScale(
-        scale: pressed ? 0.97 : 1,
-        duration: ClayDuration.press,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: ClaySpacing.minTouchTarget,
-            minWidth: ClaySpacing.minTouchTarget,
-          ),
-          child: ClassicSurface(
-            radius: ClayRadius.pill,
-            depth: pressed ? ClayDepth.pressed : ClayDepth.raised,
-            color: fill,
-            elevation: pressed ? 3 : 5,
-            padding: const EdgeInsets.symmetric(
-              horizontal: ClaySpacing.xl,
-              vertical: ClaySpacing.md,
-            ),
-            alignment: Alignment.center,
-            child: row,
-          ),
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +102,7 @@ class ClayButton extends StatelessWidget {
       ],
     );
 
-    final button = Semantics(
+    return Semantics(
       button: true,
       enabled: enabled,
       label: label,
@@ -138,44 +111,40 @@ class ClayButton extends StatelessWidget {
       child: ClayPressable(
         onTap: enabled ? () => unawaited(_press(context)) : null,
         radius: p.classic ? ClayRadius.pill : null,
-        builder: (context, state) => p.classic
-            ? _classic(fill, row, pressed: state.pressed)
-            : AnimatedContainer(
-                duration: ClayDuration.of(context, ClayDuration.press),
-                constraints: const BoxConstraints(
-                  minHeight: ClaySpacing.minTouchTarget,
-                  minWidth: ClaySpacing.minTouchTarget,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: ClaySpacing.lg,
-                  vertical: ClaySpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  // يغمق نحو لون النص: يصلح للممتلئ والمحدود في الوضعين.
-                  color: Color.alphaBlend(
-                    (border == null ? p.panel : p.accent).withValues(
-                      alpha: state.pressed
-                          ? 0.24
-                          : state.hovered
-                          ? 0.10
-                          : 0,
-                    ),
-                    fill,
-                  ),
-                  borderRadius: BorderRadius.circular(ClayRadius.md),
-                  border: Border.all(color: border ?? Colors.transparent),
-                ),
-                child: Center(widthFactor: 1, heightFactor: 1, child: row),
+        builder: (context, state) {
+          final sinks = p.classic && state.pressed;
+          return AnimatedScale(
+            scale: sinks ? 0.97 : 1,
+            duration: ClayDuration.press,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: ClaySpacing.minTouchTarget,
+                minWidth: ClaySpacing.minTouchTarget,
               ),
-      ),
-    );
-    if (!expand || p.classic) return button;
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: maxExpandedWidth),
-        child: button,
+              child: ClaySurface(
+                radius: p.classic ? ClayRadius.pill : ClayRadius.md,
+                depth: sinks ? ClayDepth.pressed : ClayDepth.raised,
+                color: fill,
+                // يغمق نحو لون النص: يصلح للممتلئ والمحدود في الوضعين.
+                tint: (border == null ? p.panel : p.accent).withValues(
+                  alpha: state.pressed
+                      ? 0.24
+                      : state.hovered
+                      ? 0.10
+                      : 0,
+                ),
+                border: border,
+                elevation: sinks ? 3 : 5,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ClaySpacing.xl,
+                  vertical: ClaySpacing.md,
+                ),
+                alignment: Alignment.center,
+                child: row,
+              ),
+            ),
+          );
+        },
       ),
     );
   }

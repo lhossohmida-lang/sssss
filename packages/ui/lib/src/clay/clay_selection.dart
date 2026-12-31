@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_look.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
 import 'clay_container.dart';
@@ -44,7 +43,7 @@ class ClayChip extends StatelessWidget {
         vertical: ClaySpacing.xs,
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: p.classic ? 32 : 28),
+        constraints: const BoxConstraints(minHeight: 32),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -158,7 +157,7 @@ class ClayToggle extends StatelessWidget {
                         ? AlignmentDirectional.centerEnd
                         : AlignmentDirectional.centerStart,
                     child: Padding(
-                      padding: EdgeInsets.all(p.classic ? 3 : 4),
+                      padding: const EdgeInsets.all(3),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
@@ -179,9 +178,7 @@ class ClayToggle extends StatelessWidget {
                                 ]
                               : null,
                         ),
-                        child: SizedBox.square(
-                          dimension: height - (p.classic ? 6 : 8),
-                        ),
+                        child: const SizedBox.square(dimension: height - 6),
                       ),
                     ),
                   ),
@@ -208,7 +205,7 @@ class ClayCheckbox extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
 
-  static double get size => AppLook.isClassic ? 28 : 24;
+  static const double size = 28;
 
   @override
   Widget build(BuildContext context) {
@@ -248,11 +245,7 @@ class ClayCheckbox extends StatelessWidget {
                 ),
               ),
               child: value
-                  ? ClayIcon(
-                      ClayIcons.check,
-                      size: p.classic ? 20 : 18,
-                      color: p.onAccent,
-                    )
+                  ? ClayIcon(ClayIcons.check, size: 20, color: p.onAccent)
                   : null,
             ),
           ),

@@ -2,7 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'app_look.dart';
 
-// كل رمز يختلف بين الشكلين ([AppLook]) يُقرأ من هنا، فلا تعرف الشاشات أيّ شكل مختار.
+// المسافات والأحجام والخط واحدة في الشكلين ([AppLook]) فلا يتحرك شيء من بلاصته عند التبديل؛ ولا يختلف من الأبعاد إلا
+// استدارة الزوايا.
 
 /// المسافات بالبكسل المنطقي (شبكة 4).
 abstract final class ClaySpacing {
@@ -47,10 +48,10 @@ abstract final class ClayFontSize {
   static const double bodyLarge = 16;
   static const double title = 18;
   static const double headline = 22;
-  static double get display => AppLook.isClassic ? 28 : 30;
+  static const double display = 28;
 }
 
-/// أوزان الخط. Cairo متغيّر المحور `wght` فيُحدَّد الوزن بدقة؛ وIBM Plex بملفين: عادي (400) ونصف عريض (600).
+/// أوزان الخط. Cairo متغيّر المحور `wght` فيُحدَّد الوزن بدقة.
 abstract final class ClayFontWeight {
   static const double regular = 400;
   static const double medium = 500;
@@ -73,8 +74,9 @@ abstract final class ClayDuration {
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }
 
-/// عائلة خط الواجهة المضمَّنة في الحزمة. في الاثنين الحروف المستعملة في الجزائر (ڨ پ ڤ) والفرنسية كاملة.
-String get clayFontFamily => AppLook.isClassic ? 'Cairo' : 'IBMPlexSansArabic';
+/// خط الواجهة المضمَّن في الحزمة، وفيه الحروف المستعملة في الجزائر (ڨ پ ڤ) والفرنسية كاملة. واحد في الشكلين: عرض
+/// النص جزء من مكان ما بجانبه وما تحته.
+const String clayFontFamily = 'Cairo';
 
 /// اسم الحزمة التي تضم الخط، ليجده أي تطبيق يستعمل `school_ui`.
 const String clayFontPackage = 'school_ui';

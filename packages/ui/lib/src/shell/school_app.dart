@@ -161,21 +161,8 @@ GoRouter buildAppRouter({
           ),
         ),
       ])
-        GoRoute(
-          path: path,
-          builder: (context, state) => _PageWidth(
-            max: AppPage.formWidth,
-            child: builder(context, state),
-          ),
-        ),
-      for (final page in pages)
-        GoRoute(
-          path: page.path,
-          builder: (context, state) => _PageWidth(
-            max: page.maxWidth,
-            child: page.builder(context, state),
-          ),
-        ),
+        GoRoute(path: path, builder: builder),
+      for (final page in pages) GoRoute(path: page.path, builder: page.builder),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => ShellPage(tabs: tabs, shell: shell),
         branches: [
@@ -288,8 +275,8 @@ class ShellPage extends ConsumerWidget {
       sidebarFooter: Builder(
         builder: (context) {
           final text = Theme.of(context).textTheme;
-          final who = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
@@ -299,30 +286,11 @@ class ShellPage extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(session.role.label, style: text.bodySmall),
-            ],
-          );
-          if (context.palette.classic) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                who,
-                const SizedBox(height: ClaySpacing.sm),
-                ClayButton(
-                  label: tr('خروج'),
-                  icon: ClayIcons.logout,
-                  kind: ClayButtonKind.secondary,
-                  onPressed: () => confirmSignOut(context, ref),
-                ),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: who),
-              IconButton(
-                tooltip: tr('خروج'),
-                icon: ClayIcon(ClayIcons.logout, color: context.palette.text),
+              const SizedBox(height: ClaySpacing.sm),
+              ClayButton(
+                label: tr('خروج'),
+                icon: ClayIcons.logout,
+                kind: ClayButtonKind.secondary,
                 onPressed: () => confirmSignOut(context, ref),
               ),
             ],
@@ -344,21 +312,6 @@ class ShellPage extends ConsumerWidget {
 class LookSwitch extends StatelessWidget {
   const LookSwitch({super.key});
 
-  Future<void> _switch(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await AppLook.choose(
-        AppLook.isClassic ? AppLook.modern : AppLook.classic,
-      );
-    } on Object {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(tr('تعذّر تبديل الشكل. تأكد من الإنترنت ثم أعد.')),
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) => IconButton(
     key: const ValueKey('look-switch'),
@@ -366,33 +319,10 @@ class LookSwitch extends StatelessWidget {
         ? tr('جرّب الشكل الجديد')
         : tr('ارجع إلى الشكل المعروف'),
     icon: ClayIcon(Icons.palette_outlined, color: context.palette.text),
-    onPressed: () => unawaited(_switch(context)),
+    onPressed: () => unawaited(
+      AppLook.choose(AppLook.isClassic ? AppLook.modern : AppLook.classic),
+    ),
   );
-}
-
-/// صفحة لا تمتد نماذجها وفقراتها بعرض شاشة الحاسوب: تتوسّطها بعرض مقروء ([AppPage.maxWidth]) في الشكل
-/// الجديد، وفي المعروف تملأ الشاشة كما كانت.
-class _PageWidth extends StatelessWidget {
-  const _PageWidth({required this.max, required this.child});
-
-  final double max;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.palette.classic || MediaQuery.sizeOf(context).width <= max) {
-      return child;
-    }
-    return ColoredBox(
-      color: context.palette.background,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: max),
-          child: child,
-        ),
-      ),
-    );
-  }
 }
 
 /// وجهة الشريط بمفتاح تشير إليه الجولة التعليمية (`nav:/groups`).

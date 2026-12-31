@@ -50,7 +50,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     super.dispose();
   }
 
-  Widget _classic(BuildContext context, String school) {
+  Widget _content(BuildContext context, String school) {
     final text = Theme.of(context).textTheme;
     final p = context.palette;
     return Scaffold(
@@ -92,40 +92,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     final school = ref.watch(schoolNameProvider).value ?? '';
-    if (context.palette.classic) return _classic(context, school);
-    return Scaffold(
-      body: SizedBox.expand(
-        child: ClayInk(
-          child: Builder(
-            builder: (context) {
-              final text = Theme.of(context).textTheme;
-              final p = context.palette;
-              return Semantics(
-                label: widget.app.displayName,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 32,
-                      height: 4,
-                      child: ColoredBox(color: p.marker),
-                    ),
-                    const SizedBox(height: ClaySpacing.lg),
-                    Text(widget.app.displayName, style: text.displaySmall),
-                    if (school.isNotEmpty) ...[
-                      const SizedBox(height: ClaySpacing.sm),
-                      Text(
-                        school,
-                        style: text.titleMedium!.copyWith(color: p.textMuted),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
+    return ClayInk(
+      child: Builder(builder: (context) => _content(context, school)),
     );
   }
 }

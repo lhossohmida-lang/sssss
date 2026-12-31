@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
+import 'package:school_ui/src/clay/clay_surface.dart';
 
 import '../support/look_support.dart';
 
@@ -16,28 +17,19 @@ Widget host(Widget child, {ThemeMode mode = ThemeMode.light}) => ClayApp(
 
 void main() {
   group('ClayContainer', () {
-    BoxDecoration surface(WidgetTester tester) =>
-        tester
-                .widget<DecoratedBox>(
-                  find
-                      .descendant(
-                        of: find.byType(ClayContainer),
-                        matching: find.byType(DecoratedBox),
-                      )
-                      .first,
-                )
-                .decoration
-            as BoxDecoration;
-
-    testModern('سطح بحدّ رقيق وبلا ظل ولا ضباب ولا تدرّج', (tester) async {
+    testModern('سطح بحدّ رقيق وبلا ظل ولا ضباب', (tester) async {
       await tester.pumpWidget(
         host(const ClayContainer(width: 100, height: 80, child: Text('أ'))),
       );
       final p = ClayPalette.of(AppIdentity.admin, Brightness.light);
-      expect(surface(tester).color, p.surface);
-      expect(surface(tester).border, Border.all(color: p.outline));
-      expect(surface(tester).boxShadow, isNull);
-      expect(surface(tester).gradient, isNull);
+      final surface = find.byType(ClayContainer);
+      expect(
+        surface,
+        paints
+          ..rrect(color: p.surface)
+          ..rrect(color: p.outline, style: PaintingStyle.stroke),
+      );
+      expect(surface, isNot(paints..rrect(color: p.shadow)));
       expect(find.byType(BackdropFilter), findsNothing);
       expect(find.text('أ'), findsOneWidget);
     });
@@ -46,7 +38,13 @@ void main() {
       await tester.pumpWidget(
         host(const ClayContainer(floating: true, width: 50, height: 50)),
       );
-      expect(surface(tester).boxShadow, hasLength(1));
+      final p = ClayPalette.of(AppIdentity.admin, Brightness.light);
+      expect(
+        find.byType(ClayContainer),
+        paints
+          ..rrect(color: p.shadow)
+          ..rrect(color: p.surface),
+      );
     });
 
     testWidgets(
@@ -228,26 +226,26 @@ void main() {
       );
     });
 
-    BoxDecoration face(WidgetTester tester) =>
-        tester
-                .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-                .decoration!
-            as BoxDecoration;
+    /// لون الزر كما يُرسم في الشكل الجديد.
+    Color face(WidgetTester tester) {
+      final surface = tester.widget<ClaySurface>(find.byType(ClaySurface));
+      return Color.alphaBlend(surface.tint!, surface.color!);
+    }
 
     testModern('يغمق تحت الإصبع ويعود', (tester) async {
       await tester.pumpWidget(host(ClayButton(label: 'ن', onPressed: () {})));
-      final idle = face(tester).color;
+      final idle = face(tester);
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(ClayButton)),
       );
       await tester.pump();
       expect(
-        face(tester).color!.computeLuminance(),
-        lessThan(idle!.computeLuminance()),
+        face(tester).computeLuminance(),
+        lessThan(idle.computeLuminance()),
       );
       await gesture.up();
       await tester.pump();
-      expect(face(tester).color, idle);
+      expect(face(tester), idle);
     });
 
     testModern('إلغاء اللمس يعيد اللون دون نقر', (tester) async {
@@ -255,7 +253,7 @@ void main() {
       await tester.pumpWidget(
         host(ClayButton(label: 'ن', onPressed: () => taps++)),
       );
-      final idle = face(tester).color;
+      final idle = face(tester);
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(ClayButton)),
       );
@@ -263,41 +261,24 @@ void main() {
       await gesture.moveBy(const Offset(0, 300));
       await gesture.cancel();
       await tester.pump();
-      expect(face(tester).color, idle);
+      expect(face(tester), idle);
       expect(taps, 0);
     });
 
-    testModern('مع «تقليل الحركة» لا مدة للتغيّر', (tester) async {
-      await tester.pumpWidget(
-        host(
-          MediaQuery(
-            data: const MediaQueryData(disableAnimations: true),
-            child: ClayButton(label: 'ن', onPressed: () {}),
-          ),
-        ),
-      );
-      expect(
-        tester
-            .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-            .duration,
-        Duration.zero,
-      );
-    });
-
     testModern('الأنواع الثلاثة بألوان مختلفة', (tester) async {
-      final colors = <Color?>[];
+      final colors = <Color>[];
       for (final kind in ClayButtonKind.values) {
         await tester.pumpWidget(
           host(ClayButton(label: 'ن', kind: kind, onPressed: () {})),
         );
         await tester.pumpAndSettle();
-        colors.add(face(tester).color);
+        colors.add(face(tester));
       }
       final p = ClayPalette.of(AppIdentity.admin, Brightness.light);
       expect(colors, [p.accent, p.surface, p.status.danger]);
     });
 
-    testWidgets('expand يملأ عرض الهاتف', (tester) async {
+    testWidgets('expand يملأ عرض مكانه', (tester) async {
       await tester.pumpWidget(
         host(
           SizedBox(
@@ -307,18 +288,6 @@ void main() {
         ),
       );
       expect(tester.getSize(find.byType(ClayButton)).width, 300);
-    });
-
-    testModern('expand على شاشة عريضة يقف عند عرض الزر المقروء', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        host(ClayButton(label: 'ن', expand: true, onPressed: () {})),
-      );
-      expect(
-        tester.getSize(find.byType(ClayPressable)).width,
-        ClayButton.maxExpandedWidth,
-      );
     });
 
     testWidgets('نص طويل لا يفيض', (tester) async {

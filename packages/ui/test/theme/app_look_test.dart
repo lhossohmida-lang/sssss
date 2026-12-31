@@ -57,11 +57,7 @@ void main() {
     expect(palette().classic, isTrue);
 
     for (final classic in [false, true]) {
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('look-switch')));
-        await AppLook.loadModernFont();
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      });
+      await tester.tap(find.byKey(const ValueKey('look-switch')));
       await tester.pumpAndSettle();
       expect(palette().classic, classic);
       expect(tester.state(find.byType(_Counter)), same(state));
