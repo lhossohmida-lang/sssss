@@ -8,6 +8,7 @@
 - العمل من worktree Claude `C:\anis broger\SHOOL\.claude\worktrees\school-management-continuation-2f02fd` لا من `C:\anis broger\SHOOL` مباشرة (قفل يمنع التعديل هناك من الجلسة).
 - لا تبدّل الفرع ولا تنفّذ `pull` أو `reset` أو `checkout` قبل فحص `git status`. قبل أي commit نفّذ `git checkout -- apps/admin/windows` إن غيّرته `pub get` بمسافات فقط. لا تحذف تغييرات أو APKات يدوياً.
 - هوية الـcommit: `git -c user.name=Claude -c user.email=noreply@anthropic.com commit` وتنتهي الرسالة بسطر `Co-Authored-By` الذي تحدده تعليمات الجلسة (آخرها `Claude Opus 5.5 <noreply@anthropic.com>`).
+- **لم يُنشر بعد (2026-12-31):** رسائل SMS بمهلة 5 دقائق وتجربة 7 أيام (10.93–10.95)، ثم الشكل الجديد بأماكن الشكل المعروف (10.96)، في إصدار واحد وبإذن صاحب المشروع. قاعدة 10.96: `context.palette.classic` يغيّر لوناً أو حداً أو ظلاً أو زاوية فقط، و`lookDifferences` في `packages/ui/lib/testing.dart` يُسقط كل شاشة يتحرك فيها شيء بين الشكلين.
 - **الترقية الكبيرة (2026-12-25 و26) منشورة في `preview-47`** (`build` على `705abcd` في الفرع `claude/project-thread-6rdkiv`، فوق `a781941`): رسائل الدخول والمساعد بالدارجة
   (10.85–10.86)، وحماية بيانات الدخول، والشكلان، ومرشد إذن SMS، والدخول بلا اختيار المدرسة (10.87–10.90)، والتأخر بالاختيار والحذف (10.91–10.92). الترحيلات مطبَّقة:
   المدرسة `0028` و`0029`، والدليل `0014` (OPERATIONS.md §23 و§24 و§25). لا يُشغَّل `directory-deploy` ولا `supabase-deploy` ولا نشر الويب من فرع أقدم.
