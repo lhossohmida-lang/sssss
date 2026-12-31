@@ -146,6 +146,8 @@ class _Directory {
               'started_at': '2026-11-20T08:00:00Z',
               'contact_at': '2026-12-07T09:00:00Z',
               'followed': false,
+              // بدأت قبل التجربة الأسبوعية: الدليل يعيد مدتها القديمة صراحةً.
+              'trial_days': 3,
             },
           ],
           'anonymous_trials': 4,
