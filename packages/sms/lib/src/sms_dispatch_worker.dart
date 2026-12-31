@@ -198,7 +198,9 @@ class SmsDispatchWorker {
         retryable: false,
       );
     }
-    return _selectSim(sims, await settings.simSlotIndex()).slotIndex;
+    final sim = _selectSim(sims, await settings.simSlotIndex());
+    await queue.useSim(sim.subscriptionId);
+    return sim.slotIndex;
   }
 
   SmsSimCard _selectSim(List<SmsSimCard> sims, int? configuredSlot) {

@@ -170,6 +170,28 @@ void main() {
     expect(rows.map((row) => row.status).toSet(), {SmsStatus.sent.code});
   });
 
+  appTest('شريحة جديدة تبدأ بالشوية، والمدير يقول إنها قديمة', (tester) async {
+    final runtime = await bootWithSms(
+      tester,
+      account: owner,
+      platform: _FakeSmsPlatform(),
+    );
+    await enqueue(tester, runtime, '0550123456', 'أول رسالة');
+    await letItSend(tester);
+    await openMoreEntry(tester, 'الرسائل القصيرة');
+    expect(find.text('خرجت اليوم 1 رسالة. لا حد يومي.'), findsOneWidget);
+    expect(find.textContaining('شريحة جديدة: 30 رسالة'), findsOneWidget);
+    final old = find.widgetWithText(ClayButton, 'الشريحة قديمة');
+    await tester.ensureVisible(old);
+    await tester.pumpAndSettle();
+    await tester.tap(old);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('شريحة جديدة: 30 رسالة'), findsNothing);
+    await tester.tap(find.widgetWithText(ClayButton, 'الشريحة جديدة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('شريحة جديدة: 30 رسالة'), findsOneWidget);
+  });
+
   appTest('هاتف آخر معيَّن للإرسال: هذا الهاتف لا يرسل ويشرح ذلك', (
     tester,
   ) async {

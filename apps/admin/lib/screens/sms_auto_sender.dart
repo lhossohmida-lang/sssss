@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
@@ -152,8 +154,14 @@ final smsNeedsPermissionProvider = Provider.autoDispose<bool>((ref) {
   return status != null && !status.canSend;
 });
 
-/// كم يستغرق خروج [messages] رسالة، والفاصل بين كل رسالتين [SmsQueueService.minSendGap].
-String smsSendingTime(int messages) {
+/// كم يستغرق خروج [messages] رسالة عادية، والفاصل بين كل رسالتين [SmsQueueService.minSendGap]، وفي [limits] حد
+/// اليوم. بداية الشريحة الجديدة لا يعرفها إلا هاتفها.
+String smsSendingTime(int messages, SmsLimits? limits) {
+  final perDay = [
+    ?limits?.daily,
+    ?limits?.newSim,
+  ].map(SmsQueueService.ordinaryPerDay).fold(messages, min);
+  if (perDay < messages) return tr('{0} يوماً', [(messages / perDay).ceil()]);
   final time = SmsQueueService.minSendGap * messages;
   return time.inHours == 0
       ? tr('{0} د', [time.inMinutes])
@@ -364,7 +372,7 @@ class SmsAutoStatusCard extends ConsumerWidget {
         ClayTone.info,
         tr('رسائل مؤجلة حتى {0}', [_time(status.until)]),
         tr(
-          'لا تُرسل رسائل بين الساعة 21:00 و07:00 لئلا تُزعج الأولياء؛ تُرسل تلقائياً عند الموعد.',
+          'لا تُرسل رسائل بين الساعة 21:00 و07:00، ولا بعد بلوغ حد اليوم؛ تُرسل تلقائياً عند الموعد.',
         ),
       ),
       SmsAutoState.otherDevice => (
@@ -475,6 +483,249 @@ class SmsSimChooser extends ConsumerWidget {
   }
 }
 
+/// حدود الشريحة وكم خرج منها اليوم.
+final smsLimitsProvider = StreamProvider.autoDispose<SmsLimits>(
+  (ref) => ref.watch(smsQueueServiceProvider).watchLimits(),
+);
+
+/// بطاقة حدود الشريحة: ما خرج اليوم، والحد اليومي والشهري، وبداية الشريحة الجديدة بالشوية.
+class SmsLimitsCard extends ConsumerWidget {
+  const SmsLimitsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final limits = ref.watch(smsLimitsProvider).value;
+    if (limits == null) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final canEdit = ref.can(PermissionModule.settings, PermissionAction.edit);
+    // بداية الشريحة تخص الهاتف الذي هي فيه.
+    final isSender =
+        ref.watch(smsAutoDispatcherProvider) != null &&
+        (ref.watch(smsIsSenderDeviceProvider).value ?? false);
+    final (:sentToday, :daily, :monthly, :newSim, entryInApp: _) = limits;
+
+    Future<void> startSim(DateTime since) async {
+      await ref.read(smsQueueServiceProvider).setSimSince(since);
+      ref.read(smsAutoDispatcherProvider)?.kick();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: ClaySpacing.sm),
+      child: ClayCard(
+        flat: true,
+        child: Padding(
+          padding: const EdgeInsets.all(ClaySpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('حدود الشريحة'), style: text.titleSmall),
+              const SizedBox(height: ClaySpacing.xs),
+              Text(
+                [
+                  tr('خرجت اليوم {0} رسالة.', [sentToday]),
+                  daily == null
+                      ? tr('لا حد يومي.')
+                      : tr('الحد اليومي {0}.', [daily]),
+                  if (monthly != null) tr('الحد الشهري {0}.', [monthly]),
+                ].join(' '),
+                style: text.bodySmall,
+              ),
+              if (newSim != null)
+                Text(
+                  tr(
+                    'شريحة جديدة: {0} رسالة في اليوم هذا الأسبوع، وتزيد كل أسبوع حتى الأسبوع الرابع. الغياب والوصولات أولاً.',
+                    [newSim],
+                  ),
+                  style: text.bodySmall,
+                ),
+              if (canEdit) ...[
+                const SizedBox(height: ClaySpacing.sm),
+                Wrap(
+                  spacing: ClaySpacing.sm,
+                  runSpacing: ClaySpacing.sm,
+                  children: [
+                    ClayButton(
+                      label: tr('غيّر الحدود'),
+                      kind: ClayButtonKind.secondary,
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => _SmsLimitsDialog(limits),
+                      ),
+                    ),
+                    if (isSender)
+                      ClayButton(
+                        label: newSim == null
+                            ? tr('الشريحة جديدة')
+                            : tr('الشريحة قديمة'),
+                        kind: ClayButtonKind.secondary,
+                        onPressed: () => startSim(
+                          newSim == null
+                              ? ref.read(smsClockProvider)()
+                              : DateTime(2000),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SmsLimitsDialog extends ConsumerStatefulWidget {
+  const _SmsLimitsDialog(this.limits);
+
+  final SmsLimits limits;
+
+  @override
+  ConsumerState<_SmsLimitsDialog> createState() => _SmsLimitsDialogState();
+}
+
+class _SmsLimitsDialogState extends ConsumerState<_SmsLimitsDialog> {
+  late final _daily = TextEditingController(
+    text: '${widget.limits.daily ?? ''}',
+  );
+  late final _monthly = TextEditingController(
+    text: '${widget.limits.monthly ?? ''}',
+  );
+  late bool _entryInApp = widget.limits.entryInApp;
+
+  @override
+  void dispose() {
+    _daily.dispose();
+    _monthly.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final runtime = ref.read(runtimeProvider);
+    final settings = SmsSettingsService(runtime.db, runtime.writer);
+    await settings.saveDailyLimit(int.tryParse(_daily.text));
+    await settings.saveMonthlyLimit(int.tryParse(_monthly.text));
+    await settings.saveEntryInApp(on: _entryInApp);
+    ref.read(smsAutoDispatcherProvider)?.kick();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    Widget field(TextEditingController controller, String label) => Padding(
+      padding: const EdgeInsets.only(bottom: ClaySpacing.md),
+      child: ClayTextField(
+        controller: controller,
+        label: label,
+        hint: tr('بلا حد'),
+        keyboardType: TextInputType.number,
+        textDirection: TextDirection.ltr,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6),
+        ],
+      ),
+    );
+    return ClayDialog(
+      title: tr('حدود الشريحة'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            field(_daily, tr('أكثر ما يخرج في اليوم')),
+            field(_monthly, tr('أكثر ما يخرج في الشهر')),
+            Text(
+              tr(
+                'آخر 20 رسالة من حد اليوم محجوزة للغياب والتأخر والوصولات وبيانات الدخول. لا يعلن المتعاملون رقماً مسموحاً، فاسأل متعاملك.',
+              ),
+              style: text.bodySmall,
+            ),
+            const SizedBox(height: ClaySpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr(
+                      'وليّ يصله إشعار التطبيق: خبر الدخول في التطبيق وحده، والغياب SMS دائماً',
+                    ),
+                    style: text.bodyMedium,
+                  ),
+                ),
+                ClayToggle(
+                  value: _entryInApp,
+                  semanticLabel: tr('خبر الدخول في التطبيق'),
+                  onChanged: (on) => setState(() => _entryInApp = on),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        ClayButton(label: tr('حفظ'), onPressed: _save),
+        ClayButton(
+          label: tr('إلغاء'),
+          kind: ClayButtonKind.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+/// أرقام لا يريد أصحابها رسائل SMS.
+final smsOptOutsProvider = StreamProvider.autoDispose<Set<String>>((ref) {
+  final runtime = ref.watch(runtimeProvider);
+  return SmsOptOuts(runtime.db, runtime.writer).watch();
+});
+
+/// في ملف التلميذ: هل يريد وليّه [phone] رسائل المدرسة؟ لمن يعدّل الرسائل، ولرقم يستقبلها.
+class ParentSmsToggle extends ConsumerWidget {
+  const ParentSmsToggle({required this.phone, super.key});
+
+  final String phone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!PhoneNumbers.isValid(phone) ||
+        !ref.can(PermissionModule.sms, PermissionAction.add) ||
+        !ref.can(PermissionModule.sms, PermissionAction.edit)) {
+      return const SizedBox.shrink();
+    }
+    final text = Theme.of(context).textTheme;
+    final wants = !(ref.watch(smsOptOutsProvider).value ?? const {}).contains(
+      PhoneNumbers.toInternational(phone),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('يستقبل رسائل SMS'), style: text.bodyMedium),
+              if (!wants)
+                Text(
+                  tr('لا يصله شيء، ولا الغياب. بيانات الدخول وحدها تصله.'),
+                  style: text.bodySmall,
+                ),
+            ],
+          ),
+        ),
+        ClayToggle(
+          value: wants,
+          semanticLabel: tr('يستقبل رسائل SMS'),
+          onChanged: (on) {
+            final runtime = ref.read(runtimeProvider);
+            SmsOptOuts(runtime.db, runtime.writer).set(phone, optedOut: !on);
+          },
+        ),
+      ],
+    );
+  }
+}
+
 /// بطاقة الرسائل القديمة المحبوسة: كم هي ومن أي يوم وعن ماذا، وقرار المدير فيها. لا تظهر حيث لا رسالة قديمة.
 class SmsHeldCard extends ConsumerWidget {
   const SmsHeldCard({super.key});
@@ -487,6 +738,7 @@ class SmsHeldCard extends ConsumerWidget {
     }
     final text = Theme.of(context).textTheme;
     final since = DateTime.fromMillisecondsSinceEpoch(held.first.createdAt);
+    final limits = ref.watch(smsLimitsProvider).value;
     final kinds = {for (final row in held) row.kind};
     final titles = [
       for (final definition in SmsTemplateCatalog.definitions)
@@ -502,8 +754,8 @@ class SmsHeldCard extends ConsumerWidget {
             : tr('إلغاء {0} رسالة قديمة؟', [held.length]),
         message: send
             ? tr(
-                'تصل إلى الأولياء اليوم أخبار من {0}، وتُحسب من رصيد الشريحة. لا يمكن استرجاعها بعد الإرسال. تخرج رسالة كل 5 دقائق، فتحتاج كلها نحو {1} من الإرسال.',
-                [DateKey.of(since), smsSendingTime(held.length)],
+                'تصل إلى الأولياء أخبار من {0}، وتُحسب من رصيد الشريحة. لا يمكن استرجاعها بعد الإرسال. تخرج رسالة كل 5 دقائق، فتحتاج كلها نحو {1} من الإرسال.',
+                [DateKey.of(since), smsSendingTime(held.length, limits)],
               )
             : tr('لن تُرسل إلى أحد، وتبقى في السجل ملغاة.'),
         confirmLabel: send ? tr('أرسلها') : tr('ألغها'),

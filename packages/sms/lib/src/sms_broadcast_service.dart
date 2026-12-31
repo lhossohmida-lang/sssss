@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 import 'package:school_core/school_core.dart';
 
 import 'sms_queue_service.dart';
-import 'sms_template_service.dart';
 
 /// فئة المستلمين للرسالة الجماعية.
 enum SmsBroadcastAudience {
@@ -64,11 +63,10 @@ class SmsBroadcastResult {
 ///
 /// لا يرسل الرسائل بنفسه؛ الإرسال يخضع لسياسة الطابور ومشغّل Android.
 class SmsBroadcastService {
-  SmsBroadcastService(this.db, this.queue, this.templates);
+  SmsBroadcastService(this.db, this.queue);
 
   final AppDatabase db;
   final SmsQueueService queue;
-  final SmsTemplateService templates;
 
   /// [classId] للجمهور «أولياء تلاميذ قسم».
   Future<SmsBroadcastPreview> preview(
@@ -179,20 +177,19 @@ class SmsBroadcastService {
     required String schoolName,
     String? classId,
   }) async {
-    final body = (await templates.get(SmsTemplateKeys.broadcast)).body;
+    final renderer = SmsTemplateRenderer(db);
     final preview = await this.preview(audience, classId: classId);
     var queued = 0;
     var failed = 0;
     final school = schoolName.trim().isEmpty ? 'المدرسة' : schoolName.trim();
     for (final recipient in preview.recipients) {
-      final message = SmsTemplateRenderer.fill(body, {
-        'school': school,
-        'name': recipient.name,
-      });
       try {
         await queue.enqueue(
           phone: recipient.phone,
-          message: message,
+          message: await renderer.render(SmsTemplateKeys.broadcast, {
+            'school': school,
+            'name': recipient.name,
+          }, phone: recipient.phone),
           kind: SmsTemplateKeys.broadcast,
         );
         queued++;

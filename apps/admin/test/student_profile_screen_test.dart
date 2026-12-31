@@ -1,4 +1,5 @@
 import 'package:admin/admin_tabs.dart';
+import 'package:admin/screens/sms_auto_sender.dart';
 import 'package:drift/drift.dart' hide Column, isNotNull, isNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +149,25 @@ Finder fieldOf(String label) => find.descendant(
 );
 
 void main() {
+  appTest('وليّ لا يريد رسائل SMS: يُوقف من ملف ابنه ويُعاد', (tester) async {
+    final opened = await openProfile(tester);
+    final optOuts = SmsOptOuts(opened.runtime.db, opened.runtime.writer);
+    final toggle = find.descendant(
+      of: find.byType(ParentSmsToggle),
+      matching: find.byType(ClayToggle),
+    );
+    expect(tester.widget<ClayToggle>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(await runDb(tester, optOuts.phones), {
+      PhoneNumbers.toInternational(opened.student.parentPhone),
+    });
+    expect(find.textContaining('لا يصله شيء، ولا الغياب'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(await runDb(tester, optOuts.phones), isEmpty);
+  });
+
   appTest('يعرض البيانات والوليّ والفوج والمستحقات ورمز QR', (tester) async {
     final o = await openProfile(tester);
     expect(find.text('ملف التلميذ'), findsOneWidget);
@@ -172,7 +192,7 @@ void main() {
     await tester.tap(find.widgetWithText(ClayButton, 'تعديل البيانات'));
     await tester.pumpAndSettle();
     await tester.enterText(fieldOf('الاسم'), 'محمد');
-    await tester.tap(find.byType(ClayToggle));
+    await tester.tap(find.byType(ClayToggle).last);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
     await tester.pumpAndSettle();

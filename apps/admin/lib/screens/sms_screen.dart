@@ -18,7 +18,6 @@ final Provider<SmsBroadcastService> smsBroadcastServiceProvider =
       return SmsBroadcastService(
         runtime.db,
         ref.watch(smsQueueServiceProvider),
-        ref.watch(smsTemplateServiceProvider),
       );
     });
 
@@ -183,6 +182,7 @@ class _SmsQueueTabState extends ConsumerState<_SmsQueueTab> {
                 const SizedBox(height: ClaySpacing.md),
                 const SmsHeldCard(),
                 const SmsAutoStatusCard(),
+                const SmsLimitsCard(),
                 if (canDelete && pending + failed > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: ClaySpacing.sm),
@@ -417,11 +417,14 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
       context,
       title: tr('تجهيز رسالة جماعية'),
       message: tr(
-        'ستُضاف رسالة إلى طابور الإرسال لكل واحد من {0} {1}. تخرج رسالة كل 5 دقائق، فتحتاج كلها نحو {2} من الإرسال بين 07:00 و21:00.\n\nمعاينة:\n{3}',
+        'ستُضاف رسالة إلى طابور الإرسال لكل واحد من {0} {1}. تخرج رسالة كل 5 دقائق في حد اليوم، فتحتاج كلها نحو {2} من الإرسال بين 07:00 و21:00.\n\nمعاينة:\n{3}',
         [
           preview.recipients.length,
           preview.audience.label,
-          smsSendingTime(preview.recipients.length),
+          smsSendingTime(
+            preview.recipients.length,
+            ref.read(smsLimitsProvider).value,
+          ),
           message,
         ],
       ),
@@ -453,6 +456,7 @@ class _SmsBroadcastTabState extends ConsumerState<_SmsBroadcastTab> {
   @override
   Widget build(BuildContext context) {
     final templates = ref.watch(smsTemplateViewsProvider);
+    ref.watch(smsLimitsProvider);
     final school = ref.watch(schoolNameProvider).value ?? tr('المدرسة');
     final canAdd = ref.can(PermissionModule.sms, PermissionAction.add);
     final classesOn = ref.watch(featureFlagsProvider).privateClasses;
@@ -628,6 +632,9 @@ class _SmsTemplatesTab extends ConsumerStatefulWidget {
 class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
   final _body = TextEditingController();
   String _selected = SmsTemplateKeys.broadcast;
+
+  /// الصيغة التي في المحرّر؛ بعد آخرها: صيغة جديدة لم تُحفظ.
+  int _index = 0;
   String? _loadedKey;
   String _draft = '';
   bool _saving = false;
@@ -638,24 +645,26 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
     super.dispose();
   }
 
-  void _select(String key, List<SmsTemplateView> templates) {
-    final view = templates.firstWhere((item) => item.definition.key == key);
-    setState(() {
-      _selected = key;
-      _loadedKey = key;
-      _draft = view.body;
-      _body.text = view.body;
-    });
-  }
+  void _edit(SmsTemplateView view, int index) => setState(() {
+    _selected = view.definition.key;
+    _loadedKey = _selected;
+    _index = index;
+    _draft = index < view.wordings.length
+        ? view.wordings[index].text
+        : '{school}: ';
+    _body.text = _draft;
+  });
 
-  Future<void> _save() async {
+  Future<bool> _save(List<SmsWording> wordings) async {
     setState(() => _saving = true);
     try {
-      await ref.read(smsTemplateServiceProvider).save(_selected, _draft);
+      await ref.read(smsTemplateServiceProvider).save(_selected, wordings);
       ref.invalidate(smsTemplateViewsProvider);
       if (mounted) _notify(context, tr('تم حفظ القالب ومزامنته'));
+      return true;
     } on Object catch (error) {
       if (mounted) _notify(context, tr('تعذّر حفظ القالب: {0}', [error]));
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -668,7 +677,7 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
     final confirmed = await showClayConfirm(
       context,
       title: tr('استعادة القالب الافتراضي'),
-      message: tr('سيُستبدل النص الحالي بالنص الافتراضي لـ «{0}».', [
+      message: tr('ترجع صيغ التطبيق لـ «{0}»، وتُحذف صيغك.', [
         view.definition.title,
       ]),
       confirmLabel: tr('استعادة'),
@@ -679,11 +688,7 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
       await ref.read(smsTemplateServiceProvider).reset(_selected);
       final updated = await ref.read(smsTemplateServiceProvider).get(_selected);
       if (!mounted) return;
-      setState(() {
-        _loadedKey = _selected;
-        _draft = updated.body;
-        _body.text = updated.body;
-      });
+      _edit(updated, 0);
       ref.invalidate(smsTemplateViewsProvider);
       _notify(context, tr('استُعيد القالب الافتراضي'));
     } on Object catch (error) {
@@ -727,9 +732,12 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
         );
         if (_loadedKey != selected.definition.key) {
           _loadedKey = selected.definition.key;
-          _draft = selected.body;
-          _body.text = selected.body;
+          _index = 0;
+          _draft = selected.wordings.first.text;
+          _body.text = _draft;
         }
+        final wordings = selected.wordings;
+        final isNew = _index >= wordings.length;
         final values = {
           for (final variable in selected.definition.variables)
             variable: _sampleVariable(variable),
@@ -756,10 +764,66 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                       ],
                       onChanged: canEdit
                           ? (key) {
-                              if (key != null) _select(key, items);
+                              if (key == null) return;
+                              _edit(
+                                items.firstWhere(
+                                  (item) => item.definition.key == key,
+                                ),
+                                0,
+                              );
                             }
                           : null,
                     ),
+                    const SizedBox(height: ClaySpacing.md),
+                    Text(
+                      tr(
+                        'تتناوب الصيغ المشغّلة: كل رسالة بصيغة غير التي قبلها، والمعلومات نفسها.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: ClaySpacing.sm),
+                    for (final (i, wording) in wordings.indexed) ...[
+                      Row(
+                        children: [
+                          ChoiceChip(
+                            key: Key('sms-wording-$i'),
+                            label: Text(tr('صيغة {0}', [i + 1])),
+                            selected: i == _index,
+                            onSelected: (_) => _edit(selected, i),
+                          ),
+                          const Spacer(),
+                          ClayToggle(
+                            value: wording.on,
+                            semanticLabel: tr('استعمال الصيغة {0}', [i + 1]),
+                            // تبقى صيغة واحدة مستعملة على الأقل.
+                            onChanged:
+                                !canEdit ||
+                                    _saving ||
+                                    (wording.on &&
+                                        wordings.where((w) => w.on).length == 1)
+                                ? null
+                                : (on) => _save([
+                                    for (final (j, w) in wordings.indexed)
+                                      j == i ? SmsWording(w.text, on: on) : w,
+                                  ]),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        SmsTemplateRenderer.fill(wording.text, values),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: ClaySpacing.sm),
+                    ],
+                    if (canEdit && !isNew)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: () => _edit(selected, wordings.length),
+                          icon: const ClayIcon(ClayIcons.add),
+                          label: Text(tr('أضف صيغة')),
+                        ),
+                      ),
                     const SizedBox(height: ClaySpacing.md),
                     TextField(
                       controller: _body,
@@ -769,7 +833,9 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                       maxLines: 7,
                       maxLength: 900,
                       decoration: InputDecoration(
-                        labelText: tr('نص الرسالة'),
+                        labelText: isNew
+                            ? tr('صيغة جديدة')
+                            : tr('نص الصيغة {0}', [_index + 1]),
                         border: const OutlineInputBorder(),
                         alignLabelWithHint: true,
                       ),
@@ -799,6 +865,13 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                     ),
                     const SizedBox(height: ClaySpacing.xs),
                     Text(rendered),
+                    Text(
+                      tr('{0} حرفاً، يحسبها المتعامل: {1} رسالة', [
+                        rendered.length,
+                        SmsWording.parts(rendered),
+                      ]),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const SizedBox(height: ClaySpacing.lg),
                     Wrap(
                       spacing: ClaySpacing.sm,
@@ -808,8 +881,31 @@ class _SmsTemplatesTabState extends ConsumerState<_SmsTemplatesTab> {
                           label: tr('حفظ القالب'),
                           icon: Icons.save_outlined,
                           loading: _saving,
-                          onPressed: canEdit && !_saving ? _save : null,
+                          onPressed: canEdit && !_saving
+                              ? () => _save([
+                                  for (final (i, w) in wordings.indexed)
+                                    i == _index
+                                        ? SmsWording(_draft, on: w.on)
+                                        : w,
+                                  if (isNew) SmsWording(_draft),
+                                ])
+                              : null,
                         ),
+                        if (!isNew && wordings.length > 1)
+                          ClayButton(
+                            label: tr('حذف الصيغة'),
+                            kind: ClayButtonKind.secondary,
+                            icon: ClayIcons.delete,
+                            onPressed: canEdit && !_saving
+                                ? () async {
+                                    final left = [...wordings]
+                                      ..removeAt(_index);
+                                    if (await _save(left) && mounted) {
+                                      setState(() => _loadedKey = null);
+                                    }
+                                  }
+                                : null,
+                          ),
                         ClayButton(
                           label: tr('استعادة الافتراضي'),
                           kind: ClayButtonKind.secondary,

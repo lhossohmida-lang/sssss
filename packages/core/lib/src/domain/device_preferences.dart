@@ -29,6 +29,10 @@ class DevicePreferences {
   /// وقت آخر محاولة إرسال SMS من هذا الهاتف (ms). يُحفظ لئلا يضيع الفاصل بين رسالتين بإغلاق التطبيق.
   static const String smsLastSendKey = 'sms_last_send_at';
 
+  /// آخر شريحة أرسل منها هذا الهاتف (رقمها عند أندرويد، ولا يتكرر لشريحتين)، ومتى بدأ الإرسال منها (ms).
+  static const String smsSimKey = 'sms_sim';
+  static const String smsSimSinceKey = 'sms_sim_since';
+
   Future<String>? _deviceId;
 
   /// معرّف هذا الجهاز: يُنشأ عند أول طلب ويبقى، فيُعرف به الجهاز المعيَّن للإرسال.

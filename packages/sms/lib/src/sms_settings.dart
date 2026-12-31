@@ -8,16 +8,19 @@ class SmsSettingsService {
   final SyncWriter writer;
 
   /// `null` يعني أن الإرسال الشهري غير محدود.
-  Future<int?> monthlyLimit() async {
-    final row =
-        await (db.select(db.settings)..where(
-              (setting) => setting.key.equals(SettingKeys.smsMonthlyLimit),
-            ))
-            .getSingleOrNull();
+  Future<int?> monthlyLimit() => _limit(SettingKeys.smsMonthlyLimit);
+
+  /// أكثر ما يخرج في اليوم، أو `null` بلا حد من المدير.
+  Future<int?> dailyLimit() => _limit(SettingKeys.smsDailyLimit);
+
+  Future<int?> _limit(String key) async {
+    final row = await (db.select(
+      db.settings,
+    )..where((setting) => setting.key.equals(key))).getSingleOrNull();
     if (row == null) return null;
     final value = int.tryParse(row.value);
     if (value == null || value < 0) {
-      throw FormatException('حد رسائل SMS الشهري غير صالح', row.value);
+      throw FormatException('حد رسائل SMS غير صالح', row.value);
     }
     return value == 0 ? null : value;
   }
@@ -38,7 +41,24 @@ class SmsSettingsService {
   }
 
   /// يحفظ عدداً موجباً، أو صفراً/`null` لتعطيل الحد.
-  Future<void> saveMonthlyLimit(int? limit) async {
+  Future<void> saveMonthlyLimit(int? limit) =>
+      _saveLimit(SettingKeys.smsMonthlyLimit, limit);
+
+  /// هل يكفي إشعار التطبيق عن رسالة «دخل» لوليّ يصله؟
+  Future<void> saveEntryInApp({required bool on}) => writer.save(
+    db.settings,
+    SettingsCompanion.insert(
+      key: SettingKeys.smsEntryInApp,
+      value: '$on',
+      updatedAt: writer.now(),
+    ),
+    key: {'key': SettingKeys.smsEntryInApp},
+  );
+
+  Future<void> saveDailyLimit(int? limit) =>
+      _saveLimit(SettingKeys.smsDailyLimit, limit);
+
+  Future<void> _saveLimit(String key, int? limit) async {
     if (limit != null && limit < 0) {
       throw ArgumentError.value(limit, 'limit', 'يجب ألا يكون الحد سالباً');
     }
@@ -46,11 +66,11 @@ class SmsSettingsService {
     await writer.save(
       db.settings,
       SettingsCompanion.insert(
-        key: SettingKeys.smsMonthlyLimit,
+        key: key,
         value: (limit ?? 0).toString(),
         updatedAt: stamp,
       ),
-      key: {'key': SettingKeys.smsMonthlyLimit},
+      key: {'key': key},
     );
   }
 

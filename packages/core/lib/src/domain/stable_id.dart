@@ -27,6 +27,9 @@ abstract final class StableId {
   /// رسالة حدث قد يضعها جهازان (الماسح وهاتف الإرسال): سجل واحد لا رسالتان.
   static String smsEvent(String eventKey) => _of('sms_event', [eventKey]);
 
+  /// إشعار التطبيق عن حدث رسالة SMS: واحد لكل حدث.
+  static String smsNotice(String eventKey) => _of('sms_notice', [eventKey]);
+
   /// أثر سجل حُذف نهائياً.
   static String deletedRecord(String table, String rowId) =>
       _of('deleted_record', [table, rowId]);

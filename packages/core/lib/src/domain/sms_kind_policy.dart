@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../data/local/app_database.dart';
 import '../data/local/sync_writer.dart';
+import 'phone.dart';
 import 'setting_keys.dart';
 
 /// أنواع رسائل SMS التي أوقفها المدير.
@@ -70,5 +71,44 @@ class SmsKindPolicy {
       // قائمة تالفة تُعامل كأنها فارغة فلا يُحرم أحد من رسائله بخطأ في التخزين.
     }
     return const {};
+  }
+}
+
+/// أرقام طلب أصحابها ألا تصلهم رسائل SMS من المدرسة.
+///
+/// صف لكل رقم في `sms_templates` بنص «1»، أو فارغ إن عاد فقبل: الجدول لطاقم المدرسة وحده، و`settings` يقرؤه كل
+/// حساب ومنه الأولياء. بيانات الدخول تصله مع ذلك، لأنه يطلبها.
+class SmsOptOuts {
+  SmsOptOuts(this.db, this.writer);
+
+  final AppDatabase db;
+  final SyncWriter writer;
+
+  static const String _prefix = 'opt_out:';
+
+  SimpleSelectStatement<$SmsTemplatesTable, SmsTemplateRow> _rows() =>
+      db.select(db.smsTemplates)
+        ..where((t) => t.key.like('$_prefix%') & t.body.equals('1'));
+
+  static Set<String> _phones(List<SmsTemplateRow> rows) => {
+    for (final row in rows) row.key.substring(_prefix.length),
+  };
+
+  /// الأرقام بالصيغة الدولية، كما في الطابور.
+  Future<Set<String>> phones() async => _phones(await _rows().get());
+
+  Stream<Set<String>> watch() => _rows().watch().map(_phones);
+
+  Future<void> set(String phone, {required bool optedOut}) async {
+    final key = '$_prefix${PhoneNumbers.toInternational(phone)}';
+    await writer.save(
+      db.smsTemplates,
+      SmsTemplatesCompanion.insert(
+        key: key,
+        body: optedOut ? '1' : '',
+        updatedAt: writer.now(),
+      ),
+      key: {'key': key},
+    );
   }
 }

@@ -87,6 +87,7 @@ class PushNotificationCoordinator {
     required this.navigate,
     this.messaging,
     this.enabled = firebasePushEnabled,
+    this.onReachable,
     int Function()? clock,
   }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch) {
     _messaging = messaging;
@@ -98,6 +99,9 @@ class PushNotificationCoordinator {
   final void Function(String path) navigate;
   final PushMessagingClient? messaging;
   final bool enabled;
+
+  /// الحساب الذي تصل إشعاراته هذا الهاتف (الإذن ممنوح والهاتف مسجَّل في الخادم)، و`null` حين لا تصل.
+  final void Function(String? accountId)? onReachable;
   final int Function() _clock;
 
   PushMessagingClient? _messaging;
@@ -135,6 +139,7 @@ class PushNotificationCoordinator {
     final oldInstallationId = _registeredInstallationId;
     _activeAccountId = null;
     _registeredInstallationId = null;
+    onReachable?.call(null);
 
     if (oldAccountId != null && oldInstallationId != null) {
       await _bestEffortUnregister(oldAccountId, oldInstallationId);
@@ -215,6 +220,7 @@ class PushNotificationCoordinator {
         platform: 'android',
         updatedAt: _clock(),
       );
+      if (generation == _generation) onReachable?.call(accountId);
     } on Exception {
       if (_registeredInstallationId == installationId) {
         _registeredInstallationId = null;
@@ -231,6 +237,7 @@ class PushNotificationCoordinator {
     if (generation != _generation || accountId != _activeAccountId) return;
     if (_registeredInstallationId == installationId) {
       _registeredInstallationId = null;
+      onReachable?.call(null);
     }
     await _bestEffortUnregister(accountId, installationId);
   }

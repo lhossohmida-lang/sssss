@@ -79,7 +79,10 @@ void main() {
     );
     expect(broadcastTemplate.body, '{school}: أهلاً {name}');
 
-    await tester.tap(find.widgetWithText(ClayButton, 'استعادة الافتراضي'));
+    final restore = find.widgetWithText(ClayButton, 'استعادة الافتراضي');
+    await tester.ensureVisible(restore);
+    await tester.pumpAndSettle();
+    await tester.tap(restore);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ClayButton, 'استعادة'));
     await tester.pumpAndSettle();
@@ -93,6 +96,91 @@ void main() {
       broadcastTemplate.body,
       SmsTemplateKeys.defaults[SmsTemplateKeys.broadcast],
     );
+  });
+
+  appTest('المدير يرى صيغ كل نوع ويعدّلها ويضيف ويطفئ ويحذف', (tester) async {
+    final runtime = await openGroups(tester);
+    await openMoreEntry(tester, 'الرسائل القصيرة');
+    await tester.tap(find.text('القوالب'));
+    await tester.pumpAndSettle();
+    await pick(tester, 'القالب', 'غياب التلميذ');
+
+    Future<List<SmsWording>> saved() => runDb(
+      tester,
+      () =>
+          SmsTemplateRenderer(runtime.db)
+              .wordings(SmsTemplateKeys.attendanceAbsent),
+    );
+    Future<void> tapButton(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    // الصيغ الأربع بنصها كما يصل الوليّ.
+    for (final start in ['لم يحضر', 'غاب', 'نعلمكم بغياب', 'سجلنا غياب']) {
+      expect(find.textContaining(': $start سمير بن علي'), findsWidgets);
+    }
+
+    await tapButton(find.byType(ClayToggle).at(1));
+    expect([for (final w in await saved()) w.on], [true, false, true, true]);
+
+    await tapButton(find.byKey(const Key('sms-wording-2')));
+    await tester.enterText(
+      find.byType(TextField).first,
+      '{school}: {name} غائب عن {subject} يوم {date}.',
+    );
+    await tapButton(find.widgetWithText(ClayButton, 'حفظ القالب'));
+    expect((await saved())[2].text, startsWith('{school}: {name} غائب'));
+
+    await tapButton(find.text('أضف صيغة'));
+    await tester.enterText(
+      find.byType(TextField).first,
+      '{school}: لم نر {name} في {subject} يوم {date}.',
+    );
+    await tapButton(find.widgetWithText(ClayButton, 'حفظ القالب'));
+    expect(await saved(), hasLength(5));
+    expect((await saved()).last.on, isTrue);
+
+    await tapButton(find.byKey(const Key('sms-wording-0')));
+    await tapButton(find.widgetWithText(ClayButton, 'حذف الصيغة'));
+    expect(await saved(), hasLength(4));
+    expect((await saved()).first.text, contains('غاب {name}'));
+
+    // آخر صيغة مشغّلة لا تُطفأ.
+    await tapButton(find.byType(ClayToggle).at(1));
+    await tapButton(find.byType(ClayToggle).at(2));
+    expect([for (final w in await saved()) w.on], [false, false, false, true]);
+    expect(
+      tester.widget<ClayToggle>(find.byType(ClayToggle).at(3)).onChanged,
+      isNull,
+    );
+  });
+
+  appTest('حدود الشريحة: المدير يضبط اليوم والشهر ويوقف إشعار الدخول', (
+    tester,
+  ) async {
+    final runtime = await openGroups(tester);
+    await openMoreEntry(tester, 'الرسائل القصيرة');
+    expect(find.text('خرجت اليوم 0 رسالة. لا حد يومي.'), findsOneWidget);
+    // بداية الشريحة تخص هاتف الإرسال وحده.
+    expect(find.text('الشريحة جديدة'), findsNothing);
+    await tester.tap(find.widgetWithText(ClayButton, 'غيّر الحدود'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '80');
+    await tester.enterText(find.byType(TextField).at(1), '1500');
+    await tester.tap(find.byType(ClayToggle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'حفظ'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('خرجت اليوم 0 رسالة. الحد اليومي 80. الحد الشهري 1500.'),
+      findsOneWidget,
+    );
+    final settings = SmsSettingsService(runtime.db, runtime.writer);
+    expect(await runDb(tester, settings.dailyLimit), 80);
+    expect(await runDb(tester, settings.monthlyLimit), 1500);
   });
 
   appTest('كل الأنواع تعمل، ويوقف المدير ما يريد من «الأنواع»', (tester) async {

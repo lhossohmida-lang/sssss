@@ -81,6 +81,7 @@ export 'src/domain/drive_queue_service.dart';
 export 'src/domain/dues_report.dart';
 export 'src/domain/dues_service.dart';
 export 'src/domain/enrolment_service.dart';
+export 'src/domain/entry_notices.dart';
 export 'src/domain/enums.dart';
 export 'src/domain/event_expense_service.dart';
 export 'src/domain/event_expiry_service.dart';

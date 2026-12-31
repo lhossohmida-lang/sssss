@@ -56,7 +56,7 @@ void main() {
   late _Phone phone;
   late List<Duration> waits;
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     now = DateTime(2026, 12, 31, 8);
     waits = [];
@@ -66,6 +66,8 @@ void main() {
       actor: () => const Actor(userId: 'owner', userName: 'المدير'),
       clock: () => now.toUtc().millisecondsSinceEpoch,
     );
+    // شريحة مستعملة من قبل؛ الجديدة في مجموعتها أسفل الملف.
+    await DevicePreferences(db).write(DevicePreferences.smsSimKey, '1');
   });
   tearDown(() => db.close());
 
@@ -433,5 +435,180 @@ void main() {
       (await row(late.id)).lastError,
       SmsEventService.startedSessionMessage,
     );
+  });
+
+  group('حدود الشريحة', () {
+    Future<void> newSim() =>
+        DevicePreferences(db).write(DevicePreferences.smsSimKey, null);
+    Iterable<String> sentOn(int day) =>
+        phone.out.where((m) => m.at.day == day).map((m) => m.text);
+
+    test('شريحة جديدة: 30 في اليوم، وآخر 20 منها للغياب والوصولات', () async {
+      now = DateTime(2026, 12, 7, 8);
+      await newSim();
+      for (var i = 0; i < 40; i++) {
+        await add(i, 'تذكير $i');
+      }
+      for (var i = 40; i < 70; i++) {
+        await add(i, 'غياب $i', SmsTemplateKeys.attendanceAbsent);
+      }
+      final report = await worker().start();
+      expect(sentOn(7), hasLength(30));
+      expect(sentOn(7), everyElement(startsWith('غياب')));
+      expect(report.deferredUntil, DateTime(2026, 12, 8, 7));
+
+      // الغد: لا غياب، فتخرج 10 من غيره وتبقى 20 محجوزة.
+      now = report.deferredUntil!;
+      final next = await worker().start();
+      expect(sentOn(8), hasLength(10));
+      expect(sentOn(8), everyElement(startsWith('تذكير')));
+
+      // غياب يصل بعد أن توقف الباقي يخرج في يومه.
+      expect(next.deferredUntil, DateTime(2026, 12, 9, 7));
+      await add(70, 'غياب متأخر', SmsTemplateKeys.attendanceAbsent);
+      await worker().start();
+      expect(sentOn(8).last, 'غياب متأخر');
+    });
+
+    test('حد اليوم يوقف الغياب أيضاً حتى الغد', () async {
+      now = DateTime(2026, 12, 7, 8);
+      await SmsSettingsService(db, writer).saveDailyLimit(3);
+      for (var i = 0; i < 5; i++) {
+        await add(i, 'غياب $i', SmsTemplateKeys.attendanceAbsent);
+      }
+      final report = await worker().start();
+      expect(sentOn(7), hasLength(3));
+      expect(report.deferredUntil, DateTime(2026, 12, 8, 7));
+    });
+
+    test('تأجيل العادي إلى الغد لا يؤخر غياباً موعده بعد ساعة', () async {
+      now = DateTime(2026, 12, 7, 8);
+      await SmsSettingsService(db, writer).saveDailyLimit(3);
+      await add(1, 'تذكير 1');
+      await add(2, 'تذكير 2');
+      final absence = await add(3, 'غياب', SmsTemplateKeys.attendanceAbsent);
+      final due = now.add(const Duration(hours: 1));
+      await writer.patch(
+        db.smsQueue,
+        key: {'id': absence.id},
+        values: {'not_before': due.toUtc().millisecondsSinceEpoch},
+      );
+      final report = await worker().start();
+      expect(phone.out.map((m) => m.text), ['تذكير 1']);
+      expect(report.deferredUntil, due);
+      now = due;
+      await worker().start();
+      expect(phone.out.last.text, 'غياب');
+    });
+
+    test('الحد يكبر كل أسبوع ثم يزول، وحد المدير يبقى فوقه', () async {
+      await newSim();
+      final start = now;
+      await queue().useSim(7);
+      Future<int?> after(int days) =>
+          queue().dailyLimit(start.add(Duration(days: days)));
+      expect(
+        [
+          for (final d in [0, 6, 7, 14, 21]) await after(d),
+        ],
+        [30, 30, 60, 100, null],
+      );
+      await SmsSettingsService(db, writer).saveDailyLimit(80);
+      expect(
+        [
+          for (final d in [0, 14, 21]) await after(d),
+        ],
+        [30, 80, 80],
+      );
+
+      // نفس الشريحة لا تعيد البداية، وأخرى في الهاتف نفسه تعيدها.
+      now = start.add(const Duration(days: 30));
+      await queue().useSim(7);
+      expect(await queue().newSimLimit(now), isNull);
+      await queue().useSim(8);
+      expect(await queue().newSimLimit(now), 30);
+      await queue().setSimSince(DateTime(2000));
+      expect(await queue().newSimLimit(now), isNull);
+    });
+
+    test('مدرسة ترسل منذ شهر لا تعود إلى البداية بعد التحديث', () async {
+      await newSim();
+      final old = await add(1, 'قديمة');
+      await writer.patch(
+        db.smsQueue,
+        key: {'id': old.id},
+        values: {
+          'status': SmsStatus.sent.code,
+          'sent_at': now
+              .subtract(const Duration(days: 30))
+              .millisecondsSinceEpoch,
+        },
+      );
+      await queue().useSim(7);
+      expect(await queue().dailyLimit(now), isNull);
+    });
+  });
+
+  group('من لا تُرسل إليه', () {
+    test('رقم لا يريد صاحبه رسائل: لا يصله إلا بيانات الدخول', () async {
+      final optOuts = SmsOptOuts(db, writer);
+      await optOuts.set('0550123401', optedOut: true);
+      final absence = await add(1, 'غياب', SmsTemplateKeys.attendanceAbsent);
+      await add(1, 'كلمة السر', SmsTemplateKeys.passwordReset);
+      await add(2, 'غيره');
+      await worker().start();
+      expect(phone.out.map((m) => m.text), ['كلمة السر', 'غيره']);
+      expect(
+        (await row(absence.id)).lastError,
+        SmsQueueService.optedOutMessage,
+      );
+
+      await optOuts.set('+213550123401', optedOut: false);
+      await add(1, 'عاد فقبل');
+      await worker().start();
+      expect(phone.out.last.text, 'عاد فقبل');
+    });
+
+    Future<SmsQueueRow> fail(int number) async {
+      final saved = await add(number, 'إلى $number');
+      now = now.add(gap);
+      await queue().processNext(
+        (_) async =>
+            throw const SmsTransportException('مرفوضة', retryable: false),
+      );
+      expect((await row(saved.id)).status, SmsStatus.failed.code);
+      now = now.add(gap);
+      return saved;
+    }
+
+    test('رقم فشلت إليه رسالتان وغيره يصل: لا إلحاح عليه', () async {
+      final first = await fail(1);
+      await add(2, 'تصل');
+      await worker().start();
+      await fail(1);
+      final third = await add(1, 'ثالثة');
+      await worker().start();
+      expect(phone.out.map((m) => m.text), ['تصل']);
+      expect((await row(third.id)).lastError, SmsQueueService.badNumberMessage);
+
+      // صحّح المدير أو أعاد المحاولة: يعود الرقم.
+      await queue().retry(first.id);
+      now = now.add(gap);
+      await worker().start();
+      expect(phone.out.last.text, 'إلى 1');
+      await add(1, 'رابعة');
+      await worker().start();
+      expect(phone.out.last.text, 'رابعة');
+    });
+
+    test('شريحة لا ترسل لأحد: لا يُتهم أي رقم', () async {
+      await fail(1);
+      await fail(2);
+      await fail(1);
+      await add(1, 'بعد إصلاح الشريحة');
+      now = now.add(gap);
+      await worker().start();
+      expect(phone.out.single.text, 'بعد إصلاح الشريحة');
+    });
   });
 }

@@ -126,70 +126,72 @@ abstract final class SmsTemplateCatalog {
   }
 }
 
-/// قالب جاهز للعرض والتحرير.
+/// صيغ نوع من الرسائل للعرض والتحرير.
 class SmsTemplateView {
-  const SmsTemplateView({
-    required this.definition,
-    required this.body,
-    required this.isCustomized,
-  });
+  const SmsTemplateView({required this.definition, required this.wordings});
 
   final SmsTemplateDefinition definition;
-  final String body;
-  final bool isCustomized;
+
+  /// المستعملة والمطفأة، وفيها مستعملة واحدة على الأقل.
+  final List<SmsWording> wordings;
+
+  /// أول صيغة مستعملة.
+  String get body =>
+      wordings.firstWhere((w) => w.on, orElse: () => wordings.first).text;
 }
 
-/// حفظ القوالب المتزامنة، وإرجاع الافتراضي عند عدم وجود تخصيص.
+/// حفظ الصيغ المتزامنة، وإرجاع صيغ التطبيق عند عدم وجود تخصيص.
 class SmsTemplateService {
-  SmsTemplateService(this.db, this.writer);
+  SmsTemplateService(this.db, this.writer)
+    : _renderer = SmsTemplateRenderer(db);
 
   final AppDatabase db;
   final SyncWriter writer;
+  final SmsTemplateRenderer _renderer;
 
-  Future<List<SmsTemplateView>> load() async {
-    final rows = await db.select(db.smsTemplates).get();
-    final stored = {for (final row in rows) row.key: row.body};
-    return [
-      for (final definition in SmsTemplateCatalog.definitions)
-        _view(definition, stored[definition.key]),
-    ];
-  }
+  Future<List<SmsTemplateView>> load() async => [
+    for (final definition in SmsTemplateCatalog.definitions)
+      await get(definition.key),
+  ];
 
-  Future<SmsTemplateView> get(String key) async {
-    final definition = _requireDefinition(key);
-    final row = await (db.select(
-      db.smsTemplates,
-    )..where((template) => template.key.equals(key))).getSingleOrNull();
-    return _view(definition, row?.body);
-  }
+  Future<SmsTemplateView> get(String key) async => SmsTemplateView(
+    definition: _requireDefinition(key),
+    wordings: await _renderer.wordings(key),
+  );
 
-  /// يحفظ نصاً غير فارغ. يظل التعويض عن المتغيرات وقت الإرسال.
-  Future<void> save(String key, String body) async {
+  /// يحفظ صيغ النوع [key] كلها. يظل التعويض عن المتغيرات وقت الإرسال.
+  Future<void> save(String key, List<SmsWording> wordings) async {
     _requireDefinition(key);
-    final trimmed = body.trim();
-    if (trimmed.isEmpty) {
+    final list = [
+      for (final w in wordings) SmsWording(w.text.trim(), on: w.on),
+    ];
+    if (list.any((w) => w.text.isEmpty)) {
       throw ArgumentError('نص القالب لا يمكن أن يكون فارغاً');
     }
-    await writer.save(
-      db.smsTemplates,
-      SmsTemplatesCompanion.insert(
-        key: key,
-        body: trimmed,
-        updatedAt: writer.now(),
-      ),
-      key: {'key': key},
-    );
+    if (!list.any((w) => w.on)) {
+      throw ArgumentError('تبقى صيغة واحدة مستعملة على الأقل');
+    }
+    await db.transaction(() async {
+      await _write(SmsWording.rowKey(key), SmsWording.encode(list));
+      // نسخة أقدم على جهاز آخر لا تعرف الصيغ: تستعمل أولها.
+      await _write(key, list.firstWhere((w) => w.on).text);
+    });
   }
 
-  /// يعيد القالب الافتراضي ويزامنه إلى بقية الأجهزة.
+  /// يعيد صيغ التطبيق ويزامنها إلى بقية الأجهزة.
   Future<void> reset(String key) async {
-    final defaultBody = SmsTemplateKeys.defaults[key];
-    if (defaultBody == null) _requireDefinition(key);
-    await save(key, defaultBody!);
+    _requireDefinition(key);
+    await db.transaction(() async {
+      await _write(SmsWording.rowKey(key), '');
+      await _write(key, SmsTemplateKeys.defaults[key]!);
+    });
   }
 
-  Future<String> render(String key, Map<String, String> values) =>
-      SmsTemplateRenderer(db).render(key, values);
+  Future<void> _write(String key, String body) => writer.save(
+    db.smsTemplates,
+    SmsTemplatesCompanion.insert(key: key, body: body, updatedAt: writer.now()),
+    key: {'key': key},
+  );
 
   SmsTemplateDefinition _requireDefinition(String key) {
     final definition = SmsTemplateCatalog.find(key);
@@ -197,14 +199,5 @@ class SmsTemplateService {
       throw ArgumentError.value(key, 'key', 'قالب SMS غير معروف');
     }
     return definition;
-  }
-
-  SmsTemplateView _view(SmsTemplateDefinition definition, String? body) {
-    final defaultBody = SmsTemplateKeys.defaults[definition.key]!;
-    return SmsTemplateView(
-      definition: definition,
-      body: body?.trim().isNotEmpty == true ? body! : defaultBody,
-      isCustomized: body?.trim().isNotEmpty == true && body != defaultBody,
-    );
   }
 }

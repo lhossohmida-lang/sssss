@@ -8,6 +8,7 @@ import 'package:school_ui/school_ui.dart';
 import 'payment_receipt.dart';
 import 'registration_screen.dart'
     show ChoiceDraft, FreeModeField, SubjectChoiceCard;
+import 'sms_auto_sender.dart' show ParentSmsToggle;
 import 'student_card_action.dart';
 import 'teachers_screens.dart' show showCredentialsDialog;
 
@@ -222,6 +223,7 @@ class StudentProfileScreen extends ConsumerWidget {
                         value: s.parentPhone,
                         ltr: true,
                       ),
+                      ParentSmsToggle(phone: s.parentPhone),
                     ],
                     if (parent != null)
                       _InfoRow(

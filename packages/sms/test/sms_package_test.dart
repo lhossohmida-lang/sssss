@@ -799,26 +799,16 @@ void main() {
         expect({
           for (final item in listed) item.definition.key,
         }, SmsTemplateKeys.defaults.keys.toSet());
-        expect(
-          listed
-              .firstWhere(
-                (item) => item.definition.key == SmsTemplateKeys.accountCreated,
-              )
-              .isCustomized,
-          isFalse,
-        );
 
-        await templates.save(
-          SmsTemplateKeys.attendanceAbsent,
-          'إشعار إلى {name}: {unknown}',
-        );
+        await templates.save(SmsTemplateKeys.attendanceAbsent, const [
+          SmsWording('إشعار إلى {name}: {unknown}'),
+        ]);
         final view = await templates.get(SmsTemplateKeys.attendanceAbsent);
-        expect(view.isCustomized, isTrue);
+        expect(view.wordings, hasLength(1));
         expect(view.definition.variables, contains('name'));
         expect(
-          await templates.render(SmsTemplateKeys.attendanceAbsent, {
-            'name': 'أمين',
-          }),
+          await SmsTemplateRenderer(h.db)
+              .render(SmsTemplateKeys.attendanceAbsent, {'name': 'أمين'}),
           'إشعار إلى أمين: {unknown}',
         );
       },
@@ -828,19 +818,27 @@ void main() {
       'requires known templates and non-empty text; reset restores default',
       () async {
         final templates = SmsTemplateService(h.db, h.writer);
-        await expectLater(templates.save('unknown', 'نص'), throwsArgumentError);
-        await expectLater(
-          templates.save(SmsTemplateKeys.groupCreated, '   '),
-          throwsArgumentError,
-        );
-        await templates.save(SmsTemplateKeys.groupCreated, 'نص معدل');
-        await templates.reset(SmsTemplateKeys.groupCreated);
-        final view = await templates.get(SmsTemplateKeys.groupCreated);
+        const key = SmsTemplateKeys.groupCreated;
+        for (final (kind, wordings) in const [
+          ('unknown', [SmsWording('نص')]),
+          (key, [SmsWording('   ')]),
+          (key, [SmsWording('كل الصيغ مطفأة', on: false)]),
+        ]) {
+          await expectLater(
+            templates.save(kind, wordings),
+            throwsArgumentError,
+          );
+        }
+        await templates.save(key, const [SmsWording('نص معدل')]);
+        expect((await templates.get(key)).body, 'نص معدل');
+        await templates.reset(key);
         expect(
-          view.body,
-          SmsTemplateKeys.defaults[SmsTemplateKeys.groupCreated],
+          [for (final w in (await templates.get(key)).wordings) w.text],
+          [
+            SmsTemplateKeys.defaults[key],
+            ...SmsTemplateKeys.moreWordings[key]!,
+          ],
         );
-        expect(view.isCustomized, isFalse);
       },
     );
   });
@@ -857,11 +855,7 @@ void main() {
             _student('s4', 'محذوف', 'بن علي', '0550123457', deletedAt: 10),
           ]);
         });
-        final service = SmsBroadcastService(
-          h.db,
-          h.queue,
-          SmsTemplateService(h.db, h.writer),
-        );
+        final service = SmsBroadcastService(h.db, h.queue);
 
         final result = await service.preview(SmsBroadcastAudience.parents);
 
@@ -921,11 +915,7 @@ void main() {
           ),
         ]);
       });
-      final service = SmsBroadcastService(
-        h.db,
-        h.queue,
-        SmsTemplateService(h.db, h.writer),
-      );
+      final service = SmsBroadcastService(h.db, h.queue);
 
       final result = await service.preview(
         SmsBroadcastAudience.classParents,
@@ -954,12 +944,11 @@ void main() {
               qrCode: 'T1',
             ),
           );
-      final templates = SmsTemplateService(h.db, h.writer);
-      await templates.save(
+      await SmsTemplateService(h.db, h.writer).save(
         SmsTemplateKeys.broadcast,
-        '{school}: مرحباً {name}',
+        const [SmsWording('{school}: مرحباً {name}')],
       );
-      final service = SmsBroadcastService(h.db, h.queue, templates);
+      final service = SmsBroadcastService(h.db, h.queue);
 
       final result = await service.enqueue(
         audience: SmsBroadcastAudience.teachers,

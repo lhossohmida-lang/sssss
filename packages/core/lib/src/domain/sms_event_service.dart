@@ -7,6 +7,7 @@ import 'class_fee_service.dart';
 import 'date_key.dart';
 import 'device_preferences.dart';
 import 'dues_service.dart';
+import 'entry_notices.dart';
 import 'enums.dart';
 import 'group_sql.dart';
 import 'money.dart';
@@ -326,6 +327,7 @@ class SmsEventService {
         queued++;
       }
     }
+    await EntryNotices(db, writer).post();
     return queued;
   }
 
@@ -416,7 +418,10 @@ class SmsEventService {
     if (message.kind != SmsTemplateKeys.attendancePresent) return null;
     final first = entered.reduce((a, b) => a < b ? a : b);
     final age = now.millisecondsSinceEpoch - first;
-    return age > entryLifetime.inMilliseconds ? expiredEntryMessage : null;
+    if (age > entryLifetime.inMilliseconds) return expiredEntryMessage;
+    return await EntryNotices(db, writer).told(message, now) ?? false
+        ? EntryNotices.toldInAppMessage
+        : null;
   }
 
   /// إلغاء حصة قسم أو نقلها لا ينفع خبره بعد بدايتها.
@@ -1420,7 +1425,7 @@ class SmsEventService {
     final message = await SmsTemplateRenderer(db).render(key, {
       'school': schoolName.isEmpty ? 'المدرسة' : schoolName,
       ...values,
-    });
+    }, phone: phone);
     if (message.trim().isEmpty) return false;
     final stamp = writer.now();
     final id =

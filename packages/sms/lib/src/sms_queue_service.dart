@@ -85,6 +85,15 @@ abstract final class SmsQuietHours {
   }
 }
 
+/// ما تعرضه بطاقة «حدود الشريحة»: `null` بلا حد، و[newSim] حد الشريحة الجديدة ما دامت جديدة.
+typedef SmsLimits = ({
+  int sentToday,
+  int? daily,
+  int? monthly,
+  int? newSim,
+  bool entryInApp,
+});
+
 /// طابور محلي متزامن مع سياسة وقت الإرسال والحد الشهري وإعادة المحاولة.
 ///
 /// يرسل رسالة واحدة في كل استدعاء لـ[processNext]، وهو الطريق الوحيد إلى الشريحة: فيه وحده يُفرض الفاصل
@@ -119,6 +128,21 @@ class SmsQueueService {
     {SmsTemplateKeys.paymentReceipt, SmsTemplateKeys.teacherPaid},
     {SmsTemplateKeys.attendancePresent},
   ];
+
+  /// أول درجات [sendOrder] الثلاث لا تُؤجَّل لأن غيرها ملأ اليوم: آخر [reservedDaily] من حد اليوم لها وحدها.
+  static const int _urgentLanes = 3;
+  static const int reservedDaily = 20;
+
+  /// حد اليوم لشريحة جديدة: 30 في أسبوعها الأول ثم 60 ثم 100، ثم حد المدير وحده. لا يعلن أي متعامل رقماً؛ هذه
+  /// اختيارنا، وتكفي غياب ووصولات مدرسة فيها 100 تلميذ من أول يوم.
+  static const List<int> warmUp = [30, 60, 100];
+
+  /// كم يخرج في يوم حدّه [limit] من غير المهم.
+  static int ordinaryPerDay(int limit) =>
+      limit - min(reservedDaily, limit * 2 ~/ 3);
+
+  /// رقم فشلت إليه رسالتان (كل واحدة بمحاولاتها الخمس) وغيره يصل: خطأ في الرقم، والإلحاح عليه يضر الشريحة.
+  static const int maxFailedPerPhone = 2;
 
   /// أطول نص تُجمع فيه رسائل رقم واحد: أربعة أجزاء SMS بالعربية (67 حرفاً للجزء).
   static const int maxJoinedLength = 4 * 67;
@@ -198,7 +222,8 @@ class SmsQueueService {
     required String templateKey,
     required Map<String, String> values,
   }) async {
-    final body = await SmsTemplateRenderer(db).render(templateKey, values);
+    final body = await SmsTemplateRenderer(db)
+        .render(templateKey, values, phone: phone);
     if (body.trim().isEmpty) {
       throw ArgumentError.value(
         templateKey,
@@ -264,9 +289,9 @@ class SmsQueueService {
         .get();
   }
 
-  /// هل في الطابور ما يخرج دون قرار المدير (الآن أو في موعده)؟ تُلغى أولاً رسائل الأنواع الموقوفة.
+  /// هل في الطابور ما يخرج دون قرار المدير (الآن أو في موعده)؟ يُلغى أولاً ما لا يُرسل ([_dropUnwanted]).
   Future<bool> hasSendable() async =>
-      (await _dropDisabledKinds(await _pending())).any((row) => !_isHeld(row));
+      (await _dropUnwanted(await _pending())).any((row) => !_isHeld(row));
 
   /// ما بقي في الطابور على حالة [status]، الأقدم أولاً.
   SimpleSelectStatement<$SmsQueueTable, SmsQueueRow> _live(SmsStatus status) =>
@@ -450,7 +475,14 @@ class SmsQueueService {
     try {
       final now = _localNow();
       final nowStamp = _epoch(now);
-      final pending = await _dropDisabledKinds(await _pending());
+      final notices = EntryNotices(db, writer);
+      await notices.post();
+      final pending = await _dropUnwanted(await _pending());
+      final limit = await dailyLimit(now);
+      final sent = limit == null ? 0 : await sentToday(now);
+      final tomorrow = SmsQuietHours.nextAllowedAt(
+        DateTime(now.year, now.month, now.day + 1),
+      );
 
       final ready = <SmsQueueRow>[];
       int? nextStamp;
@@ -464,7 +496,20 @@ class SmsQueueService {
       }
       SmsQueueRow? row;
       for (final candidate in _byImportance(ready, now)) {
-        if (await _cancelObsoleteEntry(candidate, now)) continue;
+        if (await _cancelObsolete(candidate, now)) continue;
+        // وليّ يصله الإشعار: لحظة حتى يُرفع، فلا يصله الخبر مرتين.
+        final later = await notices.told(candidate, now) == false
+            ? now.add(EntryNotices.uploadWait)
+            : limit != null &&
+                  sent >= ordinaryPerDay(limit) &&
+                  _lane(candidate, now) >= _urgentLanes
+            ? tomorrow
+            : null;
+        if (later != null) {
+          if (later == tomorrow) await _defer(candidate.id, later);
+          nextStamp = min(nextStamp ?? _epoch(later), _epoch(later));
+          continue;
+        }
         row = candidate;
         break;
       }
@@ -488,8 +533,8 @@ class SmsQueueService {
         );
       }
 
-      final limit = await settings.monthlyLimit();
-      if (limit != null && await _sentThisMonth(now) >= limit) {
+      final monthly = await settings.monthlyLimit();
+      if (monthly != null && await _sentThisMonth(now) >= monthly) {
         final monthStart = DateTime(now.year, now.month + 1);
         final nextMonthAllowed = SmsQuietHours.nextAllowedAt(monthStart);
         await _defer(row.id, nextMonthAllowed);
@@ -497,6 +542,15 @@ class SmsQueueService {
           SmsProcessKind.deferred,
           messageId: row.id,
           scheduledAt: nextMonthAllowed,
+        );
+      }
+
+      if (limit != null && sent >= limit) {
+        await _defer(row.id, tomorrow);
+        return SmsProcessResult(
+          SmsProcessKind.deferred,
+          messageId: row.id,
+          scheduledAt: tomorrow,
         );
       }
 
@@ -581,18 +635,15 @@ class SmsQueueService {
   }
 
   /// [rows] بترتيب [sendOrder]، والأقدم أولاً في كل درجة. قديمة أعاد المدير إرسالها لا تسبق أخبار اليوم.
-  Iterable<SmsQueueRow> _byImportance(List<SmsQueueRow> rows, DateTime now) {
-    final fresh = _epoch(now.subtract(staleAfter));
-    int rank(SmsQueueRow row) {
-      final order = sendOrder.indexWhere((kinds) => kinds.contains(row.kind));
-      final old = order != 0 && row.createdAt < fresh;
-      return order < 0 || old ? sendOrder.length : order;
-    }
+  Iterable<SmsQueueRow> _byImportance(List<SmsQueueRow> rows, DateTime now) => [
+    for (var i = 0; i <= sendOrder.length; i++)
+      ...rows.where((row) => _lane(row, now) == i),
+  ];
 
-    return [
-      for (var i = 0; i <= sendOrder.length; i++)
-        ...rows.where((row) => rank(row) == i),
-    ];
+  static int _lane(SmsQueueRow row, DateTime now) {
+    final order = sendOrder.indexWhere((kinds) => kinds.contains(row.kind));
+    final old = order != 0 && row.createdAt < _epoch(now.subtract(staleAfter));
+    return order < 0 || old ? sendOrder.length : order;
   }
 
   /// [row] ومعها ما جهز لرقمها نفسه: وليّ له ابنان، أو دخول ودفع معاً، تصله رسالة واحدة لا اثنتان.
@@ -608,7 +659,7 @@ class SmsQueueService {
           other.phone != row.phone ||
           isLoginKind(other.kind) ||
           _joined([...batch, other]).length > maxJoinedLength ||
-          await _cancelObsoleteEntry(other, now)) {
+          await _cancelObsolete(other, now)) {
         continue;
       }
       batch.add(other);
@@ -715,14 +766,24 @@ class SmsQueueService {
 
   static const String disabledKindMessage =
       'أوقف المدير هذا النوع من الرسائل فلم تُرسل.';
+  static const String optedOutMessage = 'صاحب هذا الرقم لا يريد رسائل SMS.';
+  static const String badNumberMessage =
+      'فشلت رسائل سابقة إلى هذا الرقم وغيره يصل. صحّح الرقم، أو أعد محاولة الرسالة الفاشلة.';
 
-  /// يلغي الرسائل المنتظرة من نوع أوقفه المدير (وصلت الطابور قبل الإيقاف)، ويعيد الباقي.
-  Future<List<SmsQueueRow>> _dropDisabledKinds(List<SmsQueueRow> rows) async {
+  /// يلغي من الرسائل المنتظرة ما لا يُرسل، ويعيد الباقي: نوع أوقفه المدير، ورقم لا يريد صاحبه رسائل. هنا
+  /// وحده، فيسري على كل ما يصل الطابور من أي طريق.
+  Future<List<SmsQueueRow>> _dropUnwanted(List<SmsQueueRow> rows) async {
+    if (rows.isEmpty) return rows;
     final disabled = await SmsKindPolicy(db, writer).disabled();
-    if (disabled.isEmpty) return rows;
+    final optedOut = await SmsOptOuts(db, writer).phones();
     final kept = <SmsQueueRow>[];
     for (final row in rows) {
-      if (!disabled.contains(row.kind)) {
+      final reason = disabled.contains(row.kind)
+          ? disabledKindMessage
+          : optedOut.contains(row.phone) && !isLoginKind(row.kind)
+          ? optedOutMessage
+          : null;
+      if (reason == null) {
         kept.add(row);
         continue;
       }
@@ -731,7 +792,7 @@ class SmsQueueService {
         key: {'id': row.id},
         values: {
           'status': SmsStatus.cancelled.code,
-          'last_error': disabledKindMessage,
+          'last_error': reason,
           'not_before': null,
         },
       );
@@ -739,9 +800,42 @@ class SmsQueueService {
     return kept;
   }
 
-  /// يلغي رسالة دخول أو تأخر لم تعد صحيحة (صُحّح الحضور، أو فات وقتها). يعيد هل أُلغيت.
-  Future<bool> _cancelObsoleteEntry(SmsQueueRow row, DateTime now) async {
-    final reason = await SmsEventService(db, writer).obsolete(row, now);
+  /// هل فشلت آخر رسائل [phone] ([maxFailedPerPhone] أو أكثر) وخرجت بينها رسائل إلى غيره؟ فالعيب في الرقم لا في
+  /// الشريحة. حذف الرسائل الفاشلة أو إعادة محاولتها يعيد الرقم.
+  Future<bool> _isBadNumber(String phone) async {
+    final row = await db
+        .customSelect(
+          'WITH f AS (SELECT COUNT(*) AS n, MIN(updated_at) AS first, '
+          'MAX(updated_at) AS last FROM sms_queue '
+          'WHERE status = ? AND phone = ? AND deleted_at IS NULL '
+          'AND kind NOT IN (${_sensitiveKinds.map((_) => '?').join(', ')})) '
+          'SELECT 1 FROM f WHERE n >= ? '
+          'AND NOT EXISTS (SELECT 1 FROM sms_queue s WHERE s.status = ? '
+          'AND s.phone = ? AND s.sent_at >= f.first) '
+          'AND EXISTS (SELECT 1 FROM sms_queue s WHERE s.status = ? '
+          'AND s.sent_at > f.first AND s.sent_at < f.last)',
+          variables: [
+            Variable<String>(SmsStatus.failed.code),
+            Variable<String>(phone),
+            for (final kind in _sensitiveKinds) Variable<String>(kind),
+            const Variable<int>(maxFailedPerPhone),
+            Variable<String>(SmsStatus.sent.code),
+            Variable<String>(phone),
+            Variable<String>(SmsStatus.sent.code),
+          ],
+          readsFrom: {db.smsQueue},
+        )
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  /// يلغي رسالة لم تعد صحيحة (صُحّح الحضور، أو فات وقتها)، أو إلى رقم لا يستقبل. يعيد هل أُلغيت.
+  Future<bool> _cancelObsolete(SmsQueueRow row, DateTime now) async {
+    final reason =
+        await SmsEventService(db, writer).obsolete(row, now) ??
+        (!isLoginKind(row.kind) && await _isBadNumber(row.phone)
+            ? badNumberMessage
+            : null);
     if (reason == null) return false;
     await writer.patch(
       db.smsQueue,
@@ -763,9 +857,79 @@ class SmsQueueService {
     );
   }
 
-  Future<int> _sentThisMonth(DateTime localNow) async {
-    final start = DateTime(localNow.year, localNow.month);
-    final end = DateTime(localNow.year, localNow.month + 1);
+  /// حد اليوم: الأقل من حد المدير وحد الشريحة الجديدة ([warmUp])، أو `null` بلا حد.
+  Future<int?> dailyLimit(DateTime now) async {
+    final chosen = await settings.dailyLimit();
+    final start = await newSimLimit(now);
+    if (chosen == null || start == null) return chosen ?? start;
+    return min(chosen, start);
+  }
+
+  /// حد اليوم ما دامت شريحة هذا الهاتف جديدة ([warmUp])، ثم `null`.
+  Future<int?> newSimLimit(DateTime now) async {
+    final since = int.tryParse(
+      await _device.read(DevicePreferences.smsSimSinceKey) ?? '',
+    );
+    if (since == null) return null;
+    final week = max(0, now.difference(_fromEpoch(since)).inDays ~/ 7);
+    return week < warmUp.length ? warmUp[week] : null;
+  }
+
+  /// الحدود وما خرج اليوم، وتتحدث مع الطابور والإعدادات.
+  Stream<SmsLimits> watchLimits() => db
+      .customSelect(
+        'SELECT MAX(CASE key WHEN ? THEN value END) AS entry_in_app '
+        'FROM settings',
+        variables: [const Variable<String>(SettingKeys.smsEntryInApp)],
+        readsFrom: {db.settings, db.smsQueue, db.deviceInfo},
+      )
+      .watchSingle()
+      .asyncMap(
+        (row) async => (
+          sentToday: await sentToday(_localNow()),
+          daily: await settings.dailyLimit(),
+          monthly: await settings.monthlyLimit(),
+          newSim: await newSimLimit(_localNow()),
+          entryInApp: row.read<String?>('entry_in_app') != 'false',
+        ),
+      );
+
+  /// يرسل هذا الهاتف الآن من الشريحة [subscriptionId]. شريحة لم يرسل منها من قبل تبدأ بالشوية ([warmUp])؛ وأول
+  /// مرة بعد التحديث تُحسب من أول رسالة خرجت من المدرسة، فلا تعود مدرسة ترسل منذ أشهر إلى البداية.
+  Future<void> useSim(int subscriptionId) async {
+    final known = await _device.read(DevicePreferences.smsSimKey);
+    if (known == '$subscriptionId') return;
+    final first = known != null
+        ? null
+        : (await db
+                  .customSelect(
+                    'SELECT MIN(sent_at) AS first FROM sms_queue '
+                    'WHERE status = ?',
+                    variables: [Variable<String>(SmsStatus.sent.code)],
+                    readsFrom: {db.smsQueue},
+                  )
+                  .getSingle())
+              .read<int?>('first');
+    await setSimSince(first == null ? _localNow() : _fromEpoch(first));
+    await _device.write(DevicePreferences.smsSimKey, '$subscriptionId');
+  }
+
+  /// يعيد المدير الشريحة إلى البداية (شريحة جديدة في هاتف جديد)، أو يعدّها قديمة.
+  Future<void> setSimSince(DateTime since) =>
+      _device.write(DevicePreferences.smsSimSinceKey, '${_epoch(since)}');
+
+  /// كم رسالة خرجت اليوم.
+  Future<int> sentToday(DateTime now) => _sentBetween(
+    DateTime(now.year, now.month, now.day),
+    DateTime(now.year, now.month, now.day + 1),
+  );
+
+  Future<int> _sentThisMonth(DateTime now) => _sentBetween(
+    DateTime(now.year, now.month),
+    DateTime(now.year, now.month + 1),
+  );
+
+  Future<int> _sentBetween(DateTime start, DateTime end) async {
     final row = await db
         .customSelect(
           // ما خرج معاً في رسالة واحدة له الرقم والوقت نفسهما.

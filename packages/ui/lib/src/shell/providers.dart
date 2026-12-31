@@ -71,6 +71,9 @@ final Provider<PushNotificationCoordinator> pushNotificationsProvider =
     Provider((ref) {
       final runtime = ref.watch(runtimeProvider);
       final navigator = ref.watch(pushNavigationHandlerProvider);
+      // خبر دخول التلميذ: علامة وصوله من هاتف وليّ تصله الإشعارات تُغني مدرسته عن رسالة SMS.
+      StreamSubscription<List<NotificationRow>>? arrivals;
+      final notices = EntryNotices(runtime.db, runtime.writer);
       final coordinator = PushNotificationCoordinator(
         installationStore: runtime.pushInstallationStore,
         isLocalMode: runtime.isLocalMode,
@@ -78,12 +81,23 @@ final Provider<PushNotificationCoordinator> pushNotificationsProvider =
         navigate: (path) {
           navigator.value?.call(path);
         },
+        onReachable: (accountId) {
+          unawaited(arrivals?.cancel());
+          arrivals = accountId == null
+              ? null
+              : runtime.db
+                    .watchNotifications(accountId)
+                    .listen((rows) => unawaited(notices.acknowledge(rows)));
+        },
       );
       ref.listen(sessionProvider, (_, next) {
         unawaited(coordinator.updateSession(next.value));
       });
       unawaited(coordinator.updateSession(runtime.auth.current));
-      ref.onDispose(() => unawaited(coordinator.dispose()));
+      ref.onDispose(() {
+        unawaited(arrivals?.cancel());
+        unawaited(coordinator.dispose());
+      });
       return coordinator;
     });
 

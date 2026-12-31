@@ -581,12 +581,14 @@ class BulkSmsDialog extends ConsumerStatefulWidget {
 
 class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
   final _message = TextEditingController();
+  final _second = TextEditingController();
   String? _error;
   bool _saving = false;
 
   @override
   void dispose() {
     _message.dispose();
+    _second.dispose();
     super.dispose();
   }
 
@@ -612,12 +614,17 @@ class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
     });
     final queue = ref.read(smsQueueServiceProvider);
     final school = ref.read(schoolNameProvider).value ?? '';
+    final second = _second.text.trim();
     var queued = 0;
-    for (final recipient in widget.recipients) {
+    for (final (i, recipient) in widget.recipients.indexed) {
       try {
         await queue.enqueue(
           phone: recipient.phone,
-          message: _render(body, recipient, school),
+          message: _render(
+            i.isOdd && second.isNotEmpty ? second : body,
+            recipient,
+            school,
+          ),
           kind: SmsTemplateKeys.broadcast,
         );
         queued++;
@@ -666,6 +673,17 @@ class _BulkSmsDialogState extends ConsumerState<BulkSmsDialog> {
               error: _error,
               onChanged: (_) => setState(() {}),
             ),
+            if (widget.recipients.length > 1) ...[
+              const SizedBox(height: ClaySpacing.md),
+              ClayTextField(
+                controller: _second,
+                label: tr('صيغة ثانية (اختيارية)'),
+                helper: tr(
+                  'الخبر نفسه بكلام آخر: تتناوب مع الأولى، فلا يصل النص نفسه إلى الجميع',
+                ),
+                maxLines: 5,
+              ),
+            ],
             if (preview != null) ...[
               const SizedBox(height: ClaySpacing.md),
               Text(tr('معاينة:'), style: text.labelLarge),

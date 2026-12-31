@@ -162,10 +162,12 @@ void main() {
     await tester.tap(find.text('رسالة'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.descendant(
-        of: find.byType(ClayDialog),
-        matching: find.byType(TextField),
-      ),
+      find
+          .descendant(
+            of: find.byType(ClayDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
       'اجتماع الأساتذة غداً يا {name}',
     );
     await tester.pumpAndSettle();

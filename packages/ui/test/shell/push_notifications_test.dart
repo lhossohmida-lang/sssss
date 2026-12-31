@@ -114,6 +114,7 @@ void main() {
       final messaging = _FakePushMessaging();
       final store = _FakePushInstallationStore();
       var signedOut = false;
+      final reachable = <String?>[];
       final coordinator = PushNotificationCoordinator(
         installationStore: store,
         isLocalMode: false,
@@ -123,6 +124,7 @@ void main() {
         navigate: (_) {},
         messaging: messaging,
         enabled: true,
+        onReachable: reachable.add,
         clock: () => 1234,
       );
 
@@ -145,7 +147,9 @@ void main() {
         (accountId: 'acc-1', installationId: 'fid-initial-1234567890123456'),
       ]);
 
+      expect(reachable.last, 'acc-1');
       await coordinator.signOut();
+      expect(reachable.last, isNull);
       expect(store.unregistered.last, (
         accountId: 'acc-1',
         installationId: refreshed,
@@ -214,7 +218,9 @@ void main() {
     await local.dispose();
 
     messaging.permissionGranted = false;
+    final reachable = <String?>[];
     final denied = PushNotificationCoordinator(
+      onReachable: reachable.add,
       installationStore: store,
       isLocalMode: false,
       signOutAction: () async {},
@@ -223,6 +229,7 @@ void main() {
       enabled: true,
     );
     await denied.updateSession(_session('acc-denied'));
+    expect(reachable, everyElement(isNull));
     expect(messaging.permissionRequests, 1);
     expect(messaging.registrationRequests, 0);
     expect(store.registered, isEmpty);

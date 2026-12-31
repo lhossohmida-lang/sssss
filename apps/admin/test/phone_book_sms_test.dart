@@ -387,6 +387,10 @@ void main() {
       expect(find.text('رسالة SMS إلى 2 رقماً'), findsOneWidget);
       expect(find.textContaining('يُتجاهل 1 رقم غير صالح'), findsOneWidget);
       await tester.enterText(fieldOf('نص الرسالة'), 'سجّلوا أبناءكم: {name}');
+      await tester.enterText(
+        fieldOf('صيغة ثانية (اختيارية)'),
+        '{name}: باب التسجيل مفتوح',
+      );
       await tester.tap(
         find.widgetWithText(ClayButton, 'إضافة إلى طابور الرسائل'),
       );
@@ -398,9 +402,10 @@ void main() {
       expect(
         queue.map((m) => m.message),
         unorderedEquals([
-          'سجّلوا أبناءكم: أم سارة',
-          'سجّلوا أبناءكم: أبو يوسف',
+          startsWith('سجّلوا أبناءكم: '),
+          endsWith(': باب التسجيل مفتوح'),
         ]),
+        reason: 'صيغتان تتناوبان',
       );
     });
   });
