@@ -148,6 +148,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1100));
     expect(tap(tester, find.text('زر')), isNull);
     expect(taps, 1);
+    expect(surface.mark.value, isNotNull);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(surface.mark.value, isNull);
   });
 
   testWidgets('الكتابة في الحقل المفتوح، وحقل كلمة السر مغلق ويخفي الشاشة', (

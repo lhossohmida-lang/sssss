@@ -589,7 +589,9 @@ void main() {
       final scrollable = find.byType(Scrollable).last;
       // بترتيب ظهورها: مجموعة بعد مجموعة، لأن التمرير إلى الأسفل فقط.
       // المدرسة الجديدة: أفواج الدعم وحدها، فأقسام المدرسة الخاصة مخفية.
+      // والمساعدة من بعيد مطفأة حتى يشغّلها المطوّر للمدرسة.
       bool shown(MoreEntry entry) =>
+          entry.shown == null &&
           entry.features.every(FeatureFlags.supportOnly.has);
       final inPageOrder = [
         for (final section in MoreSection.values)
@@ -599,6 +601,7 @@ void main() {
       ];
       expect(inPageOrder, hasLength(moreEntries.where(shown).length));
       expect(find.text('أقسام المدرسة'), findsNothing);
+      expect(find.text('مساعدة من المطوّر'), findsNothing);
       for (final entry in inPageOrder) {
         final finder = find.text(entry.label);
         if (finder.evaluate().isEmpty) {
