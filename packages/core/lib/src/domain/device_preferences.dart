@@ -36,6 +36,10 @@ class DevicePreferences {
   static const String smsSimKey = 'sms_sim';
   static const String smsSimSinceKey = 'sms_sim_since';
 
+  /// رمز طلب «نسيت كلمة السر؟» في التجربة ([TrialRecoveryClient]): يبقى حتى تُحفظ الكلمة الجديدة، فيُغلق التطبيق ويُرجع
+  /// إليه. لا ينفع وحده: يلزمه أن يوافق المطوّر، ومن هذا الجهاز.
+  static const String trialRecoveryKey = 'trial_recovery';
+
   Future<String>? _deviceId;
 
   /// معرّف هذا الجهاز: يُنشأ عند أول طلب ويبقى، فيُعرف به الجهاز المعيَّن للإرسال.

@@ -257,9 +257,10 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
     final overview = _overview;
     if (overview == null) return _passwordForm();
     final recoveries = overview.recoveries;
+    final waiting = recoveries.length + overview.trialRecoveries.length;
     return DefaultTabController(
       length: 3,
-      initialIndex: recoveries.isEmpty ? 0 : 1,
+      initialIndex: waiting == 0 ? 0 : 1,
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('واجهة المطوّر')),
@@ -283,7 +284,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
           bottom: TabBar(
             tabs: [
               Tab(text: tr('المدارس ({0})', [overview.schools.length])),
-              Tab(text: tr('كلمات السر ({0})', [recoveries.length])),
+              Tab(text: tr('كلمات السر ({0})', [waiting])),
               Tab(
                 text: tr('التجارب ({0})', [
                   overview.trialAccounts.isNotEmpty
@@ -310,6 +311,17 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
               onRefresh: _refresh,
               child: _RecoveriesList(
                 recoveries: recoveries,
+                trials: overview.trialRecoveries,
+                open: ref.read(developerUrlOpenerProvider),
+                onApproveTrial: _approveTrial,
+                onDismissTrial: (r) => _run(
+                  (console, password) => console.resolveTrialRecovery(
+                    password,
+                    r.id,
+                    approve: false,
+                  ),
+                  done: tr('أُخفي الطلب.'),
+                ),
                 onComplete: _complete,
                 onDismiss: (r) => _run(
                   (console, password) =>
@@ -601,6 +613,30 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
       ),
     );
   }
+
+  Future<void> _approveTrial(TrialRecoveryRequest request) async {
+    final phone = request.phone;
+    final ok = await showClayConfirm(
+      context,
+      title: tr('الموافقة على الطلب {0}', [request.code]),
+      message: [
+        if (phone != null)
+          tr('هل أكّد لك صاحب الرقم {0} أن الطلب منه؟', [
+            '\u2066$phone\u2069',
+          ])
+        else
+          tr('هل تأكدت أن الطلب من صاحب هذه التجربة؟'),
+        tr('بعد الموافقة يدخل من بيده ذلك الجهاز إلى كل بيانات التجربة.'),
+      ].join('\n'),
+      confirmLabel: tr('موافقة'),
+    );
+    if (!ok) return;
+    await _run(
+      (console, password) =>
+          console.resolveTrialRecovery(password, request.id, approve: true),
+      done: tr('وافقت: يختار الآن كلمة سر جديدة على جهازه.'),
+    );
+  }
 }
 
 class _Message extends StatelessWidget {
@@ -828,18 +864,26 @@ class _SchoolCard extends StatelessWidget {
 class _RecoveriesList extends StatelessWidget {
   const _RecoveriesList({
     required this.recoveries,
+    required this.trials,
+    required this.open,
+    required this.onApproveTrial,
+    required this.onDismissTrial,
     required this.onComplete,
     required this.onDismiss,
   });
 
   final List<RecoveryRequest> recoveries;
+  final List<TrialRecoveryRequest> trials;
+  final UrlOpener open;
+  final Future<void> Function(TrialRecoveryRequest) onApproveTrial;
+  final Future<void> Function(TrialRecoveryRequest) onDismissTrial;
   final Future<void> Function(RecoveryRequest) onComplete;
   final Future<void> Function(RecoveryRequest) onDismiss;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    if (recoveries.isEmpty) {
+    if (recoveries.isEmpty && trials.isEmpty) {
       return ListView(
         children: [
           Padding(
@@ -855,6 +899,15 @@ class _RecoveriesList extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(ClaySpacing.lg),
       children: [
+        for (final r in trials) ...[
+          _TrialRecoveryCard(
+            request: r,
+            open: open,
+            onApprove: onApproveTrial,
+            onDismiss: onDismissTrial,
+          ),
+          const SizedBox(height: ClaySpacing.md),
+        ],
         for (final r in recoveries) ...[
           ClayCard(
             child: Column(
@@ -890,6 +943,96 @@ class _RecoveriesList extends StatelessWidget {
           const SizedBox(height: ClaySpacing.md),
         ],
       ],
+    );
+  }
+}
+
+/// طلب من تجربة: رقمه، والرقم الذي يتأكد منه المطوّر قبل الموافقة.
+class _TrialRecoveryCard extends StatelessWidget {
+  const _TrialRecoveryCard({
+    required this.request,
+    required this.open,
+    required this.onApprove,
+    required this.onDismiss,
+  });
+
+  final TrialRecoveryRequest request;
+  final UrlOpener open;
+  final Future<void> Function(TrialRecoveryRequest) onApprove;
+  final Future<void> Function(TrialRecoveryRequest) onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final phone = request.phone;
+    final whatsapp = request.whatsapp;
+    return ClayCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  request.name ?? tr('تجربة بلا اسم'),
+                  style: text.titleMedium,
+                ),
+              ),
+              ClayBadge(label: tr('تجربة'), tone: ClayTone.info),
+            ],
+          ),
+          Text(tr('رقم الطلب: {0}', [request.code]), style: text.titleMedium),
+          Text([?request.schoolName, ?request.device].join(' · ')),
+          Text(
+            [?phone, _moment(request.createdAt)].join(' · '),
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.end,
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+          Text(
+            phone == null
+                ? tr(
+                    'لا رقم مسجّل لهذه التجربة: تأكد بنفسك من صاحبها قبل أن توافق.',
+                  )
+                : tr(
+                    'وافق فقط إن أكّد لك صاحب هذا الرقم أن الطلب منه. ثم يختار كلمة سر جديدة على جهازه.',
+                  ),
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: ClaySpacing.sm),
+          Wrap(
+            spacing: ClaySpacing.sm,
+            runSpacing: ClaySpacing.sm,
+            children: [
+              ClayButton(
+                label: tr('موافقة'),
+                icon: Icons.key_outlined,
+                onPressed: () => unawaited(onApprove(request)),
+              ),
+              if (whatsapp != null)
+                ClayButton(
+                  label: tr('واتساب'),
+                  icon: Icons.chat_outlined,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () => unawaited(open(whatsapp)),
+                ),
+              if (phone != null)
+                ClayButton(
+                  label: tr('اتصال'),
+                  icon: Icons.call_outlined,
+                  kind: ClayButtonKind.secondary,
+                  onPressed: () =>
+                      unawaited(open(Uri(scheme: 'tel', path: phone))),
+                ),
+              ClayButton(
+                label: tr('تجاهل'),
+                kind: ClayButtonKind.secondary,
+                onPressed: () => unawaited(onDismiss(request)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

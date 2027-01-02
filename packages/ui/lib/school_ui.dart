@@ -66,6 +66,7 @@ export 'src/shell/session_closer.dart';
 export 'src/shell/session_roster.dart';
 export 'src/shell/teacher_month.dart';
 export 'src/shell/trial_link.dart';
+export 'src/shell/trial_recovery_dialog.dart';
 export 'src/shell/undo_action_scope.dart';
 export 'src/shell/undo_toolbar_action.dart';
 export 'src/theme/app_look.dart';

@@ -21,6 +21,9 @@ class _Directory {
   bool followed = false;
   int trialDays = 3;
   final devices = <String>[];
+
+  /// طلبات «نسيت كلمة السر؟» من التجارب.
+  List<Map<String, Object?>> trialRecoveries = [];
   final features = <String, bool>{};
   final featureCalls = <Map<String, Object?>>[];
 
@@ -153,6 +156,11 @@ class _Directory {
           'anonymous_trials': 4,
           if (accounts) 'trial_accounts': trialAccounts(),
         });
+      case 'dev_trial_recoveries':
+        return _json({'requests': trialRecoveries});
+      case 'dev_resolve_trial_recovery':
+        trialRecoveries = [];
+        return _json({'ok': true});
       case 'dev_merge_trials':
         merged = true;
         return _json({'ok': true, 'account': trialAccounts().first});
@@ -211,11 +219,14 @@ Future<(_Directory, MemoryDeveloperKeyStore, List<Uri>)> _open(
   String? saved,
   String? deviceId = 'fid-developer-phone-1',
   bool accounts = false,
+  List<Map<String, Object?>> trialRecoveries = const [],
 }) async {
   tester.view.physicalSize = const Size(1000, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final directory = _Directory()..accounts = accounts;
+  final directory = _Directory()
+    ..accounts = accounts
+    ..trialRecoveries = trialRecoveries;
   final store = MemoryDeveloperKeyStore(saved);
   final opened = <Uri>[];
   final console = DeveloperConsole(
@@ -390,6 +401,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('كلمات السر (0)'), findsOneWidget);
     expect(find.text('لا طلبات استعادة كلمة سر الآن.'), findsOneWidget);
+  });
+
+  testWidgets('طلب من تجربة: يسأل المطوّر الرقم المسجّل ثم يوافق', (tester) async {
+    final (directory, _, opened) = await _open(
+      tester,
+      saved: 'developer-secret',
+      trialRecoveries: [
+        {
+          'id': 'q1',
+          'code': '4821',
+          'name': 'عمر',
+          'phone': '0770123456',
+          'school_name': 'مدرسة النور',
+          'platform': 'windows',
+          'label': 'PC-AMAR',
+          'created_at': '2026-12-07T09:42:00Z',
+        },
+      ],
+    );
+    expect(find.text('كلمات السر (2)'), findsOneWidget);
+    expect(find.text('رقم الطلب: 4821'), findsOneWidget);
+    expect(find.text('مدرسة النور · PC-AMAR'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ClayButton, 'واتساب'));
+    expect(opened.single.path, '/213770123456');
+
+    // التراجع عند السؤال لا يوافق.
+    await tester.tap(find.widgetWithText(ClayButton, 'موافقة'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أن الطلب منه؟'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ClayButton, 'إلغاء'));
+    await tester.pumpAndSettle();
+    expect(directory.calls, isNot(contains('dev_resolve_trial_recovery')));
+
+    await tester.tap(find.widgetWithText(ClayButton, 'موافقة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ClayButton, 'موافقة').last);
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_resolve_trial_recovery'], {
+      'p_key': 'developer-secret',
+      'p_id': 'q1',
+      'p_approve': true,
+    });
+    expect(find.text('كلمات السر (1)'), findsOneWidget);
+    expect(find.text('رقم الطلب: 4821'), findsNothing);
+  });
+
+  testWidgets('طلب من تجربة بلا رقم: تحذير، ولا واتساب، ويُتجاهل', (
+    tester,
+  ) async {
+    final (directory, _, _) = await _open(
+      tester,
+      saved: 'developer-secret',
+      trialRecoveries: [
+        {
+          'id': 'q2',
+          'code': '0007',
+          'platform': 'android',
+          'created_at': '2026-12-07T09:42:00Z',
+        },
+      ],
+    );
+    expect(find.text('تجربة بلا اسم'), findsOneWidget);
+    expect(find.textContaining('لا رقم مسجّل'), findsOneWidget);
+    expect(find.widgetWithText(ClayButton, 'واتساب'), findsNothing);
+    await tester.tap(find.widgetWithText(ClayButton, 'تجاهل').first);
+    await tester.pumpAndSettle();
+    expect(directory.calls['dev_resolve_trial_recovery']!['p_approve'], false);
   });
 
   testWidgets('تسجيل الجهاز للإشعارات، والخروج ينسى كلمة السر', (tester) async {

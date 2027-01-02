@@ -18,6 +18,7 @@ export 'src/app/school_password_check.dart';
 export 'src/app/school_reset.dart';
 export 'src/app/sheet_reader.dart';
 export 'src/app/trial_link.dart';
+export 'src/app/trial_recovery.dart';
 export 'src/app/trial_signals.dart';
 export 'src/app/trial_stats.dart';
 export 'src/app/trial_sync.dart';

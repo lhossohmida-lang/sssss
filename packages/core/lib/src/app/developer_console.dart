@@ -250,6 +250,62 @@ class RecoveryRequest {
   }
 }
 
+/// طلب «نسيت كلمة السر؟» من جهاز في تجربة، ينتظر موافقة المطوّر ([TrialRecoveryClient]).
+class TrialRecoveryRequest {
+  const TrialRecoveryRequest({
+    required this.id,
+    required this.code,
+    required this.createdAt,
+    this.name,
+    this.phone,
+    this.schoolName,
+    this.device,
+  });
+
+  final String id;
+
+  /// رقم الطلب كما يراه صاحبه على جهازه.
+  final String code;
+  final DateTime createdAt;
+
+  /// الاسم والرقم اللذان بدأت بهما التجربة: بهما يتأكد المطوّر من صاحب الطلب.
+  final String? name;
+  final String? phone;
+  final String? schoolName;
+
+  /// طراز الجهاز الذي طلب أو اسمه، وإلا منصته.
+  final String? device;
+
+  /// رابط واتساب إلى الرقم المسجّل يسأله هل الطلب منه، أو `null` دون رقم.
+  Uri? get whatsapp {
+    final registered = phone;
+    if (registered == null || !PhoneNumbers.isValid(registered)) return null;
+    final local = PhoneNumbers.normalize(registered);
+    return Uri.https('wa.me', '/213${local.substring(1)}', {
+      'text':
+          'السلام عليكم ${name ?? ''}،\n'
+          'وصلني طلب كلمة سر جديدة لتجربتك في برنامج إدارة المدرسة، رقمه $code. '
+          'هل أنت من طلبها؟',
+    });
+  }
+
+  static TrialRecoveryRequest? tryParse(Object? row) {
+    if (row is! Map) return null;
+    final id = row['id'];
+    final code = row['code'];
+    if (id is! String || code is! String) return null;
+    return TrialRecoveryRequest(
+      id: id,
+      code: code,
+      createdAt: _time(row['created_at']) ?? DateTime(2000),
+      name: _text(row['name']),
+      phone: _text(row['phone']),
+      schoolName: _text(row['school_name']),
+      device: _text(row['label']) ?? _text(row['platform']),
+    );
+  }
+}
+
 /// من جرّب البرنامج وترك اسمه ورقمه (10.69).
 class TrialLead {
   const TrialLead({
@@ -533,6 +589,7 @@ class DeveloperOverview {
     required this.now,
     required this.schools,
     required this.recoveries,
+    this.trialRecoveries = const [],
     this.trials = const [],
     this.trialAccounts = const [],
     this.anonymousTrials = 0,
@@ -542,6 +599,9 @@ class DeveloperOverview {
   final DateTime now;
   final List<DeveloperSchool> schools;
   final List<RecoveryRequest> recoveries;
+
+  /// طلبات «نسيت كلمة السر؟» من التجارب.
+  final List<TrialRecoveryRequest> trialRecoveries;
 
   /// من جرّبوا وتركوا أسماءهم وأرقامهم، الأحدث أولاً.
   final List<TrialLead> trials;
@@ -600,6 +660,9 @@ class DeveloperConsole {
   final http.Client _client;
 
   Future<DeveloperOverview> overview(String password) async {
+    final waiting = await _call('dev_trial_recoveries', {
+      'p_key': password,
+    }, ifMissing: const {});
     final json = await _call('dev_overview', {'p_key': password});
     return DeveloperOverview(
       now: _time(json['now']) ?? DateTime.now(),
@@ -612,6 +675,11 @@ class DeveloperConsole {
         if (json['recoveries'] is List)
           for (final row in json['recoveries'] as List)
             ?RecoveryRequest.tryParse(row),
+      ],
+      trialRecoveries: [
+        if (waiting['requests'] is List)
+          for (final row in waiting['requests']! as List)
+            ?TrialRecoveryRequest.tryParse(row),
       ],
       trials: [
         if (json['trials'] is List)
@@ -746,6 +814,17 @@ class DeveloperConsole {
     'p_status': done ? 'done' : 'dismissed',
   });
 
+  /// يوافق على طلب «نسيت كلمة السر؟» من تجربة، أو يتجاهله.
+  Future<void> resolveTrialRecovery(
+    String password,
+    String id, {
+    required bool approve,
+  }) => _call('dev_resolve_trial_recovery', {
+    'p_key': password,
+    'p_id': id,
+    'p_approve': approve,
+  });
+
   /// يسجّل هذا الجهاز (معرّف تثبيت Firebase) لتصله إشعارات الطلبات.
   Future<void> registerDevice(String password, String installationId) => _call(
     'dev_register_device',
@@ -804,11 +883,19 @@ class DeveloperConsole {
     return school;
   }
 
+  /// [ifMissing]: الجواب من دليل لم تصله الدالة بعد.
   Future<Map<String, Object?>> _call(
     String name,
-    Map<String, Object?> body,
-  ) async {
-    final result = await _rpc(config.url, config.key, name, body);
+    Map<String, Object?> body, {
+    Map<String, Object?>? ifMissing,
+  }) async {
+    final result = await _rpc(
+      config.url,
+      config.key,
+      name,
+      body,
+      ifMissing: ifMissing,
+    );
     if (result is! Map) {
       throw const DeveloperException(DeveloperFailure.unavailable);
     }
@@ -823,8 +910,9 @@ class DeveloperConsole {
     String url,
     String key,
     String name,
-    Map<String, Object?> body,
-  ) async {
+    Map<String, Object?> body, {
+    Object? ifMissing,
+  }) async {
     final http.Response response;
     try {
       response = await _client
@@ -851,6 +939,7 @@ class DeveloperConsole {
     if (response.statusCode == 429 || response.body.contains('rate_limited')) {
       throw const DeveloperException(DeveloperFailure.rateLimited);
     }
+    if (response.statusCode == 404 && ifMissing != null) return ifMissing;
     if (response.statusCode != 200) {
       throw const DeveloperException(DeveloperFailure.unavailable);
     }

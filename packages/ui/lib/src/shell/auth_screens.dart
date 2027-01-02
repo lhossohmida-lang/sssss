@@ -17,6 +17,7 @@ import 'device_reset.dart';
 import 'password_recovery_dialog.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
+import 'trial_recovery_dialog.dart';
 
 /// شاشة البداية: اسم التطبيق واسم المدرسة. لا انتظار مصطنع فيها: تنتقل حالما تُرسم.
 class SplashScreen extends ConsumerStatefulWidget {
@@ -193,6 +194,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final needsSetup = ref.watch(needsOwnerSetupProvider).value ?? false;
     final setup = needsSetup && runtime.isLocalMode;
     final p = context.palette;
+    final recover = setup
+        ? null
+        : !runtime.isLocalMode && runtime.config.isConfigured
+        ? () => unawaited(
+            showPasswordRecoveryDialog(
+              context,
+              schoolUrl: runtime.config.supabaseUrl,
+              schoolKey: runtime.config.supabaseAnonKey,
+            ),
+          )
+        : trialRecoveryOpener(context, ref);
 
     final visibility = IconButton(
       tooltip: _showPassword ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
@@ -263,17 +275,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           loading: _busy,
           onPressed: () => _submit(setup: setup),
         ),
-        if (!setup && !runtime.isLocalMode && runtime.config.isConfigured)
+        if (recover != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => showPasswordRecoveryDialog(
-                      context,
-                      schoolUrl: runtime.config.supabaseUrl,
-                      schoolKey: runtime.config.supabaseAnonKey,
-                    ),
+              onPressed: _busy ? null : recover,
               child: Text(tr('نسيت كلمة السر؟')),
             ),
           ),
