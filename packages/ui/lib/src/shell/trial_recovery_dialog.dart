@@ -327,7 +327,8 @@ class _TrialRecoveryDialogState extends ConsumerState<TrialRecoveryDialog> {
           for (final o in _owners)
             ClayOption(
               value: o.id,
-              label: '${LoginCredentials.displayLogin(o.email)} · ${o.displayName}',
+              label:
+                  '${LoginCredentials.displayLogin(o.email)} · ${o.displayName}',
             ),
         ],
         onChanged: (v) => setState(() => _owner = v),

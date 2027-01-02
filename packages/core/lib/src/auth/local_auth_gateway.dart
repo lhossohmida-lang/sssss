@@ -61,8 +61,7 @@ class LocalAuthGateway implements AuthGateway {
   Future<List<UserAccountRow>> owners() =>
       (db.select(db.userAccounts)
             ..where(
-              (a) =>
-                  a.role.equals(UserRole.owner.code) & a.deletedAt.isNull(),
+              (a) => a.role.equals(UserRole.owner.code) & a.deletedAt.isNull(),
             )
             ..orderBy([(a) => OrderingTerm(expression: a.createdAt)]))
           .get();

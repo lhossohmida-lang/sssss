@@ -56,6 +56,8 @@ class _Directory {
           'schools': [if (registered) school()],
           'recoveries': <Object>[],
         });
+      case 'dev_trial_recoveries':
+        return _json({'requests': <Object>[]});
       case 'dev_trial_conversion':
         final progress = body['p_progress']! as Map<String, Object?>;
         final text = jsonEncode(progress);

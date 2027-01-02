@@ -281,8 +281,10 @@ void main() {
     await pcSync.syncOnce();
     for (final device in [onPc, onPhone]) {
       expect(
-        (await device.signIn(email: ownerEmail, password: 'chosen-again-44'))
-            .id,
+        (await device.signIn(
+          email: ownerEmail,
+          password: 'chosen-again-44',
+        )).id,
         pcOwner.id,
       );
     }

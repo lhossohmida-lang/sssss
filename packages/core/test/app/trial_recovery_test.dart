@@ -67,10 +67,7 @@ void main() {
     }
     expect(await of({'status': 'used'}), TrialRecoveryStatus.none);
     expect(await of({}), TrialRecoveryStatus.none);
-    expect(
-      await _client((_) => _json({'ok': false})).use('d', 't'),
-      isFalse,
-    );
+    expect(await _client((_) => _json({'ok': false})).use('d', 't'), isFalse);
   });
 
   test('الرفض والانقطاع ودليل بلا الدالة أسباب مفهومة', () async {
@@ -91,8 +88,17 @@ void main() {
       (_) => _json({'error': 'rate_limited'}),
       DirectoryFailure.rateLimited,
     );
-    await fails((_) => _json({'error': 'no_trial'}), DirectoryFailure.unavailable);
-    await fails((_) => _json({'code': 'PGRST202'}, 404), DirectoryFailure.unavailable);
-    await fails((_) => http.Response('<html>', 200), DirectoryFailure.unavailable);
+    await fails(
+      (_) => _json({'error': 'no_trial'}),
+      DirectoryFailure.unavailable,
+    );
+    await fails(
+      (_) => _json({'code': 'PGRST202'}, 404),
+      DirectoryFailure.unavailable,
+    );
+    await fails(
+      (_) => http.Response('<html>', 200),
+      DirectoryFailure.unavailable,
+    );
   });
 }

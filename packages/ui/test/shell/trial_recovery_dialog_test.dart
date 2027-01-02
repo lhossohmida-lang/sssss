@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,12 +17,21 @@ import 'license_test_support.dart';
 const _phone = '0550123456';
 const _forgotten = 'forgotten-1';
 const _chosen = 'chosen-again-2';
+const _partner = 'partner-pass-5';
 
 final _tabs = [
   AppTab(
     path: '/home',
     destination: const ClayDestination(label: 'الرئيسية', icon: ClayIcons.home),
     builder: (_) => const Text('صفحة الرئيسية'),
+  ),
+  AppTab(
+    path: '/account',
+    destination: const ClayDestination(
+      label: 'حسابي',
+      icon: ClayIcons.settings,
+    ),
+    builder: (_) => const AccountScreen(),
   ),
 ];
 
@@ -85,6 +95,24 @@ Future<AppRuntime> _trial(WidgetTester tester) async {
   );
   return runtime;
 }
+
+/// صاحب التجربة الثاني، من جهاز رُبط بعدها.
+Future<void> _secondOwner(WidgetTester tester, AppRuntime runtime) =>
+    tester.runAsync(() async {
+      await runtime.db
+          .into(runtime.db.userAccounts)
+          .insert(
+            UserAccountsCompanion.insert(
+              id: 'second-owner',
+              createdAt: DateTime.now().millisecondsSinceEpoch + 1000,
+              updatedAt: 1,
+              email: LoginCredentials.emailForPhone('0661234567'),
+              role: UserRole.owner.code,
+              mustChangePassword: const Value(false),
+            ),
+          );
+      await runtime.localGateway!.setPassword('second-owner', _partner);
+    });
 
 Future<void> _open(
   WidgetTester tester,
@@ -153,19 +181,18 @@ Future<bool> _opens(
   AppRuntime runtime,
   String password, {
   String phone = _phone,
-}) async =>
-    (await tester.runAsync(() async {
-      final gateway = await LocalAuthGateway.open(runtime.db);
-      try {
-        await gateway.signIn(
-          email: LoginCredentials.emailForPhone(phone),
-          password: password,
-        );
-        return true;
-      } on AuthFailureException {
-        return false;
-      }
-    }))!;
+}) async => (await tester.runAsync(() async {
+  final gateway = await LocalAuthGateway.open(runtime.db);
+  try {
+    await gateway.signIn(
+      email: LoginCredentials.emailForPhone(phone),
+      password: password,
+    );
+    return true;
+  } on AuthFailureException {
+    return false;
+  }
+}))!;
 
 void main() {
   appTest('من شاشة الدخول: طلب، فموافقة، فكلمة جديدة ودخول', (tester) async {
@@ -206,9 +233,9 @@ void main() {
     expect(await _opens(tester, runtime, _forgotten), isFalse);
     expect(
       await tester.runAsync(
-        () => DevicePreferences(
-          runtime.db,
-        ).read(DevicePreferences.trialRecoveryKey),
+        () =>
+            DevicePreferences(runtime.db)
+                .read(DevicePreferences.trialRecoveryKey),
       ),
       isNull,
     );
@@ -266,20 +293,7 @@ void main() {
 
   appTest('مالكان في تجربة رُبطت: تتغيّر كلمة المختار وحده', (tester) async {
     final runtime = await _trial(tester);
-    await tester.runAsync(() async {
-      await runtime.db
-          .into(runtime.db.userAccounts)
-          .insert(
-            UserAccountsCompanion.insert(
-              id: 'second-owner',
-              createdAt: DateTime.now().millisecondsSinceEpoch + 1000,
-              updatedAt: 1,
-              email: LoginCredentials.emailForPhone('0661234567'),
-              role: UserRole.owner.code,
-            ),
-          );
-      await runtime.localGateway!.setPassword('second-owner', 'partner-pass-5');
-    });
+    await _secondOwner(tester, runtime);
     final directory = _Directory();
     await _open(tester, runtime, directory);
     await _tap(tester, 'نسيت كلمة السر؟');
@@ -295,21 +309,19 @@ void main() {
     await _type(tester, 'تأكيد كلمة السر الجديدة', _chosen);
     await _tap(tester, 'حفظ ودخول');
     expect(runtime.auth.current?.accountId, 'second-owner');
-    expect(
-      await _opens(tester, runtime, _chosen, phone: '0661234567'),
-      isTrue,
-    );
+    expect(await _opens(tester, runtime, _chosen, phone: '0661234567'), isTrue);
     expect(await _opens(tester, runtime, _forgotten), isTrue);
   });
 
   appTest('من «حسابي» لمن هو داخل ونسي كلمته', (tester) async {
     final runtime = await _trial(tester);
+    await _secondOwner(tester, runtime);
     await tester.runAsync(
-      () => runtime.auth.signIn(email: _phone, password: _forgotten),
+      () => runtime.auth.signIn(email: '0661234567', password: _partner),
     );
     final directory = _Directory();
     await _open(tester, runtime, directory);
-    await tester.tap(find.byTooltip('حسابي').first);
+    await tester.tap(find.text('حسابي').last);
     await _settle(tester);
     await _tap(tester, 'تغيير كلمة السر');
     await _tap(tester, 'نسيت كلمة السر؟');
@@ -323,8 +335,43 @@ void main() {
     await _type(tester, 'تأكيد كلمة السر الجديدة', _chosen);
     await _tap(tester, 'حفظ ودخول');
     expect(find.byType(TrialRecoveryDialog), findsNothing);
-    expect(runtime.auth.current?.role, UserRole.owner);
-    expect(await _opens(tester, runtime, _chosen), isTrue);
+    // كلمته هو، لا كلمة صاحب التجربة الأول.
+    expect(runtime.auth.current?.accountId, 'second-owner');
+    expect(await _opens(tester, runtime, _chosen, phone: '0661234567'), isTrue);
+    expect(await _opens(tester, runtime, _forgotten), isTrue);
+  });
+
+  appTest('مدرسة على خادم: لا طلب تجربة من «حسابي»', (tester) async {
+    final runtime = (await tester.runAsync(() async {
+      final runtime = await startTestRuntime(
+        accounts: const [
+          TestAccount(
+            id: 'owner',
+            email: 'owner@school.test',
+            password: _forgotten,
+            role: UserRole.owner,
+            displayName: 'عمر',
+          ),
+        ],
+      );
+      await runtime.auth.signIn(
+        email: 'owner@school.test',
+        password: _forgotten,
+      );
+      return runtime;
+    }))!;
+    addTearDown(
+      () => tester.runAsync(() async {
+        await runtime.auth.dispose();
+        await runtime.db.close();
+      }),
+    );
+    await _open(tester, runtime, _Directory());
+    await tester.tap(find.text('حسابي').last);
+    await _settle(tester);
+    await _tap(tester, 'تغيير كلمة السر');
+    expect(find.text('كلمة السر الحالية'), findsOneWidget);
+    expect(find.text('نسيت كلمة السر؟'), findsNothing);
   });
 
   appTest('لا زر حيث لا يعرف الدليل تجربة الجهاز', (tester) async {

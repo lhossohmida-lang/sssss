@@ -621,9 +621,7 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
       title: tr('الموافقة على الطلب {0}', [request.code]),
       message: [
         if (phone != null)
-          tr('هل أكّد لك صاحب الرقم {0} أن الطلب منه؟', [
-            '\u2066$phone\u2069',
-          ])
+          tr('هل أكّد لك صاحب الرقم {0} أن الطلب منه؟', ['\u2066$phone\u2069'])
         else
           tr('هل تأكدت أن الطلب من صاحب هذه التجربة؟'),
         tr('بعد الموافقة يدخل من بيده ذلك الجهاز إلى كل بيانات التجربة.'),

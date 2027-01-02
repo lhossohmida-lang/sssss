@@ -403,7 +403,9 @@ void main() {
     expect(find.text('لا طلبات استعادة كلمة سر الآن.'), findsOneWidget);
   });
 
-  testWidgets('طلب من تجربة: يسأل المطوّر الرقم المسجّل ثم يوافق', (tester) async {
+  testWidgets('طلب من تجربة: يسأل المطوّر الرقم المسجّل ثم يوافق', (
+    tester,
+  ) async {
     final (directory, _, opened) = await _open(
       tester,
       saved: 'developer-secret',

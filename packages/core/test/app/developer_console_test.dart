@@ -617,56 +617,61 @@ void main() {
       expect(link.queryParameters['text'], contains('Temp2345'));
     });
 
-    test('طلبات التجارب: ما يتأكد به المطوّر، والموافقة، ودليل بلا الدالة', () async {
-      final calls = <String, Map<String, Object?>>{};
-      var old = false;
-      final console = DeveloperConsole(
-        _config,
-        client: MockClient((request) async {
-          final name = request.url.pathSegments.last;
-          calls[name] = jsonDecode(request.body) as Map<String, Object?>;
-          return switch (name) {
-            'dev_trial_recoveries' when old => _json({'code': 'PGRST202'}, 404),
-            'dev_trial_recoveries' => _json({
-              'requests': [
-                {
-                  'id': 'q1',
-                  'code': '4821',
-                  'name': 'عمر',
-                  'phone': '0550123456',
-                  'school_name': 'مدرسة النور',
-                  'platform': 'windows',
-                  'label': 'PC-AMAR',
-                  'created_at': '2027-01-02T09:42:00Z',
-                },
-                {'id': 'q2', 'code': '0007', 'platform': 'android'},
-                {'id': 'broken'},
-              ],
-            }),
-            _ => _json({'ok': true}),
-          };
-        }),
-      );
-      final requests = (await console.overview('secret')).trialRecoveries;
-      expect(requests, hasLength(2));
-      expect(requests.first.code, '4821');
-      expect(requests.first.device, 'PC-AMAR');
-      final link = requests.first.whatsapp!;
-      expect(link.path, '/213550123456');
-      expect(link.queryParameters['text'], contains('4821'));
-      expect(requests.last.device, 'android');
-      expect(requests.last.whatsapp, isNull);
+    test(
+      'طلبات التجارب: ما يتأكد به المطوّر، والموافقة، ودليل بلا الدالة',
+      () async {
+        final calls = <String, Map<String, Object?>>{};
+        var old = false;
+        final console = DeveloperConsole(
+          _config,
+          client: MockClient((request) async {
+            final name = request.url.pathSegments.last;
+            calls[name] = jsonDecode(request.body) as Map<String, Object?>;
+            return switch (name) {
+              'dev_trial_recoveries' when old => _json({
+                'code': 'PGRST202',
+              }, 404),
+              'dev_trial_recoveries' => _json({
+                'requests': [
+                  {
+                    'id': 'q1',
+                    'code': '4821',
+                    'name': 'عمر',
+                    'phone': '0550123456',
+                    'school_name': 'مدرسة النور',
+                    'platform': 'windows',
+                    'label': 'PC-AMAR',
+                    'created_at': '2027-01-02T09:42:00Z',
+                  },
+                  {'id': 'q2', 'code': '0007', 'platform': 'android'},
+                  {'id': 'broken'},
+                ],
+              }),
+              _ => _json({'ok': true}),
+            };
+          }),
+        );
+        final requests = (await console.overview('secret')).trialRecoveries;
+        expect(requests, hasLength(2));
+        expect(requests.first.code, '4821');
+        expect(requests.first.device, 'PC-AMAR');
+        final link = requests.first.whatsapp!;
+        expect(link.path, '/213550123456');
+        expect(link.queryParameters['text'], contains('4821'));
+        expect(requests.last.device, 'android');
+        expect(requests.last.whatsapp, isNull);
 
-      await console.resolveTrialRecovery('secret', 'q1', approve: true);
-      expect(calls['dev_resolve_trial_recovery'], {
-        'p_key': 'secret',
-        'p_id': 'q1',
-        'p_approve': true,
-      });
+        await console.resolveTrialRecovery('secret', 'q1', approve: true);
+        expect(calls['dev_resolve_trial_recovery'], {
+          'p_key': 'secret',
+          'p_id': 'q1',
+          'p_approve': true,
+        });
 
-      old = true;
-      expect((await console.overview('secret')).trialRecoveries, isEmpty);
-    });
+        old = true;
+        expect((await console.overview('secret')).trialRecoveries, isEmpty);
+      },
+    );
 
     test('رمز منتهٍ أو مستعمل لا يُنهي الطلب', () async {
       var resolved = false;
