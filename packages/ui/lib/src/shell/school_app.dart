@@ -10,6 +10,8 @@ import '../clay/clay_button.dart';
 import '../clay/clay_display.dart';
 import '../clay/clay_icons.dart';
 import '../clay/clay_navigation.dart';
+import '../remote_help/help_customer.dart';
+import '../remote_help/help_zones.dart';
 import '../theme/app_look.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -155,14 +157,21 @@ GoRouter buildAppRouter({
         ),
         (
           AppRoutes.account,
-          (_, _) => Scaffold(
-            appBar: ClayAppBar(title: tr('حسابي'), showBack: true),
-            body: const AccountScreen(),
+          (_, _) => HelpOwnerOnly(
+            child: Scaffold(
+              appBar: ClayAppBar(title: tr('حسابي'), showBack: true),
+              body: const AccountScreen(),
+            ),
           ),
         ),
       ])
         GoRoute(path: path, builder: builder),
-      for (final page in pages) GoRoute(path: page.path, builder: page.builder),
+      for (final page in pages)
+        GoRoute(
+          path: page.path,
+          builder: (context, state) =>
+              page.help.wrap(page.builder(context, state)),
+        ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => ShellPage(tabs: tabs, shell: shell),
         branches: [
@@ -411,6 +420,7 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
         InheritedGoRouter(goRouter: _router, child: widget.appOverlay!),
       CoachMarkLayer(router: _router),
     ];
+    final help = ref.watch(remoteHelpProvider);
     return ClayApp(
       app: _runtime.app,
       routerConfig: _router,
@@ -425,6 +435,13 @@ class _SchoolAppState extends ConsumerState<SchoolApp> {
                   : Stack(fit: StackFit.expand, children: layers),
             ),
       footer: kIsWeb ? const PwaInstallOverlay() : null,
+      frame: help == null
+          ? null
+          : (app) => RemoteHelpFrame(
+              controller: help,
+              onBack: _router.routerDelegate.popRoute,
+              child: app,
+            ),
     );
   }
 }

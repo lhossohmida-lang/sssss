@@ -219,8 +219,13 @@ class _BulkPeopleScreenState extends ConsumerState<BulkPeopleScreen> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) =>
-          _CredentialsListDialog(kind: _kind, results: done, failed: failed),
+      builder: (_) => HelpHidden(
+        child: _CredentialsListDialog(
+          kind: _kind,
+          results: done,
+          failed: failed,
+        ),
+      ),
     );
   }
 

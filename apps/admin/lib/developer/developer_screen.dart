@@ -8,6 +8,7 @@ import 'package:school_core/school_core.dart';
 import 'package:school_ui/school_ui.dart';
 
 import 'developer_links.dart';
+import 'remote_help_screen.dart';
 import 'trial_conversion_screen.dart';
 
 /// مكان حفظ كلمة سر المطوّر على جهازه (التخزين الآمن)، فلا يكتبها كل مرة.
@@ -98,7 +99,7 @@ void openDeveloperScreen(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => inSchool
-            ? const DeveloperScreen()
+            ? const HelpHidden(child: DeveloperScreen())
             : const ProviderScope(child: DeveloperScreen()),
       ),
     ),
@@ -268,6 +269,15 @@ class _DeveloperScreenState extends ConsumerState<DeveloperScreen> {
               tooltip: tr('تحديث'),
               icon: const ClayIcon(Icons.refresh_outlined),
               onPressed: _refresh,
+            ),
+            IconButton(
+              tooltip: tr('مساعدة من بعيد'),
+              icon: const ClayIcon(Icons.screen_share_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RemoteHelpListScreen(password: _password!),
+                ),
+              ),
             ),
             IconButton(
               tooltip: tr('إشعارات هذا الجهاز'),

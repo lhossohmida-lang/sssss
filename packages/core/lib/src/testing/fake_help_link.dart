@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:school_core/school_core.dart';
+import '../remote_help/help_link.dart';
 
 /// طرفا قناة في الذاكرة: ما يرسله أحدهما يصل إلى الآخر بعد [delay]، ويمكن قطعها أو إضاعة رسائل منها.
 class FakeHelpLink implements HelpLink {

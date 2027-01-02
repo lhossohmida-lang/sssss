@@ -45,7 +45,19 @@ abstract final class SchoolFeatureKeys {
     arabicDescription: 'زر إدخال تلاميذ فوج فارغ وحضورهم من صورة الورقة',
   );
 
-  static const List<SchoolFeatureKey> all = [assistant, sheetImport];
+  /// المساعدة من بعيد: المطوّر يرى شاشة التطبيق عند صاحب المدرسة ويضغط فيها بعد قبوله. الدليل يفحص المفتاح نفسه.
+  static const SchoolFeatureKey remoteHelp = SchoolFeatureKey(
+    id: 'remote_help',
+    arabicLabel: 'المساعدة من بعيد',
+    arabicDescription: 'زر «مساعدة من المطوّر» عند صاحب المدرسة، فترى تطبيقه وتتحكم فيه بعد قبوله',
+    defaultOn: false,
+  );
+
+  static const List<SchoolFeatureKey> all = [
+    assistant,
+    sheetImport,
+    remoteHelp,
+  ];
 
   static SchoolFeatureKey? byId(String id) {
     for (final key in all) {

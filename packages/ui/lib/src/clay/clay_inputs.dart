@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:school_core/school_core.dart' show tr;
 
+import '../remote_help/help_zones.dart';
 import '../theme/clay_colors.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -171,46 +172,49 @@ class ClayTextField extends StatelessWidget {
     final hasError = error != null;
     InputBorder border(Color color, {double width = 2}) =>
         p.classic ? InputBorder.none : ClayFieldBorder(color, width: width);
-    final field = TextField(
-      controller: controller,
-      focusNode: focusNode,
-      enabled: enabled,
-      readOnly: readOnly,
-      autofocus: autofocus,
-      obscureText: obscureText,
-      maxLines: obscureText ? 1 : maxLines,
-      maxLength: maxLength,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      textDirection: textDirection,
-      textAlign: textDirection == TextDirection.ltr
-          ? TextAlign.left
-          : TextAlign.start,
-      inputFormatters: inputFormatters,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      onTap: onTap,
-      cursorColor: p.accent,
-      style: text.bodyLarge!.copyWith(color: enabled ? p.text : p.textMuted),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: text.bodyLarge!.copyWith(color: p.textMuted),
-        counterText: '',
-        filled: false,
-        border: InputBorder.none,
-        enabledBorder: hasError
-            ? border(p.status.danger)
-            : border(p.outlineStrong, width: 1),
-        focusedBorder: border(hasError ? p.status.danger : p.accent),
-        disabledBorder: border(p.outline, width: 1),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: ClaySpacing.lg,
-          vertical: ClaySpacing.md,
+    final field = HelpSecretField(
+      obscured: obscureText,
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        enabled: enabled,
+        readOnly: readOnly,
+        autofocus: autofocus,
+        obscureText: obscureText,
+        maxLines: obscureText ? 1 : maxLines,
+        maxLength: maxLength,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        textDirection: textDirection,
+        textAlign: textDirection == TextDirection.ltr
+            ? TextAlign.left
+            : TextAlign.start,
+        inputFormatters: inputFormatters,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        onTap: onTap,
+        cursorColor: p.accent,
+        style: text.bodyLarge!.copyWith(color: enabled ? p.text : p.textMuted),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: text.bodyLarge!.copyWith(color: p.textMuted),
+          counterText: '',
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: hasError
+              ? border(p.status.danger)
+              : border(p.outlineStrong, width: 1),
+          focusedBorder: border(hasError ? p.status.danger : p.accent),
+          disabledBorder: border(p.outline, width: 1),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: ClaySpacing.lg,
+            vertical: ClaySpacing.md,
+          ),
+          prefixIcon: prefixIcon == null
+              ? null
+              : ClayIcon(prefixIcon, color: p.textMuted, size: 22),
+          suffixIcon: suffix,
         ),
-        prefixIcon: prefixIcon == null
-            ? null
-            : ClayIcon(prefixIcon, color: p.textMuted, size: 22),
-        suffixIcon: suffix,
       ),
     );
     return _FieldFrame(

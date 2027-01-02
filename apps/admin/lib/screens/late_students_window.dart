@@ -184,6 +184,7 @@ class _LateWindowState extends ConsumerState<_LateWindow> {
                                 ? tr('إرسال للكل')
                                 : tr('إرسال للمحدّدين ({0})', [chosen.length]),
                             icon: ClayIcons.sms,
+                            ownerOnly: true,
                             loading: _saving,
                             onPressed: _choosing && chosen.isEmpty
                                 ? null

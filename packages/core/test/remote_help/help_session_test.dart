@@ -5,8 +5,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:school_core/school_core.dart';
-
-import 'fake_link.dart';
+import 'package:school_core/testing.dart';
 
 class _Screen implements HelpTarget {
   bool moving = true;

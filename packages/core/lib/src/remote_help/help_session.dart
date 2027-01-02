@@ -298,8 +298,11 @@ class HelpHost {
     }
   }
 
+  /// يخبر المطوّر لماذا لم تُنفَّذ ضغطته.
+  void refuse(HelpRefusal why) => _say({'t': 'no', 'why': why.name});
+
   void _refuse(HelpRefusal? why) {
-    if (why != null) _say({'t': 'no', 'why': why.name});
+    if (why != null) refuse(why);
   }
 
   Future<void> _dropEncoder() async {
@@ -350,7 +353,9 @@ class HelpViewer extends ChangeNotifier {
   static const Duration tick = Duration(milliseconds: 70);
 
   final HelpLink link;
-  final Set<HelpCodec> codecs;
+
+  /// ما يفهمه هذا الجهاز؛ يقلّ إن تعطّل فاكّ الفيديو فيه، ثم [restart].
+  Set<HelpCodec> codecs;
   final void Function(HelpFrame frame) onFrame;
   final VoidCallback onEnd;
 
@@ -470,10 +475,10 @@ class HelpViewer extends ChangeNotifier {
   void enter() => link.sendCommand({'t': 'enter'});
   void back() => link.sendCommand({'t': 'back'});
 
-  /// وصلت الصور بعد تعطّل فاكّ الترميز: من صورة كاملة.
+  /// تعطّل عرض الصور: من صورة كاملة، بما يفهمه الجهاز الآن.
   void restart() {
     _needKey = true;
-    _askKey();
+    _hello();
   }
 
   Future<void> close() async {

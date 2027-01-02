@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_core/school_core.dart';
 
+import '../remote_help/help_zones.dart';
+
 /// صفحة بملء الشاشة خارج التبويبات (الإعدادات، تفاصيل تلميذ...). يُمنع
 /// الوصول إليها، حتى برابط مباشر، إن لم يملك المستخدم صلاحية [requires].
 class AppPage {
@@ -15,6 +17,7 @@ class AppPage {
     this.anyPermissions,
     this.ownerOnly = false,
     this.feature,
+    this.help = HelpAccess.open,
   });
 
   /// مسار الصفحة، ويقبل معاملات مثل `/students/:id`.
@@ -42,6 +45,9 @@ class AppPage {
 
   /// نوع الدراسة الذي ترتبط به الصفحة؛ تُمنع إن عطّلته المدرسة.
   final SchoolFeature? feature;
+
+  /// ما يبلغه المطوّر منها أثناء المساعدة من بعيد.
+  final HelpAccess help;
 
   /// هل تنطبق هذه الصفحة على [location]؟ (للتحقق من الصلاحية)
   bool matches(String location) {

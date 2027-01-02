@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/catalog_service.dart' show ValidationException;
 import '../../domain/stable_id.dart';
 import 'app_database.dart';
 
@@ -57,6 +58,10 @@ class SyncWriter {
   final String Function() _idGenerator;
 
   int _lastStamp = 0;
+
+  /// سبب منع الكتابة في جدول الآن، أو `null` للسماح. المساعدة من بعيد تمنع به المطوّر من عمليات المال، فتُلغى
+  /// المعاملة كلها.
+  String? Function(String table)? guard;
 
   /// جداول لا تُكتب في سجل العمليات (كثيرة الحركة أو تقنية).
   static const Set<String> unaudited = {
@@ -492,11 +497,56 @@ class SyncWriter {
     Map<String, Object?>? after,
     int stamp,
   ) async {
+    final refusal = guard?.call(table);
+    if (refusal != null) throw ValidationException.field('guard', refusal);
     final rowId = _rowId(key);
     // الحذف النهائي لا يرسل السجل نفسه؛ أثره في `deleted_records`.
     if (after != null) await _enqueue(table, rowId, after, stamp);
     if (unaudited.contains(table)) return;
     final who = actor();
+    await _log(who, table, rowId, action, before, after, stamp);
+    if (action == 'undo') return;
+
+    final scope = Zone.current[_undoScopeKey] as _UndoScope?;
+    final whoForUndo = who;
+    await db
+        .into(db.undoEntries)
+        .insert(
+          UndoEntriesCompanion.insert(
+            operationId: scope?.id ?? newId(),
+            userId: whoForUndo.userId,
+            userName: whoForUndo.userName,
+            label: scope?.label ?? _undoLabel(action, table),
+            entity: table,
+            entityId: rowId,
+            keyJson: jsonEncode(key),
+            action: action,
+            beforeJson: Value(before == null ? null : jsonEncode(before)),
+            afterJson: jsonEncode(after),
+            createdAt: stamp,
+          ),
+        );
+  }
+
+  /// سطر في سجل العمليات لحدث ليس تغيير سجل (جلسة مساعدة من بعيد). لا تراجع عنه.
+  Future<void> logEvent(
+    String action,
+    String entity,
+    String entityId, {
+    Map<String, Object?>? details,
+  }) => db.transaction(
+    () => _log(actor(), entity, entityId, action, null, details, now()),
+  );
+
+  Future<void> _log(
+    Actor who,
+    String table,
+    String rowId,
+    String action,
+    Map<String, Object?>? before,
+    Map<String, Object?>? after,
+    int stamp,
+  ) async {
     final entry = <String, Object?>{
       'id': newId(),
       'user_id': who.userId,
@@ -522,27 +572,6 @@ class SyncWriter {
       updates: {db.auditLog},
     );
     await _enqueue('audit_log', entry['id']! as String, entry, stamp);
-    if (action == 'undo') return;
-
-    final scope = Zone.current[_undoScopeKey] as _UndoScope?;
-    final whoForUndo = who;
-    await db
-        .into(db.undoEntries)
-        .insert(
-          UndoEntriesCompanion.insert(
-            operationId: scope?.id ?? newId(),
-            userId: whoForUndo.userId,
-            userName: whoForUndo.userName,
-            label: scope?.label ?? _undoLabel(action, table),
-            entity: table,
-            entityId: rowId,
-            keyJson: jsonEncode(key),
-            action: action,
-            beforeJson: Value(before == null ? null : jsonEncode(before)),
-            afterJson: jsonEncode(after),
-            createdAt: stamp,
-          ),
-        );
   }
 
   /// يضع السجل في طابور الدفع. عملية معلّقة أقدم لنفس السجل تُستبدل،

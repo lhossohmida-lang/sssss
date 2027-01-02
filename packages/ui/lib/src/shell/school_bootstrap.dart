@@ -9,6 +9,7 @@ import 'package:school_core/school_core.dart';
 
 import '../clay/clay_button.dart';
 import '../clay/clay_icons.dart';
+import '../remote_help/help_customer.dart';
 import '../theme/app_look.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -536,6 +537,12 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     _transfer = null;
     if (transfer != null) unawaited(transfer.dispose());
   }
+
+  /// من يطلب المساعدة من بعيد: المدرسة المربوطة، أو تجربة هذا الجهاز.
+  Future<HelpOwner> _helpOwner() async => (
+    schoolUrl: _pairing?.url,
+    trialDevice: _pairing == null ? (await _deviceIdentity())?.primary : null,
+  );
 
   /// بصمات هذا الجهاز ([SchoolBootstrap.deviceIdentity] ثم [SchoolBootstrap.deviceHash])، أو `null` حيث لا معرّف ثابت.
   Future<TrialDeviceIdentity?> _deviceIdentity() async {
@@ -1152,6 +1159,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
                 ref.onDispose(() => license.removeListener(changed));
                 return license.features;
               }),
+            if (widget.app == AppIdentity.admin)
+              helpOwnerProvider.overrideWithValue(_helpOwner),
             if (widget.cameraFactory != null)
               qrCameraFactoryProvider.overrideWithValue(widget.cameraFactory),
             ...widget.overrides,

@@ -436,6 +436,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               ClayButton(
                 label: tr('تسجيل التلميذ'),
                 expand: true,
+                ownerOnly: true,
                 loading: _saving,
                 onPressed: _submit,
               ),

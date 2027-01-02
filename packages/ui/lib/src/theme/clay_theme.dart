@@ -275,6 +275,7 @@ class ClayApp extends StatelessWidget {
     this.title,
     this.overlay,
     this.footer,
+    this.frame,
     super.key,
   }) : assert(
          (home != null) != (routerConfig != null),
@@ -293,6 +294,9 @@ class ClayApp extends StatelessWidget {
   /// شريط تحت كل الصفحات يأخذ مكانه منها فلا يغطي أزرارها (بطاقة تثبيت نسخة
   /// الويب). يُرسم بلا ارتفاع حين لا يكون فيه شيء.
   final Widget? footer;
+
+  /// يلفّ التطبيق كله، بنوافذه وطبقته العليا (المساعدة من بعيد).
+  final Widget Function(Widget app)? frame;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<AppLook>(
@@ -325,7 +329,7 @@ class ClayApp extends StatelessWidget {
       }
       return Directionality(
         textDirection: AppLanguage.current.direction,
-        child: body,
+        child: frame?.call(body) ?? body,
       );
     }
 

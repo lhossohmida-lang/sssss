@@ -3,8 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_core/school_core.dart';
-
-import 'fake_realtime_server.dart';
+import 'package:school_core/testing.dart';
 
 HelpFrame _frame(int seq, int size, {bool key = true}) => HelpFrame(
   codec: HelpCodec.h264,

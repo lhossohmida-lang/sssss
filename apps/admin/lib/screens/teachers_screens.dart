@@ -21,10 +21,12 @@ Future<void> showCredentialsDialog(
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _CredentialsDialog(
-      account: account,
-      ownerName: ownerName,
-      phone: phone,
+    builder: (_) => HelpHidden(
+      child: _CredentialsDialog(
+        account: account,
+        ownerName: ownerName,
+        phone: phone,
+      ),
     ),
   );
 }
@@ -361,7 +363,12 @@ class _TeacherFormDialogState extends ConsumerState<TeacherFormDialog> {
         ],
       ),
       actions: [
-        ClayButton(label: tr('حفظ'), loading: _saving, onPressed: _submit),
+        ClayButton(
+          label: tr('حفظ'),
+          ownerOnly: true,
+          loading: _saving,
+          onPressed: _submit,
+        ),
         ClayButton(
           label: tr('إلغاء'),
           kind: ClayButtonKind.secondary,

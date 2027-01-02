@@ -116,6 +116,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/developer',
     requires: PermissionModule.settings,
+    help: HelpAccess.hidden,
     builder: (context, state) => const DeveloperScreen(),
   ),
   AppPage(
@@ -126,6 +127,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/guardians',
     requires: PermissionModule.students,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) => const GuardiansScreen(),
   ),
   AppPage(
@@ -234,6 +236,7 @@ final List<AppPage> adminPages = [
     requires: PermissionModule.workers,
     action: PermissionAction.add,
     ownerOnly: true,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) => const WorkerFormScreen(),
   ),
   // بعد `/workers/new` حتى لا يُقرأ «new» معرّفاً لعامل.
@@ -248,6 +251,7 @@ final List<AppPage> adminPages = [
     requires: PermissionModule.workers,
     action: PermissionAction.edit,
     ownerOnly: true,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) =>
         WorkerFormScreen(workerId: state.pathParameters['id']),
   ),
@@ -256,23 +260,27 @@ final List<AppPage> adminPages = [
     requires: PermissionModule.workers,
     action: PermissionAction.edit,
     ownerOnly: true,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) =>
         WorkerPermissionsScreen(workerId: state.pathParameters['id']!),
   ),
   AppPage(
     path: '/payouts',
     requires: PermissionModule.payouts,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) => const PayoutsScreen(),
   ),
   AppPage(
     path: '/staff-debts',
     requires: PermissionModule.payouts,
     ownerOnly: true,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) => const StaffDebtsScreen(),
   ),
   AppPage(
     path: '/payouts/:id',
     requires: PermissionModule.payouts,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) =>
         PayoutDetailsScreen(payoutId: state.pathParameters['id']!),
   ),
@@ -280,6 +288,7 @@ final List<AppPage> adminPages = [
     path: '/payouts/classes/:teacherId',
     requires: PermissionModule.payouts,
     feature: SchoolFeature.privateClasses,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) =>
         ClassTeacherPayScreen(teacherId: state.pathParameters['teacherId']!),
   ),
@@ -349,6 +358,7 @@ final List<AppPage> adminPages = [
     path: '/payments/new',
     requires: PermissionModule.receiveMoney,
     action: PermissionAction.use,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) =>
         PaymentFormScreen(studentId: state.uri.queryParameters['student']),
   ),
@@ -508,6 +518,7 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/contacts',
     requires: PermissionModule.students,
+    help: HelpAccess.hidden,
     builder: (context, state) => const ContactsScreen(),
   ),
   AppPage(
@@ -534,30 +545,35 @@ final List<AppPage> adminPages = [
   AppPage(
     path: '/sms',
     requires: PermissionModule.sms,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) => const SmsCenterScreen(),
   ),
   AppPage(
     path: '/sms/permission',
     requires: PermissionModule.sms,
     action: PermissionAction.use,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) => const SmsPermissionGuide(),
   ),
   AppPage(
     path: '/chat',
     requires: PermissionModule.chat,
     anyActions: {PermissionAction.view, PermissionAction.edit},
+    help: HelpAccess.hidden,
     builder: (context, state) => const ChatInboxScreen(),
   ),
   AppPage(
     path: '/chat/new',
     requires: PermissionModule.chat,
     anyActions: {PermissionAction.add, PermissionAction.edit},
+    help: HelpAccess.hidden,
     builder: (context, state) => const ChatCreateScreen(),
   ),
   AppPage(
     path: '/chat/:roomId',
     requires: PermissionModule.chat,
     anyActions: {PermissionAction.view, PermissionAction.edit},
+    help: HelpAccess.hidden,
     builder: (context, state) =>
         ChatRoomScreen(roomId: state.pathParameters['roomId']!),
   ),
@@ -581,10 +597,18 @@ final List<AppPage> adminPages = [
           PrintDocKind.studentReceipt,
     ),
   ),
+  // المساعدة من بعيد: المطوّر يرى التطبيق ويضغط فيه بعد قبول صاحب المدرسة.
+  AppPage(
+    path: '/remote-help',
+    requires: PermissionModule.settings,
+    ownerOnly: true,
+    builder: (context, state) => const RemoteHelpPage(),
+  ),
   AppPage(
     path: '/drive',
     requires: PermissionModule.settings,
     ownerOnly: true,
+    help: HelpAccess.ownerOnly,
     builder: (context, state) => const DriveScreen(),
   ),
 ];

@@ -2303,6 +2303,7 @@ class _PayDialogState extends State<_PayDialog> {
       actions: [
         ClayButton(
           label: tr('تسجيل الدفع وطباعة الوصل'),
+          ownerOnly: true,
           onPressed: () =>
               Navigator.of(context).pop(Num.tryParse(_controller.text) ?? 0),
         ),

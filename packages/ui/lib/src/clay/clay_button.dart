@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../remote_help/help_zones.dart';
 import '../shell/undo_action_scope.dart';
 import '../theme/clay_theme.dart';
 import '../theme/clay_tokens.dart';
@@ -34,6 +35,7 @@ class ClayButton extends StatelessWidget {
     this.kind = ClayButtonKind.primary,
     this.loading = false,
     this.expand = false,
+    this.ownerOnly = false,
     super.key,
   });
 
@@ -45,6 +47,9 @@ class ClayButton extends StatelessWidget {
 
   /// يملأ عرض الأب.
   final bool expand;
+
+  /// لا يضغطه المطوّر أثناء المساعدة من بعيد (مال، رسائل، حسابات). وكل زر خطر كذلك.
+  final bool ownerOnly;
 
   bool get enabled => onPressed != null && !loading;
 
@@ -102,7 +107,7 @@ class ClayButton extends StatelessWidget {
       ],
     );
 
-    return Semantics(
+    final button = Semantics(
       button: true,
       enabled: enabled,
       label: label,
@@ -147,5 +152,8 @@ class ClayButton extends StatelessWidget {
         },
       ),
     );
+    return ownerOnly || kind == ClayButtonKind.danger
+        ? HelpOwnerOnly(child: button)
+        : button;
   }
 }

@@ -202,6 +202,7 @@ class GroupDetailsScreen extends ConsumerWidget {
               const SizedBox(height: ClaySpacing.sm),
               ClayButton(
                 label: paid ? tr('إلغاء دفع هذه الحصة') : tr('دفع هذه الحصة'),
+                ownerOnly: true,
                 icon: paid ? ClayIcons.close : ClayIcons.check,
                 kind: paid ? ClayButtonKind.danger : ClayButtonKind.secondary,
                 expand: true,
@@ -891,6 +892,7 @@ class _GroupMoneyCardState extends ConsumerState<GroupMoneyCard> {
                             ? ClayButton(
                                 key: const ValueKey('group-money-pay-teacher'),
                                 label: tr('تأكيد دفع الأستاذ'),
+                                ownerOnly: true,
                                 icon: ClayIcons.payments,
                                 kind: ClayButtonKind.secondary,
                                 expand: true,

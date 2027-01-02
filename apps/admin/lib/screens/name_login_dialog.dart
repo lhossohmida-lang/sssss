@@ -29,57 +29,61 @@ Future<void> convertToNameLogin(BuildContext context, WidgetRef ref) async {
   await showClayDialog<void>(
     context,
     title: tr('تم التحويل'),
-    content: SizedBox(
-      width: 460,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              tr('أساتذة وعمال صار دخولهم بالاسم: {0}', [report.staff.length]),
-            ),
-            Text(tr('حسابات تلاميذ جديدة: {0}', [report.students.length])),
-            if (report.students.isNotEmpty) ...[
-              const SizedBox(height: ClaySpacing.sm),
-              Text(tr('اطبع كلمات السر الآن فلن تظهر ثانية:')),
-              BoundedList(
-                count: report.students.length,
-                itemBuilder: (_, i) => SelectableText(
-                  '${report.students[i].name}: ${report.students[i].password}',
-                ),
+    content: HelpHidden(
+      child: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('أساتذة وعمال صار دخولهم بالاسم: {0}', [
+                  report.staff.length,
+                ]),
               ),
-              const SizedBox(height: ClaySpacing.sm),
-              ClayButton(
-                label: tr('طباعة كلمات السر'),
-                icon: ClayIcons.print,
-                expand: true,
-                onPressed: () => _print(context, ref, report),
-              ),
-              const SizedBox(height: ClaySpacing.sm),
-              ClayButton(
-                label: tr('نسخ الكل'),
-                icon: Icons.copy_outlined,
-                kind: ClayButtonKind.secondary,
-                expand: true,
-                onPressed: () => Clipboard.setData(
-                  ClipboardData(
-                    text: [
-                      for (final l in report.students)
-                        '${l.name}: ${l.password}',
-                    ].join('\n'),
+              Text(tr('حسابات تلاميذ جديدة: {0}', [report.students.length])),
+              if (report.students.isNotEmpty) ...[
+                const SizedBox(height: ClaySpacing.sm),
+                Text(tr('اطبع كلمات السر الآن فلن تظهر ثانية:')),
+                BoundedList(
+                  count: report.students.length,
+                  itemBuilder: (_, i) => SelectableText(
+                    '${report.students[i].name}: ${report.students[i].password}',
                   ),
                 ),
-              ),
+                const SizedBox(height: ClaySpacing.sm),
+                ClayButton(
+                  label: tr('طباعة كلمات السر'),
+                  icon: ClayIcons.print,
+                  expand: true,
+                  onPressed: () => _print(context, ref, report),
+                ),
+                const SizedBox(height: ClaySpacing.sm),
+                ClayButton(
+                  label: tr('نسخ الكل'),
+                  icon: Icons.copy_outlined,
+                  kind: ClayButtonKind.secondary,
+                  expand: true,
+                  onPressed: () => Clipboard.setData(
+                    ClipboardData(
+                      text: [
+                        for (final l in report.students)
+                          '${l.name}: ${l.password}',
+                      ].join('\n'),
+                    ),
+                  ),
+                ),
+              ],
+              if (report.skipped.isNotEmpty) ...[
+                const SizedBox(height: ClaySpacing.sm),
+                Text(tr('لم يُحوَّلوا (صحّح ثم أعد التحويل):')),
+                BoundedList(
+                  count: report.skipped.length,
+                  itemBuilder: (_, i) => Text(report.skipped[i]),
+                ),
+              ],
             ],
-            if (report.skipped.isNotEmpty) ...[
-              const SizedBox(height: ClaySpacing.sm),
-              Text(tr('لم يُحوَّلوا (صحّح ثم أعد التحويل):')),
-              BoundedList(
-                count: report.skipped.length,
-                itemBuilder: (_, i) => Text(report.skipped[i]),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     ),

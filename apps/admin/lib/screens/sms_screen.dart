@@ -305,16 +305,25 @@ class _SmsQueueTile extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: ClaySpacing.xs),
-              Text(
-                row.message.isEmpty
-                    ? row.status == SmsStatus.sent.code
-                          ? tr('محتوى حساس أُخفي بعد نجاح الإرسال')
-                          : tr('بيانات دخول: لا يقرأ نصها إلا هاتف الإرسال')
-                    : row.message,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              // بيانات دخول في تجربة محلية: نصها كلمة سر.
+              (row.kind == SmsTemplateKeys.accountCreated &&
+                          row.message.isNotEmpty
+                      ? HelpAccess.hidden
+                      : HelpAccess.open)
+                  .wrap(
+                    Text(
+                      row.message.isEmpty
+                          ? row.status == SmsStatus.sent.code
+                                ? tr('محتوى حساس أُخفي بعد نجاح الإرسال')
+                                : tr(
+                                    'بيانات دخول: لا يقرأ نصها إلا هاتف الإرسال',
+                                  )
+                          : row.message,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
               if (row.lastError != null)
                 Text(
                   row.lastError!,

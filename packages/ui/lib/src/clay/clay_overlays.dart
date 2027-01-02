@@ -104,7 +104,7 @@ Future<T?> showClayDialog<T>(
 
 /// حوار تأكيد: يعيد `true` عند التأكيد و`false` عند الإلغاء أو الإغلاق.
 ///
-/// [danger] للعمليات التي لا رجعة فيها (حذف، إلغاء حصة).
+/// [danger] للعمليات التي لا رجعة فيها (حذف، إلغاء حصة). والتأكيد لصاحب الجهاز وحده أثناء المساعدة من بعيد.
 Future<bool> showClayConfirm(
   BuildContext context, {
   required String title,
@@ -122,6 +122,7 @@ Future<bool> showClayConfirm(
         builder: (context) => ClayButton(
           label: tr(confirmLabel),
           kind: danger ? ClayButtonKind.danger : ClayButtonKind.primary,
+          ownerOnly: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ),

@@ -36,6 +36,7 @@ class MoreEntry {
     this.isTab = false,
     this.wideOnly = false,
     this.phoneOnly = false,
+    this.shown,
   });
 
   final String label;
@@ -73,6 +74,9 @@ class MoreEntry {
 
   /// يظهر على الهاتف فقط (على الحاسوب له مكان في القائمة الجانبية).
   final bool phoneOnly;
+
+  /// شرط آخر لظهوره (المساعدة من بعيد).
+  final Provider<bool>? shown;
 }
 
 /// أقسام «المزيد» مجمّعة؛ كل مهمة لاحقة تضيف قسمها مع صفحته في `adminPages`.
@@ -325,6 +329,15 @@ List<MoreEntry> get moreEntries => [
     requires: PermissionModule.settings,
     ownerOnly: true,
   ),
+  MoreEntry(
+    label: tr('مساعدة من المطوّر'),
+    icon: Icons.support_agent_outlined,
+    path: '/remote-help',
+    section: MoreSection.system,
+    requires: PermissionModule.settings,
+    ownerOnly: true,
+    shown: helpAvailableProvider,
+  ),
 ];
 
 /// عنصر في عرض «المزيد»: عنوان مجموعة أو قسم.
@@ -447,6 +460,7 @@ class MorePage extends ConsumerWidget {
               (!entry.wideOnly || wide) &&
               (!entry.phoneOnly || !wide) &&
               entry.features.every(flags.has) &&
+              (entry.shown == null || ref.watch(entry.shown!)) &&
               (!entry.ownerOnly || session.role == UserRole.owner) &&
               entry.requiredPermissions.entries.every(
                 (requirement) =>

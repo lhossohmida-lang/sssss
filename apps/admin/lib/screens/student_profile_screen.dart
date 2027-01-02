@@ -807,6 +807,7 @@ class _AddGuardianDialogState extends ConsumerState<AddGuardianDialog> {
       actions: [
         ClayButton(
           label: tr('إنشاء الحساب'),
+          ownerOnly: true,
           loading: _saving,
           onPressed: _submit,
         ),
