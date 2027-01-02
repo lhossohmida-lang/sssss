@@ -68,6 +68,18 @@ class HelpSurface implements HelpTarget {
   /// لمسة للمطوّر بدأت ولم تنتهِ.
   Offset? _at;
 
+  /// أين لمس المطوّر، ليراه صاحب الجهاز: تبقى نصف ثانية بعد رفعها.
+  final ValueNotifier<Offset?> mark = ValueNotifier(null);
+  Timer? _markOff;
+
+  void _show(Offset at) {
+    mark.value = at;
+    _markOff?.cancel();
+    _markOff = Timer(const Duration(milliseconds: 500), () {
+      mark.value = null;
+    });
+  }
+
   /// بدأت على ما لا يضغطه إلا صاحب الجهاز: تمرّر الصفحة ولا تضغط.
   Offset? _heldFrom;
   bool _dragged = false;
@@ -76,6 +88,8 @@ class HelpSurface implements HelpTarget {
   void dispose() {
     release();
     _ownerBusy?.cancel();
+    _markOff?.cancel();
+    mark.dispose();
     lastInputRemote = false;
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_watch);
     HardwareKeyboard.instance.removeHandler(_watchKeys);
@@ -175,6 +189,7 @@ class HelpSurface implements HelpTarget {
     final size = box.size;
     final to = box.localToGlobal(Offset(x * size.width, y * size.height));
     final viewId = View.of(boundary.currentContext!).viewId;
+    _show(to);
     switch (kind) {
       case HelpTouch.down:
         lastInputRemote = true;

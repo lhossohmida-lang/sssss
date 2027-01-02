@@ -21,7 +21,7 @@ class FakeHelpServer {
   final calls = <(String, Map<String, Object?>)>[];
 
   late final HelpDirectory directory = HelpDirectory(
-    const DirectoryConfig(url: 'https://directory.test', key: 'k'),
+    const DirectoryConfig(url: 'https://xyz.supabase.co', key: 'k'),
     client: MockClient((request) async {
       final body = (jsonDecode(request.body) as Map).cast<String, Object?>();
       final name = request.url.pathSegments.last;

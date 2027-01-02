@@ -365,7 +365,7 @@ class _RemoteViewerScreenState extends ConsumerState<RemoteViewerScreen> {
               key: const Key('viewer-back'),
               color: Colors.white,
               tooltip: tr('رجوع في تطبيقه'),
-              icon: const Icon(Icons.arrow_back),
+              icon: const ClayIcon(ClayIcons.back),
               onPressed: viewer.back,
             ),
             Expanded(
@@ -391,7 +391,7 @@ class _RemoteViewerScreenState extends ConsumerState<RemoteViewerScreen> {
             IconButton(
               color: Colors.white,
               tooltip: tr('امسح حرفاً'),
-              icon: const Icon(Icons.backspace_outlined),
+              icon: const ClayIcon(Icons.backspace_outlined),
               onPressed: () {
                 if (_typed.text.isEmpty) return viewer.erase();
                 _typed.text = _typed.text.characters.skipLast(1).string;

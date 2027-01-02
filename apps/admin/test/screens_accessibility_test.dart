@@ -65,4 +65,5 @@ const _paths = [
   '/notes',
   '/join-requests',
   '/drive',
+  '/remote-help',
 ];

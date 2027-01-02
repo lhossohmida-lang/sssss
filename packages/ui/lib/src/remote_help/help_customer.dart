@@ -349,6 +349,8 @@ class RemoteHelpFrame extends StatelessWidget {
                 ),
               ],
             ),
+            if (controller._surface case final surface? when live)
+              _TouchMark(surface.mark),
             if (controller.phase == HelpPhase.asked) _AskCard(controller),
           ],
         );
@@ -356,6 +358,57 @@ class RemoteHelpFrame extends StatelessWidget {
       child: HelpBoundary(key: controller.boundary, child: child),
     );
   }
+}
+
+/// دائرة حيث يلمس المطوّر، ليرى صاحب الجهاز ما يفعله. خارج ما يُصوَّر.
+class _TouchMark extends StatelessWidget {
+  const _TouchMark(this.at);
+
+  static const double _size = 36;
+
+  final ValueListenable<Offset?> at;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: ValueListenableBuilder(
+        valueListenable: at,
+        builder: (context, value, _) {
+          if (value == null) return const SizedBox.shrink();
+          final color = context.palette.status.danger;
+          return CustomSingleChildLayout(
+            delegate: _Around(value),
+            child: DecoratedBox(
+              key: const Key('help-touch'),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: 0.25),
+                border: Border.all(color: color, width: 2),
+              ),
+              child: const SizedBox.square(dimension: _size),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class _Around extends SingleChildLayoutDelegate {
+  const _Around(this.at);
+
+  final Offset at;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) =>
+      at - childSize.center(Offset.zero);
+
+  @override
+  bool shouldRelayout(_Around oldDelegate) => oldDelegate.at != at;
 }
 
 class _LiveBar extends StatelessWidget {

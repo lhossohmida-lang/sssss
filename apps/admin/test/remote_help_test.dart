@@ -87,7 +87,11 @@ class _Session {
   }
 
   /// يضغط المطوّر على [finder] كما يراه في الصورة.
-  Future<void> press(WidgetTester tester, Finder finder) async {
+  Future<void> press(
+    WidgetTester tester,
+    Finder finder, {
+    void Function()? hold,
+  }) async {
     final box = tester.renderObject<RenderBox>(find.byType(HelpBoundary));
     final at = box.globalToLocal(tester.getCenter(finder));
     for (final kind in [HelpTouch.down, HelpTouch.up]) {
@@ -95,6 +99,7 @@ class _Session {
     }
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 150));
+    hold?.call();
     await tester.pump(const Duration(milliseconds: 400));
   }
 
@@ -140,8 +145,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('help-start')), findsNothing);
-    await session.press(tester, find.text('التلاميذ').last);
+    final tab = tester.getCenter(find.text('التلاميذ').last);
+    await session.press(
+      tester,
+      find.text('التلاميذ').last,
+      hold: () {
+        // يرى صاحب الجهاز أين يلمس المطوّر، خارج ما يُصوَّر.
+        final mark = find.byKey(const Key('help-touch'));
+        expect((tester.getCenter(mark) - tab).distance, lessThan(1));
+        expect(
+          find.ancestor(of: mark, matching: find.byType(HelpBoundary)),
+          findsNothing,
+        );
+      },
+    );
     await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('help-touch')), findsNothing);
     expect(find.byType(StudentsScreen), findsOneWidget);
 
     // الشريط خارج ما يبلغه المطوّر: أعلى صورته أسفل الشريط.

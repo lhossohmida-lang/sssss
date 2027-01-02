@@ -10,7 +10,7 @@
 
 create table if not exists app.help_config (
   id boolean primary key default true check (id),
-  enabled boolean not null default true,
+  enabled boolean not null default false, -- يشغّلها المطوّر من شاشته بعد التجربة
   trials boolean not null default true,
   month_bytes bigint not null default 2147483648
 );

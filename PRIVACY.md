@@ -42,6 +42,14 @@ the school data needed to answer it, are sent from the school's server to the co
 provider to produce the answer. Any change the assistant proposes is only applied after the user
 explicitly confirms it. Schools that do not configure it do not use it.
 
+**Remote help (optional).** When the school owner asks for help in the app and accepts the developer's
+request on their own screen, the developer sees this app's own screen live and can tap in it, until
+either side stops. Nothing outside the app is captured, and nothing is recorded: the pictures pass
+through the service's server and are not stored. Password fields, chats and the phone directory are
+hidden. Deleting, money, messages and accounts can only be confirmed by the owner. The start and the
+end of each session appear in the school's activity log, and the service keeps the times and the size
+of each session for 180 days.
+
 **SMS.** Messages to parents are sent from the admin phone with its own SIM card; no third-party
 SMS service is involved.
 
@@ -83,6 +91,11 @@ guardians who want to see, correct or delete a child's data should contact the s
 **المساعد الذكي (اختياري).** إن فعّلته المدرسة يُرسَل طلب المستخدم (مكتوباً أو إملاءً) وما يلزم من بيانات المدرسة
 للإجابة من خادمها إلى مزوّد الذكاء الاصطناعي المضبوط لتوليد الإجابة. ولا يُطبَّق أي تغيير يقترحه المساعد إلا بعد
 تأكيد المستخدم الصريح. المدرسة التي لا تضبطه لا تستعمله.
+
+**المساعدة من بعيد (اختيارية).** حين يطلب صاحب المدرسة المساعدة من التطبيق ويقبل طلب المطوّر على شاشته، يرى المطوّر
+شاشة هذا التطبيق وحده مباشرة ويضغط فيها، حتى يوقفها أحدهما. لا يُصوَّر شيء خارج التطبيق ولا يُسجَّل شيء: تمر الصور عبر
+خادم الخدمة ولا تُحفظ. خانات كلمة السر والمحادثات ودليل الهواتف مخفية. والحذف والمال والرسائل والحسابات لا يؤكدها إلا صاحب
+المدرسة. تظهر بداية كل جلسة ونهايتها في سجل عمليات المدرسة، وتحتفظ الخدمة بوقت كل جلسة وحجمها 180 يوماً.
 
 **الرسائل القصيرة.** تُرسل رسائل الأولياء من هاتف الإدارة بشريحته نفسها دون خدمة وسيطة.
 

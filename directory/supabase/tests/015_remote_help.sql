@@ -37,6 +37,13 @@ create function test.r_dev(p_k text, p_do text default null) returns jsonb langu
   select public.dev_help('dev-password', (v ->> 'id')::uuid, p_do) from r where k = p_k
 $$;
 
+-- مطفأة حتى يشغّلها المطوّر من شاشته.
+select test.r_is((select column_default from information_schema.columns
+  where table_schema = 'app' and table_name = 'help_config' and column_name = 'enabled'), 'false', 'مطفأة أول مرة');
+update app.help_config set enabled = false;
+select test.r_is(test.r_open('a', 'https://ronaronaronaronarona.supabase.co'), 'off', 'الخدمة مطفأة');
+select test.r_is(public.dev_help_config('dev-password', true, null) ->> 'enabled', 'true', 'شغّلها المطوّر');
+
 -- لا تُفتح إلا لمدرسة شُغّلت لها الميزة، أو لتجربة معروفة.
 select test.r_is(test.r_open('off', 'https://roffroffroffroffroff.supabase.co'), 'off', 'مدرسة لم تُشغّل لها');
 select test.r_is(test.r_open('none', 'https://unknown.supabase.co'), 'off', 'مدرسة مجهولة');
@@ -49,7 +56,8 @@ select test.r_is(public.dev_help_list('wrong') ->> 'error', 'denied', 'كلمة 
 select test.r_is(public.dev_help('wrong', gen_random_uuid(), 'ask') ->> 'error', 'denied', 'كلمة خاطئة');
 select test.r_is(public.dev_help_config('wrong', false, false) ->> 'error', 'denied', 'كلمة خاطئة');
 select test.r_is(jsonb_array_length(public.dev_help_list('dev-password') -> 'sessions')::text, '2', 'منتظران');
-select test.r_is(public.dev_help_list('dev-password') #>> '{sessions,0,name}', 'مدرسة أ', 'باسم المدرسة');
+select test.r_is((select count(*) from jsonb_array_elements(public.dev_help_list('dev-password') -> 'sessions') x
+  where x ->> 'name' = 'مدرسة أ')::text, '1', 'باسم المدرسة');
 
 -- قبل القبول: لا قناة، وقبول بلا طلب لا يفعل شيئاً، والسرّ الخاطئ لا يرى شيئاً.
 select test.r_is(test.r_sync('a', 'accept') ->> 'stage', 'waiting', 'لا قبول قبل الطلب');
