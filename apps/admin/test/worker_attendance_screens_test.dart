@@ -129,6 +129,14 @@ Future<void> openWorker(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// يفتح يوم الحضور (الأول من الشهر): في شهر يبدأ الجمعة يقع في آخر عمود، خارج شاشة الهاتف حتى تُسحب الورقة.
+Future<void> openFirstDay(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('08:10–17:00'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('08:10–17:00'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   appTest('لا عمال: رسالة فارغة', (tester) async {
     await openSheet(tester, withWorker: false);
@@ -301,8 +309,7 @@ void main() {
   appTest('تعديل يوم الحضور إلى غائب يلغي أجره', (tester) async {
     await openSheet(tester);
     await openWorker(tester);
-    await tester.tap(find.text('08:10–17:00'));
-    await tester.pumpAndSettle();
+    await openFirstDay(tester);
     await tester.tap(find.widgetWithText(ClayButton, 'غائب (بلا أجر)'));
     await tester.pumpAndSettle();
     await settleDb(tester);
@@ -313,8 +320,7 @@ void main() {
   appTest('إغلاق نافذة التعديل لا يغيّر شيئاً', (tester) async {
     final runtime = await openSheet(tester);
     await openWorker(tester);
-    await tester.tap(find.text('08:10–17:00'));
-    await tester.pumpAndSettle();
+    await openFirstDay(tester);
     await tester.tap(find.widgetWithText(ClayButton, 'إغلاق'));
     await tester.pumpAndSettle();
     final rows = await runDb(
@@ -343,8 +349,7 @@ void main() {
     await openSheet(tester, account: _viewer);
     expect(find.byTooltip('تسجيل الأجر كمصروف'), findsNothing);
     await openWorker(tester);
-    await tester.tap(find.text('08:10–17:00'));
-    await tester.pumpAndSettle();
+    await openFirstDay(tester);
     expect(find.textContaining('تعديل يوم'), findsNothing);
   });
 }

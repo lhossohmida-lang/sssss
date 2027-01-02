@@ -403,11 +403,13 @@ void main() {
       expect(licenses.urls.length, 1);
     });
 
-    test('مدرسة فيها بيانات: تُنهى التجربة ولا يُعاد النقل', () async {
+    test('مدرسة فيها بيانات: تبقى التجربة ولا يُعاد النقل', () async {
       outcome = TrialTransferOutcome.schoolHasData;
       expect(await run(), isTrue);
       expect(box.value?['outcome'], 'schoolHasData');
-      expect((await store.status()).phase, TrialPhase.ended);
+      expect((await store.status()).phase, TrialPhase.active);
+      expect(await run(), isTrue);
+      expect(imports, 1);
     });
 
     test('مدرسة مدفوعة كاملة أو غير مسجَّلة: لا نقل ولا إنهاء', () async {

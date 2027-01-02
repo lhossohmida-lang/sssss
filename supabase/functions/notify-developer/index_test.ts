@@ -225,6 +225,11 @@ Deno.test("a security alert goes to the developer's devices with a fixed text on
     if (response.status !== 200 || (await response.json()).sent !== 1) throw new Error("the alert was not sent");
     if (!seen.some((s) => s.includes("تنبيه أمان"))) throw new Error("the text is missing");
     if (seen.some((s) => s.includes("injected") || s.includes("recovery_requests"))) throw new Error("only the fixed text");
+    seen.length = 0;
+    const waiting = await call({ alert: "trial_recovery", name: "injected" });
+    if ((await waiting.json()).sent !== 1) throw new Error("the trial request was not sent");
+    const sent = seen.find((s) => s.includes("كلمة السر في التجربة")) ?? "";
+    if (!sent.includes("developer_recovery") || sent.includes("injected")) throw new Error(`trial request: ${sent}`);
     for (const alert of ["other", "toString", "__proto__", 5]) {
       const refused = await call({ alert });
       if (refused.status !== 400) throw new Error(`${alert}: ${refused.status}`);

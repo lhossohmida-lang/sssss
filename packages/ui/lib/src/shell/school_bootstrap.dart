@@ -384,10 +384,14 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     )..start();
   }
 
-  void _stopTrialSync() {
+  Future<void> _stopTrialSync() async {
     final sync = _trialSync;
     _trialSync = null;
-    if (sync != null) unawaited(sync.stop());
+    try {
+      await sync?.stop();
+    } on Object {
+      // جولة فشلت وهي تتوقف: ما لم يُرسل باقٍ في طابوره ويخرج عند متابعة التجربة.
+    }
   }
 
   /// رُبط هذا الجهاز برمز كتبه: يتبنّى حساب التجربة (الأقدم) ثم يذهب إلى وجهته.
@@ -528,7 +532,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
       widget.trial ?? TrialStore(await _boxFor('trial_${widget.app.name}'));
 
   void _disposeLicense() {
-    _stopTrialSync();
+    unawaited(_stopTrialSync());
     _license?.removeListener(_onLicense);
     _license?.dispose();
     _license = null;
@@ -1028,6 +1032,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   Future<void> leaveSchool() async {
     final epoch = ++_epoch;
     final old = _runtime;
+    final synced = _stopTrialSync();
     _disposeLicense();
     setState(() {
       _runtime = null;
@@ -1036,6 +1041,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     });
     // الإطار التالي يفكّ شجرة التطبيق قبل إغلاق قاعدته، فلا تقرأ شاشة منها.
     await WidgetsBinding.instance.endOfFrame;
+    // جولة مزامنة جارية تنتهي قبل إغلاق القاعدة، ولا تُنتظر شبكة معلّقة.
+    await synced.timeout(const Duration(seconds: 5), onTimeout: () {});
     if (old != null) await widget.stopRuntime(old);
     await _store?.clear();
     _hasLastConfig = false;
@@ -1048,6 +1055,7 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
   Future<void> factoryReset() async {
     final epoch = ++_epoch;
     final old = _runtime;
+    final synced = _stopTrialSync();
     _disposeLicense();
     setState(() {
       _runtime = null;
@@ -1056,6 +1064,8 @@ class _SchoolBootstrapState extends State<SchoolBootstrap>
     });
     // الإطار التالي يفكّ شجرة التطبيق قبل إغلاق قاعدته، فلا تقرأ شاشة منها.
     await WidgetsBinding.instance.endOfFrame;
+    // جولة مزامنة جارية تنتهي قبل إغلاق القاعدة، ولا تُنتظر شبكة معلّقة.
+    await synced.timeout(const Duration(seconds: 5), onTimeout: () {});
     if (old != null) {
       // الخروج من الحساب إن أمكن (دون إنترنت تُمحى الجلسة المحلية فقط)، ثم إغلاق القاعدة.
       try {

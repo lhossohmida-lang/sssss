@@ -98,7 +98,10 @@ Future<bool> transferTrialToSchool({
   final info = await licenses.fetch(schoolUrl);
   if (info == null || info.kind != LicenseKind.deposit) return true;
   final result = await importTrial();
-  await store.consume();
+  // مدرسة فيها بيانات لم يُنقل إليها شيء: تجربة جارية تبقى لصاحبها حتى نهاية أيامها.
+  if (result.outcome != TrialTransferOutcome.schoolHasData) {
+    await store.consume();
+  }
   await box.write({
     'v': 1,
     'done': true,

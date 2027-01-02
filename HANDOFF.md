@@ -8,9 +8,9 @@
 - العمل من worktree Claude `C:\anis broger\SHOOL\.claude\worktrees\school-management-continuation-2f02fd` لا من `C:\anis broger\SHOOL` مباشرة (قفل يمنع التعديل هناك من الجلسة).
 - لا تبدّل الفرع ولا تنفّذ `pull` أو `reset` أو `checkout` قبل فحص `git status`. قبل أي commit نفّذ `git checkout -- apps/admin/windows` إن غيّرته `pub get` بمسافات فقط. لا تحذف تغييرات أو APKات يدوياً.
 - هوية الـcommit: `git -c user.name=Claude -c user.email=noreply@anthropic.com commit` وتنتهي الرسالة بسطر `Co-Authored-By` الذي تحدده تعليمات الجلسة (آخرها `Claude Opus 5.5 <noreply@anthropic.com>`).
-- **المساعدة من بعيد (10.98) مكتوبة على `claude/project-thread-g5nz8v` فوق `2868743`، غير منشورة** (2027-01-02): OPERATIONS.md §27. الترحيل `0017` غير مطبَّق. مع فرع
-  كلمة سر التجربة (10.97، `0016`) تلتقي في `developer_screen.dart` و`school_core.dart` و`school_ui.dart` و`fr_strings.dart` و`011_security.sql` (إضافات من الجهتين، يُحتفظ بهما معاً)؛
-  وعند الجمع تُلفّ نافذة «نسيت كلمة السر؟» بـ`HelpHidden`.
+- **المساعدة من بعيد (10.99) و«نسيت كلمة السر؟» في التجربة وزر «لدي مدرسة» (10.97 و10.98) معاً على `claude/project-thread-g5nz8v`** (2027-01-02)، فوق `2868743`، **غير منشورة**:
+  بإذن صاحب المشروع طُبّق ترحيلا الدليل `0016` و`0017` على الخادم (12:59 UTC)، وبُنيت نسخة تجريبية له وحده بمسار `build` ومدخله `trial`. بقي للإصدار: كلمته، ونشر دالة
+  `notify-developer` (إشعار طلب كلمة السر؛ بـ`directory-deploy`)، ودفع `build.yml` إلى `main` قبل الإصدار. OPERATIONS.md §17 و§27.
 - **`preview-48` نُشر 2026-12-31** بإذن صاحب المشروع (`build` على `f7d84f3` في الفرع `claude/project-thread-6rdkiv`، فوق `c52b799`): رسائل SMS بمهلة 5 دقائق وتجربة 7 أيام (10.93–10.95)، والشكل الجديد بأماكن الشكل المعروف (10.96). بلا ترحيل ولا تغيير في الخوادم. **إرسال SMS ما زال موقوفاً من المطوّر** (`sms_sender_device`) ولا يُعاد إلا بكلمة منه، وبعد أن يُحدَّث هاتف الإرسال. قاعدة 10.96: `context.palette.classic` يغيّر لوناً أو حداً أو ظلاً أو زاوية فقط، و`lookDifferences` في `packages/ui/lib/testing.dart` يُسقط كل شاشة يتحرك فيها شيء بين الشكلين.
 - **الترقية الكبيرة (2026-12-25 و26) منشورة في `preview-47`** (`build` على `705abcd` في الفرع `claude/project-thread-6rdkiv`، فوق `a781941`): رسائل الدخول والمساعد بالدارجة
   (10.85–10.86)، وحماية بيانات الدخول، والشكلان، ومرشد إذن SMS، والدخول بلا اختيار المدرسة (10.87–10.90)، والتأخر بالاختيار والحذف (10.91–10.92). الترحيلات مطبَّقة:

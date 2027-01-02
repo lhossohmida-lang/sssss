@@ -19,6 +19,7 @@ import 'pairing_screens.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
 import 'school_reset_flow.dart';
+import 'trial_recovery_dialog.dart';
 
 /// الخروج بعد التأكيد (من «حسابي» ومن القائمة الجانبية). ما لم يصل إلى المدرسة بعد يُقال قبل الخروج لا بعده.
 Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
@@ -325,6 +326,11 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
+    final session = ref.watch(sessionProvider.select((s) => s.value));
+    // في التجربة وحدها: صاحب المدرسة لا أحد فوقه يضبط له كلمة جديدة.
+    final recover = session?.role == UserRole.owner
+        ? trialRecoveryOpener(context, ref, accountId: session!.accountId)
+        : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -337,6 +343,19 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
           textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.next,
         ),
+        if (recover != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      Navigator.of(context).pop(false);
+                      recover();
+                    },
+              child: Text(tr('نسيت كلمة السر؟')),
+            ),
+          ),
         const SizedBox(height: ClaySpacing.md),
         ClayTextField(
           controller: _new,

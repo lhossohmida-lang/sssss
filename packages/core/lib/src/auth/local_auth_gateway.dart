@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -56,6 +57,15 @@ class LocalAuthGateway implements AuthGateway {
     return count.read<int>('n') == 0;
   }
 
+  /// حسابات أصحاب المدرسة، الأقدم أولاً. قد تحمل تجربتان رُبطتا مالكين برقمين مختلفين.
+  Future<List<UserAccountRow>> owners() =>
+      (db.select(db.userAccounts)
+            ..where(
+              (a) => a.role.equals(UserRole.owner.code) & a.deletedAt.isNull(),
+            )
+            ..orderBy([(a) => OrderingTerm(expression: a.createdAt)]))
+          .get();
+
   /// يخزّن كلمة سر لحساب موجود (إنشاء أو تغيير).
   Future<void> setPassword(String accountId, String password) async {
     final problem = LoginCredentials.passwordProblem(password);
@@ -66,8 +76,12 @@ class LocalAuthGateway implements AuthGateway {
       password,
       iterations: _iterations,
     );
-    final now = _clock();
     await db.transaction(() async {
+      final saved = await (db.select(
+        db.localCredentials,
+      )..where((c) => c.accountId.equals(accountId))).getSingleOrNull();
+      // أجهزة التجربة المربوطة تأخذ الأحدث وقتاً: كلمة كُتبت على جهاز ساعته سابقة لا تغلب التي تُكتب الآن.
+      final now = max(_clock(), (saved?.updatedAt ?? 0) + 1);
       await db
           .into(db.localCredentials)
           .insertOnConflictUpdate(

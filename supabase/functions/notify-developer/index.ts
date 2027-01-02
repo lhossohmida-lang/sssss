@@ -46,7 +46,7 @@ async function rows(url: string, key: string, path: string): Promise<Record<stri
 const clip = (value: unknown, max: number): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
-/** ما يُنبَّه إليه المطوّر من أحداث الدليل (app.security_event في قاعدته). */
+/** ما يُنبَّه إليه المطوّر من أحداث الدليل (app.security_event وapp.notify_trial_recovery في قاعدته)، بنصوص ثابتة. */
 const ALERTS: Record<string, PushMessage> = {
   developer_password: {
     title: "تنبيه أمان",
@@ -57,6 +57,11 @@ const ALERTS: Record<string, PushMessage> = {
     title: "تنبيه أمان",
     body: "محاولات دخول كثيرة باسم واحد في وقت قصير",
     data: { type: "developer_alert" },
+  },
+  trial_recovery: {
+    title: "نسي كلمة السر في التجربة",
+    body: "زبون ينتظر موافقتك: افتح «كلمات السر» في واجهة المطوّر",
+    data: { type: "developer_recovery" },
   },
 };
 

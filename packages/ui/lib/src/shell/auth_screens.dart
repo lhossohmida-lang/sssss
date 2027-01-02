@@ -17,6 +17,7 @@ import 'device_reset.dart';
 import 'password_recovery_dialog.dart';
 import 'providers.dart';
 import 'school_bootstrap.dart';
+import 'trial_recovery_dialog.dart';
 
 /// شاشة البداية: اسم التطبيق واسم المدرسة. لا انتظار مصطنع فيها: تنتقل حالما تُرسم.
 class SplashScreen extends ConsumerStatefulWidget {
@@ -193,6 +194,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final needsSetup = ref.watch(needsOwnerSetupProvider).value ?? false;
     final setup = needsSetup && runtime.isLocalMode;
     final p = context.palette;
+    final recover = setup
+        ? null
+        : !runtime.isLocalMode && runtime.config.isConfigured
+        ? () => unawaited(
+            showPasswordRecoveryDialog(
+              context,
+              schoolUrl: runtime.config.supabaseUrl,
+              schoolKey: runtime.config.supabaseAnonKey,
+            ),
+          )
+        : trialRecoveryOpener(context, ref);
 
     final visibility = IconButton(
       tooltip: _showPassword ? tr('إخفاء كلمة السر') : tr('إظهار كلمة السر'),
@@ -263,17 +275,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           loading: _busy,
           onPressed: () => _submit(setup: setup),
         ),
-        if (!setup && !runtime.isLocalMode && runtime.config.isConfigured)
+        if (recover != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => showPasswordRecoveryDialog(
-                      context,
-                      schoolUrl: runtime.config.supabaseUrl,
-                      schoolKey: runtime.config.supabaseAnonKey,
-                    ),
+              onPressed: _busy ? null : recover,
               child: Text(tr('نسيت كلمة السر؟')),
             ),
           ),
@@ -305,12 +311,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
         if (_canChangeSchool(context)) ...[
           const SizedBox(height: ClaySpacing.lg),
-          Center(
-            child: TextButton(
+          if (runtime.isLocalMode)
+            // التجربة تفتح هنا مباشرة عند كل تشغيل، فهذا طريق من له مدرسة إلى أول شاشة. التجربة تبقى كما هي.
+            ClayButton(
+              label: tr('لدي مدرسة: تسجيل الدخول'),
+              kind: ClayButtonKind.secondary,
+              expand: true,
               onPressed: _busy ? null : () => _changeSchool(context),
-              child: Text(_changeSchoolLabel(context)),
+            )
+          else
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : () => _changeSchool(context),
+                child: Text(_changeSchoolLabel(context)),
+              ),
             ),
-          ),
         ],
         if (SchoolBootstrap.connectionOf(context) != null) ...[
           const SizedBox(height: ClaySpacing.sm),
@@ -326,14 +341,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// يظهر الرابط حين يستطيع المستخدم تغيير مدرسة جهازه دون دخول: أخطأ في اختيارها من
-  /// الدليل، أو ربط الجهاز برمز قديم أو بمدرسة غيرها فيحتاج إعادة الربط. لا يظهر في بناء
-  /// مضمَّن الإعداد ولا في المعاينة المحلية.
-  bool _canChangeSchool(BuildContext context) {
-    final connection = SchoolBootstrap.connectionOf(context);
-    return connection != null &&
-        connection.canChangeSchool &&
-        !ref.read(runtimeProvider).isLocalMode;
-  }
+  /// الدليل، أو ربط الجهاز برمز قديم أو بمدرسة غيرها فيحتاج إعادة الربط، أو هو في تجربة وله
+  /// مدرسة. لا يظهر في بناء مضمَّن الإعداد.
+  bool _canChangeSchool(BuildContext context) =>
+      SchoolBootstrap.connectionOf(context)?.canChangeSchool ?? false;
 
   /// مع الدليل «تغيير المدرسة»، ومع الربط بالرمز «ربط الجهاز بمدرسة أخرى».
   String _changeSchoolLabel(BuildContext context) =>

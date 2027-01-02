@@ -267,6 +267,28 @@ void main() {
       pcOwner.id,
     );
 
+    // نُسيت، وكانت قد كُتبت على جهاز ساعته سابقة بيوم: الأخيرة كتابةً تفوز على الجهازين.
+    final ahead = await LocalAuthGateway.open(
+      pc,
+      iterations: 1000,
+      clock: () => clock + const Duration(days: 1).inMilliseconds,
+    );
+    await ahead.setPassword(pcOwner.id, 'forgotten-33');
+    await pcSync.syncOnce();
+    await phoneSync.syncOnce();
+    await onPhone.setPassword(pcOwner.id, 'chosen-again-44');
+    await phoneSync.syncOnce();
+    await pcSync.syncOnce();
+    for (final device in [onPc, onPhone]) {
+      expect(
+        (await device.signIn(
+          email: ownerEmail,
+          password: 'chosen-again-44',
+        )).id,
+        pcOwner.id,
+      );
+    }
+
     // حساب أستاذ أُنشئ على الحاسوب يدخل على الهاتف بكلمة سره نفسها.
     const teacherId = 'teacher-account';
     await writerOf(pc).save(
