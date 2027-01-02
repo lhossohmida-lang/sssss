@@ -14,10 +14,13 @@ Map<String, String> get _auditActionLabels => {
   'cycle_complete': tr('إكمال الدورة'),
   'set_permissions': tr('تعديل الصلاحيات'),
   'reset_school': tr('إعادة تعيين المدرسة'),
+  'remote_help_start': tr('بداية مساعدة المطوّر'),
+  'remote_help_end': tr('نهاية مساعدة المطوّر'),
 };
 
 Map<String, String> get _auditEntityLabels => {
   'school': tr('المدرسة'),
+  'remote_help': tr('المساعدة من بعيد'),
   'settings': tr('الإعدادات'),
   'levels': tr('المستويات'),
   'students': tr('التلاميذ'),
@@ -459,6 +462,7 @@ IconData _actionIcon(String action) => switch (action) {
   'update' || 'set_permissions' => Icons.edit_outlined,
   'delete' => Icons.delete_outline_outlined,
   'receive_money' || 'pay_teacher' => Icons.payments_outlined,
+  'remote_help_start' || 'remote_help_end' => Icons.screen_share_outlined,
   _ => Icons.history_outlined,
 };
 

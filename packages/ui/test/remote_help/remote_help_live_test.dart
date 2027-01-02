@@ -61,8 +61,8 @@ void main() {
         ..addListener(shown.complete)
         ..show(frame);
       await shown.future.timeout(const Duration(seconds: 5));
-      // شاشة الاختبار 800 × 600: أعرض من الحاسوب الصغير، فلا تُكبَّر ولا تُصغَّر.
-      expect(player.content, const Size(800, 600));
+      // شاشة الاختبار 800 × 600 بكثافة 3، فتُصغَّر إلى حدّ الشاشة العريضة.
+      expect(player.content, const Size(1280, 960));
 
       viewer
         ..touch(HelpTouch.down, 0.5, 0.5)

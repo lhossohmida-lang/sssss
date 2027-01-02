@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 
 import '../app/directory_rpc.dart';
 import '../app/school_directory.dart';
+import '../i18n/app_language.dart';
 
 /// مرحلة جلسة المساعدة كما في الدليل (`0017_remote_help.sql`).
 enum HelpStage { waiting, asked, live, ended }
@@ -9,16 +10,18 @@ enum HelpStage { waiting, asked, live, ended }
 /// سبب رفض طلب مساعدة.
 enum HelpFailure {
   off('المساعدة من بعيد غير مشغّلة لهذه المدرسة'),
-  busy('كاين جلسة مساعدة مفتوحة، أنهِها أولاً'),
+  busy('توجد جلسة مساعدة مفتوحة، أنهِها أولاً'),
   limit('اكتمل سقف المساعدة لهذا الشهر'),
   denied('كلمة سر المطوّر غير صحيحة'),
   rateLimited('محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة'),
   offline('تعذّر الاتصال، تحقق من الإنترنت ثم أعد المحاولة'),
   unavailable('الخادم غير متاح الآن، أعد المحاولة بعد قليل');
 
-  const HelpFailure(this.message);
+  const HelpFailure(this._message);
 
-  final String message;
+  final String _message;
+
+  String get message => tr(_message);
 
   static HelpFailure fromCode(String code) => switch (code) {
     'off' => off,

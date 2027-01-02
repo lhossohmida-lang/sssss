@@ -3853,4 +3853,74 @@ const Map<String, String> frenchStrings = {
   'اختار المدير ألا تُرسل.': 'La direction a choisi de ne pas l\'envoyer.',
   'حذف دفعة خاطئة': 'Supprimer un paiement erroné',
   'افتح وصلها واضغط الحذف. حذف الأموال (دفعات ومصاريف وديون) والتراجع عنها يطلب كلمة سرّك، وبقية الحذف يكفيه التأكيد.': 'Ouvrez son reçu et appuyez sur supprimer. Supprimer de l\'argent (paiements, dépenses, dettes) ou l\'annuler demande votre mot de passe ; le reste ne demande qu\'une confirmation.',
+  'عمليات المال يضغطها صاحب الجهاز وحده أثناء المساعدة': 'Pendant l\'assistance, seul le propriétaire de l\'appareil valide les opérations d\'argent',
+  'انتهت المساعدة من المطوّر.': 'L\'assistance du développeur est terminée.',
+  'انتهى وقت المساعدة. اطلبها من جديد إذا احتجتها.':
+      'Le temps d\'assistance est écoulé. Redemandez-la si besoin.',
+  'انقطع الاتصال فتوقفت المساعدة.':
+      'Connexion perdue : l\'assistance s\'est arrêtée.',
+  'المطوّر يرى تطبيقك ويتحكم فيه (باقي {0} د)':
+      'Le développeur voit et contrôle votre application ({0} min restantes)',
+  'زد الوقت': 'Prolonger',
+  'أوقف': 'Arrêter',
+  'المطوّر يطلب الدخول إلى تطبيقك':
+      'Le développeur demande l\'accès à votre application',
+  'إذا قبلت، يرى شاشة ديكو سكول وحدها ويضغط فيها ليساعدك. لا يرى كلمات السر ولا المحادثات ولا بقية هاتفك، ولا يحذف ولا يسجّل مالاً. وتوقفه متى شئت.': 'Si vous acceptez, il voit uniquement l\'écran de Deku School et y appuie pour vous aider. Il ne voit ni les mots de passe, ni les discussions, ni le reste de votre appareil ; il ne supprime rien et n\'enregistre pas d\'argent. Vous l\'arrêtez quand vous voulez.',
+  'تأكد أن المطوّر يرى الرقم نفسه:':
+      'Vérifiez que le développeur voit le même numéro :',
+  'أقبل': 'J\'accepte',
+  'مساعدة من المطوّر': 'Aide du développeur',
+  'المطوّر يرى شاشة ديكو سكول عندك ويضغط فيها من هاتفه، بعد أن تقبل. لا يرى إلا هذا التطبيق، ولا يُسجَّل شيء.': 'Le développeur voit l\'écran de Deku School chez vous et y appuie depuis son téléphone, après votre accord. Il ne voit que cette application et rien n\'est enregistré.',
+  'لا يرى كلمات السر ولا المحادثات ولا دليل الهواتف.': 'Il ne voit ni les mots de passe, ni les discussions, ni l\'annuaire téléphonique.',
+  'الحذف والمال والرسائل والحسابات لا يضغطها إلا أنت.':
+      'Suppressions, argent, messages et comptes : vous seul pouvez valider.',
+  'شريط أحمر يبقى فوق ما دام معك، وفيه «أوقف».':
+      'Une barre rouge reste en haut tant qu\'il est là, avec « Arrêter ».',
+  'ننتظر المطوّر. اترك التطبيق مفتوحاً واتصل به.':
+      'En attente du développeur. Gardez l\'application ouverte et appelez-le.',
+  'اطلب المساعدة': 'Demander de l\'aide',
+  'مساعدة من بعيد': 'Assistance à distance',
+  'لا أحد ينتظر. اطلب من صاحب المدرسة أن يفتح «المزيد» ثم «مساعدة من المطوّر» ويضغط «اطلب المساعدة».': 'Personne n\'attend. Demandez au propriétaire d\'ouvrir « Plus », puis « Aide du développeur », et d\'appuyer sur « Demander de l\'aide ».',
+  'تجربة بلا اسم': 'Essai sans nom',
+  'تجربة، من {0}': 'Essai, depuis : {0}',
+  'مدرسة، من {0}': 'École, depuis : {0}',
+  'هاتف': 'téléphone',
+  'حاسوب': 'ordinateur',
+  'اطلب التحكم': 'Demander le contrôle',
+  'هذا الشهر: {0} من {1} غيغابايت': 'Ce mois-ci : {0} sur {1} Go',
+  'المساعدة من بعيد تعمل': 'Assistance à distance active',
+  'وللتجارب المجانية أيضاً': 'Aussi pour les essais gratuits',
+  'لم يُجب. اطلب من جديد حين يكون أمام التطبيق.':
+      'Pas de réponse. Redemandez quand il est devant l\'application.',
+  'رفض صاحب المدرسة الطلب.': 'Le propriétaire a refusé la demande.',
+  'انتهت الجلسة.': 'La session est terminée.',
+  'هذا الزر يضغطه صاحب المدرسة وحده.':
+      'Seul le propriétaire peut appuyer sur ce bouton.',
+  'الشاشة مخفية الآن (كلمة سر أو محادثة).':
+      'Écran masqué pour l\'instant (mot de passe ou discussion).',
+  'صاحب المدرسة يلمس الشاشة الآن.':
+      'Le propriétaire touche l\'écran en ce moment.',
+  'اضغط على خانة الكتابة أولاً.': 'Appuyez d\'abord sur un champ de saisie.',
+  'رجوع في تطبيقه': 'Retour dans son application',
+  'اكتب في خانته': 'Écrire dans son champ',
+  'امسح حرفاً': 'Effacer un caractère',
+  'ننتظر قبول {0}': 'En attente de l\'accord de {0}',
+  'قل له: الرقم عندك هو': 'Dites-lui : votre numéro est',
+  'ننتظر الصورة من عنده…': 'En attente de l\'image…',
+  'الشاشة مخفية: فيها كلمة سر أو محادثة، أو تطبيقه في الخلفية.': 'Écran masqué : mot de passe, discussion, ou application en arrière-plan.',
+  'المساعدة من بعيد غير مشغّلة لهذه المدرسة':
+      'L\'assistance à distance n\'est pas activée pour cette école',
+  'توجد جلسة مساعدة مفتوحة، أنهِها أولاً':
+      'Une session d\'assistance est déjà ouverte, terminez-la d\'abord',
+  'اكتمل سقف المساعدة لهذا الشهر':
+      'Le plafond d\'assistance du mois est atteint',
+  'كلمة سر المطوّر غير صحيحة': 'Mot de passe développeur incorrect',
+  'تعذّر الاتصال، تحقق من الإنترنت ثم أعد المحاولة':
+      'Connexion impossible, vérifiez Internet puis réessayez',
+  'الخادم غير متاح الآن، أعد المحاولة بعد قليل':
+      'Serveur indisponible, réessayez dans un instant',
+  'المساعدة من بعيد': 'Assistance à distance',
+  'زر «مساعدة من المطوّر» عند صاحب المدرسة، فترى تطبيقه وتتحكم فيه بعد قبوله': 'Bouton « Aide du développeur » chez le propriétaire : vous voyez et contrôlez son application après son accord',
+  'بداية مساعدة المطوّر': 'Début de l\'aide du développeur',
+  'نهاية مساعدة المطوّر': 'Fin de l\'aide du développeur',
 };

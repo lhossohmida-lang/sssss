@@ -25,7 +25,7 @@ class _RemoteHelpListScreenState extends ConsumerState<RemoteHelpListScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    unawaited(_overviewNow());
     _timer = Timer.periodic(
       const Duration(seconds: 4),
       (_) => unawaited(_load()),
@@ -41,8 +41,11 @@ class _RemoteHelpListScreenState extends ConsumerState<RemoteHelpListScreen> {
   Future<void> _load() async {
     // جلسة مفتوحة فوق القائمة: لا داعي للسؤال.
     if (_busy || ModalRoute.of(context)?.isCurrent == false) return;
-    await _run((directory) => directory.overview(widget.password));
+    await _overviewNow();
   }
+
+  Future<void> _overviewNow() =>
+      _run((directory) => directory.overview(widget.password));
 
   Future<void> _run(Future<HelpOverview> Function(HelpDirectory) call) async {
     final directory = ref.read(helpDirectoryProvider);

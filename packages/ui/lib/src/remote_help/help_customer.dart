@@ -114,6 +114,7 @@ class RemoteHelpController extends ChangeNotifier {
   HelpSurface? _surface;
   DateTime? _until;
   DateTime? _startedAt;
+  Actor? _who;
   Timer? _timer;
   bool _polling = false;
   bool _disposed = false;
@@ -229,6 +230,7 @@ class RemoteHelpController extends ChangeNotifier {
   void _begin(String topic) {
     _phase = HelpPhase.live;
     _startedAt = DateTime.now();
+    _who = writer.actor();
     final surface = _surface = HelpSurface(
       boundary: boundary,
       onBack: () => onBack(),
@@ -259,6 +261,7 @@ class RemoteHelpController extends ChangeNotifier {
         action,
         'remote_help',
         _ticket?.id ?? '',
+        who: _who!,
         details: details,
       );
     } on Object catch (e) {
@@ -382,9 +385,7 @@ class _LiveBar extends StatelessWidget {
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    tr('المطوّر يشوف ويتحكم في التطبيق (باقي {0} د)', [
-                      minutes,
-                    ]),
+                    tr('المطوّر يرى تطبيقك ويتحكم فيه (باقي {0} د)', [minutes]),
                     style: text.labelLarge!.copyWith(color: p.onAccent),
                   ),
                 ),
@@ -393,7 +394,7 @@ class _LiveBar extends StatelessWidget {
                 TextButton(
                   onPressed: controller.busy ? null : controller.extend,
                   style: TextButton.styleFrom(foregroundColor: p.onAccent),
-                  child: Text(tr('زيد وقت')),
+                  child: Text(tr('زد الوقت')),
                 ),
               const SizedBox(width: ClaySpacing.sm),
               ClayButton(

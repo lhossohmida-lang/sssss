@@ -528,14 +528,15 @@ class SyncWriter {
         );
   }
 
-  /// سطر في سجل العمليات لحدث ليس تغيير سجل (جلسة مساعدة من بعيد). لا تراجع عنه.
+  /// سطر في سجل العمليات لحدث ليس تغيير سجل (جلسة مساعدة من بعيد). لا تراجع عنه. [who] صاحبه ولو خرج من حسابه.
   Future<void> logEvent(
     String action,
     String entity,
     String entityId, {
+    required Actor who,
     Map<String, Object?>? details,
   }) => db.transaction(
-    () => _log(actor(), entity, entityId, action, null, details, now()),
+    () => _log(who, entity, entityId, action, null, details, now()),
   );
 
   Future<void> _log(
