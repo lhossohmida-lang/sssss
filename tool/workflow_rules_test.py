@@ -13,7 +13,10 @@ WORKFLOWS = sorted(glob.glob(os.path.join(ROOT, "workflows", "*.yml")))
 ACTIONS = sorted(glob.glob(os.path.join(ROOT, "actions", "*", "action.yml")))
 
 # المهام التي تكتب في المستودع، وما تكتبه.
-WRITERS = {("build.yml", "release"): {"contents": "write"}}
+WRITERS = {
+    ("build.yml", "release"): {"contents": "write"},
+    ("build.yml", "trial-link"): {"actions": "read", "contents": "write"},
+}
 
 # كل إجراء مثبَّت على SHA كامل (وسمه في تعليق): وسمٌ يُنقل إلى كود آخر لا يصل إلى مهمة فيها أسرار.
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
@@ -138,7 +141,17 @@ class WorkflowRulesTest(unittest.TestCase):
 
     def test_a_release_is_checked_for_the_public_key_before_it_is_published(self):
         text = "\n".join(lines_of(os.path.join(ROOT, "workflows", "build.yml")))
-        self.assertLess(text.index("tool/apk_signer_check.py"), text.index("softprops/action-gh-release"))
+        for job in text.split("softprops/action-gh-release")[:-1]:
+            self.assertIn("tool/apk_signer_check.py", job)
+
+    def test_a_trial_link_is_never_an_update(self):
+        text = "\n".join(lines_of(os.path.join(ROOT, "workflows", "build.yml")))
+        job = text[text.index("\n  trial-link:") :]
+        self.assertIn("tag_name: trial-${{", job)
+        self.assertIn("prerelease: true", job)
+        for name in ("android", "windows", "web", "release"):
+            condition = re.search(rf"^  {name}:\n(?:    .*\n)*?    if: (.*)$", text, re.M).group(1)
+            self.assertIn("!inputs.trial_run", condition, name)
 
     def test_values_from_outside_reach_a_script_through_env(self):
         for path in WORKFLOWS + ACTIONS:

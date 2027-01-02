@@ -24,8 +24,12 @@ on:
         type: boolean
         required: false
         default: false
+      trial_run:
+        description: رقم تشغيل تجريبي ناجح، ليصير لملف الإدارة فيه رابط تنزيل مباشر بلا حساب GitHub (لا يبني شيئاً، وليس تحديثاً لأحد)
+        required: false
+        default: ""
 
-# القراءة لكل المهام؛ والكتابة (إنشاء الإصدار) لمهمة release وحدها.
+# القراءة لكل المهام؛ والكتابة (إنشاء الإصدار) لمهمتي release وtrial-link وحدهما.
 permissions:
   contents: read
 
@@ -34,6 +38,7 @@ env:
 
 jobs:
   android:
+    if: ${{ !inputs.trial_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: ${{ inputs.school || 'public' }}
@@ -140,6 +145,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: ${{ !inputs.trial_run }}
     runs-on: windows-latest
     timeout-minutes: 30
     environment: ${{ inputs.school || 'public' }}
@@ -230,7 +236,7 @@ jobs:
 
   # نسخة الويب (PWA) للبناء العام: تُبنى وتُختبر في Chrome وتُنشر على Cloudflare Pages متى ضُبط (WEB.md). لا تؤخّر الإصدار.
   web:
-    if: ${{ !inputs.school && !inputs.trial }}
+    if: ${{ !inputs.school && !inputs.trial && !inputs.trial_run }}
     uses: ./.github/workflows/web.yml
     secrets: inherit
 
@@ -274,7 +280,7 @@ jobs:
     needs: [android, windows, smoke]
     # فشل بناءِ منصةٍ لا يمنع النشر: يُنشر ما بُني، والمحدّث يأخذ لكل ملف أحدث إصدار يحويه.
     # ويبقى فشل اختبار الدخان (تطبيق ينهار عند البدء) مانعاً.
-    if: ${{ !cancelled() && !inputs.school && !inputs.trial && needs.smoke.result != 'failure' }}
+    if: ${{ !cancelled() && !inputs.school && !inputs.trial && !inputs.trial_run && needs.smoke.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -350,3 +356,43 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           RELEASE_CHECK_MISSING_OK: ${{ steps.built.outputs.missing }}
         run: python3 tool/release_check.py "$TAG"
+
+  # رابط مباشر لملف الإدارة من تشغيل تجريبي سابق. الوسم `trial-…` ليس رقم إصدار فيتجاوزه المحدّث في كل التطبيقات
+  # (ReleaseVersion.tryParse)، و`prerelease` يبقيه خارج `releases/latest`. والوسم على main لأن GitHub يرفض رمز التشغيل
+  # على commit غيّر المسارات.
+  trial-link:
+    if: ${{ inputs.trial_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: apk-admin
+          path: dist
+          run-id: ${{ inputs.trial_run }}
+          github-token: ${{ github.token }}
+      - name: Check who signed the APK
+        run: python3 tool/apk_signer_check.py dist/school-admin.apk
+      - name: Publish the trial copy
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: trial-${{ inputs.trial_run }}
+          name: نسخة للتجربة، ليست تحديثاً
+          target_commitish: main
+          prerelease: true
+          files: dist/school-admin.apk
+          fail_on_unmatched_files: true
+          body: نسخة من تطبيق الإدارة (Android) يجرّبها المطوّر على أجهزته قبل التحديث القادم. ليست تحديثاً، ولا تصل إلى أحد وحدها.
+      - name: Download it as a phone does, without signing in
+        env:
+          TAG: trial-${{ inputs.trial_run }}
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o public.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/school-admin.apk"
+          sha256sum dist/school-admin.apk public.apk
+          cmp dist/school-admin.apk public.apk
