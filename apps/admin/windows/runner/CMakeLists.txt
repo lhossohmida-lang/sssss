@@ -8,7 +8,9 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
+  "h264_encoder.cpp"
   "main.cpp"
+  "remote_help_video.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -34,6 +36,11 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+# Remote help: the H.264 encoder that ships with Windows. Loaded on first use, so
+# that the app still opens on Windows editions without the media features.
+target_link_libraries(${BINARY_NAME} PRIVATE
+  "mfplat.lib" "mfuuid.lib" "wmcodecdspuuid.lib" "delayimp.lib")
+target_link_options(${BINARY_NAME} PRIVATE "/DELAYLOAD:mfplat.dll")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

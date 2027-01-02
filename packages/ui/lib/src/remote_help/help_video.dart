@@ -24,11 +24,8 @@ class PlatformHelpEncoder implements HelpEncoder {
   HelpCodec get codec => HelpCodec.h264;
 
   @override
-  Future<({Uint8List data, bool key})?> encode(
-    HelpImage image, {
-    required bool key,
-  }) async {
-    final answer = await helpChannel.invokeMapMethod<String, Object?>(
+  Future<List<HelpPicture>> encode(HelpImage image, {required bool key}) async {
+    final answer = await helpChannel.invokeListMethod<Map<Object?, Object?>>(
       'encode',
       {
         'rgba': image.rgba,
@@ -39,9 +36,10 @@ class PlatformHelpEncoder implements HelpEncoder {
         'bitrate': image.width > image.height ? 800000 : 500000,
       },
     );
-    final data = answer?['data'];
-    if (data is! Uint8List || data.isEmpty) return null;
-    return (data: data, key: answer!['key'] == true);
+    return [
+      for (final picture in answer ?? const <Map<Object?, Object?>>[])
+        (data: picture['data']! as Uint8List, key: picture['key'] == true),
+    ];
   }
 
   @override
@@ -118,12 +116,14 @@ class HelpPlayer extends ChangeNotifier {
     if (_texture == null ||
         shape?.$1 != frame.width ||
         shape?.$2 != frame.height) {
-      if (!frame.key) throw StateError('يلزم صورة كاملة');
+      final sets = h264ParameterSets(frame.data);
+      if (!frame.key || sets == null) throw StateError('يلزم صورة كاملة');
       await _closeVideo();
       _texture = await helpChannel.invokeMethod<int>('decoderOpen', {
         'width': frame.width,
         'height': frame.height,
-        'data': frame.data,
+        'sps': sets.sps,
+        'pps': sets.pps,
       });
     }
     await helpChannel.invokeMethod<void>('decode', {

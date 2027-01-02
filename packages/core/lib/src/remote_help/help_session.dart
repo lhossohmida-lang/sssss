@@ -56,13 +56,13 @@ abstract interface class HelpTarget {
   HelpRefusal? back();
 }
 
-/// يضغط الصور المتتابعة. null: المرمِّز أخذ الصورة ولم يُخرج شيئاً بعد.
+/// صورة خرجت من المرمِّز.
+typedef HelpPicture = ({Uint8List data, bool key});
+
+/// يضغط الصور المتتابعة. قد يُخرج مرمِّز الفيديو صورة متأخرة بواحدة: قائمة فارغة، ثم صورتان.
 abstract interface class HelpEncoder {
   HelpCodec get codec;
-  Future<({Uint8List data, bool key})?> encode(
-    HelpImage image, {
-    required bool key,
-  });
+  Future<List<HelpPicture>> encode(HelpImage image, {required bool key});
   Future<void> close();
 }
 
@@ -85,10 +85,10 @@ class JpegHelpEncoder implements HelpEncoder {
   );
 
   @override
-  Future<({Uint8List data, bool key})?> encode(
+  Future<List<HelpPicture>> encode(
     HelpImage image, {
     required bool key,
-  }) async => (data: await Isolate.run(() => encodeNow(image)), key: true);
+  }) async => [(data: await Isolate.run(() => encodeNow(image)), key: true)];
 
   @override
   Future<void> close() async {}
@@ -207,10 +207,10 @@ class HelpHost {
       return;
     }
     final key = _needKey;
-    final ({Uint8List data, bool key})? picture;
+    final List<HelpPicture> pictures;
     try {
       _encoder ??= await openEncoder(_codecs!);
-      picture = await _encoder!.encode(image, key: key);
+      pictures = await _encoder!.encode(image, key: key);
     } on Object catch (e) {
       // مرمِّز الجهاز تعطّل: تكمل الجلسة بـJPEG. وتعطّل JPEG نفسه لا علاج له.
       debugPrint('help-encoder: $e');
@@ -220,22 +220,24 @@ class HelpHost {
       return;
     }
     // قد تُفتح شاشة سرية أو تُوقف الجلسة أثناء الضغط.
-    if (picture == null || _closed || screen.hidden) return;
-    if (picture.key) _needKey = false;
+    if (pictures.isEmpty || _closed || screen.hidden) return;
     _sentAt = _ticks;
-    final frame = HelpFrame(
-      codec: _encoder!.codec,
-      key: picture.key,
-      seq: ++_seq,
-      width: image.width,
-      height: image.height,
-      contentHeight: image.contentHeight,
-      data: picture.data,
-    );
-    for (final part in frame.split()) {
-      messages++;
-      bytes += part.length;
-      link.sendPicture(part);
+    for (final picture in pictures) {
+      if (picture.key) _needKey = false;
+      final frame = HelpFrame(
+        codec: _encoder!.codec,
+        key: picture.key,
+        seq: ++_seq,
+        width: image.width,
+        height: image.height,
+        contentHeight: image.contentHeight,
+        data: picture.data,
+      );
+      for (final part in frame.split()) {
+        messages++;
+        bytes += part.length;
+        link.sendPicture(part);
+      }
     }
   }
 

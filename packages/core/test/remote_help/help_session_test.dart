@@ -62,15 +62,12 @@ class _Encoder implements HelpEncoder {
   bool _first = true;
 
   @override
-  Future<({Uint8List data, bool key})?> encode(
-    HelpImage image, {
-    required bool key,
-  }) async {
+  Future<List<HelpPicture>> encode(HelpImage image, {required bool key}) async {
     await Future<void>.delayed(time);
     if (broken) throw StateError('broken');
     final full = key || _first || codec == HelpCodec.jpeg;
     _first = false;
-    return (data: Uint8List(full ? 20000 : 3000), key: full);
+    return [(data: Uint8List(full ? 20000 : 3000), key: full)];
   }
 
   @override

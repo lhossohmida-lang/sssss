@@ -108,6 +108,30 @@ class HelpFrameJoiner {
   }
 }
 
+/// SPS وPPS من أول صورة كاملة في تدفق H.264 (صيغة Annex B)، ومعهما رمز البداية: يطلبهما فاكّ الفيديو قبل أول صورة.
+({Uint8List sps, Uint8List pps})? h264ParameterSets(Uint8List data) {
+  final starts = <int>[
+    for (var i = 0; i + 3 < data.length; i++)
+      if (data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1) i,
+  ];
+  Uint8List? find(int type) {
+    for (final (n, start) in starts.indexed) {
+      if (data[start + 3] & 0x1f != type) continue;
+      var end = n + 1 < starts.length ? starts[n + 1] : data.length;
+      // رمز البداية التالي قد يكون بأربع بايتات.
+      while (end > start + 4 && data[end - 1] == 0) {
+        end--;
+      }
+      return Uint8List.fromList([0, ...data.getRange(start, end)]);
+    }
+    return null;
+  }
+
+  final sps = find(7);
+  final pps = find(8);
+  return sps == null || pps == null ? null : (sps: sps, pps: pps);
+}
+
 extension on BytesBuilder {
   void addAllParts(List<Uint8List> parts) => parts.forEach(add);
 }

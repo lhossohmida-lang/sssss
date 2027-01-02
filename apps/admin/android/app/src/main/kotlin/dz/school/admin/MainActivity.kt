@@ -28,6 +28,7 @@ import java.util.UUID
 
 class MainActivity : FlutterActivity() {
     private var permissionResult: MethodChannel.Result? = null
+    private var remoteHelp: RemoteHelpVideo? = null
     private var textToSpeech: TextToSpeech? = null
     private var textToSpeechReady = false
     private var textToSpeechInitializationFinished = false
@@ -63,6 +64,10 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        val help = RemoteHelpVideo(this, flutterEngine.renderer)
+        remoteHelp = help
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, RemoteHelpVideo.CHANNEL_NAME)
+            .setMethodCallHandler(help)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TTS_CHANNEL_NAME)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -198,6 +203,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        remoteHelp?.release()
+        remoteHelp = null
         completePendingSpeech("أُغلقت الشاشة قبل بدء القراءة")
         textToSpeech?.stop()
         textToSpeech?.shutdown()
