@@ -160,3 +160,6 @@ export 'src/domain/waiting_service.dart';
 export 'src/domain/weekly_schedule.dart';
 export 'src/domain/worker_service.dart';
 export 'src/i18n/app_language.dart';
+export 'src/remote_help/help_directory.dart';
+export 'src/remote_help/help_link.dart';
+export 'src/remote_help/help_session.dart';

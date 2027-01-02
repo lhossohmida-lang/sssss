@@ -27,7 +27,7 @@ select test.same_list('جداول الدليل',
   array(select c.oid::regclass::text from pg_class c
          where c.relnamespace in ('public'::regnamespace, 'app'::regnamespace) and c.relkind in ('r', 'p')),
   array['app.developer_addresses', 'app.developer_secret', 'app.directory_pepper', 'app.lookup_attempts',
-        'app.notify_config', 'app.security_events', 'app.unified_login', 'app.use_counts', 'developer_devices', 'login_prints', 'recovery_requests', 'school_payments', 'schools',
+        'app.help_config', 'app.help_sessions', 'app.notify_config', 'app.security_events', 'app.unified_login', 'app.use_counts', 'developer_devices', 'login_prints', 'recovery_requests', 'school_payments', 'schools',
         'staff_phones', 'trial_accounts', 'trial_devices', 'trial_link_codes', 'trial_rows', 'trial_signals']);
 select test.same_list('جداول بلا RLS',
   array(select c.oid::regclass::text from pg_class c
@@ -97,6 +97,7 @@ select test.same_list('دوال app يبلغها المفتاح العام',
 --   unified_login_enabled وresolve_login وresolve_school_code وschool_code (0014): الدخول بلا قائمة (013_unified_login.sql).
 --   school_sync_logins: بمفتاح مزامنة المدرسة. school_license: ترخيص المدرسة وميزاتها لكل تطبيق مربوط بها.
 --   school_register_phone وschool_unregister_phone: بمفتاح تسجيل المدرسة. submit_recovery: من خادم المدرسة.
+--   help_open وhelp_sync وhelp_topic_open (0017): المساعدة من بعيد، بسرّ الجلسة واسم قناتها (015_remote_help.sql).
 --   claim_trial وclaim_trial_v2 وtrial_*: ببصمة الجهاز نفسه. dev_*: بكلمة سر المطوّر.
 select test.same_list('دوال المفتاح العام',
   array(select p.oid::regprocedure::text from pg_proc p
@@ -106,6 +107,9 @@ select test.same_list('دوال المفتاح العام',
         'dev_convert_trial(text,uuid,text)',
         'dev_delete_payment(text,uuid)',
         'dev_follow_trial(text,text,boolean)',
+        'dev_help(text,uuid,text)',
+        'dev_help_config(text,boolean,boolean)',
+        'dev_help_list(text)',
         'dev_merge_trials(text,uuid,uuid)',
         'dev_overview(text)',
         'dev_record_payment(text,text,integer,text,text)',
@@ -116,6 +120,9 @@ select test.same_list('دوال المفتاح العام',
         'dev_set_license(text,text,text,timestamp with time zone)',
         'dev_set_trial_days(text,text,integer)',
         'dev_trial_conversion(text,uuid,jsonb)',
+        'help_open(text,text,text)',
+        'help_sync(uuid,text,text,bigint,integer)',
+        'help_topic_open(text)',
         'list_schools()',
         'resolve_login(text)',
         'resolve_school(text)',
