@@ -19,6 +19,11 @@ on:
         description: اسم المدرسة لبناء خاص بإعدادها (اسم الـEnvironment)؛ اتركه فارغاً للبناء العام
         required: false
         default: ""
+      trial:
+        description: نسخة تجريبية للمطوّر وحده (البناء العام نفسه، يبقى أرتيفاكتاً ولا يُنشر إصدار ولا ويب)
+        type: boolean
+        required: false
+        default: false
 
 # القراءة لكل المهام؛ والكتابة (إنشاء الإصدار) لمهمة release وحدها.
 permissions:
@@ -225,7 +230,7 @@ jobs:
 
   # نسخة الويب (PWA) للبناء العام: تُبنى وتُختبر في Chrome وتُنشر على Cloudflare Pages متى ضُبط (WEB.md). لا تؤخّر الإصدار.
   web:
-    if: ${{ !inputs.school }}
+    if: ${{ !inputs.school && !inputs.trial }}
     uses: ./.github/workflows/web.yml
     secrets: inherit
 
@@ -269,7 +274,7 @@ jobs:
     needs: [android, windows, smoke]
     # فشل بناءِ منصةٍ لا يمنع النشر: يُنشر ما بُني، والمحدّث يأخذ لكل ملف أحدث إصدار يحويه.
     # ويبقى فشل اختبار الدخان (تطبيق ينهار عند البدء) مانعاً.
-    if: ${{ !cancelled() && !inputs.school && needs.smoke.result != 'failure' }}
+    if: ${{ !cancelled() && !inputs.school && !inputs.trial && needs.smoke.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
