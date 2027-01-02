@@ -8,7 +8,7 @@ import 'package:school_core/school_core.dart';
 
 import 'fake_link.dart';
 
-class _Screen implements HelpScreen {
+class _Screen implements HelpTarget {
   bool moving = true;
   int captures = 0;
   int released = 0;

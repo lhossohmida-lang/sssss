@@ -37,7 +37,7 @@ enum HelpRefusal {
 }
 
 /// شاشة التطبيق عند صاحب المدرسة: تُلتقط وتُلمس، ولا تصل إلى ما خارج التطبيق.
-abstract interface class HelpScreen {
+abstract interface class HelpTarget {
   bool get hidden;
 
   /// هل رُسم جديد منذ آخر سؤال؟
@@ -120,7 +120,7 @@ class HelpHost {
   static const int window = 8;
 
   final HelpLink link;
-  final HelpScreen screen;
+  final HelpTarget screen;
 
   /// يفتح مرمِّزاً مما يفهمه المطوّر.
   final Future<HelpEncoder> Function(Set<HelpCodec> codecs) openEncoder;
