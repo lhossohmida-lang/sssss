@@ -311,12 +311,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
         if (_canChangeSchool(context)) ...[
           const SizedBox(height: ClaySpacing.lg),
-          Center(
-            child: TextButton(
+          if (runtime.isLocalMode)
+            // التجربة تفتح هنا مباشرة عند كل تشغيل، فهذا طريق من له مدرسة إلى أول شاشة. التجربة تبقى كما هي.
+            ClayButton(
+              label: tr('لدي مدرسة: تسجيل الدخول'),
+              kind: ClayButtonKind.secondary,
+              expand: true,
               onPressed: _busy ? null : () => _changeSchool(context),
-              child: Text(_changeSchoolLabel(context)),
+            )
+          else
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : () => _changeSchool(context),
+                child: Text(_changeSchoolLabel(context)),
+              ),
             ),
-          ),
         ],
         if (SchoolBootstrap.connectionOf(context) != null) ...[
           const SizedBox(height: ClaySpacing.sm),
@@ -332,14 +341,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// يظهر الرابط حين يستطيع المستخدم تغيير مدرسة جهازه دون دخول: أخطأ في اختيارها من
-  /// الدليل، أو ربط الجهاز برمز قديم أو بمدرسة غيرها فيحتاج إعادة الربط. لا يظهر في بناء
-  /// مضمَّن الإعداد ولا في المعاينة المحلية.
-  bool _canChangeSchool(BuildContext context) {
-    final connection = SchoolBootstrap.connectionOf(context);
-    return connection != null &&
-        connection.canChangeSchool &&
-        !ref.read(runtimeProvider).isLocalMode;
-  }
+  /// الدليل، أو ربط الجهاز برمز قديم أو بمدرسة غيرها فيحتاج إعادة الربط، أو هو في تجربة وله
+  /// مدرسة. لا يظهر في بناء مضمَّن الإعداد.
+  bool _canChangeSchool(BuildContext context) =>
+      SchoolBootstrap.connectionOf(context)?.canChangeSchool ?? false;
 
   /// مع الدليل «تغيير المدرسة»، ومع الربط بالرمز «ربط الجهاز بمدرسة أخرى».
   String _changeSchoolLabel(BuildContext context) =>

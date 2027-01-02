@@ -770,6 +770,95 @@ void main() {
       return h;
     }
 
+    const haveSchool = 'لدي مدرسة: تسجيل الدخول';
+
+    /// وقت تشغيل التجربة الحقيقي (بوابة محلية)، لا بوابة خادم وهمية.
+    Future<AppRuntime> localRuntime(WidgetTester tester) async {
+      final runtime = (await tester.runAsync(
+        () => startTestRuntime(localMode: true),
+      ))!;
+      addTearDown(
+        () => tester.runAsync(() async {
+          await runtime.auth.dispose();
+          await runtime.db.close();
+        }),
+      );
+      return runtime;
+    }
+
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await settle(tester);
+    }
+
+    appTest(
+      'من «إعداد أول مرة»: «لدي مدرسة» يرجع إلى أول شاشة، والتجربة تُتابَع',
+      (tester) async {
+        final h = await startTrial(tester, reuse: await localRuntime(tester));
+        expect(find.text('إعداد أول مرة'), findsOneWidget);
+        final before = h.trialBox.value;
+
+        await tapVisible(tester, find.widgetWithText(ClayButton, haveSchool));
+        expect(h.stopped, [h.runtime]);
+        expect(find.text('ربط التطبيق بمدرستك'), findsOneWidget);
+        expect(find.text('إعداد أول مرة'), findsNothing);
+        expect(h.wiped, isEmpty);
+        expect(h.trialBox.value, before, reason: 'أيام التجربة كما كانت');
+
+        await tapVisible(
+          tester,
+          find.widgetWithText(ClayButton, 'متابعة التجربة'),
+        );
+        expect(h.started, [null, null]);
+        expect(find.text('إعداد أول مرة'), findsOneWidget);
+      },
+    );
+
+    appTest('بعد مسح الجهاز والتجربة جارية: الطريق إلى أول شاشة موجود', (
+      tester,
+    ) async {
+      final h = await startTrial(tester, reuse: await localRuntime(tester));
+      await tapVisible(tester, find.text('مسح بيانات هذا الجهاز'));
+      await tester.tap(find.widgetWithText(ClayButton, 'متابعة'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(ClayButton, 'نعم، امسح كل شيء'));
+      await settle(tester);
+      expect(h.wiped, [AppIdentity.admin]);
+      expect(
+        find.text('إعداد أول مرة'),
+        findsOneWidget,
+        reason: 'التجربة باقية بعد المسح فتفتح وحدها',
+      );
+      await tapVisible(tester, find.widgetWithText(ClayButton, haveSchool));
+      expect(find.text('ربط التطبيق بمدرستك'), findsOneWidget);
+    });
+
+    appTest('بعد «خروج» من التجربة: «لدي مدرسة»، وحسابه باقٍ حين يتابعها', (
+      tester,
+    ) async {
+      final runtime = await localRuntime(tester);
+      await tester.runAsync(
+        () => runtime.localGateway!.createFirstOwner(
+          email: '0550123456',
+          displayName: 'عمر',
+          password: 'trial-pass-1',
+        ),
+      );
+      final h = await startTrial(tester, reuse: runtime);
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+
+      await tapVisible(tester, find.widgetWithText(ClayButton, haveSchool));
+      expect(find.text('ربط التطبيق بمدرستك'), findsOneWidget);
+      await tapVisible(
+        tester,
+        find.widgetWithText(ClayButton, 'متابعة التجربة'),
+      );
+      expect(h.started, [null, null]);
+      expect(find.text('إعداد أول مرة'), findsNothing);
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+    });
+
     LicenseInfo deposit(TestClock clock, Duration left) => LicenseInfo(
       kind: LicenseKind.deposit,
       until: clock.now.add(left),
@@ -1599,6 +1688,57 @@ void main() {
         );
       },
     );
+
+    appTest('الخروج إلى أول شاشة يوقف المزامنة، ومتابعة التجربة تعيدها', (
+      tester,
+    ) async {
+      final clock = TestClock();
+      final relay = _RecordingRelay();
+      final h = await linkWithCode(
+        tester,
+        TrialLinkOutcome.linked(
+          TrialClaim(
+            clock.now.subtract(const Duration(days: 1)),
+            devices: 2,
+            contactKnown: true,
+            linked: true,
+          ),
+        ),
+        clock: clock,
+        relay: relay,
+      );
+      Future<void> rounds() async {
+        for (var i = 0; i < 4; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 80)),
+          );
+          await tester.pump(SchoolBootstrap.trialSyncInterval);
+        }
+      }
+
+      await rounds();
+      expect(relay.pulls, greaterThan(0));
+
+      unawaited(h.connection!.leaveSchool());
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+      await settle(tester);
+      expect(h.stopped, [h.runtime]);
+      final paused = relay.pulls;
+      await rounds();
+      expect(relay.pulls, paused, reason: 'لا مزامنة بعد إغلاق التجربة');
+
+      final resume = find.widgetWithText(ClayButton, 'متابعة التجربة');
+      await tester.ensureVisible(resume);
+      await tester.tap(resume);
+      await settle(tester);
+      await rounds();
+      expect(relay.pulls, greaterThan(paused));
+    });
 
     appTest('تجربة على جهاز واحد لا تُزامَن', (tester) async {
       final relay = _RecordingRelay();
